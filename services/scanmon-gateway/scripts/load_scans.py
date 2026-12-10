@@ -768,6 +768,18 @@ def resolve_seed(seed: int, now: float) -> int:
     return seed if seed > 0 else 1 + int(now) % 1_000_000
 
 
+def photos_needed(classes: list[str], repeat_pool: int) -> tuple[dict[str, int], int]:
+    """New photos a run needs of each kind, and how many known ones are sent before the clock starts.
+
+    The early ones exist only so a repeat has something to repeat. A run without repeats asks for
+    none, so a server on which every photo is an unseen kind can still be loaded.
+    """
+    repeats = classes.count("repeat")
+    seed_count = min(max(1, repeat_pool), repeats) if repeats else 0
+    need = {"known": classes.count("known") + seed_count, "unseen": classes.count("unseen")}
+    return need, seed_count
+
+
 def build_plans(args: argparse.Namespace, run_id: str) -> tuple[list[dict[str, Any]], list[bytes]]:
     """Every player's start time and photos, plus the photos to send before the clock starts."""
     rng = random.Random(args.seed)
@@ -781,9 +793,7 @@ def build_plans(args: argparse.Namespace, run_id: str) -> tuple[list[dict[str, A
         ramp_seconds=args.ramp_seconds,
         burst_seconds=args.burst_seconds,
     )
-    need = {"known": classes.count("known"), "unseen": classes.count("unseen")}
-    seed_count = min(args.repeat_pool, classes.count("repeat")) if classes.count("repeat") else 0
-    need["known"] += seed_count + args.players  # spare first photos for players who only repeat
+    need, seed_count = photos_needed(classes, args.repeat_pool)
     pool = build_photo_pool(
         need,
         seed=args.seed,

@@ -688,3 +688,18 @@ async def test_every_stub_noun_is_a_kind_the_starting_index_does_not_have(tmp_pa
             defer_shell_synthesis=True,
         )
         assert routed.branch == "FIRST_DISCOVERY_GENESIS", noun
+
+
+def test_a_run_without_repeats_needs_no_known_photos() -> None:
+    need, early = load_scans.photos_needed(["unseen"] * 30, repeat_pool=8)
+    assert need == {"known": 0, "unseen": 30}
+    assert early == 0
+
+
+def test_repeats_get_early_photos_to_repeat() -> None:
+    need, early = load_scans.photos_needed(["repeat"] * 3 + ["known"] * 5 + ["unseen"] * 2, repeat_pool=8)
+    assert early == 3
+    assert need == {"known": 8, "unseen": 2}
+    need, early = load_scans.photos_needed(["repeat"] * 20, repeat_pool=0)
+    assert early == 1
+    assert need == {"known": 1, "unseen": 0}
