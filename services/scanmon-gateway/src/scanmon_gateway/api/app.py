@@ -84,6 +84,7 @@ from scanmon_gateway.providers.base import (
     SpendLimitReachedError,
     VisionToIRProvider,
     run_image_precheck,
+    scan_deadline,
     spend_sink,
     scale_band_from_cm,
 )
@@ -425,6 +426,7 @@ def create_app(
             thinking=cfg.genesis_thinking or None,
             cache_ttl_1h=cfg.genesis_cache_ttl == "1h",
             attempt_deadline_seconds=cfg.genesis_attempt_timeout_s,
+            min_attempt_seconds=cfg.genesis_min_attempt_s,
         )
 
     # A model the price table does not hold is charged the dearest published price. Said once,
@@ -1068,6 +1070,9 @@ def create_app(
         after this call has returned.
         """
         nonlocal in_flight_reserved_micro_usd
+        # When this scan will be stopped. Model calls read it before each attempt. Set for the
+        # task the scan runs in (the job's own, or the request's), which ends with the scan.
+        scan_deadline.set(time.monotonic() + cfg.scan_job_timeout_s)
 
         def _stage(stage_id: str) -> None:
             if on_stage is not None:

@@ -1307,6 +1307,7 @@ class OpusGenesisSynthesizer:
         thinking: str | None = None,
         cache_ttl_1h: bool = False,
         attempt_deadline_seconds: float = 90.0,
+        min_attempt_seconds: float = 45.0,
     ) -> None:
         """`effort`, `speed` and `thinking` left at None send the request as it always was.
 
@@ -1348,6 +1349,9 @@ class OpusGenesisSynthesizer:
         self._thinking = thinking
         self._cache_ttl_1h = cache_ttl_1h
         self._attempt_deadline_seconds = float(attempt_deadline_seconds)
+        # One design was measured at 42 s. An attempt is not sent when the scan has less than
+        # this left: it would be paid for and cut.
+        self._min_attempt_seconds = float(min_attempt_seconds)
         self._endpoint_url = endpoint_url or anthropic_messages_url()
         self._timeout_seconds = timeout_seconds
         self._max_retries = max_retries
@@ -1523,6 +1527,7 @@ class OpusGenesisSynthesizer:
             on_unreturned_usage=lambda cut: report_unreturned_spend(self._spent(cut)),
             interrupted_output_tokens=GENESIS_INTERRUPTED_OUTPUT_TOKENS,
             on_restart=_restarted,
+            min_attempt_seconds=self._min_attempt_seconds,
         )
         usage = body_json.get("usage", {}) or {}
         meta = self._spent(usage, latency_ms=latency_ms, request_id=req_id)

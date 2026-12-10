@@ -49,6 +49,8 @@ class GatewaySettings:
     # Limits by the clock. One design attempt was measured at 42 s and a whole new-species scan
     # at about 45 s; a stream that stalls but keeps sending keep-alives would otherwise never end.
     genesis_attempt_timeout_s: float = 90.0
+    # A design attempt is not sent when the scan has less than this left (one took 42 s).
+    genesis_min_attempt_s: float = 45.0
     # A whole scan, from the photo being received. Past it the scan fails with a plain message
     # and the player's place is given back.
     scan_job_timeout_s: float = 180.0
@@ -114,6 +116,7 @@ class GatewaySettings:
             early_body_build=os.getenv("SCANMON_EARLY_BODY", "off").strip().lower()
             in {"1", "on", "true", "yes"},
             genesis_attempt_timeout_s=float(os.getenv("SCANMON_GENESIS_ATTEMPT_TIMEOUT_S", "90")),
+            genesis_min_attempt_s=float(os.getenv("SCANMON_GENESIS_MIN_ATTEMPT_S", "45")),
             scan_job_timeout_s=float(os.getenv("SCANMON_SCAN_JOB_TIMEOUT_S", "180")),
             daily_budget_usd=float(os.getenv("SCANMON_DAILY_BUDGET_USD", "2.50")),
             db_backend=db_backend,

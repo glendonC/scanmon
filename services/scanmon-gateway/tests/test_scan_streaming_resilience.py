@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 
@@ -193,3 +195,215 @@ async def test_a_design_by_a_model_with_no_known_price_is_charged_at_the_dearest
     # 640 in at $15, 5100 out at $75, 2800 cached at $1.50, per million. Before: Haiku's price.
     expected = -(-(640 * 15_000_000 + 5100 * 75_000_000 + 2800 * 1_500_000) // 1_000_000)
     assert round(health["today_spend_usd"] * 1_000_000) == expected
+
+
+# ---------------------------------------------------------------------------
+# 5. Error events in odd shapes
+# ---------------------------------------------------------------------------
+
+from scanmon_gateway.providers.base import (  # noqa: E402
+    ProviderSchemaError,
+    ProviderTransientError,
+    SpendLimitReachedError,
+)
+from tests.test_species_design_timing import sse  # noqa: E402
+from tests.test_stream_failures import design_once  # noqa: E402
+
+
+def raw_stream_transport(seen: list[int], bodies: list[bytes]):
+    """Answers request N with bodies[N] (the last one again after that), as an event stream."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(len(seen))
+        body = bodies[min(len(seen), len(bodies)) - 1]
+        return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+    return httpx.MockTransport(handler)
+
+
+def raw_designer(seen: list[int], bodies: list[bytes]) -> OpusGenesisSynthesizer:
+    async def no_sleep(_seconds: float) -> None:
+        return None
+
+    return OpusGenesisSynthesizer(
+        api_key="sk-ant-test-key", transport=raw_stream_transport(seen, bodies), sleep_fn=no_sleep
+    )
+
+
+HEAD = sse(design_stream_events(WHOLE_REPLY, finish=False)[:6])
+WHOLE = sse(design_stream_events(WHOLE_REPLY))
+
+
+@pytest.mark.asyncio
+async def test_an_error_named_only_by_its_event_line_is_still_read_as_an_error():
+    # The data has no "type": "error" of its own; the `event:` line says what it is.
+    spend_cap = (
+        b"event: error\n"
+        b'data: {"error": {"type": "rate_limit_error", "message": "x", '
+        b'"details": {"error_code": "enforced_spend_limit_reached"}}}\n\n'
+    )
+    seen: list[int] = []
+    with pytest.raises(SpendLimitReachedError):
+        await design_once(raw_designer(seen, [HEAD + spend_cap]))
+    assert len(seen) == 1  # before: read as a cut stream and sent again
+
+    seen = []
+    refused = b'event: error\ndata: {"error": {"type": "invalid_request_error", "message": "x"}}\n\n'
+    with pytest.raises(ProviderSchemaError):
+        await design_once(raw_designer(seen, [HEAD + refused]))
+    assert len(seen) == 1
+
+    seen = []
+    flat = b'event: error\ndata: {"type": "overloaded_error", "message": "Overloaded"}\n\n'
+    result = await design_once(raw_designer(seen, [HEAD + flat, WHOLE]))
+    assert len(seen) == 2 and result.proposal.display_name == "Strumhollow"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("data", [b"null", b"[1, 2]", b'"text"', b"7"])
+async def test_stream_data_that_is_not_an_object_is_a_broken_stream_not_a_crash(data):
+    seen: list[int] = []
+    odd = HEAD + b"data: " + data + b"\n\n"
+    # Before: AttributeError. Now the stream counts as broken and the request is sent again.
+    result = await design_once(raw_designer(seen, [odd, WHOLE]))
+    assert len(seen) == 2
+    assert result.proposal.display_name == "Strumhollow"
+
+    seen = []
+    with pytest.raises(ProviderTransientError):
+        await design_once(raw_designer(seen, [odd]))
+    assert len(seen) == 2
+
+
+# ---------------------------------------------------------------------------
+# 6. No billed attempt is started that cannot finish; the photo read has its own limits
+# ---------------------------------------------------------------------------
+
+import time  # noqa: E402
+
+from scanmon_gateway.config import GatewaySettings  # noqa: E402
+from scanmon_gateway.providers.anthropic_claude import AnthropicClaudeVisionProvider  # noqa: E402
+from scanmon_gateway.providers.base import run_image_precheck, scan_deadline  # noqa: E402
+from tests.test_providers import STREAM_WIRE, _stream_events  # noqa: E402
+from tests.test_stream_failures import (  # noqa: E402
+    PingingForever,
+    stalling_transport,
+)
+
+
+async def _no_sleep(_seconds: float) -> None:
+    return None
+
+
+@pytest.mark.asyncio
+async def test_a_design_is_not_started_when_too_little_of_the_scans_time_is_left():
+    seen: list[dict] = []
+    synth = OpusGenesisSynthesizer(
+        api_key="sk-ant-test-key",
+        transport=scripted_transport(seen, [design_stream_events(WHOLE_REPLY)]),
+        min_attempt_seconds=45.0,
+    )
+    token = scan_deadline.set(time.monotonic() + 10.0)
+    try:
+        with pytest.raises(ProviderTransientError, match="time"):
+            await design_once(synth)
+    finally:
+        scan_deadline.reset(token)
+    assert seen == []  # nothing was sent, so nothing was paid for
+
+    # With enough time left, or with no scan limit at all, the call goes out.
+    token = scan_deadline.set(time.monotonic() + 100.0)
+    try:
+        await design_once(synth)
+    finally:
+        scan_deadline.reset(token)
+    await design_once(synth)
+    assert len(seen) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_second_paid_attempt_is_not_started_when_it_could_not_finish():
+    seen: list[dict] = []
+    synth = OpusGenesisSynthesizer(
+        api_key="sk-ant-test-key",
+        transport=stalling_transport(seen),
+        sleep_fn=_no_sleep,
+        attempt_deadline_seconds=0.15,
+        min_attempt_seconds=0.2,
+    )
+    # 0.3 s of the scan is left: the first attempt runs to its 0.15 s limit, and what is left
+    # after it is less than the 0.2 s a design is given at least.
+    token = scan_deadline.set(time.monotonic() + 0.3)
+    try:
+        with pytest.raises(ProviderTransientError, match="time"):
+            await design_once(synth)
+    finally:
+        scan_deadline.reset(token)
+    assert len(seen) == 1  # before: a second attempt was started and paid for
+
+
+@pytest.mark.asyncio
+async def test_a_scan_does_not_pay_for_a_second_design_attempt_it_has_no_time_for(tmp_path):
+    design_requests: list[dict] = []
+    app = create_app(
+        settings=make_settings(tmp_path, scan_job_timeout_s=0.5),
+        provider=GuitarVision(),
+        genesis_provider=OpusGenesisSynthesizer(
+            api_key="sk-ant-test-key",
+            transport=stalling_transport(design_requests),
+            sleep_fn=_no_sleep,
+            attempt_deadline_seconds=0.3,
+            min_attempt_seconds=0.3,
+        ),
+        shell_synthesizer=make_mock_shell_synthesizer(tmp_path / "shells"),
+    )
+    jobs, _health = await scan_many(app, 1)
+    assert jobs[0]["status"] == "failed"
+    assert len(design_requests) == 1
+
+
+def test_the_least_time_a_design_attempt_needs_is_a_setting(monkeypatch):
+    monkeypatch.delenv("SCANMON_GENESIS_MIN_ATTEMPT_S", raising=False)
+    # One design was measured at 42 s.
+    assert GatewaySettings.from_env().genesis_min_attempt_s == 45.0
+    monkeypatch.setenv("SCANMON_GENESIS_MIN_ATTEMPT_S", "20")
+    assert GatewaySettings.from_env().genesis_min_attempt_s == 20.0
+
+
+def vision_with(transport, **kwargs) -> AnthropicClaudeVisionProvider:
+    return AnthropicClaudeVisionProvider(
+        api_key="sk-ant-test-key", transport=transport, sleep_fn=_no_sleep, **kwargs
+    )
+
+
+async def read_photo(vision: AnthropicClaudeVisionProvider):
+    precheck = run_image_precheck(make_test_webp())
+    return await vision.extract_ir(precheck.exif_stripped_bytes, "scn_reaudit_001", precheck)
+
+
+@pytest.mark.asyncio
+async def test_a_photo_read_whose_every_stream_is_cut_is_paid_for_twice_at_most():
+    seen: list[dict] = []
+    cut = _stream_events(json.dumps(STREAM_WIRE), finish=False)[:4]
+    with pytest.raises(ProviderTransientError):
+        await read_photo(vision_with(scripted_transport(seen, [cut])))
+    assert len(seen) == 2  # before: four
+
+
+@pytest.mark.asyncio
+async def test_a_photo_read_that_stalls_on_keep_alives_ends_by_its_own_limit():
+    seen: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(len(seen))
+        head = _stream_events(json.dumps(STREAM_WIRE), finish=False)[:4]
+        return httpx.Response(
+            200, stream=PingingForever(head), headers={"content-type": "text/event-stream"}
+        )
+
+    started = time.monotonic()
+    with pytest.raises(ProviderTransientError):
+        await read_photo(vision_with(httpx.MockTransport(handler), timeout_seconds=0.15))
+    # Before: no limit by the clock at all, so this never came back.
+    assert time.monotonic() - started < 2.0
+    assert len(seen) == 2

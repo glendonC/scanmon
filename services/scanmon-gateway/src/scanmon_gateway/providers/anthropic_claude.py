@@ -48,6 +48,7 @@ from scanmon_gateway.providers.base import (
     anthropic_messages_url,
     complete_text_or_raise,
     report_unreturned_spend,
+    scan_deadline,
 )
 
 # The default. A provider built without an explicit URL asks `anthropic_messages_url()`, which
@@ -61,6 +62,10 @@ VISION_MAX_TOKENS = 8192
 # What a photo read that was cut is charged for output: about one whole reply. Thinking is
 # billed but may not show in the stream, so the characters received are not the whole count.
 VISION_INTERRUPTED_OUTPUT_TOKENS = 800
+# A photo read the API began to answer is billed, so it is tried twice at most, like a design.
+VISION_MAX_ANSWERED_ATTEMPTS = 2
+# A photo read takes about 2 to 4 s. It is not started with less than this of the scan left.
+VISION_MIN_ATTEMPT_SECONDS = 5.0
 ENRICHER_MAX_TOKENS = 8192
 PROMPT_VERSION = "ir_haiku_v1.2"
 ENRICHER_PROMPT_VERSION = "species_enricher_opus_v1.0"
@@ -716,6 +721,7 @@ async def _post_anthropic_messages(
     on_unreturned_usage: Callable[[dict[str, Any]], None] | None = None,
     interrupted_output_tokens: int = 0,
     on_restart: Callable[[], None] | None = None,
+    min_attempt_seconds: float = 0.0,
 ) -> tuple[dict[str, Any], str | None, int]:
     """Shared hardened POST helper for Anthropic Messages API with effort-fallback and retry discipline.
 
@@ -739,6 +745,10 @@ async def _post_anthropic_messages(
 
     `on_restart` is called when a reply that had begun is given up and the request is about to
     be sent again: whatever `on_text` reported so far belongs to a reply that will never end.
+
+    `min_attempt_seconds` is the least time an attempt is worth starting with. When the scan
+    in progress (`scan_deadline`) has less than that left, no attempt is sent: it could not
+    finish, and one the API began to answer would be paid for all the same.
     """
     headers = {
         "x-api-key": api_key,
@@ -757,6 +767,14 @@ async def _post_anthropic_messages(
     try:
         answered_attempts = 0
         for attempt in range(max_retries + 1):
+            stop_at = scan_deadline.get()
+            if min_attempt_seconds > 0 and stop_at is not None:
+                left = stop_at - time.monotonic()
+                if left < min_attempt_seconds:
+                    raise ProviderTransientError(
+                        f"Anthropic call not sent: {max(left, 0.0):.1f} s of the scan's time "
+                        f"is left and an attempt needs at least {min_attempt_seconds:.1f} s"
+                    ) from last_error
             attempt_state: dict[str, Any] = {}
             try:
                 async with asyncio.timeout(attempt_deadline_seconds):
@@ -1043,14 +1061,27 @@ async def _send_messages_request(
             attempt_state["answered"] = True
             attempt_state["usage"] = usage
             attempt_state["output_chars"] = 0
+        event_name = ""
         async for line in resp.aiter_lines():
+            if line.startswith("event:"):
+                event_name = line[6:].strip()
+                continue
             if not line.startswith("data:"):
                 continue
+            named, event_name = event_name, ""
             try:
                 event = json.loads(line[5:].strip())
             except ValueError:
                 continue
+            if not isinstance(event, dict):
+                # Not an event at all: the stream is broken, and nothing in it can be trusted.
+                raise _StreamInterrupted("stream sent data that is not an event")
             kind = event.get("type")
+            if named == "error" and kind != "error":
+                # Named an error by its `event:` line only. The data is the error itself, or
+                # holds it under "error".
+                inner = event.get("error")
+                raise _stream_error(inner if isinstance(inner, dict) else event, line)
             if timing is not None and "first_byte_ms" not in timing:
                 timing["first_byte_ms"] = int(round((time.perf_counter() - t0) * 1000))
             if kind == "message_start":
@@ -1344,6 +1375,10 @@ class AnthropicClaudeVisionProvider:
             on_unreturned_usage=lambda cut: report_unreturned_spend(self._spent(cut)),
             interrupted_output_tokens=VISION_INTERRUPTED_OUTPUT_TOKENS,
             on_restart=_restarted,
+            # By the clock too: a stream that only sends keep-alives never trips a read timeout.
+            attempt_deadline_seconds=self._timeout_seconds,
+            max_answered_attempts=VISION_MAX_ANSWERED_ATTEMPTS,
+            min_attempt_seconds=VISION_MIN_ATTEMPT_SECONDS,
         )
         usage_now = body_json.get("usage", {}) or {}
         meta = self._spent(usage_now, latency_ms=latency_ms, request_id=req_id)

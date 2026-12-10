@@ -140,7 +140,11 @@ async def test_an_attempt_cut_by_the_scan_limit_is_charged(tmp_path):
         settings=make_settings(tmp_path, scan_job_timeout_s=0.3),
         provider=GuitarVision(),
         genesis_provider=OpusGenesisSynthesizer(
-            api_key="sk-ant-test-key", transport=stalling_transport(seen)
+            api_key="sk-ant-test-key",
+            transport=stalling_transport(seen),
+            # Let the attempt start though the scan has only 0.3 s: this test is about an
+            # attempt that the scan limit cuts while it runs.
+            min_attempt_seconds=0.0,
         ),
         shell_synthesizer=make_mock_shell_synthesizer(tmp_path / "shells"),
     )

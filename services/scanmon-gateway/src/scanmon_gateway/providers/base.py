@@ -53,6 +53,12 @@ spend_sink: ContextVar[Callable[["ProviderMeta"], None] | None] = ContextVar(
 )
 
 
+# When the scan in progress will be stopped, on the `time.monotonic()` clock. Set by the scan
+# for its own task; None outside a scan. A model call checks it before each attempt so that it
+# does not start, and pay for, an attempt the scan has no time left to finish.
+scan_deadline: ContextVar[float | None] = ContextVar("scanmon_scan_deadline", default=None)
+
+
 def report_unreturned_spend(meta: "ProviderMeta") -> None:
     """Tell the scan in progress about a paid call whose cost no result will carry."""
     sink = spend_sink.get()

@@ -205,6 +205,7 @@ async def test_a_scan_job_that_runs_past_its_limit_fails_cleanly_and_frees_the_p
         genesis_provider=OpusGenesisSynthesizer(
             api_key="sk-ant-test-key",
             transport=stalling_transport(seen),
+            min_attempt_seconds=0.0,  # the scan limit, not the floor, is under test
             attempt_deadline_seconds=60.0,
         ),
         shell_synthesizer=make_mock_shell_synthesizer(tmp_path / "shells"),
