@@ -3,8 +3,9 @@ extends SceneTree
 ##   1. Token invariants: one radius, type floor, 7:1 text contrast on every plate, one signal that is
 ##      clearly distinct from danger and from every semantic color, HUD zone budget, nametag LOD caps.
 ##   2. Every ScanmonDS component instantiates, draws and frees with 0 orphan nodes.
-##   3. Source scan: strict on every file carrying "# ui-system: unified" in its first 5 lines,
-##      report-only on files without it.
+##   3. Source scan: every res://ui/*.gd file must carry "# ui-system: unified" in its first 5 lines
+##      and is scanned strictly. Files outside res://ui are strict when they carry the marker and
+##      report-only when they do not.
 ##
 ## Run:    /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_ui_unified_system.gd
 ## Report: add "-- --report" to print every violation per file (marked and unmarked).
@@ -16,8 +17,10 @@ const ALLOW_CAP: int = 48
 const SCAN_DIRS: Array[String] = [
 	"res://ui", "res://scenes", "res://combat", "res://world", "res://net", "res://creatures", "res://platform",
 ]
-## Files whose marker is mandatory. Unit ds-03 fills this with every res://ui/*.gd plus the HUD files.
-const MANDATORY_MARKER_FILES: Array[String] = ["res://ui/design_system.gd"]
+## Every file under this folder must carry the marker and pass the strict scan.
+const MANDATORY_MARKER_DIR: String = "res://ui/"
+## Files outside that folder whose marker is mandatory as well.
+const MANDATORY_MARKER_FILES: Array[String] = []
 ## The legacy code is deleted: no file may hold a "# ds-legacy: begin" .. "# ds-legacy: end" block.
 const LEGACY_BLOCK_FILES: Array[String] = []
 ## Retired names that must not exist any more, in ScanmonDS and in ScanmonUIKit.
@@ -837,6 +840,8 @@ func _test_source_scan() -> void:
 	var unmarked_dirty: int = 0
 	var unmarked_violations: int = 0
 	var seen_marked: Array[String] = []
+	var ui_files: int = 0
+	var ui_marked: int = 0
 	for path in files:
 		var res: Dictionary = _scan_file(path)
 		var viol: Array = res["violations"]
@@ -853,17 +858,28 @@ func _test_source_scan() -> void:
 			_assert(viol.is_empty(), "%s (unified) has %d violation(s)" % [path, viol.size()])
 			if not viol.is_empty() or _report:
 				_print_file_report(path, true, viol, int(res["allows"]))
+		elif path.begins_with(MANDATORY_MARKER_DIR):
+			# No report-only path for UI files: a missing marker fails, and so does every violation.
+			ui_files += 1
+			_assert(false, "%s carries the '%s' marker in its first 5 lines" % [path, MARKER])
+			_assert(viol.is_empty(), "%s (unmarked UI file) has %d violation(s)" % [path, viol.size()])
+			_print_file_report(path, false, viol, int(res["allows"]))
 		else:
 			if not viol.is_empty():
 				unmarked_dirty += 1
 				unmarked_violations += viol.size()
 			if _report:
 				_print_file_report(path, false, viol, int(res["allows"]))
+		if bool(res["marked"]) and path.begins_with(MANDATORY_MARKER_DIR):
+			ui_files += 1
+			ui_marked += 1
+	_assert(ui_files >= 20 and ui_marked == ui_files, "every UI file carries the marker and is scanned strictly (%d of %d)" % [ui_marked, ui_files])
 	for must in MANDATORY_MARKER_FILES:
 		_assert(seen_marked.has(must), "%s carries the '%s' marker in its first 5 lines" % [must, MARKER])
 	_assert(total_allows <= ALLOW_CAP, "ds-allow escapes stay under the cap (%d of %d)" % [total_allows, ALLOW_CAP])
 	print("  unified files: %d (%d clean), ds-allow escapes: %d of %d" % [marked_count, marked_clean, total_allows, ALLOW_CAP])
-	print("  unmarked files with legacy style code (report-only): %d files, %d lines. Run with -- --report for detail." % [unmarked_dirty, unmarked_violations])
+	print("  UI files under %s: %d, all marked and strict: %s" % [MANDATORY_MARKER_DIR, ui_files, str(ui_marked == ui_files)])
+	print("  unmarked files outside the UI folder with legacy style code (report-only): %d files, %d lines. Run with -- --report for detail." % [unmarked_dirty, unmarked_violations])
 
 
 func _print_file_report(path: String, marked: bool, viol: Array, allows: int) -> void:
