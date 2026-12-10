@@ -3441,6 +3441,7 @@ class _ScrollFadeCurtain extends Control:
 	var fade_height_px: float = 30.0
 	var top_strength: float = 0.0
 	var bottom_strength: float = 0.0
+	var bottom_inset_px: float = 0.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3459,11 +3460,16 @@ class _ScrollFadeCurtain extends Control:
 				draw_rect(Rect2(0.0, float(i) * strip_h, size.x, strip_h + 0.6), Color(fade_color.r, fade_color.g, fade_color.b, a), true)
 		if bottom_strength > 0.01:
 			var strip_h: float = fh / float(STEPS)
-			var y_start: float = size.y - fh
+			var inset: float = minf(bottom_inset_px, size.y * 0.2)
+			var y_start: float = size.y - inset - fh
 			for i in range(STEPS):
 				var t1: float = float(i + 1) / float(STEPS)
 				var a: float = pow(t1, 1.9) * bottom_strength * fade_color.a
 				draw_rect(Rect2(0.0, y_start + float(i) * strip_h, size.x, strip_h + 0.6), Color(fade_color.r, fade_color.g, fade_color.b, a), true)
+			if inset > 0.0:
+				# While more content waits below, the last rows dissolve above a quiet band, so a
+				# half shown line never sits on the viewport edge.
+				draw_rect(Rect2(0.0, size.y - inset, size.x, inset), Color(fade_color.r, fade_color.g, fade_color.b, bottom_strength), true)
 
 
 class FadedScroll extends MarginContainer:
@@ -3500,6 +3506,15 @@ class FadedScroll extends MarginContainer:
 		set(value):
 			if scroll != null:
 				scroll.follow_focus = value
+
+	## Height of the quiet band kept under the bottom fade while more content waits below.
+	var bottom_inset_px: float:
+		get:
+			return _curtain.bottom_inset_px if _curtain != null else 0.0
+		set(value):
+			if _curtain != null:
+				_curtain.bottom_inset_px = maxf(0.0, value)
+				_curtain.queue_redraw()
 
 	func _init(p_fade_color: Color = PANEL, p_fade_px: float = 30.0) -> void:
 		fade_color = p_fade_color

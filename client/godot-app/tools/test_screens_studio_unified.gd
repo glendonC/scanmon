@@ -161,6 +161,20 @@ func _test_resolution(res: Vector2) -> void:
 				shown += 1
 		_assert(shown == 1 and scr.get_tab_page(want).visible, "%s exactly one page visible for %s" % [tag, want])
 
+	# The stage toggle is not a second ANATOMY tab: its caption matches no tab label.
+	var toggle: Node = scr.find_child("AnatomyToggle", true, false)
+	_assert(toggle is DS.DSButton, "%s the stage toggle is a DSButton" % tag)
+	if toggle is DS.DSButton:
+		var cap: String = String((toggle as DS.DSButton).caption).to_upper()
+		var clash: bool = false
+		for t_id in InspectionScreenCls.TAB_ORDER:
+			if String(InspectionScreenCls.TAB_LABELS[t_id]).to_upper() == cap:
+				clash = true
+		_assert(not clash and not cap.is_empty(), "%s the stage toggle caption (%s) is not a tab name" % [tag, cap])
+	# The panel scroll keeps a 16 px quiet band under its fade, so no line is cut on the edge.
+	var tab_scroll: Node = scr.find_child("DrawerTabScroll", true, false)
+	_assert(tab_scroll is DS.FadedScroll and is_equal_approx((tab_scroll as DS.FadedScroll).bottom_inset_px, 16.0), "%s the panel scroll has a 16 px bottom inset" % tag)
+
 	for tab in ["SUMMARY", "MOVES", "ANATOMY", "DEX"]:
 		scr.set_tab(tab)
 		await _settle(3)

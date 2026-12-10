@@ -3,7 +3,7 @@ extends Control
 # ui-system: unified
 ## Screen 3: the 3D Studio. The creature stands on a full-bleed studio stage (its own SubViewport
 ## World3D) and is the star of the frame. Chrome frames the stage from the edges, drawn only from
-## ScanmonDS: a header plate (pager, overline, name), the anatomy toggle, an action dock of
+## ScanmonDS: a header plate (pager, overline, name), the part label toggle, an action dock of
 ## DSButtons, and one docked panel (400 px, 480 px on ultrawide) with one DSTabBar over four tabs:
 ## SUMMARY, MOVES, ANATOMY (id ORIGIN) and DEX. Every tab uses the same list row (DSListRow) and the
 ## same card family (PLATE_HI plus hairline). Creature and channel colors are content only.
@@ -38,6 +38,8 @@ const TAB_ORIGIN: String = "ORIGIN"
 const TAB_DEX: String = "DEX"
 const TAB_ORDER: Array[String] = [TAB_SUMMARY, TAB_MOVES, TAB_ORIGIN, TAB_DEX]
 const TAB_LABELS: Dictionary = {TAB_SUMMARY: "Summary", TAB_MOVES: "Moves", TAB_ORIGIN: "Anatomy", TAB_DEX: "Dex"}
+const STAGE_TOGGLE_LABEL: String = "Labels"
+const SCROLL_BOTTOM_INSET: float = 16.0
 
 const PANEL_W: float = 400.0
 const PANEL_W_WIDE: float = 480.0
@@ -795,8 +797,9 @@ void fragment() {
 	_stage_discovery_row.visible = false
 	head_col.add_child(_stage_discovery_row)
 
-	# --- Anatomy toggle (top right of the stage). Fixed caption, so it never changes width ---
-	_btn_anatomy_toggle = DS.make_button("Anatomy", DS.DSButton.Kind.SECONDARY)
+	# --- Part label toggle (top right of the stage). It shows or hides the callouts on the creature
+	# in any tab. Its caption is fixed (so it never changes width) and is not a tab name ---
+	_btn_anatomy_toggle = DS.make_button(STAGE_TOGGLE_LABEL, DS.DSButton.Kind.SECONDARY)
 	_btn_anatomy_toggle.name = "AnatomyToggle"
 	_btn_anatomy_toggle.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_btn_anatomy_toggle.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -877,6 +880,7 @@ void fragment() {
 
 	_tab_scroll = DS.make_faded_scroll(DS.PANEL, float(DS.SPACE_XL))
 	_tab_scroll.name = "DrawerTabScroll"
+	_tab_scroll.bottom_inset_px = SCROLL_BOTTOM_INSET
 	_tab_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rv.add_child(_tab_scroll)
