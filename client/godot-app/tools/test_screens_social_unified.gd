@@ -22,6 +22,7 @@ const MARKER: String = "# ui-system: unified"
 const FILES: Array[String] = [
 	"res://ui/room_lobby_overlay.gd",
 	"res://ui/species_tree_overlay.gd",
+	"res://ui/trainer_creator_screen.gd",
 ]
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
 
@@ -136,7 +137,8 @@ func _inside_scroll(n: Node, stop: Node) -> bool:
 	return false
 
 
-func _check_common(screen: Control, res: Vector2, tag: String) -> void:
+func _check_common(screen: Control, res: Vector2, tag: String, stage_name: String = "") -> void:
+	## stage_name: a full-bleed shader stage that is the screen's own content (trainer studio), not a box.
 	var vp := Rect2(Vector2.ZERO, res).grow(1.0)
 	var outside: Array[String] = []
 	var pill: int = 0
@@ -154,7 +156,7 @@ func _check_common(screen: Control, res: Vector2, tag: String) -> void:
 		var gr := c.get_global_rect()
 		if c != screen and gr.size.x > 0.5 and gr.size.y > 0.5 and not _inside_scroll(c, screen) and not vp.encloses(gr):
 			outside.append("%s %s" % [c.name, str(gr)])
-		if c is ColorRect and gr.size.x >= res.x * 0.9 and gr.size.y >= res.y * 0.9:
+		if c is ColorRect and gr.size.x >= res.x * 0.9 and gr.size.y >= res.y * 0.9 and not (c.name == stage_name and c.material is ShaderMaterial):
 			if (c as ColorRect).color.a > DS.SCRIM.a + 0.01:
 				opaque.append("%s a=%.2f" % [c.name, (c as ColorRect).color.a])
 		if not (c is Container):
@@ -465,4 +467,129 @@ func _test_atlas(res: Vector2) -> void:
 # 3. Trainer creator
 # =============================================================================
 func _test_creator(res: Vector2) -> void:
-	pass
+	var tag := "creator @%dx%d" % [int(res.x), int(res.y)]
+	var before := _orphans()
+	var holder := _make_holder(res)
+	var cr: CreatorCls = CreatorCls.new()
+	holder.add_child(cr)
+	cr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cr.open_creator({}, _bps[0] if not _bps.is_empty() else {})
+	await _frames(4)
+
+	for sig in ["profile_confirmed", "profile_changed", "back_pressed"]:
+		_assert(cr.has_signal(sig), "%s: signal %s preserved" % [tag, sig])
+	_check_common(cr, res, tag, "StageTonalBackdrop")
+	_assert(not cr.has_raw_primitives(), "%s: 3D studio has 0 raw primitives" % tag)
+
+	# The 3D trainer stays the star: the stage view is the largest area and the panel is docked
+	var panel := cr.find_child("CreatorCustomizerPanel", true, false) as Control
+	var stage := cr.find_child("TrainerStudioViewportContainer", true, false) as Control
+	_assert(panel is PanelContainer and stage != null, "%s: docked panel and studio view exist" % tag)
+	if panel != null and stage != null:
+		var pr := panel.get_global_rect()
+		var sr := stage.get_global_rect()
+		_assert(sr.size.x >= res.x * 0.6, "%s: the studio view is the largest area (%d px wide)" % [tag, int(sr.size.x)])
+		_assert(absf(pr.end.x - (res.x - float(DS.MARGIN))) < 1.0 and pr.position.y >= float(DS.MARGIN) - 0.5, "%s: panel docks at the margin" % tag)
+		_assert(sr.end.x <= pr.position.x + 0.5, "%s: the studio view ends where the panel starts" % tag)
+		var plate := (cr.find_child("StageTopCaption", true, false) as Control).get_global_rect()
+		_assert(plate.end.y <= res.y * 0.35 and plate.end.x <= sr.end.x * 0.6, "%s: the stage caption sits top left, clear of the pair (%s)" % [tag, str(plate)])
+		_assert(not plate.intersects(pr), "%s: stage caption clears the panel" % tag)
+	var hdr := cr.find_child("TrainerStudioHeader", true, false)
+	_assert(hdr is DS.DSScreenHeader, "%s: panel opens with the DS screen header" % tag)
+
+	# Inputs and pickers are system components
+	var cs := cr.find_child("CallsignLineEdit", true, false) as LineEdit
+	_assert(cs != null and cs.custom_minimum_size.y >= float(DS.BTN_H) - 0.5, "%s: callsign is the DS input" % tag)
+	var groups := {"HairChip_": 5, "OutfitChip_": 5, "ColorwayChip_": 5, "SkinSwatch_": 4, "ScannerChip_": 3}
+	var tiles_ok := true
+	var swatch_ok := true
+	var sel_counts := {}
+	for prefix in groups.keys():
+		sel_counts[prefix] = 0
+	var tiles: Array[Control] = []
+	for n in _all_nodes(cr):
+		for prefix in groups.keys():
+			if String(n.name).begins_with(prefix):
+				if not (n is CreatorCls.OptionTile):
+					tiles_ok = false
+					continue
+				var t := n as CreatorCls.OptionTile
+				tiles.append(t)
+				if t.selected:
+					sel_counts[prefix] = int(sel_counts[prefix]) + 1
+				var wants_swatch: bool = prefix in ["ColorwayChip_", "SkinSwatch_", "ScannerChip_"]
+				if t.has_swatch != wants_swatch:
+					swatch_ok = false
+	_assert(tiles_ok and tiles.size() == 22, "%s: one option tile family for every picker (%d)" % [tag, tiles.size()])
+	_assert(swatch_ok, "%s: colors, skin and camera finish show their color as swatch content" % tag)
+	var one_each := true
+	for prefix in sel_counts.keys():
+		if int(sel_counts[prefix]) != 1:
+			one_each = false
+	_assert(one_each, "%s: exactly one tile is selected per picker %s" % [tag, str(sel_counts)])
+	var overlap := 0
+	for i in range(tiles.size()):
+		for j in range(i + 1, tiles.size()):
+			if tiles[i].get_global_rect().grow(-0.5).intersects(tiles[j].get_global_rect().grow(-0.5)):
+				overlap += 1
+	_assert(overlap == 0, "%s: no two option tiles overlap (%d)" % [tag, overlap])
+	var min_w := 9999.0
+	for t in tiles:
+		min_w = minf(min_w, t.size.x)
+	_assert(min_w >= 64.0, "%s: option tiles are at least 64 px wide (%d)" % [tag, int(min_w)])
+	var form_scroll := cr.find_child("CustomizerScroll", true, false) as Control
+	var clipped := 0
+	if form_scroll != null:
+		var fr := form_scroll.get_global_rect().grow(0.5)
+		for t in tiles:
+			if not fr.encloses(t.get_global_rect()):
+				clipped += 1
+	_assert(form_scroll != null and clipped == 0, "%s: every picker fits in the panel without scrolling (%d clipped)" % [tag, clipped])
+	var truncated := 0
+	for t in tiles:
+		if CreatorCls.fit_text((t as CreatorCls.OptionTile).caption, t.size.x - 8.0).ends_with("..."):
+			truncated += 1
+	_assert(truncated == 0, "%s: no tile caption is truncated (%d)" % [tag, truncated])
+
+	# Selection follows the profile and emits profile_changed
+	var changed := [0]
+	cr.profile_changed.connect(func(_p: Dictionary): changed[0] += 1)
+	var cw_tile := cr.find_child("ColorwayChip_shibuya_indigo", true, false) as CreatorCls.OptionTile
+	if cw_tile != null:
+		cw_tile.picked.emit(cw_tile.key)
+	_assert(String(cr.get_current_profile().get("colorway_id", "")) == "shibuya_indigo" and cw_tile != null and cw_tile.selected, "%s: picking a colorway tile selects it and updates the profile" % tag)
+	var skin_tile := cr.find_child("SkinSwatch_3", true, false) as CreatorCls.OptionTile
+	if skin_tile != null:
+		skin_tile.picked.emit(skin_tile.key)
+	_assert(int(cr.get_current_profile().get("skin_tone_idx", -1)) == 3 and skin_tile != null and skin_tile.selected, "%s: picking a skin tile sets skin_tone_idx" % tag)
+	_assert(changed[0] == 2, "%s: each pick emits profile_changed once (%d)" % [tag, changed[0]])
+	cr.set_callsign("SCOUT_M5")
+	var cap := cr.find_child("StageCaptionLabel", true, false) as Label
+	_assert(cap != null and cap.text.begins_with("SCOUT_M5 · "), "%s: the stage caption follows the callsign" % tag)
+
+	# Pose previews are a DS tab bar
+	var poses := cr.find_child("PosePreviewTabs", true, false) as DS.DSTabBar
+	_assert(poses != null, "%s: pose previews are a DS tab bar" % tag)
+	cr.preview_pose("cheer")
+	_assert(poses != null and poses.get_active_tab() == "cheer", "%s: the pose tab follows preview_pose" % tag)
+	cr.preview_pose("idle")
+
+	# Footer actions are DS buttons and keep their signals
+	var back := cr.find_child("BtnCreatorBack", true, false)
+	var done := cr.find_child("BtnCreatorDone", true, false)
+	_assert(back is DS.DSButton and done is DS.DSButton, "%s: Back and Save & play are DS buttons" % tag)
+	var fired := {"back": false, "done": {}}
+	cr.back_pressed.connect(func(): fired["back"] = true)
+	cr.profile_confirmed.connect(func(p: Dictionary): fired["done"] = p)
+	if back is DS.DSButton:
+		(back as DS.DSButton).pressed.emit()
+	if done is DS.DSButton:
+		(done as DS.DSButton).pressed.emit()
+	_assert(bool(fired["back"]), "%s: Back emits back_pressed" % tag)
+	_assert(String((fired["done"] as Dictionary).get("callsign", "")) == "SCOUT_M5", "%s: Save & play emits the current profile" % tag)
+	if done is Control and panel != null:
+		_assert(panel.get_global_rect().encloses((done as Control).get_global_rect()), "%s: Save & play sits inside the panel" % tag)
+
+	_free_holder(holder)
+	await _frames(1)
+	_assert(_orphans() <= before, "%s: frees with 0 orphans (before %d, after %d)" % [tag, before, _orphans()])
