@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0B0E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>SCANMON · __ROOM_CODE__</title>
+  <style nonce="__CSP_NONCE__">
+__COMPANION_CSS__
+  </style>
+</head>
+<body>
+  <main
+    id="scanmon-app"
+    class="app-root"
+    data-default-room="__ROOM_CODE__"
+    data-lan-auth-required="__LAN_AUTH_REQUIRED__"
+    data-room-fallback="__ROOM_FALLBACK__"
+    data-max-players="__MAX_PLAYERS__"
+    data-gateway-version="__GATEWAY_VERSION__"
+  >
+    <!-- Live Atmospheric Golden-Hour Washington Square World Canvas -->
+    <canvas id="world-canvas" class="world-backdrop"></canvas>
+
+    <!-- =================================================================== -->
+    <!-- STEP 1: BESPOKE TITLE & ROTATING APERTURE PORTAL                    -->
+    <!-- =================================================================== -->
+    <section id="screen-intro" class="screen active" aria-label="Welcome to Scanmon">
+      <div class="intro-grade"></div>
+      <div class="intro-stage">
+        <div class="title-lockup">
+          <svg class="wordmark-svg" viewBox="0 0 420 74" fill="none" aria-label="SCANMON">
+            <path d="M46 21C46 15.5 41.2 12 32.5 12C24.5 12 19.8 15.2 19.8 20.1C19.8 25.1 24.4 27.1 34.4 29C47.8 31.6 55 36.1 55 46.8C55 58.6 45.4 65 31.8 65C18.2 65 9.2 58.9 8.5 47.4H20.1C20.8 53 25.1 56 32.2 56C39.6 56 43.8 53 43.8 48C43.8 43 39.7 40.9 29.8 39C16.9 36.5 8.8 32.1 8.8 21.1C8.8 10.2 18.2 3.2 32.3 3.2C46.1 3.2 54.4 9.5 55.4 21H46Z" fill="#FAF8F5"/>
+            <path d="M113.5 46.5C111.2 57.8 102.2 65 89.2 65C71.6 65 61.5 52.8 61.5 34.1C61.5 15.4 71.7 3.2 89.3 3.2C102.3 3.2 111.2 10.4 113.5 21.8H101.6C99.8 15.6 95.3 12.2 89.3 12.2C78.7 12.2 73.1 20.4 73.1 34.1C73.1 47.8 78.7 56 89.3 56C95.4 56 100 52.6 101.7 46.5H113.5Z" fill="#FAF8F5"/>
+            <path d="M140.2 4.6H152.9L173.8 63.6H161.4L156.9 49.9H135.9L131.4 63.6H119.3L140.2 4.6ZM153.9 40.7L146.4 17.5L138.9 40.7H153.9Z" fill="#FAF8F5"/>
+            <path d="M182.8 4.6H194.2L219.8 44.3V4.6H231.1V63.6H220.2L194.1 23.2V63.6H182.8V4.6Z" fill="#FAF8F5"/>
+            <path d="M244.5 4.6H258.5L273.5 44.6L288.5 4.6H302.5V63.6H291.6V22.4L278.1 57.6H268.9L255.4 22.4V63.6H244.5V4.6Z" fill="#FAF8F5" fill-opacity="0.88"/>
+            <circle cx="337" cy="34" r="26.5" stroke="#FAF8F5" stroke-width="6.5"/>
+            <circle cx="337" cy="34" r="14.5" stroke="#FAF8F5" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="6 5"/>
+            <circle cx="337" cy="34" r="5.5" fill="#FF5630"/>
+            <path d="M374.5 4.6H385.5L407.8 44.3V4.6H418.5V63.6H408L385.2 23.2V63.6H374.5V4.6Z" fill="#FAF8F5" fill-opacity="0.88"/>
+          </svg>
+          <div id="intro-place" class="title-place">Washington Square · New York</div>
+        </div>
+
+        <div class="intro-portal-row">
+          <div class="portal-left">
+            <button id="btn-intro-demo" type="button" class="side-link">Sample</button>
+          </div>
+
+          <div class="portal-wrap">
+            <button id="btn-open-camera" type="button" class="portal-trigger" aria-label="Open Camera">
+              <svg class="portal-ring-svg" viewBox="0 0 96 96" fill="none">
+                <circle cx="48" cy="48" r="45" stroke="rgba(255,255,255,0.44)" stroke-width="1.2" stroke-dasharray="14 8 3 8"/>
+                <circle cx="48" cy="3" r="2.2" fill="#FF5630"/>
+              </svg>
+              <span class="portal-core">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                  <circle cx="12" cy="13" r="4"/>
+                </svg>
+              </span>
+            </button>
+            <span class="portal-caption">Tap to Scan</span>
+          </div>
+
+          <div class="portal-right">
+            <button id="intro-room-btn" type="button" class="side-link">
+              <span class="dot-live"></span>
+              <span id="intro-room-lbl">__ROOM_CODE__</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STEP 2: FULL-BLEED CAMERA VIEWFINDER                                -->
+    <!-- =================================================================== -->
+    <section id="screen-camera" class="screen cam-screen" aria-label="Object Camera">
+      <video id="live-video" class="cam-live-video hidden" playsinline autoplay muted></video>
+      <div id="cam-fallback-stage" class="cam-fallback-stage">
+        <div class="cam-fallback-ring">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+          <span class="cam-fallback-title">Tap shutter to snap</span>
+          <span class="cam-fallback-sub">Aim at any real object near you</span>
+        </div>
+      </div>
+      <div class="cam-fade-top"></div>
+      <div class="cam-fade-bottom"></div>
+      <div id="magic-sweep" class="magic-sweep"></div>
+
+      <!-- Interactive Pixel-Accurate Segmentation Review Stage (Confirm Before Sending to AI) -->
+      <div id="seg-stage" class="seg-stage" aria-label="Object Selection Preview">
+        <canvas id="seg-canvas" class="seg-canvas"></canvas>
+      </div>
+
+      <!-- ChatGPT Atlas-Inspired Perimeter Glow & Shimmering Dot-Matrix Thinking Overlay -->
+      <canvas id="atlas-canvas" class="atlas-canvas"></canvas>
+
+      <div id="seg-confirm-dock" class="seg-confirm-dock">
+        <div id="seg-hint" class="seg-hint">Object highlighted · Tap photo to adjust</div>
+        <div class="seg-actions-row">
+          <button id="btn-seg-retake" type="button" class="side-link">Retake</button>
+          <button id="btn-seg-confirm" type="button" class="game-action-btn">Hatch This Object</button>
+        </div>
+      </div>
+
+      <div id="thinking-dock" class="thinking-dock" aria-live="polite">
+        <div class="thinking-row">
+          <span class="atlas-orb"></span>
+          <span id="thinking-shimmer-text" class="thinking-shimmer">Tracing object silhouette…</span>
+        </div>
+        <div id="thinking-sub-text" class="thinking-sub">On-device subject lock</div>
+      </div>
+
+      <header class="bare-top">
+        <button id="btn-cam-back" type="button" class="bare-btn" aria-label="Back">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button id="cam-room-btn" type="button" class="bare-btn bare-sub">
+          <span class="dot-live"></span>
+          <span id="cam-room-lbl">__ROOM_CODE__</span>
+        </button>
+      </header>
+
+      <input id="camera-input" class="hidden" type="file" accept="image/*" capture="environment">
+      <canvas id="preview-canvas" class="offscreen-canvas" width="784" height="784"></canvas>
+
+      <div class="cam-controls">
+        <div class="cam-side-left">
+          <button id="btn-demo-hatch" type="button" class="cam-icon-btn" aria-label="QUICK-HATCH DEMO SPECIMEN" title="Try a sample object">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+            </svg>
+          </button>
+        </div>
+
+        <button id="btn-snap-camera" type="button" class="shutter-free" aria-label="SNAP REAL OBJECT" title="Snap object">
+          <span class="shutter-free-inner"></span>
+        </button>
+
+        <div class="cam-side-right">
+          <button id="btn-back-to-controller" type="button" class="partner-orb-btn hidden" title="Return to Washington Square">
+            <span id="cam-partner-initials">SC</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STEP 3: INTERACTIVE 3D-TILT CREATURE REVEAL                         -->
+    <!-- =================================================================== -->
+    <section id="screen-reveal" class="screen reveal-screen" aria-label="Hatched Scanmon">
+      <div class="reveal-wrap">
+        <div id="discovery-badge" class="reveal-badge">New Discovery</div>
+
+        <div class="reveal-center">
+          <div id="holo-card" class="holo-card">
+            <canvas id="specimen-art-canvas" class="holo-canvas" width="520" height="580"></canvas>
+            <div id="holo-sheen" class="holo-sheen"></div>
+            <div class="holo-footer">
+              <span id="specimen-meta" class="holo-label">Object Companion</span>
+              <div id="swatch-strip" class="holo-dots"></div>
+            </div>
+          </div>
+
+          <div>
+            <h2 id="specimen-name" class="reveal-title">Scanmon</h2>
+            <p id="specimen-tagline" class="reveal-story">Ready to explore Washington Square with you.</p>
+            <div id="specimen-traits" class="reveal-traits"></div>
+          </div>
+        </div>
+
+        <div class="reveal-foot">
+          <button id="btn-enter-world" type="button" class="game-action-btn">Enter Washington Square</button>
+          <button id="btn-reveal-again" type="button" class="side-link reveal-retake">Scan another</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STEP 4: LIVE WORLD + GENSHIN IMPACT RADIAL THUMB-ARC CONTROLLER     -->
+    <!-- =================================================================== -->
+    <section id="screen-play" class="screen play-screen" aria-label="Live World Controller">
+      <div class="play-scrim"></div>
+
+      <header class="bare-top play-interactive">
+        <button id="btn-rescan" type="button" class="play-partner-btn" aria-label="RESCAN NEW OBJECT" title="Scan a new object">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+          <span id="play-avatar-badge" class="play-partner-badge">SC</span>
+          <span id="controller-creature-sub" class="play-partner-name">Scanmon</span>
+        </button>
+
+        <button id="play-room-btn" type="button" class="bare-btn bare-sub">
+          <span id="ws-conn-dot" class="dot-live dot-offline"></span>
+          <span id="peer-counter-pill">__ROOM_CODE__</span>
+          <span id="ping-pill" class="play-status-meta"></span>
+        </button>
+      </header>
+
+      <!-- Airy Sky Co-Op World Boss Raid HUD (Preserves all gateway DOM IDs) -->
+      <div id="coop-boss-banner" class="sky-boss play-interactive" aria-label="Co-Op World Boss Raid">
+        <div class="sky-boss-head">
+          <span class="sky-boss-title-wrap">
+            <span id="boss-live-dot" class="dot-raid hidden"></span>
+            <span id="boss-name-label">WASHINGTON SQUARE</span>
+            <span id="boss-material-badge" class="sky-boss-tag">CALM</span>
+            <span id="boss-chain-badge" class="sky-boss-tag sky-boss-tag-chain hidden">CHAIN x1</span>
+            <span id="boss-stagger-badge" class="sky-boss-tag sky-boss-tag-break hidden">2X BREAK</span>
+          </span>
+          <span id="boss-hp-readout" class="sky-boss-hp hidden">1200 / 1200</span>
+        </div>
+
+        <div id="boss-bars-wrap" class="sky-bar-group hidden">
+          <div class="sky-bar"><div id="boss-hp-fill" class="sky-bar-fill"></div></div>
+          <div class="sky-bar sky-bar-poise"><div id="boss-poise-fill" class="sky-bar-fill-poise"></div></div>
+        </div>
+
+        <div id="boss-weakpoints-wrap" class="hidden">
+          <div id="boss-weakpoints-grid" class="sky-wps"></div>
+        </div>
+
+        <div id="boss-shatter-strip" class="sky-raid-strip hidden"></div>
+        <div id="boss-victory-strip" class="sky-raid-strip hidden"></div>
+        <div id="boss-contributors-row" class="sky-contributors hidden"></div>
+
+        <div id="boss-milestone-box" class="sky-milestone hidden">
+          <div class="sky-milestone-head">
+            <span>COMMUNITY MILESTONE</span>
+            <span id="boss-milestone-goal">0 / 2500</span>
+          </div>
+          <div class="sky-milestone-track"><div id="boss-milestone-fill" class="sky-milestone-fill"></div></div>
+          <div id="boss-milestone-chips" class="sky-milestone-chips"></div>
+        </div>
+
+        <div class="sky-raid-actions">
+          <button id="btn-summon-raid" type="button" class="btn-raid-quiet">SUMMON RAID</button>
+          <button id="btn-quick-duel" type="button" class="btn-raid-quiet hidden">DUEL SCOUT</button>
+          <button id="btn-coop-strike" type="button" class="btn-raid-strike-inline hidden">CO-OP STRIKE</button>
+        </div>
+      </div>
+
+      <!-- Incoming Live Room PvP Duel Challenge -->
+      <div id="pvp-challenge-banner" class="pvp-challenge-card play-interactive hidden" role="dialog" aria-label="Incoming Duel Challenge">
+        <div class="pvp-challenge-title">Battle Court Challenge</div>
+        <div id="pvp-challenge-text" class="pvp-challenge-sub">A scout challenges you to a 1v1 duel!</div>
+        <div class="pvp-challenge-actions">
+          <button id="btn-pvp-accept" type="button" class="btn-pvp-accept">ACCEPT DUEL</button>
+          <button id="btn-pvp-decline" type="button" class="btn-pvp-decline">DECLINE</button>
+        </div>
+      </div>
+
+      <!-- Live Server-Authoritative Room PvP Scoreboard & Battle Deck -->
+      <div id="pvp-match-hud" class="pvp-match-hud play-interactive hidden" aria-label="Live Room PvP Match">
+        <div class="pvp-match-top">
+          <span id="pvp-match-role-lbl">BATTLE COURT · LIVE 1V1</span>
+          <span id="pvp-match-status-lbl">FIGHT!</span>
+        </div>
+        <div class="pvp-fighters-grid">
+          <div class="pvp-fighter-col">
+            <div id="pvp-a-name" class="pvp-fighter-name">Fighter A</div>
+            <div id="pvp-a-species" class="pvp-fighter-sp">Scanmon</div>
+            <div class="pvp-hp-track"><div id="pvp-a-hp-fill" class="pvp-hp-fill-a"></div></div>
+            <div class="pvp-poise-track"><div id="pvp-a-poise-fill" class="pvp-poise-fill"></div></div>
+            <div id="pvp-a-hp-num" class="pvp-hp-num">120 / 120</div>
+          </div>
+          <div class="pvp-vs-badge">VS</div>
+          <div class="pvp-fighter-col right">
+            <div id="pvp-b-name" class="pvp-fighter-name">Fighter B</div>
+            <div id="pvp-b-species" class="pvp-fighter-sp">Scanmon</div>
+            <div class="pvp-hp-track"><div id="pvp-b-hp-fill" class="pvp-hp-fill-b"></div></div>
+            <div class="pvp-poise-track"><div id="pvp-b-poise-fill" class="pvp-poise-fill"></div></div>
+            <div id="pvp-b-hp-num" class="pvp-hp-num">120 / 120</div>
+          </div>
+        </div>
+        <div id="pvp-event-strip" class="pvp-event-strip">Tap your 4 ability orbs below to strike!</div>
+        <div class="pvp-match-foot">
+          <button id="btn-pvp-forfeit" type="button" class="btn-pvp-forfeit hidden">FORFEIT</button>
+        </div>
+      </div>
+
+      <div id="pvp-result-strip" class="pvp-result-strip play-interactive hidden"></div>
+
+      <!-- Bottom Ergonomic Controls: Left Thumbstick + Right Genshin Radial Ability Arc -->
+      <div class="play-bottom">
+        <div class="left-thumb-zone play-interactive">
+          <div class="emote-fan">
+            <button id="btn-emote-toggle" type="button" class="emote-trigger" aria-label="Emotes" title="Emotes">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            </button>
+            <div id="emote-tray" class="emote-tray">
+              <button type="button" class="emote-btn" data-emote="wave">Wave</button>
+              <button type="button" class="emote-btn" data-emote="cheer">Cheer</button>
+              <button type="button" class="emote-btn" data-emote="pet">Pet</button>
+              <button type="button" class="emote-btn" data-emote="challenge">Flex</button>
+            </div>
+          </div>
+
+          <div id="thumbstick-stage" class="thumbstick-stage" role="application" aria-label="Move in plaza">
+            <div id="thumbstick-knob" class="thumbstick-knob"></div>
+          </div>
+
+          <div class="desk-hint">WASD or click plaza to walk · Space to strike</div>
+        </div>
+
+        <div id="ability-pad-grid" class="radial-arc play-interactive"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- AUTO-HIDDEN ROOM / SCOUT / PASSCODE SHEET                           -->
+    <!-- =================================================================== -->
+    <div id="room-sheet-bg" class="sheet-bg hidden">
+      <div class="sheet-panel">
+        <div class="sheet-head">
+          <span id="sheet-title">Room &amp; Scout</span>
+          <button id="btn-sheet-close" type="button" class="x-btn" aria-label="Close">×</button>
+        </div>
+
+        <div class="f-group">
+          <label for="player-name-input">Your Name</label>
+          <input id="player-name-input" type="text" maxlength="24" autocomplete="nickname" placeholder="GLENDON">
+        </div>
+
+        <div class="f-group">
+          <label for="room-code-input">Room Code</label>
+          <input id="room-code-input" class="f-input-mono" type="text" maxlength="4" value="__ROOM_CODE__" autocomplete="off" autocapitalize="characters">
+        </div>
+
+        <div id="lan-token-wrap" class="f-group hidden">
+          <label for="lan-token-input">Host Passcode</label>
+          <input id="lan-token-input" class="f-input-mono" type="password" autocomplete="off" spellcheck="false" placeholder="Shown on Mac host">
+        </div>
+
+        <button id="btn-sheet-save" type="button" class="game-action-btn">Save &amp; Connect</button>
+
+        <div class="roster-block">
+          <div class="roster-title">Scouts in Room</div>
+          <div id="roster-list"></div>
+        </div>
+
+        <div id="pvp-leaderboard-block" class="roster-block hidden">
+          <div class="roster-title">Room PvP Leaderboard</div>
+          <div id="pvp-leaderboard-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-bar" class="toast" role="status"></div>
+  </main>
+
+  <script nonce="__CSP_NONCE__">
+__COMPANION_JS__
+  </script>
+</body>
+</html>
