@@ -6,7 +6,7 @@ extends Node3D
 ## (`Vector3.ONE`, 10 bones, 5 NLA animations, 2 named emissive destructible Weakpoint meshes)
 ## with a pure procedural ArrayMesh grounded Contact Shadow Disc, towering Resonance Halo
 ## crowning the Kaiju at y = 12.6-13.6 m, 9.5 m Ground Telegraph Ring, and 3D Weakpoint
-## Target Reticle - ZERO raw Godot primitive meshes anywhere in the tree!
+## Target Reticle. ZERO raw Godot primitive meshes anywhere in the tree!
 ##
 ## Operates seamlessly in BOTH:
 ##   1. Offline Solo / Community Event mode (full weakpoint targeting & shatter -> 2x Break
@@ -27,6 +27,7 @@ signal boss_staggered(boss_state: Dictionary)
 signal boss_weakpoint_broken(weakpoint_info: Dictionary, boss_state: Dictionary)
 signal boss_defeated(summary: Dictionary)
 signal raid_group_photo_requested
+signal boss_hud_changed
 
 # -----------------------------------------------------------------------------
 # Tuning & Protocol Constants (mirrors services/scanmon-gateway rooms.py 1:1)
@@ -61,14 +62,9 @@ const CONTACT_SHADOW_RADIUS_M: float = 4.6
 const VICTORY_BANNER_DURATION_S: float = 12.0
 const WEAKPOINT_BREAK_ANIM_HOLD_S: float = 0.85
 
-# Design System v2 Centered Kaiju Raid HUD geometry:
-# Strictly centered at y = 114..196 (82 px tall) =>
-#   - Clears Top-Center Compass (y <= 46) & Mobile City/Event Strip (y <= 88)
-#   - Clears CombatFeedbackOverlay Headline Popups (POPUP_HEADLINE_MIN_Y = 204) by 8 px!
-#   - Clears Top-Left Squad Rail (x <= 296) & Top-Right Icon Cluster (x >= w - 296) at 1280x800 & 1206x556!
-const HUD_PANEL_WIDTH: float = 480.0
+# The raid header itself is drawn by the Play HUD (ui/hud.gd). This anchor is kept only because
+# combat/community_event_controller.gd positions its rally panel from it.
 const HUD_PANEL_TOP_Y: float = 114.0
-const HUD_PANEL_BOTTOM_Y: float = 196.0
 
 const VALID_CHANNELS: PackedStringArray = ["Kinetic", "Electric", "Thermal", "Fluid", "Acoustic", "Optical"]
 
@@ -214,236 +210,6 @@ static func clear_asset_caches() -> void:
 
 
 # -----------------------------------------------------------------------------
-# Inner Control 1: Design System v2 Segmented Slanted (-10 deg) Gauge Bar
-# -----------------------------------------------------------------------------
-class BossSlantedGaugeBar extends Control:
-	var fill_color: Color = UIKit.SHATTER_CRIMSON
-	var fill_color_end: Color = UIKit.POISE_AMBER
-	var current_val: float = 1200.0
-	var max_val: float = 1200.0
-	var trail_ratio: float = 1.0
-	var segment_count: int = 10
-	var skew_px: float = 5.0
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	func set_values(val: float, mx: float) -> void:
-		max_val = maxf(mx, 1.0)
-		var prev_r: float = clampf(current_val / max_val, 0.0, 1.0)
-		current_val = clampf(val, 0.0, max_val)
-		var new_r: float = current_val / max_val
-		if new_r < prev_r:
-			trail_ratio = maxf(trail_ratio, prev_r)
-		elif new_r > trail_ratio:
-			trail_ratio = new_r
-		queue_redraw()
-
-	func _process(delta: float) -> void:
-		var target_r: float = clampf(current_val / maxf(max_val, 1.0), 0.0, 1.0)
-		if trail_ratio > target_r + 0.002:
-			trail_ratio = maxf(target_r, trail_ratio - delta * 0.48)
-			queue_redraw()
-
-	func _draw() -> void:
-		var w: float = size.x
-		var h: float = size.y
-		if w < 12.0 or h < 3.0:
-			return
-		var sk: float = minf(skew_px, h * 0.65)
-		var track_rect := Rect2(Vector2.ZERO, size)
-		UIKit.draw_skewed_plate(
-			self,
-			track_rect,
-			sk,
-			Color(0.04, 0.05, 0.08, 0.92),
-			Color(UIKit.HAIRLINE_IVORY.r, UIKit.HAIRLINE_IVORY.g, UIKit.HAIRLINE_IVORY.b, 0.24),
-			1.0
-		)
-
-		var ratio: float = clampf(current_val / maxf(max_val, 1.0), 0.0, 1.0)
-		var tr: float = clampf(trail_ratio, ratio, 1.0)
-		var inner_w: float = maxf(2.0, w - 2.0)
-		var inner_h: float = maxf(1.5, h - 2.0)
-
-		if tr > 0.004:
-			var trail_w: float = maxf(sk + 2.0, inner_w * tr)
-			UIKit.draw_skewed_plate(
-				self,
-				Rect2(Vector2(1.0, 1.0), Vector2(minf(inner_w, trail_w), inner_h)),
-				sk * 0.9,
-				Color(0.99, 0.94, 0.82, 0.72),
-				Color(0, 0, 0, 0),
-				0.0
-			)
-
-		if ratio > 0.004:
-			var fill_w: float = maxf(sk + 2.0, inner_w * ratio)
-			var col: Color = fill_color.lerp(fill_color_end, 1.0 - ratio)
-			UIKit.draw_skewed_plate(
-				self,
-				Rect2(Vector2(1.0, 1.0), Vector2(minf(inner_w, fill_w), inner_h)),
-				sk * 0.9,
-				col,
-				Color(0, 0, 0, 0),
-				0.0
-			)
-			# Crisp Leica specular highlight along upper edge
-			draw_line(
-				Vector2(sk + 2.0, 2.0),
-				Vector2(maxf(sk + 3.0, minf(inner_w, fill_w)), 2.0),
-				Color(1.0, 1.0, 1.0, 0.34),
-				1.0,
-				true
-			)
-
-		# Subtle slanted 10% Leica rangefinder segmentation hairlines
-		if segment_count > 1 and h >= 6.0:
-			var tick_col := Color(0.05, 0.07, 0.10, 0.56)
-			for i in range(1, segment_count):
-				var tx: float = (float(i) / float(segment_count)) * (w - sk)
-				draw_line(Vector2(tx + sk, 1.0), Vector2(tx, h - 1.0), tick_col, 1.0, true)
-
-
-# -----------------------------------------------------------------------------
-# Inner Control 2: Interactive Object-DNA Weakpoint Chip Button (Design System v2)
-# -----------------------------------------------------------------------------
-class WeakpointChipButton extends Control:
-	signal chip_pressed(weakpoint_id: String)
-
-	var weakpoint_id: String = ""
-	var short_label: String = "WEAKPOINT"
-	var hp: int = 420
-	var max_hp: int = 420
-	var broken: bool = false
-	var targeted: bool = false
-
-	var _hovered: bool = false
-	var _pressed_down: bool = false
-
-	func _ready() -> void:
-		custom_minimum_size = Vector2(180.0, 20.0)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		mouse_entered.connect(func():
-			_hovered = true
-			queue_redraw()
-		)
-		mouse_exited.connect(func():
-			_hovered = false
-			_pressed_down = false
-			queue_redraw()
-		)
-
-	func configure_chip(
-		p_id: String,
-		p_short_label: String,
-		p_hp: int,
-		p_max_hp: int,
-		p_broken: bool,
-		p_targeted: bool
-	) -> void:
-		weakpoint_id = p_id
-		short_label = p_short_label.to_upper()
-		hp = maxi(0, p_hp)
-		max_hp = maxi(1, p_max_hp)
-		broken = p_broken
-		targeted = p_targeted and not p_broken
-		mouse_default_cursor_shape = Control.CURSOR_ARROW if broken else Control.CURSOR_POINTING_HAND
-		queue_redraw()
-
-	func _gui_input(event: InputEvent) -> void:
-		if broken or weakpoint_id.is_empty():
-			return
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if mb.button_index == MOUSE_BUTTON_LEFT:
-				if mb.pressed:
-					_pressed_down = true
-					queue_redraw()
-					accept_event()
-				else:
-					var fire: bool = _pressed_down and Rect2(Vector2.ZERO, size).has_point(mb.position)
-					_pressed_down = false
-					queue_redraw()
-					if fire:
-						chip_pressed.emit(weakpoint_id)
-					accept_event()
-		elif event is InputEventScreenTouch:
-			var st := event as InputEventScreenTouch
-			if st.pressed:
-				_pressed_down = true
-				queue_redraw()
-				accept_event()
-			elif _pressed_down:
-				_pressed_down = false
-				queue_redraw()
-				chip_pressed.emit(weakpoint_id)
-				accept_event()
-
-	func _draw() -> void:
-		var w: float = size.x
-		var h: float = size.y
-		if w < 30.0 or h < 12.0:
-			return
-
-		var bg: Color
-		var border: Color
-		var text_col: Color
-		var right_col: Color
-		if broken:
-			bg = Color(0.18, 0.05, 0.07, 0.68)
-			border = Color(1.0, 1.0, 1.0, 0.14)
-			text_col = Color("#FECDD3")
-			right_col = Color("#FDA4AF")
-		elif targeted:
-			bg = Color(0.12, 0.11, 0.09, 0.86) if not _hovered else Color(0.18, 0.16, 0.12, 0.92)
-			border = Color(1.0, 1.0, 1.0, 0.34)
-			text_col = UIKit.V3_IVORY
-			right_col = UIKit.V3_GOLD
-		else:
-			bg = Color(0.05, 0.06, 0.09, 0.68) if not _hovered else Color(0.09, 0.11, 0.15, 0.80)
-			border = Color(1.0, 1.0, 1.0, 0.14 if not _hovered else 0.26)
-			text_col = UIKit.V3_IVORY_DIM
-			right_col = UIKit.V3_MUTED
-
-		draw_rect(Rect2(Vector2.ZERO, size), bg, true)
-		draw_rect(Rect2(Vector2.ZERO, size), border, false, 1.0)
-
-		# Live micro HP progress underline along bottom edge
-		var hp_ratio: float = 0.0 if broken else clampf(float(hp) / float(max_hp), 0.0, 1.0)
-		if hp_ratio > 0.005:
-			var bar_col: Color = UIKit.POISE_AMBER if targeted else Color("#60A5FA")
-			draw_rect(Rect2(Vector2(2.0, h - 2.5), Vector2(maxf(2.0, (w - 4.0) * hp_ratio), 1.8)), bar_col, true)
-		elif broken:
-			draw_rect(Rect2(Vector2(2.0, h - 2.5), Vector2(w - 4.0, 1.8)), UIKit.SHATTER_CRIMSON, true)
-
-		var cy: float = h * 0.5 - 0.5
-		# Left reticle pip / shatter X glyph
-		var ic := Vector2(10.0, cy)
-		if broken:
-			draw_line(ic + Vector2(-3.0, -3.0), ic + Vector2(3.0, 3.0), UIKit.SHATTER_CRIMSON.lightened(0.25), 1.3, true)
-			draw_line(ic + Vector2(3.0, -3.0), ic + Vector2(-3.0, 3.0), UIKit.SHATTER_CRIMSON.lightened(0.25), 1.3, true)
-		elif targeted:
-			draw_arc(ic, 4.0, 0.0, TAU, 16, UIKit.POISE_AMBER, 1.2, true)
-			draw_circle(ic, 1.6, UIKit.POISE_AMBER)
-		else:
-			UIKit.draw_specimen_glyph(self, "diamond", ic, 3.4, Color(0.75, 0.82, 0.90, 0.80), 1.1, 0.0, false)
-
-		var mono := UIKit.font_mono_med()
-		var fsize: int = 8
-		var base_y: float = cy + (mono.get_ascent(fsize) - mono.get_descent(fsize)) * 0.5
-		var right_txt: String = "SHATTERED · 2×" if broken else ("%d/%d" % [hp, max_hp])
-		var rw: float = mono.get_string_size(right_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
-		var max_left_w: float = maxf(24.0, w - rw - 28.0)
-
-		draw_string(mono, Vector2(19.0, base_y), short_label, HORIZONTAL_ALIGNMENT_LEFT, max_left_w, fsize, text_col)
-		draw_string(mono, Vector2(w - rw - 7.0, base_y), right_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, right_col)
-
-
-# -----------------------------------------------------------------------------
 # Runtime Boss State
 # -----------------------------------------------------------------------------
 
@@ -509,7 +275,7 @@ var _current_anim_name: String = ""
 var _victory_banner_timer: float = 0.0
 var _last_victory_summary: Dictionary = {}
 
-# 3D Scene Nodes (12-13 m Sculpted Kaiju GLB + Procedural ArrayMesh VFX - ZERO raw primitives!)
+# 3D Scene Nodes (12-13 m Sculpted Kaiju GLB + Procedural ArrayMesh VFX, ZERO raw primitives)
 var _boss_anchor: Node3D = null
 var _boss_rig: Node3D = null
 var _boss_anim_player: AnimationPlayer = null
@@ -539,38 +305,15 @@ var _telegraph_outer_mat: StandardMaterial3D = null
 var _telegraph_fill_mat: StandardMaterial3D = null
 var _telegraph_burst_mat: StandardMaterial3D = null
 
-# Design System v2 CanvasLayer Raid HUD (strictly centered at y = 114..196) + Post-Raid Victory Card
-var _hud_layer: CanvasLayer = null
-var _hud_root: Control = null
-var _boss_hud_panel: PanelContainer = null
-var _boss_name_lbl: Label = null
-var _boss_allies_pill: PanelContainer = null
-var _boss_allies_lbl: Label = null
-var _boss_chain_pill: PanelContainer = null
-var _boss_chain_lbl: Label = null
-var _boss_stagger_pill: PanelContainer = null
-var _boss_stagger_lbl: Label = null
-var _boss_hp_lbl: Label = null
-var _boss_hp_bar: BossSlantedGaugeBar = null
-var _boss_poise_bar: BossSlantedGaugeBar = null
-var _boss_poise_lbl: Label = null
-var _boss_milestone_lbl: Label = null
-var _boss_contrib_lbl: Label = null
-var _weakpoint_chips: Array[WeakpointChipButton] = []
-
-var _victory_panel: PanelContainer = null
-var _victory_title_lbl: Label = null
-var _victory_reward_lbl: Label = null
-var _victory_sub_lbl: Label = null
-var _victory_milestone_lbl: Label = null
-var _victory_photo_btn: Button = null
+# Play HUD feed (see _notify_hud)
+var _hud_key: String = ""
+var _hud_stagger_tenths: int = 0
 
 
 func _ready() -> void:
 	_ensure_scene_rig_and_vfx()
-	_ensure_hud_built()
 	_set_vfx_visible(false)
-	_refresh_hud()
+	_notify_hud()
 
 
 func _exit_tree() -> void:
@@ -614,7 +357,7 @@ func set_player_controller(ctrl: Node) -> void:
 func set_allies_on_field_count(count: int) -> void:
 	_allies_on_field_count = maxi(1, count)
 	_community_milestone["allies_count"] = maxi(int(_community_milestone.get("allies_count", 1)), _allies_on_field_count)
-	_refresh_hud()
+	_notify_hud()
 
 
 func get_allies_on_field_count() -> int:
@@ -646,7 +389,6 @@ static func compute_scaled_max_hp(peer_count: int) -> int:
 
 func spawn_boss_for_city(city_id: String, sync_network: bool = true) -> Dictionary:
 	_ensure_scene_rig_and_vfx()
-	_ensure_hud_built()
 
 	var preset := resolve_city_preset(city_id)
 	var peer_count: int = 1
@@ -705,7 +447,7 @@ func spawn_boss_for_city(city_id: String, sync_network: bool = true) -> Dictiona
 	_set_vfx_visible(true)
 	_set_telegraph_visible(false)
 	_play_kaiju_anim("Idle_Loom", 0.0, true)
-	_refresh_hud()
+	_notify_hud()
 
 	if sync_network and _is_room_connected() and _room_sync_client.has_method("send_boss_spawn"):
 		_room_sync_client.call("send_boss_spawn", _city_id)
@@ -725,7 +467,7 @@ func select_weakpoint(weakpoint_id: String) -> bool:
 			_selected_weakpoint_id = String(wp["id"])
 			_refresh_weakpoint_materials()
 			_update_weakpoint_reticle(0.0)
-			_refresh_hud()
+			_notify_hud()
 			return true
 	return false
 
@@ -737,7 +479,7 @@ func cycle_weakpoint() -> String:
 			intact.append(String(wp.get("id", "")))
 	if intact.is_empty():
 		_selected_weakpoint_id = ""
-		_refresh_hud()
+		_notify_hud()
 		return ""
 	var cur_idx: int = intact.find(_selected_weakpoint_id)
 	var next_id: String = intact[(cur_idx + 1) % intact.size()]
@@ -930,13 +672,13 @@ func apply_local_hit(
 
 	var defeated_now: bool = (_hp <= 0)
 	if weakpoint_broken_now and not broken_wp_event_info.is_empty():
-		_refresh_hud()
+		_notify_hud()
 		boss_weakpoint_broken.emit(broken_wp_event_info, get_boss_hud_state())
 
 	if defeated_now and not is_online:
 		_complete_local_defeat(callsign)
 	else:
-		_refresh_hud()
+		_notify_hud()
 		boss_state_changed.emit(get_boss_hud_state())
 
 	return {
@@ -973,7 +715,6 @@ func apply_network_boss_state(state: Dictionary) -> void:
 		return
 
 	_ensure_scene_rig_and_vfx()
-	_ensure_hud_built()
 
 	var payload: Dictionary = state
 	if state.has("boss") and typeof(state["boss"]) == TYPE_DICTIONARY:
@@ -990,7 +731,7 @@ func apply_network_boss_state(state: Dictionary) -> void:
 		else:
 			_boss_active = false
 			_hp = maxi(0, net_hp)
-			_refresh_hud()
+			_notify_hud()
 		return
 
 	var needs_rig_spawn: bool = (
@@ -1092,7 +833,7 @@ func apply_network_boss_state(state: Dictionary) -> void:
 
 	_refresh_weakpoint_materials()
 	_update_weakpoint_reticle(0.0)
-	_refresh_hud()
+	_notify_hud()
 
 	for wp_broken_info in newly_broken_wps:
 		boss_weakpoint_broken.emit(wp_broken_info, get_boss_hud_state())
@@ -1104,7 +845,6 @@ func apply_network_weakpoint_broken(event: Dictionary) -> void:
 	if event.is_empty():
 		return
 	_ensure_scene_rig_and_vfx()
-	_ensure_hud_built()
 
 	var ev_bid: String = String(event.get("boss_id", _boss_id))
 	var wp_id: String = String(event.get("weakpoint_id", event.get("id", ""))).strip_edges().to_lower()
@@ -1145,7 +885,7 @@ func apply_network_weakpoint_broken(event: Dictionary) -> void:
 		get_active_weakpoint_id()
 		_refresh_weakpoint_materials()
 		_update_weakpoint_reticle(0.0)
-		_refresh_hud()
+		_notify_hud()
 
 		var wp_info := {
 			"boss_id": ev_bid,
@@ -1165,11 +905,10 @@ func apply_network_weakpoint_broken(event: Dictionary) -> void:
 		boss_weakpoint_broken.emit(wp_info, get_boss_hud_state())
 		boss_state_changed.emit(get_boss_hud_state())
 	else:
-		_refresh_hud()
+		_notify_hud()
 
 
 func apply_network_boss_defeated(summary: Dictionary) -> void:
-	_ensure_hud_built()
 	var bid: String = String(summary.get("boss_id", _boss_id))
 	if not bid.is_empty() and bid == _defeat_emitted_boss_id:
 		return
@@ -1209,7 +948,7 @@ func apply_network_boss_defeated(summary: Dictionary) -> void:
 		_boss_anchor.visible = false
 	_free_boss_rig()
 
-	_refresh_hud()
+	_notify_hud()
 	boss_defeated.emit(norm_summary)
 
 
@@ -1248,7 +987,7 @@ func despawn_boss() -> void:
 	if _boss_anchor != null and is_instance_valid(_boss_anchor):
 		_boss_anchor.visible = false
 	_free_boss_rig()
-	_refresh_hud()
+	_notify_hud()
 
 
 func is_boss_active() -> bool:
@@ -1322,33 +1061,48 @@ func is_in_perfect_dodge_window() -> bool:
 	)
 
 
-func get_victory_panel() -> Control:
-	return _victory_panel
+func get_boss_header_state() -> Dictionary:
+	## Everything the Play HUD's raid header shows. {"active": false} when no raid is live.
+	if not _boss_active:
+		return {"active": false}
+	return {
+		"active": true,
+		"boss_id": _boss_id,
+		"display_name": _display_name,
+		"hp": _hp,
+		"max_hp": _max_hp,
+		"poise": _poise,
+		"max_poise": _max_poise,
+		"staggered": _is_staggered,
+		"stagger_remaining_s": _stagger_remaining_s,
+		"stagger_total_s": BOSS_STAGGER_DURATION_S,
+		"allies_on_field": _allies_on_field_count,
+		"coop_chain_count": _coop_chain_count,
+		"active_weakpoint_id": get_active_weakpoint_id(),
+		"weakpoints": get_weakpoints(),
+	}
 
 
-func get_group_photo_button() -> Button:
-	return _victory_photo_btn
-
-
-func get_weakpoint_chip_buttons() -> Array[WeakpointChipButton]:
-	return _weakpoint_chips
-
-
-func get_hud_panel_rect(viewport_size: Vector2 = Vector2.ZERO) -> Rect2:
-	var vp_w: float = viewport_size.x
-	if vp_w <= 0.0:
-		vp_w = 1280.0
-		if is_inside_tree() and get_viewport() != null:
-			var live_sz := get_viewport().get_visible_rect().size
-			if live_sz.x > 64.0 and live_sz.y > 64.0:
-				vp_w = live_sz.x
-	var panel_w: float = minf(HUD_PANEL_WIDTH, vp_w - 32.0)
-	var x0: float = (vp_w - panel_w) * 0.5
-	return Rect2(Vector2(x0, HUD_PANEL_TOP_Y), Vector2(panel_w, HUD_PANEL_BOTTOM_Y - HUD_PANEL_TOP_Y))
+func get_victory_hud_state() -> Dictionary:
+	## Copy for the post-raid alert the Play HUD shows. Empty when no victory is pending.
+	if _victory_banner_timer <= 0.0 or _last_victory_summary.is_empty():
+		return {}
+	var xp: int = int(_last_victory_summary.get("reward_xp", BOSS_REWARD_XP))
+	var bname: String = String(_last_victory_summary.get("display_name", _display_name)).to_upper()
+	var patina: String = String(_last_victory_summary.get("patina_reward", _patina_reward)).to_upper()
+	var mvp: String = ""
+	var top_v: Variant = _last_victory_summary.get("top_contributors", [])
+	if typeof(top_v) == TYPE_ARRAY and not (top_v as Array).is_empty() and typeof((top_v as Array)[0]) == TYPE_DICTIONARY:
+		var top: Dictionary = (top_v as Array)[0]
+		mvp = " · MVP %s %d" % [String(top.get("callsign", "SCOUT")).to_upper(), int(top.get("damage", 0))]
+	return {
+		"title": "%s DEFEATED" % bname,
+		"subtitle": "+%d XP · %s%s" % [xp, patina, mvp],
+		"duration_s": _victory_banner_timer,
+	}
 
 
 func get_boss_hud_state() -> Dictionary:
-	var panel_rect := get_hud_panel_rect()
 	return {
 		"active": _boss_active,
 		"boss_id": _boss_id,
@@ -1381,9 +1135,6 @@ func get_boss_hud_state() -> Dictionary:
 		"telegraphing": is_telegraphing_attack(),
 		"perfect_dodge_window": is_in_perfect_dodge_window(),
 		"victory_banner_visible": _victory_banner_timer > 0.0,
-		"hud_panel_rect": panel_rect,
-		"hud_top_y": HUD_PANEL_TOP_Y,
-		"hud_bottom_y": HUD_PANEL_BOTTOM_Y,
 	}
 
 
@@ -1400,8 +1151,6 @@ func step_combat(dt: float, player_controller: Node = null) -> void:
 	# Victory overlay decay timer
 	if _victory_banner_timer > 0.0:
 		_victory_banner_timer = maxf(0.0, _victory_banner_timer - clamped_dt)
-		if _victory_banner_timer <= 0.0 and _victory_panel != null:
-			_victory_panel.visible = false
 
 	if not _boss_active:
 		return
@@ -1409,7 +1158,7 @@ func step_combat(dt: float, player_controller: Node = null) -> void:
 	# Expire Co-Op Chain counter cleanly if > 3.0 s elapsed since last hit
 	if _coop_chain_count > 0 and _last_hit_clock_s >= 0.0 and (_raid_clock_s - _last_hit_clock_s) > COOP_CHAIN_WINDOW_S:
 		_coop_chain_count = 0
-		_refresh_hud()
+		_notify_hud()
 
 	# Decay hit emissive flash on Kaiju armor
 	if _hit_flash_timer > 0.0:
@@ -1429,7 +1178,10 @@ func step_combat(dt: float, player_controller: Node = null) -> void:
 		_update_boss_rig_pose(clamped_dt, player_controller)
 		_animate_resonance_halo(clamped_dt)
 		_update_weakpoint_reticle(clamped_dt)
-		_refresh_hud()
+		var tenths: int = int(ceil(_stagger_remaining_s * 10.0))
+		if tenths != _hud_stagger_tenths:
+			_hud_stagger_tenths = tenths
+			_notify_hud()
 		if _stagger_remaining_s <= 0.0:
 			_exit_staggered()
 		return
@@ -1531,6 +1283,7 @@ func _deliver_shockwave_damage(player_controller: Node) -> void:
 func _enter_staggered(duration_s: float, from_weakpoint_break: bool = false) -> void:
 	_is_staggered = true
 	_stagger_remaining_s = maxf(0.5, duration_s)
+	_hud_stagger_tenths = int(ceil(_stagger_remaining_s * 10.0))
 	_slam_phase = SlamPhase.IDLE
 	_slam_phase_timer = SHOCKWAVE_IDLE_S
 	_set_telegraph_visible(false)
@@ -1538,7 +1291,7 @@ func _enter_staggered(duration_s: float, from_weakpoint_break: bool = false) -> 
 		_play_kaiju_anim("Stagger_Reeling", 0.14, true)
 	_trigger_hit_flash(UIKit.POISE_AMBER, 0.22)
 	_configure_vfx_colors()
-	_refresh_hud()
+	_notify_hud()
 	boss_staggered.emit(get_boss_hud_state())
 
 
@@ -1551,7 +1304,7 @@ func _exit_staggered() -> void:
 	if _wp_break_anim_timer <= 0.0:
 		_play_kaiju_anim("Idle_Loom", 0.24, true)
 	_configure_vfx_colors()
-	_refresh_hud()
+	_notify_hud()
 	boss_state_changed.emit(get_boss_hud_state())
 
 
@@ -2488,334 +2241,23 @@ func _update_weakpoint_reticle(dt: float) -> void:
 
 
 # -----------------------------------------------------------------------------
-# Design System v2 Kaiju Raid HUD (y = 114..196 centered) + Post-Raid Victory Card
+# Play HUD feed. The raid header has one owner (the Play HUD); this controller only
+# publishes state for it and pings when something the header shows has changed.
 # -----------------------------------------------------------------------------
 
-func _ensure_hud_built() -> void:
-	if _hud_layer != null and is_instance_valid(_hud_layer):
-		return
-
-	_hud_layer = CanvasLayer.new()
-	_hud_layer.name = "CoopBossHUDLayer"
-	_hud_layer.layer = 14
-	add_child(_hud_layer)
-
-	_hud_root = Control.new()
-	_hud_root.name = "CoopBossHUDRoot"
-	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_layer.add_child(_hud_root)
-
-	# --- Active Kaiju Raid Strip: strictly centered at y = 114..196 (82 px tall) ---
-	_boss_hud_panel = PanelContainer.new()
-	_boss_hud_panel.name = "CoopBossHUDPanel"
-	_boss_hud_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_boss_hud_panel.offset_left = -HUD_PANEL_WIDTH * 0.5
-	_boss_hud_panel.offset_right = HUD_PANEL_WIDTH * 0.5
-	_boss_hud_panel.offset_top = HUD_PANEL_TOP_Y
-	_boss_hud_panel.offset_bottom = HUD_PANEL_BOTTOM_Y
-	_boss_hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_boss_hud_panel.visible = false
-	_boss_hud_panel.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_box(Color(0.04, 0.05, 0.08, 0.82), Color(1.0, 1.0, 1.0, 0.14), 1, 0, 12, 6)
-	)
-	_hud_root.add_child(_boss_hud_panel)
-
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 3)
-	_boss_hud_panel.add_child(v)
-
-	# Row 1: Kaiju Title + Allies On Field Badge + Co-Op Chain / Stagger Badge + HP Tabular Readout
-	var head := HBoxContainer.new()
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_theme_constant_override("separation", 8)
-	v.add_child(head)
-
-	_boss_name_lbl = UIKit.make_mono_label("BOILER-HYDRANT LEVIATHAN", 10, UIKit.PAPER_PARCHMENT, true)
-	_boss_name_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(_boss_name_lbl)
-
-	_boss_allies_pill = PanelContainer.new()
-	_boss_allies_pill.name = "AlliesOnFieldBadge"
-	_boss_allies_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_boss_allies_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_boss_allies_pill.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_box(Color(1.0, 1.0, 1.0, 0.07), Color(1.0, 1.0, 1.0, 0.18), 1, 0, 5, 1)
-	)
-	_boss_allies_lbl = UIKit.make_mono_label("1 ALLY ON FIELD", 8, Color(0.86, 0.90, 0.95, 0.88), true)
-	_boss_allies_pill.add_child(_boss_allies_lbl)
-	head.add_child(_boss_allies_pill)
-
-	_boss_chain_pill = PanelContainer.new()
-	_boss_chain_pill.name = "CoopChainBadge"
-	_boss_chain_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_boss_chain_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_boss_chain_pill.visible = false
-	_boss_chain_pill.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_box(Color(1.0, 1.0, 1.0, 0.10), Color(1.0, 1.0, 1.0, 0.24), 1, 0, 5, 1)
-	)
-	_boss_chain_lbl = UIKit.make_mono_label("CHAIN ×1", 8, Color.WHITE, true)
-	_boss_chain_pill.add_child(_boss_chain_lbl)
-	head.add_child(_boss_chain_pill)
-
-	_boss_stagger_pill = PanelContainer.new()
-	_boss_stagger_pill.name = "StaggerBreakBadge"
-	_boss_stagger_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_boss_stagger_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_boss_stagger_pill.visible = false
-	_boss_stagger_pill.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_box(Color("#D9141E"), Color("#D9141E"), 0, 0, 6, 1)
-	)
-	_boss_stagger_lbl = UIKit.make_mono_label("BREAK 2×", 8, Color("#FFE4E6"), true)
-	_boss_stagger_pill.add_child(_boss_stagger_lbl)
-	head.add_child(_boss_stagger_pill)
-
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(spacer)
-
-	_boss_hp_lbl = UIKit.make_mono_label("1200/1200", 10, Color("#FECDD3"), true)
-	_boss_hp_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(_boss_hp_lbl)
-
-	# Row 2: Segmented Slanted Kaiju HP Bar + Compact Slanted Poise Gauge
-	var bars_v := VBoxContainer.new()
-	bars_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bars_v.add_theme_constant_override("separation", 2)
-	v.add_child(bars_v)
-
-	_boss_hp_bar = BossSlantedGaugeBar.new()
-	_boss_hp_bar.custom_minimum_size = Vector2(0.0, 10.0)
-	_boss_hp_bar.fill_color = UIKit.SHATTER_CRIMSON
-	_boss_hp_bar.fill_color_end = UIKit.SIGNAL_TERRACOTTA
-	_boss_hp_bar.segment_count = 10
-	bars_v.add_child(_boss_hp_bar)
-
-	_boss_poise_bar = BossSlantedGaugeBar.new()
-	_boss_poise_bar.custom_minimum_size = Vector2(0.0, 4.0)
-	_boss_poise_bar.fill_color = UIKit.POISE_AMBER
-	_boss_poise_bar.fill_color_end = UIKit.OPTICAL_COBALT.lightened(0.25)
-	_boss_poise_bar.segment_count = 4
-	_boss_poise_bar.skew_px = 3.0
-	bars_v.add_child(_boss_poise_bar)
-
-	# Row 3: 2 Interactive Object-DNA Weakpoint Chips
-	var wp_row := HBoxContainer.new()
-	wp_row.name = "WeakpointChipsRow"
-	wp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wp_row.add_theme_constant_override("separation", 6)
-	v.add_child(wp_row)
-
-	_weakpoint_chips.clear()
-	for idx in range(2):
-		var chip := WeakpointChipButton.new()
-		chip.name = "WeakpointChip_%d" % (idx + 1)
-		chip.chip_pressed.connect(func(wp_id: String): select_weakpoint(wp_id))
-		wp_row.add_child(chip)
-		_weakpoint_chips.append(chip)
-
-	# Row 4: Poise Status + Community Milestone Hairline Footer + Top Contributors
-	var foot := HBoxContainer.new()
-	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	foot.add_theme_constant_override("separation", 8)
-	v.add_child(foot)
-
-	_boss_poise_lbl = UIKit.make_mono_label("POISE 400/400", 8, UIKit.POISE_AMBER.lightened(0.18), true)
-	foot.add_child(_boss_poise_lbl)
-
-	_boss_milestone_lbl = UIKit.make_mono_label("PARTS 0/2 · 0 DMG", 8, Color(0.88, 0.91, 0.95, 0.78), false)
-	foot.add_child(_boss_milestone_lbl)
-
-	_boss_contrib_lbl = UIKit.make_mono_label("TAP WEAKPOINT · +25% CO-OP", 8, Color(0.95, 0.94, 0.90, 0.84), true)
-	_boss_contrib_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_boss_contrib_lbl.clip_text = true
-	_boss_contrib_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_boss_contrib_lbl.custom_minimum_size = Vector2(130.0, 0.0)
-	foot.add_child(_boss_contrib_lbl)
-
-	# --- Phase 3 Post-Raid Celebration Overlay (sharp mitered editorial card + Group Photo CTA) ---
-	_victory_panel = PanelContainer.new()
-	_victory_panel.name = "CoopBossVictoryBanner"
-	_victory_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_victory_panel.offset_left = -256.0
-	_victory_panel.offset_right = 256.0
-	_victory_panel.offset_top = HUD_PANEL_TOP_Y
-	_victory_panel.offset_bottom = HUD_PANEL_TOP_Y + 132.0
-	_victory_panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	_victory_panel.visible = false
-	_victory_panel.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_mitered_box(
-			Color(UIKit.INK_OBSIDIAN.r, UIKit.INK_OBSIDIAN.g, UIKit.INK_OBSIDIAN.b, 0.94),
-			UIKit.POISE_AMBER,
-			1,
-			3,
-			14,
-			10,
-			12,
-			Color(0.0, 0.0, 0.0, 0.48)
-		)
-	)
-	_hud_root.add_child(_victory_panel)
-
-	var vic_v := VBoxContainer.new()
-	vic_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vic_v.add_theme_constant_override("separation", 5)
-	_victory_panel.add_child(vic_v)
-
-	_victory_title_lbl = UIKit.make_mono_label("BOILER-HYDRANT LEVIATHAN DEFEATED", 12, UIKit.PAPER_PARCHMENT, true)
-	_victory_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vic_v.add_child(_victory_title_lbl)
-
-	_victory_reward_lbl = UIKit.make_mono_label("+150 XP · RARE PATINA UNLOCKED", 9, UIKit.POISE_AMBER.lightened(0.14), true)
-	_victory_reward_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vic_v.add_child(_victory_reward_lbl)
-
-	_victory_sub_lbl = UIKit.make_mono_label("", 9, Color("#E2E8F0"), true)
-	_victory_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_victory_sub_lbl.clip_text = true
-	vic_v.add_child(_victory_sub_lbl)
-
-	_victory_milestone_lbl = UIKit.make_mono_label("", 8, UIKit.COHERENCE_JADE.lightened(0.16), false)
-	_victory_milestone_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vic_v.add_child(_victory_milestone_lbl)
-
-	var btn_align := HBoxContainer.new()
-	btn_align.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_align.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vic_v.add_child(btn_align)
-
-	_victory_photo_btn = Button.new()
-	_victory_photo_btn.name = "SnapRaidGroupPhotoButton"
-	_victory_photo_btn.text = "SNAP RAID GROUP PHOTO"
-	_victory_photo_btn.custom_minimum_size = Vector2(216.0, 28.0)
-	_victory_photo_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_victory_photo_btn.add_theme_font_override("font", UIKit.font_mono_med())
-	_victory_photo_btn.add_theme_font_size_override("font_size", 10)
-	_victory_photo_btn.add_theme_color_override("font_color", UIKit.V3_OBSIDIAN)
-	_victory_photo_btn.add_theme_color_override("font_hover_color", UIKit.V3_OBSIDIAN)
-	_victory_photo_btn.add_theme_stylebox_override(
-		"normal",
-		UIKit.make_mitered_box(UIKit.V3_IVORY, UIKit.V3_IVORY, 1, 2, 14, 5)
-	)
-	_victory_photo_btn.add_theme_stylebox_override(
-		"hover",
-		UIKit.make_mitered_box(Color.WHITE, UIKit.V3_EMBER, 1, 2, 14, 5)
-	)
-	_victory_photo_btn.add_theme_stylebox_override(
-		"pressed",
-		UIKit.make_mitered_box(UIKit.V3_IVORY_SOFT, UIKit.V3_EMBER, 1, 2, 14, 5)
-	)
-	_victory_photo_btn.pressed.connect(request_raid_group_photo)
-	btn_align.add_child(_victory_photo_btn)
-
-
-func _refresh_hud() -> void:
-	if _boss_hud_panel == null:
-		return
-
-	_boss_hud_panel.visible = _boss_active
+func _notify_hud() -> void:
+	var key: String = ""
 	if _boss_active:
-		if _victory_panel != null:
-			_victory_panel.visible = false
-		_boss_name_lbl.text = _display_name.to_upper()
-		var ally_n: int = maxi(1, _allies_on_field_count)
-		_boss_allies_lbl.text = "%d %s ON FIELD" % [ally_n, "ALLY" if ally_n == 1 else "ALLIES"]
-		_boss_hp_lbl.text = "%d/%d" % [_hp, _max_hp]
-		_boss_hp_bar.set_values(float(_hp), float(_max_hp))
+		key = "%s|%d|%d|%d|%d|%d|%d|%d|%s" % [
+			_boss_id, _hp, _max_hp, _poise, int(_is_staggered), _hud_stagger_tenths,
+			_allies_on_field_count, _coop_chain_count, _selected_weakpoint_id,
+		]
+		for wp in _weakpoints:
+			key += "|%d%s" % [int(wp.get("hp", 0)), "x" if bool(wp.get("broken", false)) else ""]
+	elif _victory_banner_timer > 0.0:
+		key = "victory|%d" % _defeated_count
+	if key == _hud_key:
+		return
+	_hud_key = key
+	boss_hud_changed.emit()
 
-		if _is_staggered:
-			_boss_stagger_pill.visible = true
-			_boss_stagger_lbl.text = "BREAK 2× · %.1fs" % _stagger_remaining_s
-			_boss_poise_lbl.text = "STAGGER 2× DMG"
-			_boss_poise_bar.set_values(float(_max_poise), float(_max_poise))
-		else:
-			_boss_stagger_pill.visible = false
-			_boss_poise_lbl.text = "POISE %d/%d" % [_poise, _max_poise]
-			_boss_poise_bar.set_values(float(_poise), float(_max_poise))
-
-		if _coop_chain_count > 0:
-			_boss_chain_pill.visible = true
-			_boss_chain_lbl.text = "CHAIN ×%d" % _coop_chain_count
-		else:
-			_boss_chain_pill.visible = false
-
-		# Update both interactive Weakpoint Chips
-		var active_wp_id := get_active_weakpoint_id()
-		var broken_here: int = 0
-		for i in range(_weakpoint_chips.size()):
-			var chip := _weakpoint_chips[i]
-			if i < _weakpoints.size():
-				var wp := _weakpoints[i]
-				var is_brk := bool(wp.get("broken", false))
-				if is_brk:
-					broken_here += 1
-				chip.visible = true
-				chip.configure_chip(
-					String(wp.get("id", "")),
-					String(wp.get("short_label", wp.get("label", "PART"))),
-					int(wp.get("hp", 0)),
-					int(wp.get("max_hp", WEAKPOINT_DEFAULT_MAX_HP)),
-					is_brk,
-					String(wp.get("id", "")) == active_wp_id
-				)
-			else:
-				chip.visible = false
-
-		var total_dmg_ms: int = int(_community_milestone.get("total_damage", 0))
-		_boss_milestone_lbl.text = "PARTS %d/%d · %d DMG" % [broken_here, maxi(1, _weakpoints.size()), total_dmg_ms]
-
-		var top_c := _get_sorted_contributors(2)
-		if top_c.is_empty():
-			_boss_contrib_lbl.text = "STRIKE WEAKPOINT · +25% CO-OP"
-		else:
-			var parts := PackedStringArray()
-			for entry in top_c:
-				parts.append("%s %d" % [String(entry["callsign"]).to_upper(), int(entry["damage"])])
-			_boss_contrib_lbl.text = " · ".join(parts)
-
-		var border_col: Color = UIKit.V3_GOLD if _is_staggered else UIKit.V3_HAIRLINE_HI
-		_boss_hud_panel.add_theme_stylebox_override(
-			"panel",
-			UIKit.make_mitered_box(
-				UIKit.V3_GLASS,
-				border_col,
-				1,
-				2,
-				12,
-				6,
-				10,
-				Color(0.0, 0.0, 0.0, 0.42)
-			)
-		)
-	elif _victory_panel != null:
-		if _victory_banner_timer > 0.0 and not _last_victory_summary.is_empty():
-			var xp: int = int(_last_victory_summary.get("reward_xp", BOSS_REWARD_XP))
-			var bname: String = String(_last_victory_summary.get("display_name", _display_name)).to_upper()
-			var patina: String = String(_last_victory_summary.get("patina_reward", _patina_reward)).to_upper()
-			_victory_title_lbl.text = "%s DEFEATED" % bname
-			_victory_reward_lbl.text = "+%d XP · RARE PATINA UNLOCKED (%s)" % [xp, patina]
-
-			var top_v: Variant = _last_victory_summary.get("top_contributors", [])
-			var pieces := PackedStringArray()
-			if typeof(top_v) == TYPE_ARRAY:
-				for i in range(mini(3, (top_v as Array).size())):
-					var e: Dictionary = (top_v as Array)[i]
-					pieces.append("#%d %s (%d)" % [i + 1, String(e.get("callsign", "SCOUT")).to_upper(), int(e.get("damage", 0))])
-			_victory_sub_lbl.text = ("MVP RAIDERS: " + " · ".join(pieces)) if not pieces.is_empty() else "COMMUNITY KAIJU ANOMALY NEUTRALIZED"
-
-			var ms: Dictionary = _last_victory_summary.get("community_milestone", _community_milestone) as Dictionary
-			_victory_milestone_lbl.text = "COMMUNITY MILESTONE · %d TOTAL DMG · %d WEAKPOINTS BROKEN · %d CLEARS" % [
-				int(ms.get("total_damage", 0)),
-				int(ms.get("weakpoints_broken", 0)),
-				int(ms.get("raids_cleared", _defeated_count)),
-			]
-			_victory_panel.visible = true
-		else:
-			_victory_panel.visible = false

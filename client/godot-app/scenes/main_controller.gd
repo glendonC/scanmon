@@ -122,6 +122,9 @@ var hud: HUDCls = null
 var combat_overlay: CombatOverlayCls = null
 var combat_overlay_layer: CanvasLayer = null
 var mobile_touch_layer: CanvasLayer = null
+# Play HUD visibility: each modal hides the HUD under its own reason (see set_play_hud_visible).
+const PLAY_HUD_HIDE_NAV: StringName = &"nav"
+var _play_hud_hide_reasons: Dictionary = {}
 var mobile_touch_controls: MobileTouchCls = null
 var photo_mode_ctrl: PhotoModeCls = null
 var title_screen: TitleScreenCls = null
@@ -403,6 +406,13 @@ func _setup_world_and_actors() -> void:
 	combat_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	combat_overlay.set_camera(player.get_camera())
 	combat_overlay_layer.add_child(combat_overlay)
+	# One HUD system: the overlay forwards combat events to the HUD ticker, keeps its world
+	# markers clear of every HUD zone, and the boss controller feeds the single raid header.
+	combat_overlay.side_event_pushed.connect(hud.push_ticker_event)
+	hud.layout_changed.connect(sync_play_hud_layout)
+	hud.boss_weakpoint_selected.connect(coop_boss.select_weakpoint)
+	coop_boss.boss_hud_changed.connect(_on_boss_hud_changed)
+	sync_play_hud_layout()
 	if vfx_pool != null and player != null:
 		vfx_pool.set_camera(player.get_camera())
 
@@ -676,10 +686,7 @@ func _wire_signals() -> void:
 		director_overlay.close_requested.connect(func():
 			if optical_companion_3d != null:
 				optical_companion_3d.set_summoned(false)
-			if hud != null:
-				hud.visible = (current_ui_screen == SCREEN_PLAY) and not photo_mode_active
-			if combat_overlay_layer != null:
-				combat_overlay_layer.visible = (current_ui_screen == SCREEN_PLAY) and not photo_mode_active
+			set_play_hud_visible(true, PLAY_HUD_HIDE_NAV)
 			_sync_player_controls_for_modals()
 		)
 		if director_overlay.has_signal("companion_form_changed"):
@@ -748,10 +755,7 @@ func _wire_signals() -> void:
 			if hud != null and hud.has_method("set_companion_mood"):
 				hud.set_companion_mood("calm")
 			_sync_player_controls_for_modals()
-			if hud != null:
-				hud.visible = (current_ui_screen == SCREEN_PLAY) and not photo_mode_active
-			if combat_overlay_layer != null:
-				combat_overlay_layer.visible = (current_ui_screen == SCREEN_PLAY) and not photo_mode_active
+			_apply_play_hud_visibility()
 			if audio_engine != null:
 				audio_engine.play_dialogue_sfx("select")
 		)
@@ -971,6 +975,8 @@ func set_ui_screen(screen_name: String, animate: bool = true) -> void:
 			optical_companion_3d.clear_look_target()
 		if combat_overlay != null and combat_overlay.has_method("clear_interact_focus_target"):
 			combat_overlay.clear_interact_focus_target()
+		# Every modal that held the Play HUD hidden was just closed above.
+		_play_hud_hide_reasons.clear()
 
 	var prev_screen := current_ui_screen
 	current_ui_screen = target
@@ -992,23 +998,10 @@ func set_ui_screen(screen_name: String, animate: bool = true) -> void:
 		player.set_world_simulation_active(is_play or target == SCREEN_TITLE)
 	if optical_companion_3d != null and is_instance_valid(optical_companion_3d):
 		optical_companion_3d.visible = (is_play or target == SCREEN_TITLE) and not is_opaque_ui
-	if hud != null:
-		hud.visible = is_play and not photo_mode_active
-		if is_play and not _has_shown_lumi_welcome and hud.has_method("show_companion_whisper"):
-			_has_shown_lumi_welcome = true
-			hud.show_companion_whisper(
-				"Press [TAB] anytime for every command — or [M] World Atlas · [C] Scanner · [R] Party.",
-				"TAB",
-				"guide",
-				7.5,
-				"open_director"
-			)
-	if combat_overlay_layer != null:
-		combat_overlay_layer.visible = is_play and not photo_mode_active
-	if combat_overlay != null and is_instance_valid(combat_overlay):
-		combat_overlay.set_process(is_play and not photo_mode_active)
-	if mobile_touch_layer != null:
-		mobile_touch_layer.visible = is_play
+	_apply_play_hud_visibility()
+	if hud != null and is_play and not _has_shown_lumi_welcome:
+		_has_shown_lumi_welcome = true
+		hud.show_companion_whisper("Every command lives here. Map [M], Scanner [C], Party [R].", "TAB", "guide", 7.5, "open_director")
 	if player != null:
 		_sync_player_controls_for_modals()
 		if mobile_touch_controls != null:
@@ -1364,7 +1357,8 @@ func _physics_process(delta: float) -> void:
 				trainer_duel.record_style_rank(combat_overlay.get_style_rank())
 			_combat_activity_timer = maxf(_combat_activity_timer, 3.5)
 			hud.hide_interact_prompt()
-			if combat_overlay != null and combat_overlay.has_method("clear_interact_focus_target"):
+			hud.set_interact_focus_active(false)
+			if combat_overlay != null:
 				combat_overlay.clear_interact_focus_target()
 			_sync_lumi_play_reactivity({}, false)
 			if mobile_touch_controls != null:
@@ -1389,13 +1383,11 @@ func _physics_process(delta: float) -> void:
 			var pvp_busy: bool = pvp_match != null and pvp_match.is_match_active()
 			var focus_target_info: Dictionary = {}
 			if not dlg_open and not pvp_busy and pvp_match != null and pvp_match.has_incoming_challenge():
-				var ch_name := String(pvp_match.pending_incoming_challenge.get("challenger_name", "SCOUT")).to_upper()
-				hud.show_interact_prompt("DUEL FROM %s  [Y] ACCEPT · [X] DECLINE" % ch_name)
+				# The duel invite is already the top-center alert with its own keys; nothing repeats here.
+				pass
 			elif not dlg_open and not pvp_busy and not near_curiosity.is_empty():
 				var c_name := String(near_curiosity.get("name", "CURIOSITY")).to_upper()
 				var c_txt := "INTERACT · %s" % c_name
-				# Diegetic 3D Mirror's Edge Crimson Focus Diamond carries the [F] badge cleanly - zero duplicate bottom chip!
-				hud.hide_interact_prompt()
 				if mobile_touch_controls != null:
 					mobile_touch_controls.set_interact_action(c_txt)
 				focus_target_info = {
@@ -1409,7 +1401,6 @@ func _physics_process(delta: float) -> void:
 				}
 			elif not dlg_open and not pvp_busy and near_peer != null:
 				var p_txt_peer := "DUEL LIVE · %s (%s)" % [near_peer.player_name.to_upper(), near_peer.species_name.to_upper()]
-				hud.hide_interact_prompt()
 				if mobile_touch_controls != null:
 					mobile_touch_controls.set_interact_action(p_txt_peer)
 				focus_target_info = {
@@ -1425,7 +1416,6 @@ func _physics_process(delta: float) -> void:
 				var tn := String(near_t.get("trainer_name", "TRAINER")).to_upper()
 				var sn := String(near_t.get("species_name", "SCANMON")).to_upper()
 				var p_txt := "TALK · %s & %s" % [tn, sn]
-				hud.hide_interact_prompt()
 				if mobile_touch_controls != null:
 					mobile_touch_controls.set_interact_action(p_txt)
 				focus_target_info = {
@@ -1437,23 +1427,30 @@ func _physics_process(delta: float) -> void:
 					"action_key": "F",
 					"accent": Color("#D9141E"),
 				}
-			else:
-				hud.hide_interact_prompt()
-				if mobile_touch_controls != null:
-					mobile_touch_controls.set_interact_action("")
+			elif mobile_touch_controls != null:
+				mobile_touch_controls.set_interact_action("")
 
-			# v7 Pre-Interaction Optical Focus Bracket + Living Lumi Gaze Tracking
-			if combat_overlay != null and combat_overlay.has_method("set_interact_focus_target"):
+			# One [F] prompt, in one place: the world cue on the target while it is on screen,
+			# else the HUD's contextual prompt. Never both.
+			var cue_on_screen: bool = false
+			if combat_overlay != null:
 				if not focus_target_info.is_empty() and not modal_blocking_combat:
 					combat_overlay.set_interact_focus_target(focus_target_info)
+					cue_on_screen = combat_overlay.get_interact_cue_count() > 0
 				else:
 					combat_overlay.clear_interact_focus_target()
+			hud.set_interact_focus_active(cue_on_screen)
+			if focus_target_info.is_empty() or cue_on_screen or modal_blocking_combat:
+				hud.hide_interact_prompt()
+			else:
+				hud.show_interact_prompt("[F] %s" % String(focus_target_info.get("title", "INTERACT")))
 			_sync_lumi_play_reactivity(focus_target_info, dlg_open)
 		else:
 			hud.hide_interact_prompt()
+			hud.set_interact_focus_active(false)
 			if mobile_touch_controls != null:
 				mobile_touch_controls.set_interact_action("")
-			if combat_overlay != null and combat_overlay.has_method("clear_interact_focus_target"):
+			if combat_overlay != null:
 				combat_overlay.clear_interact_focus_target()
 			_sync_lumi_play_reactivity({}, false)
 
@@ -1464,8 +1461,8 @@ func _physics_process(delta: float) -> void:
 			var rival_hostile := rival.is_actively_hostile()
 			hud.set_rival_panel_visible((not boss_on) and (duel_on or pvp_on or rival_hostile))
 
-		# v5 Push live Faction-Coded Overhead Indicators (Ally Jade/Ivory, Enemy Coral, Wild Amber)
-		if combat_overlay != null and player != null and combat_overlay.has_method("set_combatant_markers"):
+		# Live allies, enemies and wild Scanmon for the overlay's world markers.
+		if combat_overlay != null and player != null:
 			combat_overlay.set_combatant_markers(_collect_combatant_markers(), player.global_position)
 
 		if active_city_id == CitySwitcherCls.CITY_NYC:
@@ -1540,10 +1537,12 @@ func _toggle_or_spawn_coop_boss() -> void:
 
 func _set_photo_mode_active(enabled: bool) -> void:
 	world_coord.set_photo_mode_active(enabled)
+	_apply_play_hud_visibility()
 
 
 func _trigger_nearby_npc_interaction() -> void:
 	combat_coord.trigger_nearby_npc_interaction()
+	_apply_play_hud_visibility()
 
 
 func _trigger_nearby_trainer_duel() -> void:
@@ -2451,13 +2450,10 @@ func open_director(initial_tab: String = "activities") -> void:
 		optical_companion_3d.set_summoned(true)
 		optical_companion_3d.set_mood("listening")
 	if hud != null:
-		if hud.has_method("set_companion_mood"):
-			hud.set_companion_mood("listening")
-			hud.clear_companion_whisper()
-		# Hide base Play HUD while Destiny Ghost Nav Mode is active so zero HUD overlaps Nav Mode!
-		hud.visible = false
-	if combat_overlay_layer != null:
-		combat_overlay_layer.visible = false
+		hud.set_companion_mood("listening")
+		hud.clear_companion_whisper()
+	# The whole Play HUD steps aside while the navigation overlay is open.
+	set_play_hud_visible(false, PLAY_HUD_HIDE_NAV)
 	director_overlay.open_director(_build_director_context(), initial_tab)
 	_sync_player_controls_for_modals()
 	if audio_engine != null:
@@ -2471,12 +2467,90 @@ func close_director() -> void:
 		optical_companion_3d.set_summoned(false)
 		optical_companion_3d.set_mood("calm")
 	if hud != null:
-		if hud.has_method("set_companion_mood"):
-			hud.set_companion_mood("calm")
-		hud.visible = (current_ui_screen == SCREEN_PLAY) and not photo_mode_active
-	if combat_overlay_layer != null:
-		combat_overlay_layer.visible = (current_ui_screen == SCREEN_PLAY) and not photo_mode_active
+		hud.set_companion_mood("calm")
+	set_play_hud_visible(true, PLAY_HUD_HIDE_NAV)
 	_sync_player_controls_for_modals()
+
+
+# =============================================================================
+# Play HUD as one system: visibility (C4), zone rects (C2), layout and boss header feed
+# =============================================================================
+
+func set_play_hud_visible(shown: bool, reason: StringName = &"overlay") -> void:
+	## The one call that hides or shows the entire Play HUD: HUD layer (squad, top-center slot with
+	## the boss header, ticker, dock, companion and prompt), combat feedback layer and touch controls.
+	## Each caller hides under its own reason; the HUD returns once every reason is released.
+	if shown:
+		_play_hud_hide_reasons.erase(reason)
+	else:
+		_play_hud_hide_reasons[reason] = true
+	_apply_play_hud_visibility()
+
+
+func is_play_hud_visible() -> bool:
+	if current_ui_screen != SCREEN_PLAY or photo_mode_active or not _play_hud_hide_reasons.is_empty():
+		return false
+	return not (npc_dialogue_overlay != null and npc_dialogue_overlay.is_open())
+
+
+func _apply_play_hud_visibility() -> void:
+	var shown: bool = is_play_hud_visible()
+	if hud != null:
+		hud.visible = shown
+	if combat_overlay_layer != null:
+		combat_overlay_layer.visible = shown
+	if combat_overlay != null and is_instance_valid(combat_overlay):
+		combat_overlay.set_process(shown)
+	if mobile_touch_layer != null:
+		# The touch layer carries the photo shutter, so photo mode alone does not hide it.
+		mobile_touch_layer.visible = shown or (photo_mode_active and current_ui_screen == SCREEN_PLAY and _play_hud_hide_reasons.is_empty())
+	sync_play_hud_layout()
+
+
+func sync_play_hud_layout() -> void:
+	## Hands the overlay the HUD's zone rects as keep-outs and tells the HUD whether a world
+	## [F] cue is live, so the same prompt never shows twice.
+	if hud == null or combat_overlay == null:
+		return
+	combat_overlay.set_hud_keepout_rects(hud.get_keepout_rects())
+	hud.set_interact_focus_active(combat_overlay.get_interact_cue_count() > 0)
+
+
+func get_play_hud_zone_rects(vp_size: Vector2 = Vector2.ZERO) -> Dictionary:
+	## Visible Play HUD widget rects in viewport pixels, keyed by zone. Aggregates the HUD (squad,
+	## top-center occupant, ticker, dock, companion and prompt) and the combat feedback overlay.
+	## All lists are empty while the Play HUD is hidden. `vp_size` sizes the overlay's world
+	## markers; the HUD reports the layout it currently holds (see hud.apply_layout_for_viewport).
+	var out: Dictionary = {"top_left": [], "top_center": [], "bottom_left": [], "bottom_center": [], "bottom_right": [], "world": []}
+	if hud == null or not is_play_hud_visible():
+		return out
+	var hud_zones: Dictionary = hud.get_zone_rects()
+	for k in hud_zones.keys():
+		if out.has(k):
+			(out[k] as Array).append_array(hud_zones[k] as Array)
+		elif not (hud_zones[k] as Array).is_empty():
+			out[k] = (hud_zones[k] as Array).duplicate()
+	if combat_overlay != null:
+		sync_play_hud_layout()
+		var ov_zones: Dictionary = combat_overlay.get_zone_rects(vp_size)
+		for k in ov_zones.keys():
+			if out.has(k):
+				(out[k] as Array).append_array(ov_zones[k] as Array)
+	return out
+
+
+func _on_boss_hud_changed() -> void:
+	if hud == null or coop_boss == null:
+		return
+	hud.set_boss_header_state(coop_boss.get_boss_header_state())
+	var victory: Dictionary = coop_boss.get_victory_hud_state()
+	if not victory.is_empty():
+		hud.show_priority_banner(
+			"kaiju_victory", "raid", String(victory["title"]), String(victory["subtitle"]),
+			"G", "GROUP PHOTO", "", "", float(victory["duration_s"]), {}
+		)
+	else:
+		hud.clear_priority_banner("kaiju_victory")
 
 
 func set_companion_form(form_id: String) -> void:
@@ -2606,6 +2680,12 @@ func _on_hud_priority_banner_action(banner_id: String, action_slot: String, payl
 			pvp_match.decline_incoming_challenge()
 		if hud != null:
 			hud.clear_priority_banner("pvp_invite")
+		return
+	if banner_id == "kaiju_victory":
+		if hud != null:
+			hud.clear_priority_banner("kaiju_victory")
+		if action_slot == "primary" and coop_boss != null:
+			coop_boss.request_raid_group_photo()
 		return
 	if action_slot == "primary" and payload.has("world_pos"):
 		set_tracked_waypoint(payload)
