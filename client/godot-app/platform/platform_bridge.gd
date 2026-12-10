@@ -17,6 +17,7 @@ signal gateway_scan_failed(error_message: String)
 const DEFAULT_GATEWAY_URL: String = "http://127.0.0.1:8787/v1/scans"
 const MAX_UPLOAD_BYTES: int = 262144
 const TARGET_CAPTURE_DIM: int = 784
+const JPEG_QUALITY_LADDER: Array[float] = [0.86, 0.78, 0.68, 0.58, 0.46, 0.34, 0.22]
 
 var gateway_url: String = DEFAULT_GATEWAY_URL
 var player_id: String = "player_local_dev"
@@ -110,30 +111,51 @@ func capture_photo_or_import(optional_image_path: String = "") -> void:
 	if not optional_image_path.is_empty() and FileAccess.file_exists(optional_image_path):
 		var loaded := Image.new()
 		if loaded.load(optional_image_path) == OK:
-			loaded.convert(Image.FORMAT_RGB8)
-			# Center-crop non-square inputs before resizing so object aspect stays undistorted
-			var w: int = loaded.get_width()
-			var h: int = loaded.get_height()
-			if w != h:
-				var side: int = mini(w, h)
-				var rx: int = (w - side) / 2
-				var ry: int = (h - side) / 2
-				loaded = loaded.get_region(Rect2i(rx, ry, side, side))
-			if loaded.get_width() != TARGET_CAPTURE_DIM or loaded.get_height() != TARGET_CAPTURE_DIM:
-				loaded.resize(TARGET_CAPTURE_DIM, TARGET_CAPTURE_DIM, Image.INTERPOLATE_LANCZOS)
 			img = loaded
 
 	if img == null:
 		img = _build_synthetic_784_card_image()
+	submit_scan_image(img)
 
-	var jpeg := img.save_jpg_to_buffer(0.82)
-	if jpeg.size() > MAX_UPLOAD_BYTES:
-		jpeg = img.save_jpg_to_buffer(0.60)
-	if jpeg.is_empty() or jpeg.size() > MAX_UPLOAD_BYTES:
-		capture_rejected.emit("Encoded frame exceeded 256 KB hard cap")
+
+func submit_scan_image(img: Image) -> void:
+	## Any picture (camera frame, imported file) becomes the upload the server accepts.
+	var jpeg: PackedByteArray = encode_scan_jpeg(img)
+	if jpeg.is_empty():
+		capture_rejected.emit("That picture could not be made small enough to send")
 		return
-
 	capture_completed.emit(jpeg, 12.0, false)
+
+
+static func prepare_scan_image(img: Image) -> Image:
+	## Center crop to a square and scale to exactly 784 x 784 RGB8. Returns null for no picture.
+	if img == null or img.is_empty():
+		return null
+	var out: Image = img.duplicate() as Image
+	if out.is_compressed():
+		out.decompress()
+	out.convert(Image.FORMAT_RGB8)
+	var w: int = out.get_width()
+	var h: int = out.get_height()
+	if w != h:
+		var side: int = mini(w, h)
+		out = out.get_region(Rect2i(int((w - side) / 2.0), int((h - side) / 2.0), side, side))
+	if out.get_width() != TARGET_CAPTURE_DIM or out.get_height() != TARGET_CAPTURE_DIM:
+		out.resize(TARGET_CAPTURE_DIM, TARGET_CAPTURE_DIM, Image.INTERPOLATE_LANCZOS)
+	return out
+
+
+static func encode_scan_jpeg(img: Image) -> PackedByteArray:
+	## Exactly 784 x 784 JPEG at or under MAX_UPLOAD_BYTES. Quality steps down until it fits.
+	## Returns an empty array when there is no picture or it cannot fit.
+	var sq: Image = prepare_scan_image(img)
+	if sq == null:
+		return PackedByteArray()
+	for quality in JPEG_QUALITY_LADDER:
+		var jpeg: PackedByteArray = sq.save_jpg_to_buffer(quality)
+		if not jpeg.is_empty() and jpeg.size() <= MAX_UPLOAD_BYTES:
+			return jpeg
+	return PackedByteArray()
 
 
 func scan_via_local_gateway(

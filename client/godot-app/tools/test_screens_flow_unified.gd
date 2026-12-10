@@ -304,13 +304,11 @@ func _test_scan(res: Vector2) -> void:
 
 	var got: Array = []
 	scan.capture_subject_requested.connect(func(pid: String, live: bool): got.append([pid, live]))
-	var hatch := _find_first(scan, func(n): return n.name == "HatchButton") as DS.DSButton
-	var gate := _find_first(scan, func(n): return n.name == "GatewayScanButton") as DS.DSButton
+	var hatch := _find_first(scan, func(n): return n.name == "PrimaryScanButton") as DS.DSButton
 	_assert(hatch != null and hatch.kind == DS.DSButton.Kind.PRIMARY, "%s: hatch is the one primary button" % tag)
-	if hatch != null and gate != null:
+	if hatch != null:
 		hatch.pressed.emit()
-		gate.pressed.emit()
-	_assert(got.size() == 2 and got[0] == ["ceramic_mug", false] and got[1] == ["ceramic_mug", true], "%s: hatch and gateway emit capture_subject_requested (%s)" % [tag, str(got)])
+	_assert(got.size() == 1 and got[0] == ["ceramic_mug", false], "%s: hatching a sample emits capture_subject_requested (%s)" % [tag, str(got)])
 	var nav: Array[int] = [0, 0]
 	scan.back_to_inspect_pressed.connect(func(): nav[0] += 1)
 	scan.jump_to_play_pressed.connect(func(): nav[1] += 1)

@@ -796,8 +796,14 @@ func _wire_signals() -> void:
 
 	# 6. 5-Screen Studio, Emergence, Scan & Map Transitions
 	scan_screen.capture_subject_requested.connect(_on_scan_subject_requested)
-	if scan_screen.has_signal("photo_file_scan_requested"):
-		scan_screen.photo_file_scan_requested.connect(_on_scan_photo_file_requested)
+	scan_screen.photo_file_scan_requested.connect(_on_scan_photo_file_requested)
+	scan_screen.camera_photo_scan_requested.connect(_on_scan_camera_photo_requested)
+	scan_screen.shutter_fired.connect(func():
+		platform_bridge.trigger_haptic("light")
+		if audio_engine != null:
+			audio_engine.play_camera_shutter_click()
+	)
+	scan_screen.set_native_capture(platform_bridge.is_ios_native_available())
 	scan_screen.back_to_inspect_pressed.connect(func():
 		if audio_engine != null:
 			audio_engine.play_ui_sfx("ui_tap")
@@ -934,7 +940,8 @@ func _wire_signals() -> void:
 	# 8. Platform Capture & Live Gateway Scan Signals
 	platform_bridge.capture_completed.connect(_on_capture_completed)
 	platform_bridge.capture_rejected.connect(func(r: String):
-		scan_screen.set_status_message("CAPTURE REJECTED: %s" % r.to_upper())
+		scan_screen.set_busy(false)
+		scan_screen.set_status_message("That picture could not be used: %s." % r)
 		hud.show_toast("Scan rejected: %s" % r)
 	)
 	platform_bridge.gateway_scan_completed.connect(_on_gateway_scan_completed)
@@ -1783,8 +1790,11 @@ func _on_scan_subject_requested(preset_id: String, use_live_gateway: bool) -> vo
 	if audio_engine != null:
 		audio_engine.play_ui_sfx("emergence_distill")
 	if use_live_gateway:
-		scan_screen.set_status_message("Analyzing optical frame with Scanmon Vision…")
-		platform_bridge.capture_photo_or_import()
+		if platform_bridge.is_ios_native_available():
+			scan_screen.set_status_message("Opening the camera.")
+			platform_bridge.capture_photo_or_import()
+		else:
+			scan_screen.enter_camera_mode()
 		return
 
 	var target_bp: Dictionary = {}
@@ -1808,15 +1818,23 @@ func _on_scan_subject_requested(preset_id: String, use_live_gateway: bool) -> vo
 
 
 func _on_scan_photo_file_requested(image_path: String) -> void:
-	## Desktop Optical Scan Studio: feed real dropped/picked photo directly to Scanmon Vision gateway!
+	## A photo the player dropped or picked goes to the scan server.
 	if platform_bridge != null:
 		platform_bridge.trigger_haptic("light")
 	if audio_engine != null:
 		audio_engine.play_ui_sfx("emergence_distill")
 	if scan_screen != null:
-		scan_screen.set_status_message("Analyzing %s with Scanmon Vision…" % image_path.get_file())
+		scan_screen.set_status_message("Sending %s." % image_path.get_file())
 	if platform_bridge != null:
 		platform_bridge.capture_photo_or_import(image_path)
+
+
+func _on_scan_camera_photo_requested(image: Image) -> void:
+	## The frame the player just took with the laptop camera goes to the scan server.
+	platform_bridge.trigger_haptic("light")
+	if audio_engine != null:
+		audio_engine.play_ui_sfx("emergence_distill")
+	platform_bridge.submit_scan_image(image)
 
 
 func _sync_scan_screen_companion_link() -> void:
@@ -1996,8 +2014,9 @@ func _on_gateway_scan_completed(resp: Dictionary) -> void:
 
 func _on_gateway_scan_failed(err: String) -> void:
 	if scan_screen != null:
-		scan_screen.set_status_message("GATEWAY OFFLINE (%s) · TAP CAPTURE SPECIMEN FOR LOCAL COMPILER" % err.left(38).to_upper())
-	hud.show_toast("Gateway: %s" % err)
+		scan_screen.set_busy(false)
+		scan_screen.set_status_message("The scan did not finish: %s. Try again, or hatch a sample." % err.left(60))
+	hud.show_toast("Scan failed: %s" % err)
 
 
 func build_prism_specimen_blueprint() -> Dictionary:
