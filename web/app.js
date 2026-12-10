@@ -3,28 +3,7 @@
 
   var DEFAULT_DOWNLOAD_URL =
     "https://github.com/glendonC/scanmon/releases/latest";
-  var THEME_STORAGE_KEY = "scanmon-theme";
-
-  var SPECIMENS = [
-    {
-      tag: "SCAN // 01",
-      object: "Ceramic Mug",
-      creature: "Mugling",
-      trait: "Porcelain / Steam Dash",
-    },
-    {
-      tag: "SCAN // 02",
-      object: "Desk Lamp",
-      creature: "Luxhopper",
-      trait: "Brushed Steel / Flash Hop",
-    },
-    {
-      tag: "SCAN // 03",
-      object: "Sneaker",
-      creature: "Stridekin",
-      trait: "Canvas / Turf Kick",
-    },
-  ];
+  var SLIDE_INTERVAL_MS = 5500;
 
   var cfg = window.SCANMON_CONFIG || {};
 
@@ -42,6 +21,28 @@
       return fallback;
     }
     return fallback;
+  }
+
+  function sanitizeMediaUrl(raw) {
+    if (typeof raw !== "string") return "";
+    var trimmed = raw.trim();
+    if (!trimmed) return "";
+    if (
+      trimmed.startsWith("/") ||
+      trimmed.startsWith("./") ||
+      trimmed.startsWith("reel/")
+    ) {
+      return trimmed;
+    }
+    try {
+      var parsed = new URL(trimmed);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        return parsed.toString();
+      }
+    } catch (_err) {
+      return "";
+    }
+    return "";
   }
 
   function normalizeSupabaseBase(raw) {
@@ -66,142 +67,208 @@
   function applyDownloadConfig() {
     var url = sanitizeHref(cfg.downloadUrl, DEFAULT_DOWNLOAD_URL);
     var downloadBtn = document.getElementById("download-button");
-    var footerReleases = document.getElementById("footer-releases");
+    if (!downloadBtn) return;
 
-    if (downloadBtn) {
-      downloadBtn.setAttribute("href", url);
-      if (url.startsWith("#") || url.startsWith("/")) {
-        downloadBtn.removeAttribute("target");
-        downloadBtn.removeAttribute("rel");
-      }
-    }
-    if (footerReleases && url.startsWith("http")) {
-      footerReleases.setAttribute("href", url);
+    downloadBtn.setAttribute("href", url);
+    if (url.startsWith("#") || url.startsWith("/")) {
+      downloadBtn.removeAttribute("target");
+      downloadBtn.removeAttribute("rel");
     }
   }
 
-  function initThemeToggle() {
-    var root = document.documentElement;
-    var toggleBtn = document.getElementById("theme-toggle");
-    var labelEl = document.getElementById("theme-label");
-    var mediaQuery = window.matchMedia
-      ? window.matchMedia("(prefers-color-scheme: dark)")
-      : null;
+  function formatIndex(index, total) {
+    var num = String(index + 1).padStart(2, "0");
+    var max = String(total).padStart(2, "0");
+    return num + " / " + max;
+  }
 
-    function effectiveTheme() {
-      var explicit = root.getAttribute("data-theme");
-      if (explicit === "dark" || explicit === "light") return explicit;
-      return mediaQuery && mediaQuery.matches ? "dark" : "light";
+  function initReel() {
+    var frameEl = document.getElementById("reel-frame");
+    var videoEl = document.getElementById("reel-video");
+    var slidesWrap = document.getElementById("reel-slides");
+    var slides = slidesWrap
+      ? Array.prototype.slice.call(slidesWrap.querySelectorAll(".reel-slide"))
+      : [];
+    var counterEl = document.getElementById("reel-counter");
+    var captionEl = document.getElementById("reel-caption");
+    var footerIndexEl = document.getElementById("footer-index");
+    var dotsWrap = document.getElementById("reel-dots");
+    var dots = dotsWrap
+      ? Array.prototype.slice.call(dotsWrap.querySelectorAll(".reel-dot"))
+      : [];
+    var prevBtn = document.getElementById("reel-prev");
+    var nextBtn = document.getElementById("reel-next");
+    var toggleBtn = document.getElementById("reel-toggle");
+    var progressBar = document.getElementById("reel-progress-bar");
+    var pauseIcon = toggleBtn ? toggleBtn.querySelector(".icon-pause") : null;
+    var playIcon = toggleBtn ? toggleBtn.querySelector(".icon-play") : null;
+
+    if (!frameEl || slides.length === 0) return;
+
+    var reducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function updateToggleUi(isPlaying) {
+      if (!toggleBtn) return;
+      toggleBtn.setAttribute("aria-pressed", String(!isPlaying));
+      toggleBtn.setAttribute(
+        "aria-label",
+        isPlaying ? "Pause reel" : "Play reel",
+      );
+      if (pauseIcon) pauseIcon.hidden = !isPlaying;
+      if (playIcon) playIcon.hidden = isPlaying;
     }
 
-    function updateLabel() {
-      var current = effectiveTheme();
-      if (labelEl) {
-        labelEl.textContent = current === "dark" ? "Light" : "Dark";
+    var videoUrl = sanitizeMediaUrl(cfg.reelVideoUrl);
+    if (videoEl && videoUrl) {
+      videoEl.src = videoUrl;
+      videoEl.hidden = false;
+      if (slidesWrap) slidesWrap.hidden = true;
+      if (prevBtn) prevBtn.hidden = true;
+      if (nextBtn) nextBtn.hidden = true;
+      if (dotsWrap) dotsWrap.hidden = true;
+      if (counterEl) counterEl.textContent = "REEL";
+      if (captionEl) captionEl.textContent = "Gameplay Preview";
+      if (footerIndexEl) footerIndexEl.textContent = "VIDEO";
+      if (progressBar) progressBar.style.display = "none";
+
+      if (reducedMotion) {
+        videoEl.removeAttribute("autoplay");
+        videoEl.pause();
+        updateToggleUi(false);
+      } else {
+        updateToggleUi(true);
       }
+
       if (toggleBtn) {
-        toggleBtn.setAttribute("aria-pressed", String(current === "dark"));
+        toggleBtn.addEventListener("click", function () {
+          if (videoEl.paused) {
+            videoEl.play().catch(function () {});
+            updateToggleUi(true);
+          } else {
+            videoEl.pause();
+            updateToggleUi(false);
+          }
+        });
+      }
+      return;
+    }
+
+    var current = 0;
+    var playing = !reducedMotion;
+    var timerId = null;
+
+    function restartProgress() {
+      if (!progressBar) return;
+      progressBar.classList.remove("is-running");
+      void progressBar.offsetWidth;
+      if (playing) {
+        progressBar.classList.add("is-running");
+      } else {
+        progressBar.style.width = "0%";
       }
     }
 
-    try {
-      var stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-      if (stored === "dark" || stored === "light") {
-        root.setAttribute("data-theme", stored);
+    function clearTimer() {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
       }
-    } catch (_err) {
-      /* Storage unavailable; rely on system preference. */
     }
 
-    updateLabel();
+    function scheduleNext() {
+      clearTimer();
+      if (!playing) return;
+      timerId = window.setTimeout(function () {
+        goTo((current + 1) % slides.length);
+      }, SLIDE_INTERVAL_MS);
+    }
+
+    function goTo(index) {
+      current = (index + slides.length) % slides.length;
+      var activeSlide = slides[current];
+      var caption = activeSlide.getAttribute("data-caption") || "";
+      var label = formatIndex(current, slides.length);
+
+      slides.forEach(function (slide, idx) {
+        slide.classList.toggle("is-active", idx === current);
+      });
+
+      dots.forEach(function (dot, idx) {
+        var active = idx === current;
+        dot.classList.toggle("is-active", active);
+        dot.setAttribute("aria-selected", String(active));
+      });
+
+      if (counterEl) counterEl.textContent = label;
+      if (captionEl) captionEl.textContent = caption;
+      if (footerIndexEl) footerIndexEl.textContent = label;
+
+      restartProgress();
+      scheduleNext();
+    }
+
+    function setPlaying(nextState) {
+      playing = Boolean(nextState);
+      updateToggleUi(playing);
+      restartProgress();
+      scheduleNext();
+    }
+
+    if (prevBtn) {
+      prevBtn.addEventListener("click", function () {
+        goTo(current - 1);
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", function () {
+        goTo(current + 1);
+      });
+    }
 
     if (toggleBtn) {
       toggleBtn.addEventListener("click", function () {
-        var next = effectiveTheme() === "dark" ? "light" : "dark";
-        root.setAttribute("data-theme", next);
-        try {
-          window.localStorage.setItem(THEME_STORAGE_KEY, next);
-        } catch (_err) {
-          /* Ignore storage errors. */
-        }
-        updateLabel();
+        setPlaying(!playing);
       });
     }
 
-    if (mediaQuery && typeof mediaQuery.addEventListener === "function") {
-      mediaQuery.addEventListener("change", updateLabel);
-    }
-  }
-
-  function initSpecimenPreview() {
-    var rescanBtn = document.getElementById("rescan-button");
-    var indexEl = document.getElementById("specimen-index");
-    var objectEl = document.getElementById("specimen-object");
-    var creatureEl = document.getElementById("specimen-creature");
-    var traitEl = document.getElementById("specimen-trait");
-    var svgs = document.querySelectorAll(".specimen-svg[data-specimen]");
-    if (!rescanBtn || svgs.length === 0) return;
-
-    var current = 0;
-
-    function render(idx) {
-      var item = SPECIMENS[idx];
-      if (!item) return;
-      if (indexEl) indexEl.textContent = item.tag;
-      if (objectEl) objectEl.textContent = item.object;
-      if (creatureEl) creatureEl.textContent = item.creature;
-      if (traitEl) traitEl.textContent = item.trait;
-      svgs.forEach(function (svg) {
-        var matches = Number(svg.getAttribute("data-specimen")) === idx;
-        if (matches) {
-          svg.removeAttribute("hidden");
-        } else {
-          svg.setAttribute("hidden", "");
+    if (dotsWrap) {
+      dotsWrap.addEventListener("click", function (event) {
+        var btn = event.target.closest("button[data-slide]");
+        if (!btn) return;
+        var idx = Number(btn.getAttribute("data-slide"));
+        if (!Number.isNaN(idx)) {
+          goTo(idx);
         }
       });
     }
 
-    rescanBtn.addEventListener("click", function () {
-      current = (current + 1) % SPECIMENS.length;
-      render(current);
-    });
-  }
-
-  function initCopyCommand() {
-    var copyBtn = document.getElementById("copy-command-button");
-    var codeEl = document.getElementById("source-command");
-    var statusEl = document.getElementById("copy-status");
-    if (!copyBtn || !codeEl) return;
-
-    var resetTimer = null;
-
-    function showFeedback(text) {
-      copyBtn.textContent = text;
-      if (statusEl) statusEl.textContent = text;
-      if (resetTimer) window.clearTimeout(resetTimer);
-      resetTimer = window.setTimeout(function () {
-        copyBtn.textContent = "Copy";
-        if (statusEl) statusEl.textContent = "";
-      }, 1800);
-    }
-
-    copyBtn.addEventListener("click", function () {
-      var text = codeEl.textContent ? codeEl.textContent.trim() : "";
-      if (!text) return;
-
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard
-          .writeText(text)
-          .then(function () {
-            showFeedback("Copied");
-          })
-          .catch(function () {
-            showFeedback("Select to copy");
-          });
-      } else {
-        showFeedback("Select to copy");
+    frameEl.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        goTo(current + 1);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        goTo(current - 1);
+      } else if (event.key === " " || event.key === "Spacebar") {
+        event.preventDefault();
+        setPlaying(!playing);
       }
     });
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        clearTimer();
+      } else if (playing) {
+        restartProgress();
+        scheduleNext();
+      }
+    });
+
+    updateToggleUi(playing);
+    goTo(0);
   }
 
   function formatRelativeTime(isoString) {
@@ -212,292 +279,52 @@
     if (diffSec < 60) return "just now";
     if (diffSec < 3600) return Math.floor(diffSec / 60) + "m ago";
     if (diffSec < 86400) return Math.floor(diffSec / 3600) + "h ago";
-    var days = Math.floor(diffSec / 86400);
-    if (days < 30) return days + "d ago";
-    return new Date(ts).toISOString().slice(0, 10);
+    return Math.floor(diffSec / 86400) + "d ago";
   }
 
-  function clearNode(node) {
-    while (node.firstChild) {
-      node.removeChild(node.firstChild);
-    }
-  }
-
-  function initLiveRegistry() {
+  function initLiveHatchTicker() {
     var baseUrl = normalizeSupabaseBase(cfg.supabaseUrl);
     var anonKey =
       typeof cfg.supabaseAnonKey === "string" ? cfg.supabaseAnonKey.trim() : "";
+    var tickerEl = document.getElementById("live-ticker");
+    var textEl = document.getElementById("live-ticker-text");
 
-    var section = document.getElementById("live-section");
-    if (!section || !baseUrl || !anonKey) return;
+    if (!tickerEl || !textEl || !baseUrl || !anonKey) return;
 
-    var tabHatches = document.getElementById("tab-hatches");
-    var tabSpecies = document.getElementById("tab-species");
-    var panelHatches = document.getElementById("panel-hatches");
-    var panelSpecies = document.getElementById("panel-species");
-    var refreshBtn = document.getElementById("live-refresh");
-    var rarityBar = document.getElementById("rarity-filters");
-    var hatchesMeta = document.getElementById("hatches-meta");
-    var hatchesList = document.getElementById("hatches-list");
-    var speciesSearch = document.getElementById("species-search");
-    var speciesMeta = document.getElementById("species-meta");
-    var speciesList = document.getElementById("species-list");
+    var url = new URL(baseUrl + "/functions/v1/hatch-wall-feed");
+    url.searchParams.set("limit", "1");
 
-    var state = {
-      activeTab: "hatches",
-      rarity: "",
-      speciesQuery: "",
-      speciesLoaded: false,
-    };
-
-    var headers = {
-      apikey: anonKey,
-      Authorization: "Bearer " + anonKey,
-      Accept: "application/json",
-    };
-
-    function fetchJson(path, params) {
-      var url = new URL(baseUrl + "/functions/v1/" + path);
-      Object.keys(params || {}).forEach(function (key) {
-        var val = params[key];
-        if (val !== undefined && val !== null && String(val).trim() !== "") {
-          url.searchParams.set(key, String(val));
-        }
-      });
-      return fetch(url.toString(), { method: "GET", headers: headers }).then(
-        function (res) {
-          if (!res.ok) {
-            throw new Error("Request failed (" + res.status + ")");
-          }
-          return res.json();
-        },
-      );
-    }
-
-    function renderHatches(payload) {
-      clearNode(hatchesList);
-      var rows = Array.isArray(payload.hatches) ? payload.hatches : [];
-      var firstCount = Number(payload.first_discoveries) || 0;
-
-      if (rows.length === 0) {
-        hatchesMeta.textContent = "No hatches recorded yet.";
-        return;
-      }
-
-      hatchesMeta.textContent =
-        rows.length +
-        " recent " +
-        (rows.length === 1 ? "hatch" : "hatches") +
-        (firstCount > 0 ? " / " + firstCount + " first discovery" : "");
-
-      rows.forEach(function (item) {
-        var li = document.createElement("li");
-        li.className = "registry-row";
-
-        var primary = document.createElement("div");
-        primary.className = "row-primary";
-
-        var title = document.createElement("span");
-        title.className = "row-title";
-        title.textContent = item.creature_name || "Unnamed";
-
-        var sub = document.createElement("span");
-        sub.className = "row-sub";
-        sub.textContent = item.object_label || item.species_id || "";
-
-        primary.appendChild(title);
-        if (sub.textContent) primary.appendChild(sub);
-
-        var detail = document.createElement("div");
-        detail.className = "row-detail";
-        detail.textContent = item.finder_name ? "by " + item.finder_name : "";
-
-        var end = document.createElement("div");
-        end.className = "row-end";
-
-        if (item.first_discovery) {
-          var firstBadge = document.createElement("span");
-          firstBadge.className = "badge badge-first";
-          firstBadge.textContent = "First";
-          end.appendChild(firstBadge);
-        }
-
-        if (item.rarity) {
-          var rarityBadge = document.createElement("span");
-          rarityBadge.className = "badge";
-          rarityBadge.textContent = String(item.rarity);
-          end.appendChild(rarityBadge);
-        }
-
-        var timeEl = document.createElement("span");
-        timeEl.textContent = formatRelativeTime(item.hatched_at);
-        if (timeEl.textContent) end.appendChild(timeEl);
-
-        li.appendChild(primary);
-        li.appendChild(detail);
-        li.appendChild(end);
-        hatchesList.appendChild(li);
-      });
-    }
-
-    function renderSpecies(payload) {
-      clearNode(speciesList);
-      var rows = Array.isArray(payload.species) ? payload.species : [];
-
-      if (rows.length === 0) {
-        speciesMeta.textContent = state.speciesQuery
-          ? 'No species matching "' + state.speciesQuery + '".'
-          : "No species indexed yet.";
-        return;
-      }
-
-      speciesMeta.textContent =
-        rows.length + " " + (rows.length === 1 ? "species" : "species shown");
-
-      rows.forEach(function (item) {
-        var li = document.createElement("li");
-        li.className = "registry-row";
-
-        var primary = document.createElement("div");
-        primary.className = "row-primary";
-
-        var title = document.createElement("span");
-        title.className = "row-title";
-        title.textContent = item.display_name || item.species_id || "Unknown";
-
-        var sub = document.createElement("span");
-        sub.className = "row-sub";
-        sub.textContent = item.object_archetype_key || "";
-
-        primary.appendChild(title);
-        if (sub.textContent) primary.appendChild(sub);
-
-        var detailParts = [
-          item.taxonomic_order,
-          item.dominant_material,
-          item.chassis_form,
-        ].filter(Boolean);
-        var detail = document.createElement("div");
-        detail.className = "row-detail";
-        detail.textContent = detailParts.join(" / ");
-
-        var end = document.createElement("div");
-        end.className = "row-end";
-
-        if (item.is_canonical) {
-          var canonBadge = document.createElement("span");
-          canonBadge.className = "badge";
-          canonBadge.textContent = "Canonical";
-          end.appendChild(canonBadge);
-        }
-
-        var countEl = document.createElement("span");
-        var count = Number(item.discovery_count) || 0;
-        countEl.textContent = count + (count === 1 ? " scan" : " scans");
-        end.appendChild(countEl);
-
-        li.appendChild(primary);
-        li.appendChild(detail);
-        li.appendChild(end);
-        speciesList.appendChild(li);
-      });
-    }
-
-    function loadHatches() {
-      hatchesMeta.textContent = "Loading hatches...";
-      return fetchJson("hatch-wall-feed", {
-        limit: 15,
-        rarity: state.rarity,
+    fetch(url.toString(), {
+      method: "GET",
+      headers: {
+        apikey: anonKey,
+        Authorization: "Bearer " + anonKey,
+        Accept: "application/json",
+      },
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error("Hatch feed unavailable");
+        return res.json();
       })
-        .then(function (data) {
-          section.hidden = false;
-          renderHatches(data);
-        })
-        .catch(function () {
-          if (!section.hidden) {
-            hatchesMeta.textContent = "Unable to reach hatch wall feed.";
-          }
-        });
-    }
-
-    function loadSpecies() {
-      speciesMeta.textContent = "Loading species...";
-      return fetchJson("species-lookup", {
-        limit: 20,
-        q: state.speciesQuery,
+      .then(function (payload) {
+        var rows = Array.isArray(payload && payload.hatches)
+          ? payload.hatches
+          : [];
+        if (rows.length === 0) return;
+        var latest = rows[0];
+        var creature = latest.creature_name || "New creature";
+        var rel = formatRelativeTime(latest.hatched_at);
+        textEl.textContent = rel
+          ? creature + " hatched " + rel
+          : creature + " hatched";
+        tickerEl.hidden = false;
       })
-        .then(function (data) {
-          state.speciesLoaded = true;
-          section.hidden = false;
-          renderSpecies(data);
-        })
-        .catch(function () {
-          if (!section.hidden) {
-            speciesMeta.textContent = "Unable to reach species lookup.";
-          }
-        });
-    }
-
-    function switchTab(nextTab) {
-      state.activeTab = nextTab;
-      var showHatches = nextTab === "hatches";
-
-      tabHatches.setAttribute("aria-selected", String(showHatches));
-      tabSpecies.setAttribute("aria-selected", String(!showHatches));
-      panelHatches.hidden = !showHatches;
-      panelSpecies.hidden = showHatches;
-
-      if (!showHatches && !state.speciesLoaded) {
-        loadSpecies();
-      }
-    }
-
-    tabHatches.addEventListener("click", function () {
-      switchTab("hatches");
-    });
-
-    tabSpecies.addEventListener("click", function () {
-      switchTab("species");
-    });
-
-    if (refreshBtn) {
-      refreshBtn.addEventListener("click", function () {
-        if (state.activeTab === "hatches") {
-          loadHatches();
-        } else {
-          loadSpecies();
-        }
+      .catch(function () {
+        /* Keep ticker silent if feed is unreachable. */
       });
-    }
-
-    if (rarityBar) {
-      rarityBar.addEventListener("click", function (event) {
-        var btn = event.target.closest("button[data-rarity]");
-        if (!btn) return;
-        state.rarity = btn.getAttribute("data-rarity") || "";
-        var pills = rarityBar.querySelectorAll("button[data-rarity]");
-        pills.forEach(function (pill) {
-          pill.classList.toggle("is-active", pill === btn);
-        });
-        loadHatches();
-      });
-    }
-
-    if (speciesSearch) {
-      var searchTimer = null;
-      speciesSearch.addEventListener("input", function () {
-        state.speciesQuery = speciesSearch.value.trim();
-        if (searchTimer) window.clearTimeout(searchTimer);
-        searchTimer = window.setTimeout(loadSpecies, 260);
-      });
-    }
-
-    loadHatches();
   }
 
   applyDownloadConfig();
-  initThemeToggle();
-  initSpecimenPreview();
-  initCopyCommand();
-  initLiveRegistry();
+  initReel();
+  initLiveHatchTicker();
 })();

@@ -3,356 +3,332 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <title>SCANMON | Scan anything into a Pokémon.</title>
     <meta
       name="description"
-      content="Pokemon meets real-world object scanning. Turn any everyday object into a playable 3D creature, roam cities, and battle in shared rooms."
+      content="Pokemon meets real-world camera scanning. Scan any everyday object, hatch a 3D creature, and explore shared cities. Built in Godot 4.7 for macOS."
     />
-    <title>SCANMON</title>
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230A0A0A'/%3E%3Crect x='8' y='8' width='16' height='16' rx='2' fill='none' stroke='%23FAFAFA' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23FAFAFA'/%3E%3C/svg%3E"
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta property="og:title" content="SCANMON | Scan anything into a Pokémon." />
+    <meta
+      property="og:description"
+      content="Pokemon meets real-world camera scanning. Built in Godot 4.7 for macOS."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="reel/01-plaza.webp" />
+    <link rel="icon" type="image/png" href="mascot.png" />
+    <link rel="apple-touch-icon" href="mascot.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
     />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div class="page">
-      <header class="header">
-        <a class="wordmark" href="#" aria-label="SCANMON home">
-          <span class="wordmark-mark" aria-hidden="true"></span>
-          <span>SCANMON</span>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="SCANMON home">
+          <img
+            class="brand-mark"
+            src="mascot.png"
+            alt=""
+            width="28"
+            height="28"
+            decoding="async"
+          />
+          <span class="brand-wordmark">SCANMON</span>
         </a>
-        <nav class="header-nav" aria-label="Primary">
+
+        <nav class="topbar-nav" aria-label="Site links">
+          <div class="live-pill" id="live-ticker" aria-live="polite" hidden>
+            <span class="live-dot" aria-hidden="true"></span>
+            <span class="live-tag">Live</span>
+            <span class="live-sep" aria-hidden="true">&middot;</span>
+            <span class="live-text" id="live-ticker-text"></span>
+          </div>
+
           <a
-            class="nav-link"
+            class="topbar-link"
             href="https://github.com/glendonC/scanmon"
             target="_blank"
             rel="noopener noreferrer"
           >
-            GitHub
+            <span>GitHub</span>
+            <svg
+              class="topbar-link-icon"
+              viewBox="0 0 12 12"
+              width="11"
+              height="11"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M3.25 8.75L8.75 3.25M8.75 3.25H4.25M8.75 3.25V7.75"
+                stroke="currentColor"
+                stroke-width="1.35"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </a>
-          <button
-            type="button"
-            class="theme-toggle"
-            id="theme-toggle"
-            aria-label="Toggle color theme"
-            aria-pressed="false"
-          >
-            <span class="theme-label" id="theme-label">Theme</span>
-          </button>
         </nav>
       </header>
 
-      <main class="main">
-        <section class="hero" aria-labelledby="hero-title">
-          <div class="hero-copy">
-            <p class="eyebrow">Pokemon meets real-world object scanning</p>
-            <h1 class="hero-title" id="hero-title">
-              Scan your mug. Battle with it.
-            </h1>
-            <p class="hero-subtitle">
-              Point your camera at any everyday object to hatch a playable 3D
-              creature, roam living cities, and jump into shared rooms with
-              friends.
-            </p>
-
-            <div class="download-block" id="download">
-              <div class="download-actions">
-                <a
-                  class="button-primary"
-                  id="download-button"
-                  href="https://github.com/glendonC/scanmon/releases/latest"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <svg
-                    class="button-icon"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M8 2.25V10.5M8 10.5L4.75 7.25M8 10.5L11.25 7.25M3 13.25H13"
-                      stroke="currentColor"
-                      stroke-width="1.4"
-                      stroke-linecap="square"
-                      stroke-linejoin="miter"
-                    />
-                  </svg>
-                  <span>Download for macOS</span>
-                </a>
-                <span class="platform-note">
-                  macOS 14+ &middot; Apple Silicon
-                </span>
-              </div>
-
-              <div class="source-fallback" aria-label="Run from source">
-                <div class="source-header">
-                  <span class="source-label">Or run from source</span>
-                  <button
-                    type="button"
-                    class="copy-button"
-                    id="copy-command-button"
-                    aria-label="Copy local run command"
-                  >
-                    Copy
-                  </button>
-                </div>
-                <pre class="source-code"><code id="source-command">git clone https://github.com/glendonC/scanmon.git &amp;&amp; cd scanmon &amp;&amp; godot --path client/godot-app</code></pre>
-                <span class="sr-only" id="copy-status" aria-live="polite"></span>
-              </div>
-            </div>
+      <main class="stage">
+        <section class="editorial-col" aria-labelledby="hero-heading">
+          <div class="mascot-wrap">
+            <img
+              class="mascot-hero"
+              src="mascot.png"
+              alt="Scanmon ceramic mug mascot"
+              width="104"
+              height="104"
+              decoding="async"
+            />
           </div>
 
-          <aside class="specimen-card" aria-label="Object scan preview">
-            <div class="specimen-top">
-              <span class="specimen-tag" id="specimen-index">SCAN // 01</span>
-              <button
-                type="button"
-                class="rescan-button"
-                id="rescan-button"
-                aria-label="Preview next scanned object"
-              >
-                Next object
-              </button>
-            </div>
+          <h1 class="hero-title" id="hero-heading">
+            Scan anything<br />into a Pok&eacute;mon.
+          </h1>
 
-            <div class="viewfinder" id="viewfinder">
-              <span class="vf-corner vf-tl" aria-hidden="true"></span>
-              <span class="vf-corner vf-tr" aria-hidden="true"></span>
-              <span class="vf-corner vf-bl" aria-hidden="true"></span>
-              <span class="vf-corner vf-br" aria-hidden="true"></span>
-              <span class="scan-line" aria-hidden="true"></span>
+          <p class="hero-copy">
+            Point your camera at real objects, hatch playable 3D creatures, and jump into shared cities.
+          </p>
 
+          <div class="cta-group">
+            <a
+              class="cta-pill"
+              id="download-button"
+              href="https://github.com/glendonC/scanmon/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>Download for macOS</span>
               <svg
-                class="specimen-svg"
-                data-specimen="0"
-                viewBox="0 0 180 140"
+                class="cta-arrow"
+                viewBox="0 0 16 16"
+                width="15"
+                height="15"
                 fill="none"
-                role="img"
-                aria-label="Ceramic mug hatched into Mugling"
+                aria-hidden="true"
               >
-                <g stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter">
-                  <path d="M54 44H114V92C114 102 106 108 96 108H72C62 108 54 102 54 92V44Z" />
-                  <path d="M114 54H128C134 54 138 58 138 64V76C138 82 134 86 128 86H114" />
-                  <path d="M68 34C68 28 73 26 73 20" />
-                  <path d="M84 32C84 26 89 24 89 18" />
-                  <path d="M100 34C100 28 105 26 105 20" />
-                  <path d="M68 108V120M74 120H62" />
-                  <path d="M100 108V120M106 120H94" />
-                </g>
-                <circle cx="74" cy="72" r="3.25" fill="currentColor" />
-                <circle cx="94" cy="72" r="3.25" fill="currentColor" />
-                <path d="M80 83H88" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" />
+                <path
+                  d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
               </svg>
-
-              <svg
-                class="specimen-svg"
-                data-specimen="1"
-                viewBox="0 0 180 140"
-                fill="none"
-                role="img"
-                aria-label="Desk lamp hatched into Luxhopper"
-                hidden
-              >
-                <g stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter">
-                  <path d="M74 30H110L124 60H60L74 30Z" />
-                  <path d="M92 60V94" />
-                  <path d="M66 108H118" />
-                  <path d="M76 94H108L114 108H70L76 94Z" />
-                  <path d="M74 108L64 122M110 108L120 122" />
-                  <path d="M92 20V26M54 34L48 30M130 34L136 30" />
-                </g>
-                <circle cx="83" cy="46" r="3" fill="currentColor" />
-                <circle cx="101" cy="46" r="3" fill="currentColor" />
-                <path d="M88 53L92 56L96 53" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
-              </svg>
-
-              <svg
-                class="specimen-svg"
-                data-specimen="2"
-                viewBox="0 0 180 140"
-                fill="none"
-                role="img"
-                aria-label="Sneaker hatched into Stridekin"
-                hidden
-              >
-                <g stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter">
-                  <path d="M40 94V62L62 46L78 60H116L136 74V94H40Z" />
-                  <path d="M36 94H142V106H36V94Z" />
-                  <path d="M78 60L84 52M90 60L96 52" />
-                  <path d="M58 106V120M116 106V120" />
-                  <path d="M52 120H66M110 120H124" />
-                </g>
-                <circle cx="96" cy="76" r="3" fill="currentColor" />
-                <circle cx="112" cy="76" r="3" fill="currentColor" />
-                <path d="M101 84H109" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
-              </svg>
-            </div>
-
-            <div class="specimen-meta">
-              <div class="specimen-row">
-                <span class="specimen-key">Object</span>
-                <span class="specimen-val" id="specimen-object">Ceramic Mug</span>
-              </div>
-              <div class="specimen-row">
-                <span class="specimen-key">Hatched</span>
-                <span class="specimen-val specimen-name" id="specimen-creature">Mugling</span>
-              </div>
-              <div class="specimen-row">
-                <span class="specimen-key">Trait</span>
-                <span class="specimen-val" id="specimen-trait">Porcelain / Steam Dash</span>
-              </div>
-            </div>
-          </aside>
-        </section>
-
-        <section class="pillars" aria-label="How it works">
-          <div class="pillar">
-            <span class="pillar-index">01</span>
-            <h2 class="pillar-title">Snap anything</h2>
-            <p class="pillar-body">
-              Coffee mug, sneaker, desk lamp, houseplant. If your camera sees
-              it, it belongs in your squad.
-            </p>
-          </div>
-          <div class="pillar">
-            <span class="pillar-index">02</span>
-            <h2 class="pillar-title">Hatch a creature</h2>
-            <p class="pillar-body">
-              Each scan becomes a rigged 3D creature shaped by the real
-              object's form, material, and move set.
-            </p>
-          </div>
-          <div class="pillar">
-            <span class="pillar-index">03</span>
-            <h2 class="pillar-title">Jump into a shared city</h2>
-            <p class="pillar-body">
-              Explore New York, Tokyo, Seoul, and London solo, or open a room
-              code to roam and battle with friends.
-            </p>
+            </a>
+            <p class="cta-spec">macOS 14+ &middot; Apple Silicon &middot; Free</p>
           </div>
         </section>
 
         <section
-          class="live-section"
-          id="live-section"
-          aria-labelledby="live-heading"
-          hidden
+          class="reel-col"
+          aria-roledescription="carousel"
+          aria-label="SCANMON gameplay showcase"
         >
-          <div class="live-header">
-            <div>
-              <p class="eyebrow">Live Registry</p>
-              <h2 class="section-title" id="live-heading">
-                Recent hatches &amp; species
-              </h2>
-            </div>
-            <div class="live-controls">
-              <div class="tab-group" role="tablist" aria-label="Registry views">
-                <button
-                  type="button"
-                  class="tab-button"
-                  id="tab-hatches"
-                  role="tab"
-                  aria-selected="true"
-                  aria-controls="panel-hatches"
-                >
-                  Hatch Wall
-                </button>
-                <button
-                  type="button"
-                  class="tab-button"
-                  id="tab-species"
-                  role="tab"
-                  aria-selected="false"
-                  aria-controls="panel-species"
-                >
-                  Species
-                </button>
-              </div>
-              <button
-                type="button"
-                class="ghost-button"
-                id="live-refresh"
-                aria-label="Refresh registry"
+          <div class="reel-frame" id="reel-frame" tabindex="0">
+            <video
+              class="reel-video"
+              id="reel-video"
+              autoplay
+              muted
+              loop
+              playsinline
+              preload="none"
+              hidden
+            ></video>
+
+            <div class="reel-slides" id="reel-slides">
+              <figure
+                class="reel-slide is-active"
+                data-index="0"
+                data-caption="Washington Square Park"
               >
-                Refresh
+                <img
+                  src="reel/01-plaza.webp"
+                  alt="Player exploring Washington Square Park with Kilnmug and the Singapore portal"
+                  width="1280"
+                  height="800"
+                  fetchpriority="high"
+                  decoding="async"
+                />
+              </figure>
+              <figure
+                class="reel-slide"
+                data-index="1"
+                data-caption="Kilnmug Studio"
+              >
+                <img
+                  src="reel/02-studio.webp"
+                  alt="Kilnmug ceramic mug creature inspected inside the 3D creature studio"
+                  width="1280"
+                  height="800"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </figure>
+              <figure
+                class="reel-slide"
+                data-index="2"
+                data-caption="Co-op Boss Raid"
+              >
+                <img
+                  src="reel/03-raid.webp"
+                  alt="Boiler-Hydrant Leviathan towering over Washington Square Park at sunset"
+                  width="1280"
+                  height="800"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </figure>
+              <figure
+                class="reel-slide"
+                data-index="3"
+                data-caption="15 Global Cities"
+              >
+                <img
+                  src="reel/04-atlas.webp"
+                  alt="Floating 3D world atlas showing 15 global cities across 5 continents"
+                  width="1280"
+                  height="800"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </figure>
+            </div>
+
+            <div class="reel-progress-track" aria-hidden="true">
+              <div class="reel-progress-bar" id="reel-progress-bar"></div>
+            </div>
+          </div>
+
+          <div class="reel-meta">
+            <div class="reel-meta-left" aria-live="off">
+              <span class="reel-counter" id="reel-counter">01 / 04</span>
+              <span class="reel-meta-sep" aria-hidden="true">&middot;</span>
+              <span class="reel-caption" id="reel-caption">Washington Square Park</span>
+            </div>
+
+            <div class="reel-controls" role="group" aria-label="Reel controls">
+              <button
+                class="reel-btn"
+                id="reel-prev"
+                type="button"
+                aria-label="Previous slide"
+              >
+                <svg viewBox="0 0 12 12" width="11" height="11" fill="none" aria-hidden="true">
+                  <path
+                    d="M7.5 2.25L3.75 6L7.5 9.75"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <button
+                class="reel-btn"
+                id="reel-toggle"
+                type="button"
+                aria-label="Pause reel"
+                aria-pressed="false"
+              >
+                <svg
+                  class="icon-pause"
+                  viewBox="0 0 12 12"
+                  width="11"
+                  height="11"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <rect x="2.75" y="2.25" width="2.2" height="7.5" rx="0.6" />
+                  <rect x="7.05" y="2.25" width="2.2" height="7.5" rx="0.6" />
+                </svg>
+                <svg
+                  class="icon-play"
+                  viewBox="0 0 12 12"
+                  width="11"
+                  height="11"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  hidden
+                >
+                  <path d="M3.25 2.2L9.75 6L3.25 9.8V2.2Z" />
+                </svg>
+              </button>
+              <button
+                class="reel-btn"
+                id="reel-next"
+                type="button"
+                aria-label="Next slide"
+              >
+                <svg viewBox="0 0 12 12" width="11" height="11" fill="none" aria-hidden="true">
+                  <path
+                    d="M4.5 2.25L8.25 6L4.5 9.75"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
               </button>
             </div>
-          </div>
-
-          <div
-            class="live-panel"
-            id="panel-hatches"
-            role="tabpanel"
-            aria-labelledby="tab-hatches"
-          >
-            <div class="filter-bar" id="rarity-filters" role="group" aria-label="Filter by rarity">
-              <button type="button" class="filter-pill is-active" data-rarity="">All</button>
-              <button type="button" class="filter-pill" data-rarity="common">Common</button>
-              <button type="button" class="filter-pill" data-rarity="uncommon">Uncommon</button>
-              <button type="button" class="filter-pill" data-rarity="rare">Rare</button>
-              <button type="button" class="filter-pill" data-rarity="epic">Epic</button>
-              <button type="button" class="filter-pill" data-rarity="mythic">Mythic</button>
-            </div>
-            <p class="live-meta" id="hatches-meta"></p>
-            <ul class="registry-list" id="hatches-list"></ul>
-          </div>
-
-          <div
-            class="live-panel"
-            id="panel-species"
-            role="tabpanel"
-            aria-labelledby="tab-species"
-            hidden
-          >
-            <div class="search-row">
-              <label class="sr-only" for="species-search">Search species</label>
-              <input
-                type="search"
-                id="species-search"
-                class="search-input"
-                placeholder="Search species, archetype, or order..."
-                autocomplete="off"
-                spellcheck="false"
-              />
-            </div>
-            <p class="live-meta" id="species-meta"></p>
-            <ul class="registry-list" id="species-list"></ul>
           </div>
         </section>
       </main>
 
-      <footer class="footer">
-        <span class="footer-brand">SCANMON</span>
-        <div class="footer-links">
-          <a
-            href="https://github.com/glendonC/scanmon"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            github.com/glendonC/scanmon
-          </a>
-          <a
-            id="footer-releases"
-            href="https://github.com/glendonC/scanmon/releases/latest"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Releases
-          </a>
+      <footer class="bottombar">
+        <p class="bottombar-caption">
+          Real-world object -&gt; 3D creature -&gt; Shared cities
+        </p>
+
+        <div class="bottombar-reel" id="bottombar-reel">
+          <span class="bottombar-index" id="footer-index">01 / 04</span>
+          <div class="reel-dots" id="reel-dots" role="tablist" aria-label="Select reel frame">
+            <button
+              class="reel-dot is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-label="Frame 1: Washington Square Park"
+              data-slide="0"
+            ></button>
+            <button
+              class="reel-dot"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-label="Frame 2: Kilnmug Studio"
+              data-slide="1"
+            ></button>
+            <button
+              class="reel-dot"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-label="Frame 3: Co-op Boss Raid"
+              data-slide="2"
+            ></button>
+            <button
+              class="reel-dot"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-label="Frame 4: 15 Global Cities"
+              data-slide="3"
+            ></button>
+          </div>
         </div>
       </footer>
     </div>
 
-    <script src="config.js" defer></script>
+    <script src="config.js"></script>
     <script src="app.js" defer></script>
   </body>
 </html>
