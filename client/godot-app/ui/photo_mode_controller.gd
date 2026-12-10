@@ -1,23 +1,15 @@
+# ui-system: unified
 class_name PhotoModeController
 extends CanvasLayer
-## Leica M-Style Interactive Photo Mode Overlay (Godot 4.7.2).
+## Photo mode: a clean viewfinder over the live world.
 ##
-## Features:
-##  - Editorial Leica M viewfinder frame with precision hairline corner brackets,
-##    rangefinder center patch, toggleable rule-of-thirds grid, live camera telemetry
-##    (`50mm · f/2.0 · 1/500s · ISO 100`), and active city + species stamp.
-##  - Translucent dark-glass QOVES bottom control dock (mobile-touch friendly):
-##      * 4 Film Look Presets (`NATURAL`, `MONOCHROM`, `GOLDEN 400`, `NEON NIGHT`)
-##        non-destructively adjusting `WorldEnvironment` & restoring originals on exit.
-##      * 4 Creature Pose Triggers (`IDLE`, `HAPPY`, `ROAR`, `ABILITY`).
-##      * Rule-of-thirds Grid toggle (`GRID ON` / `GRID OFF`).
-##      * Camera Orbit & Zoom controls (`-` / `+` buttons + drag-to-orbit / wheel zoom).
-##      * Tactile Shutter (`[SPACE]` / tap) saving real PNG to `user://photos/scanmon_<unix_ts>.png`,
-##        flashing a crisp 90 ms white viewfinder shutter blink, and displaying a sleek
-##        `"SAVED · scanmon_...png"` film-frame confirmation pill.
-##      * Exit (`[P]` / `[ESC]` / tap) cleanly restoring `WorldEnvironment` & emitting `photo_mode_closed`.
+## - ScanmonDS viewfinder corners and an optional rule-of-thirds grid; no matte, nothing over the subject.
+## - Two plates at the top edge: the subject stamp (left) and the camera settings (right).
+## - One dock plate under the frame: film looks (Q and E cycle), poses (1 to 4), grid (G), zoom (- and +),
+##   the shutter (SPACE) and exit (P). Every command shows its keycap.
+## - Film looks adjust the bound WorldEnvironment non-destructively and restore it on exit.
+## - The shutter saves a real PNG to `user://photos/scanmon_<unix_ts>.png` (capture logic unchanged).
 
-const UIKit = preload("res://ui/ui_theme_kit.gd")
 const DS = preload("res://ui/design_system.gd")
 
 signal pose_requested(pose_name: String)
@@ -43,7 +35,6 @@ const FILM_LOOKS: Array[Dictionary] = [
 		"glow_enabled": false,
 		"glow_intensity": 0.0,
 		"glow_bloom": 0.0,
-		"preview_rgb": Color(0.18, 0.28, 0.42, 1.0),
 	},
 	{
 		"id": "monochrom",
@@ -58,7 +49,6 @@ const FILM_LOOKS: Array[Dictionary] = [
 		"glow_enabled": false,
 		"glow_intensity": 0.0,
 		"glow_bloom": 0.0,
-		"preview_rgb": Color(0.18, 0.18, 0.19, 1.0),
 	},
 	{
 		"id": "golden_400",
@@ -73,7 +63,6 @@ const FILM_LOOKS: Array[Dictionary] = [
 		"glow_enabled": true,
 		"glow_intensity": 0.45,
 		"glow_bloom": 0.12,
-		"preview_rgb": Color(0.42, 0.30, 0.18, 1.0),
 	},
 	{
 		"id": "neon_night",
@@ -88,7 +77,6 @@ const FILM_LOOKS: Array[Dictionary] = [
 		"glow_enabled": true,
 		"glow_intensity": 0.78,
 		"glow_bloom": 0.24,
-		"preview_rgb": Color(0.12, 0.10, 0.26, 1.0),
 	},
 ]
 
@@ -96,86 +84,52 @@ const POSE_OPTIONS: PackedStringArray = ["IDLE", "HAPPY", "ROAR", "ABILITY"]
 
 const SHUTTER_BLINK_DURATION_S: float = 0.090 # Exact 90 ms white viewfinder shutter blink
 const SAVED_PILL_DURATION_S: float = 2.60
-const LEICA_RED: Color = Color("#D62828")
-const DOCK_GLASS_BG: Color = Color(0.055, 0.072, 0.104, 0.86)
-const DOCK_GLASS_BORDER: Color = Color(1.0, 1.0, 1.0, 0.18)
-const PILL_IDLE_BG: Color = Color(1.0, 1.0, 1.0, 0.07)
-const PILL_HOVER_BG: Color = Color(1.0, 1.0, 1.0, 0.15)
-const PILL_ACTIVE_BG: Color = Color(0.96, 0.97, 0.98, 0.95)
-const PILL_ACTIVE_INK: Color = Color("#121822")
+const TOP_PLATE_Y: float = 16.0
+const FRAME_TOP: float = 64.0
+const DOCK_GAP: float = 16.0
+## Pigments of the headless fallback film frame (image content written into the PNG, never chrome).
+const FALLBACK_PIGMENTS: Dictionary = {"natural": Color(0.18, 0.28, 0.42, 1.0), "monochrom": Color(0.18, 0.18, 0.19, 1.0), "golden_400": Color(0.42, 0.30, 0.18, 1.0), "neon_night": Color(0.12, 0.10, 0.26, 1.0), "edge": Color(1.0, 1.0, 1.0, 0.85)} # ds-allow: headless capture fallback pigments, image content not chrome
 
 
-class LeicaViewfinderCanvas extends Control:
+class PhotoViewfinder extends Control:
+	## The frame: ScanmonDS viewfinder corners and the thirds grid. No matte veils the world.
 	var show_grid: bool = true
-	var film_look_id: String = "natural"
-	var frame_counter: int = 1
-	var focal_mm: int = 50
-	var aperture_str: String = "f/2.0"
+	var matte_alpha: float = 0.0
+	var dock_h: float = 120.0
 
-	func _draw() -> void:
-		if size.x < 80.0 or size.y < 80.0:
-			return
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func get_frame_rect() -> Rect2:
 		var w: float = size.x
 		var h: float = size.y
+		var pad_x: float = PhotoModeController.frame_pad_x(w)
+		var bottom: float = dock_h + DOCK_GAP * 2.0
+		return Rect2(pad_x, FRAME_TOP, maxf(120.0, w - pad_x * 2.0), maxf(120.0, h - FRAME_TOP - bottom))
 
-		# Crisp Leica M bright-line framing bounds with responsive ultrawide safe inset
-		var pad_x: float = maxf(DS.compute_safe_margin_x(w, 28.0), w * 0.042)
-		var pad_top: float = 64.0
-		var pad_bot: float = 148.0
-		var avail_w: float = maxf(120.0, w - pad_x * 2.0)
-		var avail_h: float = maxf(120.0, h - pad_top - pad_bot)
-		var fx: float = (w - avail_w) * 0.5
-		var fy: float = pad_top
-		var frame_rect := Rect2(Vector2(fx, fy), Vector2(avail_w, avail_h))
+	func _draw() -> void:
+		if size.x < 160.0 or size.y < 160.0:
+			return
+		var fr := get_frame_rect()
+		var leg: float = clampf(minf(fr.size.x, fr.size.y) * 0.055, 18.0, 34.0)
+		DS.draw_viewfinder(self, fr, show_grid, leg, DS.INK)
 
-		# Subtle viewfinder peripheral matte darkening outside bright-line frame
-		var matte_col := Color(0.02, 0.03, 0.05, 0.24)
-		draw_rect(Rect2(0.0, 0.0, w, fy), matte_col, true)
-		draw_rect(Rect2(0.0, frame_rect.end.y, w, h - frame_rect.end.y), matte_col, true)
-		draw_rect(Rect2(0.0, fy, fx, avail_h), matte_col, true)
-		draw_rect(Rect2(frame_rect.end.x, fy, w - frame_rect.end.x, avail_h), matte_col, true)
 
-		# Subtle outer 1px hairline bright-line frame
-		draw_rect(frame_rect, Color(1.0, 1.0, 1.0, 0.14), false, 1.0)
+class SquarePip extends Control:
+	## One square status pip (saved confirmation).
+	var color: Color = DS.SEM_ALLY
 
-		# Precision Leica M corner L-brackets (hairline crispness)
-		var br: float = clampf(minf(avail_w, avail_h) * 0.055, 18.0, 34.0)
-		var br_col := Color(1.0, 1.0, 1.0, 0.86)
-		var x0: float = frame_rect.position.x
-		var y0: float = frame_rect.position.y
-		var x1: float = frame_rect.end.x
-		var y1: float = frame_rect.end.y
+	func _init() -> void:
+		custom_minimum_size = Vector2(12.0, 12.0)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
-		# Top-Left
-		draw_line(Vector2(x0, y0), Vector2(x0 + br, y0), br_col, 1.5, true)
-		draw_line(Vector2(x0, y0), Vector2(x0, y0 + br), br_col, 1.5, true)
-		# Top-Right
-		draw_line(Vector2(x1, y0), Vector2(x1 - br, y0), br_col, 1.5, true)
-		draw_line(Vector2(x1, y0), Vector2(x1, y0 + br), br_col, 1.5, true)
-		# Bottom-Left
-		draw_line(Vector2(x0, y1), Vector2(x0 + br, y1), br_col, 1.5, true)
-		draw_line(Vector2(x0, y1), Vector2(x0, y1 - br), br_col, 1.5, true)
-		# Bottom-Right
-		draw_line(Vector2(x1, y1), Vector2(x1 - br, y1), br_col, 1.5, true)
-		draw_line(Vector2(x1, y1), Vector2(x1, y1 - br), br_col, 1.5, true)
+	func _draw() -> void:
+		DS.draw_pip(self, size * 0.5, 8.0, color)
 
-		# Optional subtle rule-of-thirds composition grid
-		if show_grid:
-			var grid_col := Color(1.0, 1.0, 1.0, 0.22)
-			for k in [1, 2]:
-				var gx: float = x0 + avail_w * (float(k) / 3.0)
-				var gy: float = y0 + avail_h * (float(k) / 3.0)
-				draw_line(Vector2(gx, y0 + 2.0), Vector2(gx, y1 - 2.0), grid_col, 1.0, true)
-				draw_line(Vector2(x0 + 2.0, gy), Vector2(x1 - 2.0, gy), grid_col, 1.0, true)
 
-		# Edge micro-labels (clean photo counter & orbit hint - zero center crosshair box or Leica jargon)
-		var mono := UIKit.font_mono()
-		if mono != null:
-			var exp_txt := "PHOTO %02d" % clampi(frame_counter, 1, 99)
-			draw_string(mono, Vector2(x0 + 8.0, y1 - 10.0), exp_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 1.0, 1.0, 0.72))
-			var hint_txt := "DRAG TO ORBIT  ·  SCROLL ZOOM  ·  [SPACE] CAPTURE"
-			var hw: float = mono.get_string_size(hint_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			draw_string(mono, Vector2(x1 - hw - 8.0, y1 - 10.0), hint_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 1.0, 1.0, 0.64))
+static func frame_pad_x(w: float) -> float:
+	return roundf(maxf(DS.compute_safe_margin_x(w, 28.0), w * 0.042))
 
 
 var _is_open: bool = false
@@ -200,19 +154,23 @@ var _last_drag_pos: Vector2 = Vector2.ZERO
 # UI Node references
 var _root_control: Control = null
 var _drag_surface: Control = null
-var _viewfinder: LeicaViewfinderCanvas = null
+var _viewfinder: PhotoViewfinder = null
+var _stamp_plate: PanelContainer = null
+var _tele_plate: PanelContainer = null
+var _dock_card: PanelContainer = null
 var _top_stamp_lbl: Label = null
 var _telemetry_lbl: Label = null
 var _look_badge_lbl: Label = null
+var _frame_lbl: Label = null
 var _zoom_mm_lbl: Label = null
 var _shutter_flash_rect: ColorRect = null
 var _saved_pill: PanelContainer = null
 var _saved_pill_lbl: Label = null
-var _look_buttons: Dictionary = {}
-var _pose_buttons: Dictionary = {}
-var _grid_button: Button = null
-var _shutter_button: Button = null
-var _exit_button: Button = null
+var _look_tabs: DS.DSTabBar = null
+var _pose_tabs: DS.DSTabBar = null
+var _grid_button: DS.DSButton = null
+var _shutter_button: DS.DSButton = null
+var _exit_button: DS.DSButton = null
 
 
 func _ready() -> void:
@@ -237,7 +195,7 @@ func _process(delta: float) -> void:
 		var frac: float = _shutter_blink_remaining_s / SHUTTER_BLINK_DURATION_S
 		if _shutter_flash_rect != null:
 			_shutter_flash_rect.visible = _shutter_blink_remaining_s > 0.0
-			_shutter_flash_rect.color = Color(1.0, 1.0, 1.0, clampf(frac * 0.92, 0.0, 0.92))
+			_shutter_flash_rect.color = DS.alpha(DS.INK, clampf(frac * 0.92, 0.0, 0.92))
 	elif _shutter_flash_rect != null and _shutter_flash_rect.visible:
 		_shutter_flash_rect.visible = false
 
@@ -271,6 +229,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			elif kev.keycode == KEY_MINUS or kev.keycode == KEY_KP_SUBTRACT:
 				request_zoom(0.45)
+				get_viewport().set_input_as_handled()
+			elif kev.keycode == KEY_Q or kev.keycode == KEY_E:
+				_cycle_film_look(-1 if kev.keycode == KEY_Q else 1)
+				get_viewport().set_input_as_handled()
+			elif kev.keycode >= KEY_1 and kev.keycode <= KEY_4:
+				request_pose(POSE_OPTIONS[int(kev.keycode - KEY_1)])
 				get_viewport().set_input_as_handled()
 
 
@@ -369,7 +333,6 @@ func set_film_look(look_id: String) -> bool:
 	_refresh_labels()
 	_refresh_button_states()
 	if _viewfinder != null:
-		_viewfinder.film_look_id = _active_look_id
 		_viewfinder.queue_redraw()
 	film_look_changed.emit(_active_look_id)
 	return true
@@ -412,7 +375,6 @@ func request_zoom(zoom_delta: float) -> void:
 	_focal_mm = clampi(_focal_mm - mm_step, 28, 90)
 	_refresh_labels()
 	if _viewfinder != null:
-		_viewfinder.focal_mm = _focal_mm
 		_viewfinder.queue_redraw()
 	camera_orbit_requested.emit(0.0, 0.0, zoom_delta)
 
@@ -465,7 +427,7 @@ func trigger_shutter(custom_path: String = "") -> Dictionary:
 	# Trigger crisp 90 ms Leica white viewfinder blink
 	_shutter_blink_remaining_s = SHUTTER_BLINK_DURATION_S
 	if _shutter_flash_rect != null:
-		_shutter_flash_rect.color = Color(1.0, 1.0, 1.0, 0.92)
+		_shutter_flash_rect.color = DS.alpha(DS.INK, 0.92)
 		_shutter_flash_rect.visible = true
 
 	var fname: String = target_user_path.get_file()
@@ -473,8 +435,7 @@ func trigger_shutter(custom_path: String = "") -> Dictionary:
 		_last_saved_path = target_user_path
 		_frame_counter = (_frame_counter % 36) + 1
 		if _viewfinder != null:
-			_viewfinder.frame_counter = _frame_counter
-			_viewfinder.queue_redraw()
+			_refresh_labels()
 		if _saved_pill_lbl != null:
 			_saved_pill_lbl.text = "SAVED · %s" % fname
 		_saved_pill_remaining_s = SAVED_PILL_DURATION_S
@@ -584,16 +545,17 @@ func _capture_viewport_image_or_editorial_frame() -> Image:
 
 	# Headless fallback: synthesize a clean 3:2 editorial Leica film frame tinted by active look
 	var look := _get_look_entry(_active_look_id)
-	var base_col: Color = look.get("preview_rgb", Color(0.18, 0.28, 0.42, 1.0))
+	var base_col: Color = FALLBACK_PIGMENTS.get(String(look.get("id", "natural")), FALLBACK_PIGMENTS["natural"])
+	var edge_col: Color = FALLBACK_PIGMENTS["edge"]
 	var img := Image.create(480, 320, false, Image.FORMAT_RGBA8)
 	img.fill(base_col)
 	var accent_col := base_col.lightened(0.24)
 	for y in range(24, 296):
-		img.set_pixel(24, y, Color(1.0, 1.0, 1.0, 0.85))
-		img.set_pixel(455, y, Color(1.0, 1.0, 1.0, 0.85))
+		img.set_pixel(24, y, edge_col)
+		img.set_pixel(455, y, edge_col)
 	for x in range(24, 456):
-		img.set_pixel(x, 24, Color(1.0, 1.0, 1.0, 0.85))
-		img.set_pixel(x, 295, Color(1.0, 1.0, 1.0, 0.85))
+		img.set_pixel(x, 24, edge_col)
+		img.set_pixel(x, 295, edge_col)
 	for y in range(110, 210):
 		for x in range(180, 300):
 			img.set_pixel(x, y, accent_col)
@@ -604,307 +566,205 @@ func _capture_viewport_image_or_editorial_frame() -> Image:
 # UI Construction (Editorial Leica M + QOVES Dark-Glass Mobile Dock)
 # =============================================================================
 
+func _cycle_film_look(step: int) -> void:
+	var ids := get_film_look_ids()
+	var idx: int = maxi(0, ids.find(_active_look_id))
+	set_film_look(ids[posmod(idx + step, ids.size())])
+
+
 func _build_ui() -> void:
 	_root_control = Control.new()
 	_root_control.name = "PhotoModeRoot"
-	_root_control.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root_control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root_control)
 
-	# 1. Interactive orbit drag & wheel zoom surface (behind dock controls)
+	# 1. Orbit drag and wheel zoom surface (behind every plate).
 	_drag_surface = Control.new()
 	_drag_surface.name = "OrbitDragSurface"
-	_drag_surface.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_drag_surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_drag_surface.mouse_filter = Control.MOUSE_FILTER_PASS
 	_drag_surface.gui_input.connect(_on_drag_surface_input)
 	_root_control.add_child(_drag_surface)
 
-	# 2. Leica M Viewfinder Bright-line + Rule-of-Thirds Canvas
-	_viewfinder = LeicaViewfinderCanvas.new()
-	_viewfinder.name = "LeicaViewfinderCanvas"
-	_viewfinder.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_viewfinder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 2. The frame.
+	_viewfinder = PhotoViewfinder.new()
+	_viewfinder.name = "PhotoViewfinder"
+	_viewfinder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_viewfinder.show_grid = _grid_enabled
-	_viewfinder.film_look_id = _active_look_id
-	_viewfinder.focal_mm = _focal_mm
 	_root_control.add_child(_viewfinder)
 
-	# 3. Top Editorial Leica Telemetry & City/Species Stamp Bar
-	var top_margin := MarginContainer.new()
-	top_margin.name = "TopTelemetryMargin"
-	top_margin.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_margin.add_theme_constant_override("margin_left", 28)
-	top_margin.add_theme_constant_override("margin_right", 28)
-	top_margin.add_theme_constant_override("margin_top", 14)
-	top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root_control.add_child(top_margin)
+	# 3. Top edge: subject stamp (left) and camera settings (right), each on its own plate.
+	_stamp_plate = DS.make_plate(DS.PLATE, DS.SPACE_MD, DS.SPACE_SM)
+	_stamp_plate.name = "SubjectStampPlate"
+	_stamp_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root_control.add_child(_stamp_plate)
+	var stamp_row := DS.make_row(DS.SPACE_SM)
+	_stamp_plate.add_child(stamp_row)
+	stamp_row.add_child(DS.make_label("PHOTO", DS.Type.CAPTION, DS.SIGNAL))
+	_top_stamp_lbl = DS.make_label("NYC · WASHINGTON SQ · SPECIMEN", DS.Type.LABEL, DS.INK)
+	stamp_row.add_child(_top_stamp_lbl)
 
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 12)
-	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_margin.add_child(top_row)
+	_tele_plate = DS.make_plate(DS.PLATE, DS.SPACE_MD, DS.SPACE_SM)
+	_tele_plate.name = "CameraTelemetryPlate"
+	_tele_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root_control.add_child(_tele_plate)
+	var tele_row := DS.make_row(DS.SPACE_MD)
+	_tele_plate.add_child(tele_row)
+	_telemetry_lbl = DS.make_label("50mm · f/2.0 · 1/500s · ISO 100", DS.Type.NUM, DS.INK)
+	tele_row.add_child(_telemetry_lbl)
+	var tele_sep := DS.make_hairline(false)
+	tele_sep.custom_minimum_size = Vector2(1, 12)
+	tele_sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tele_row.add_child(tele_sep)
+	_look_badge_lbl = DS.make_label("NATURAL", DS.Type.CAPTION, DS.INK_2)
+	tele_row.add_child(_look_badge_lbl)
+	_frame_lbl = DS.make_label("01 / 36", DS.Type.NUM, DS.INK_3)
+	tele_row.add_child(_frame_lbl)
 
-	# Left Stamp: Clean Photo Mode City & Species Label (v6/v7 sharp architectural radius!)
-	var stamp_pill := PanelContainer.new()
-	stamp_pill.name = "SubjectStampPill"
-	stamp_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stamp_pill.add_theme_stylebox_override("panel", UIKit.make_box(DS.BG_GLASS, DS.HAIRLINE_HI, 1, DS.RADIUS_CARD, 12, 7))
-	top_row.add_child(stamp_pill)
-
-	var stamp_h := HBoxContainer.new()
-	stamp_h.add_theme_constant_override("separation", 8)
-	stamp_h.alignment = BoxContainer.ALIGNMENT_CENTER
-	stamp_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stamp_pill.add_child(stamp_h)
-
-	var red_dot := PanelContainer.new()
-	red_dot.custom_minimum_size = Vector2(7, 7)
-	red_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	red_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	red_dot.add_theme_stylebox_override("panel", UIKit.make_box(DS.SIGNAL, Color(0, 0, 0, 0), 0, DS.RADIUS_SHARP, 0, 0))
-	stamp_h.add_child(red_dot)
-
-	_top_stamp_lbl = UIKit.make_mono_label("PHOTO  ·  NYC · WASHINGTON SQ  ·  SPECIMEN", 10, DS.INK_PRIMARY, true)
-	stamp_h.add_child(_top_stamp_lbl)
-
-	var top_spacer := Control.new()
-	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_row.add_child(top_spacer)
-
-	# Right Stamp: Camera Settings (`50mm · f/2.0 · 1/500s · ISO 100`) + Active Look
-	var tele_pill := PanelContainer.new()
-	tele_pill.name = "CameraTelemetryPill"
-	tele_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tele_pill.add_theme_stylebox_override("panel", UIKit.make_box(DS.BG_GLASS, DS.HAIRLINE_HI, 1, DS.RADIUS_CARD, 12, 7))
-	top_row.add_child(tele_pill)
-
-	var tele_h := HBoxContainer.new()
-	tele_h.add_theme_constant_override("separation", 10)
-	tele_h.alignment = BoxContainer.ALIGNMENT_CENTER
-	tele_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tele_pill.add_child(tele_h)
-
-	_telemetry_lbl = UIKit.make_mono_label("50mm · f/2.0 · 1/500s · ISO 100", 10, UIKit.V4_INK_PRIMARY, false)
-	tele_h.add_child(_telemetry_lbl)
-
-	var sep_v := UIKit.make_hairline(false, UIKit.V4_HAIRLINE)
-	sep_v.custom_minimum_size = Vector2(1, 12)
-	tele_h.add_child(sep_v)
-
-	_look_badge_lbl = UIKit.make_mono_label("NATURAL", 10, UIKit.V4_INK_SECONDARY, true)
-	tele_h.add_child(_look_badge_lbl)
-
-	# 4. Saved Photo Confirmation Toast (`SAVED · scanmon_...png`)
-	var saved_wrap := CenterContainer.new()
-	saved_wrap.name = "SavedToastWrap"
-	saved_wrap.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	saved_wrap.offset_top = 68
-	saved_wrap.offset_bottom = 108
-	saved_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root_control.add_child(saved_wrap)
-
-	_saved_pill = PanelContainer.new()
-	_saved_pill.name = "SavedConfirmationPill"
+	# 4. Saved confirmation, top center between the two plates.
+	_saved_pill = DS.make_plate(DS.PLATE, DS.SPACE_MD, DS.SPACE_SM)
+	_saved_pill.name = "SavedConfirmationPlate"
 	_saved_pill.visible = false
 	_saved_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_saved_pill.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_v4_panel(UIKit.V4_BG_DEEP, UIKit.V4_HAIRLINE_HI, UIKit.V4_RADIUS_MD, 14, 7, 12)
-	)
-	saved_wrap.add_child(_saved_pill)
+	_root_control.add_child(_saved_pill)
+	var saved_row := DS.make_row(DS.SPACE_SM)
+	_saved_pill.add_child(saved_row)
+	saved_row.add_child(SquarePip.new())
+	_saved_pill_lbl = DS.make_label("SAVED · scanmon_0.png", DS.Type.LABEL, DS.INK)
+	saved_row.add_child(_saved_pill_lbl)
 
-	var saved_h := HBoxContainer.new()
-	saved_h.add_theme_constant_override("separation", 8)
-	saved_h.alignment = BoxContainer.ALIGNMENT_CENTER
-	_saved_pill.add_child(saved_h)
+	# 5. One dock plate under the frame.
+	_dock_card = DS.make_panel(DS.SPACE_LG)
+	_dock_card.name = "PhotoModeDockCard"
+	_dock_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root_control.add_child(_dock_card)
+	var dock_v := DS.make_col(DS.SPACE_MD)
+	_dock_card.add_child(dock_v)
 
-	var saved_dot := PanelContainer.new()
-	saved_dot.custom_minimum_size = Vector2(7, 7)
-	saved_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	saved_dot.add_theme_stylebox_override("panel", UIKit.make_box(UIKit.V4_SEM_GOOD, Color(0, 0, 0, 0), 0, 4, 0, 0))
-	saved_h.add_child(saved_dot)
-
-	_saved_pill_lbl = UIKit.make_mono_label("SAVED · scanmon_0.png", 10, UIKit.V4_INK_PRIMARY, true)
-	saved_h.add_child(_saved_pill_lbl)
-
-	# 5. Bottom Clean Control Dock (v4 12px container + 4px/8px buttons - ZERO 999px pill soup!)
-	var dock_wrap := MarginContainer.new()
-	dock_wrap.name = "BottomDockMargin"
-	dock_wrap.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	dock_wrap.offset_top = -140
-	dock_wrap.add_theme_constant_override("margin_left", 24)
-	dock_wrap.add_theme_constant_override("margin_right", 24)
-	dock_wrap.add_theme_constant_override("margin_bottom", 18)
-	dock_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root_control.add_child(dock_wrap)
-
-	var dock_center := CenterContainer.new()
-	dock_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dock_wrap.add_child(dock_center)
-
-	var dock_card := PanelContainer.new()
-	dock_card.name = "PhotoModeDockCard"
-	dock_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	var dock_sb := UIKit.make_box(DS.BG_ELEVATED, DS.HAIRLINE_HI, 1, DS.RADIUS_CARD, 16, 12)
-	dock_card.add_theme_stylebox_override("panel", dock_sb)
-	dock_center.add_child(dock_card)
-
-	var dock_v := VBoxContainer.new()
-	dock_v.add_theme_constant_override("separation", 10)
-	dock_card.add_child(dock_v)
-
-	# Dock Row 1: 4 Film Look Presets + Hairline + 4 Creature Pose Triggers
-	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 6)
+	var row1 := DS.make_row(DS.SPACE_LG)
 	row1.alignment = BoxContainer.ALIGNMENT_CENTER
 	dock_v.add_child(row1)
-
-	row1.add_child(UIKit.make_mono_label("LOOK", 9, Color(1.0, 1.0, 1.0, 0.50), true))
+	var look_tabs: Array[Dictionary] = []
 	for entry in FILM_LOOKS:
-		var lid: String = String(entry["id"])
-		var btn := _make_dock_pill_button(String(entry["label"]), 36)
-		btn.name = "LookBtn_" + lid
-		btn.pressed.connect(func(): set_film_look(lid))
-		row1.add_child(btn)
-		_look_buttons[lid] = btn
-
-	var row1_sep := UIKit.make_hairline(false, Color(1.0, 1.0, 1.0, 0.18))
-	row1_sep.custom_minimum_size = Vector2(1, 22)
+		look_tabs.append({"id": String(entry["id"]), "label": String(entry["label"])})
+	_look_tabs = DS.DSTabBar.new()
+	_look_tabs.name = "LookTabs"
+	_look_tabs.configure_tabs(look_tabs, _active_look_id, DS.SIGNAL, true)
+	_look_tabs.set_cycle_keys("Q", "E")
+	_look_tabs.tab_selected.connect(func(id: String): set_film_look(id))
+	row1.add_child(_look_tabs)
+	var row1_sep := DS.make_hairline(false)
+	row1_sep.custom_minimum_size = Vector2(1, 20)
+	row1_sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row1.add_child(row1_sep)
+	var pose_tabs: Array[Dictionary] = []
+	for i in range(POSE_OPTIONS.size()):
+		pose_tabs.append({"id": POSE_OPTIONS[i], "label": POSE_OPTIONS[i], "badge": str(i + 1)})
+	_pose_tabs = DS.DSTabBar.new()
+	_pose_tabs.name = "PoseTabs"
+	_pose_tabs.configure_tabs(pose_tabs, _active_pose, DS.SIGNAL, true)
+	_pose_tabs.tab_selected.connect(func(id: String): request_pose(id))
+	row1.add_child(_pose_tabs)
 
-	row1.add_child(UIKit.make_mono_label("POSE", 9, Color(1.0, 1.0, 1.0, 0.50), true))
-	for p_name in POSE_OPTIONS:
-		var p_btn := _make_dock_pill_button(p_name, 36)
-		p_btn.name = "PoseBtn_" + p_name
-		p_btn.pressed.connect(func(): request_pose(p_name))
-		row1.add_child(p_btn)
-		_pose_buttons[p_name] = p_btn
-
-	# Dock Row 2: Grid Toggle + Zoom (- / mm / +) + Hero Shutter Button + Exit
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 10)
+	var row2 := DS.make_row(DS.SPACE_SM)
 	row2.alignment = BoxContainer.ALIGNMENT_CENTER
 	dock_v.add_child(row2)
-
-	_grid_button = _make_dock_pill_button("GRID ON", 40)
+	_grid_button = DS.make_button("Grid", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "G")
 	_grid_button.name = "GridToggleButton"
 	_grid_button.pressed.connect(func(): toggle_grid())
 	row2.add_child(_grid_button)
-
-	# Orbit / Zoom Stepper Cluster
-	var zoom_box := HBoxContainer.new()
-	zoom_box.add_theme_constant_override("separation", 4)
-	row2.add_child(zoom_box)
-
-	var btn_zoom_out := _make_dock_pill_button("−", 40, 40)
+	var btn_zoom_out := DS.make_button("Wider", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "-")
 	btn_zoom_out.name = "ZoomOutButton"
 	btn_zoom_out.pressed.connect(func(): request_zoom(0.45))
-	zoom_box.add_child(btn_zoom_out)
-
-	_zoom_mm_lbl = UIKit.make_mono_label("50mm", 11, UIKit.WHITE_PRIMARY, true)
-	_zoom_mm_lbl.custom_minimum_size = Vector2(44, 0)
+	row2.add_child(btn_zoom_out)
+	_zoom_mm_lbl = DS.make_label("50mm", DS.Type.NUM, DS.INK)
+	_zoom_mm_lbl.custom_minimum_size = Vector2(56, 0)
 	_zoom_mm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	zoom_box.add_child(_zoom_mm_lbl)
-
-	var btn_zoom_in := _make_dock_pill_button("+", 40, 40)
+	_zoom_mm_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row2.add_child(_zoom_mm_lbl)
+	var btn_zoom_in := DS.make_button("Closer", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "+")
 	btn_zoom_in.name = "ZoomInButton"
 	btn_zoom_in.pressed.connect(func(): request_zoom(-0.45))
-	zoom_box.add_child(btn_zoom_in)
-
-	var sp_l := Control.new()
-	sp_l.custom_minimum_size = Vector2(14, 0)
-	row2.add_child(sp_l)
-
-	# Hero Shutter Trigger (v4 8px Warm Ivory CTA)
-	_shutter_button = Button.new()
+	row2.add_child(btn_zoom_in)
+	var hint_wrap := MarginContainer.new()
+	hint_wrap.add_theme_constant_override("margin_left", DS.SPACE_MD)
+	hint_wrap.add_theme_constant_override("margin_right", DS.SPACE_MD)
+	hint_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row2.add_child(hint_wrap)
+	var hint := DS.make_label("DRAG TO ORBIT · SCROLL TO ZOOM", DS.Type.CAPTION, DS.INK_3)
+	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hint_wrap.add_child(hint)
+	_shutter_button = DS.make_button("Shutter", DS.DSButton.Kind.PRIMARY, DS.SIGNAL, "SPACE")
 	_shutter_button.name = "ShutterButton"
-	_shutter_button.text = "SHUTTER  [SPACE]"
-	_shutter_button.custom_minimum_size = Vector2(172, 38)
-	_shutter_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_shutter_button.add_theme_font_override("font", UIKit.font_medium())
-	_shutter_button.add_theme_font_size_override("font_size", 11)
-	_shutter_button.add_theme_color_override("font_color", UIKit.V4_BG_SOLID)
-	_shutter_button.add_theme_color_override("font_hover_color", UIKit.V4_BG_SOLID)
-	_shutter_button.add_theme_color_override("font_pressed_color", Color.WHITE)
-	_shutter_button.add_theme_stylebox_override("normal", UIKit.make_box(DS.INK_PRIMARY, DS.INK_PRIMARY, 1, DS.RADIUS_SHARP, 16, 7))
-	_shutter_button.add_theme_stylebox_override("hover", UIKit.make_box(Color.WHITE, Color.WHITE, 1, DS.RADIUS_SHARP, 16, 7))
-	_shutter_button.add_theme_stylebox_override("pressed", UIKit.make_box(DS.SIGNAL, DS.SIGNAL, 1, DS.RADIUS_SHARP, 16, 7))
-	_shutter_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_shutter_button.custom_minimum_size.x = 168.0
 	_shutter_button.pressed.connect(func(): trigger_shutter())
 	row2.add_child(_shutter_button)
-
-	var sp_r := Control.new()
-	sp_r.custom_minimum_size = Vector2(14, 0)
-	row2.add_child(sp_r)
-
-	_exit_button = _make_dock_pill_button("EXIT  [P]", 40)
+	_exit_button = DS.make_button("Exit", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "P")
 	_exit_button.name = "ExitPhotoModeButton"
 	_exit_button.pressed.connect(func(): close_photo_mode())
 	row2.add_child(_exit_button)
 
-	# 6. Full-screen 90 ms White Shutter Flash Overlay (above everything, non-blocking)
+	# 6. Shutter blink (above everything, never blocks input).
 	_shutter_flash_rect = ColorRect.new()
 	_shutter_flash_rect.name = "ShutterBlinkOverlay"
-	_shutter_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_shutter_flash_rect.color = Color(1.0, 1.0, 1.0, 0.0)
+	_shutter_flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shutter_flash_rect.color = DS.alpha(DS.INK, 0.0)
 	_shutter_flash_rect.visible = false
 	_shutter_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root_control.add_child(_shutter_flash_rect)
 
-
-func _make_dock_pill_button(label_text: String, min_h: int = 34, min_w: int = 0) -> Button:
-	var btn := Button.new()
-	btn.text = label_text
-	btn.custom_minimum_size = Vector2(min_w, min_h)
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn.add_theme_font_override("font", UIKit.font_medium())
-	btn.add_theme_font_size_override("font_size", 10)
-	btn.add_theme_color_override("font_color", UIKit.V4_INK_SECONDARY)
-	btn.add_theme_color_override("font_hover_color", UIKit.V4_INK_PRIMARY)
-	btn.add_theme_color_override("font_pressed_color", UIKit.V4_INK_PRIMARY)
-	btn.add_theme_stylebox_override("normal", UIKit.make_box(DS.SURFACE, DS.HAIRLINE, 1, DS.RADIUS_SHARP, 10, 5))
-	btn.add_theme_stylebox_override("hover", UIKit.make_box(DS.SURFACE_HI, DS.HAIRLINE_HI, 1, DS.RADIUS_SHARP, 10, 5))
-	btn.add_theme_stylebox_override("pressed", UIKit.make_box(DS.SURFACE_HI, DS.HAIRLINE_HI, 1, DS.RADIUS_SHARP, 10, 5))
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	return btn
+	_root_control.resized.connect(_layout_chrome)
+	_dock_card.minimum_size_changed.connect(_layout_chrome)
+	_tele_plate.minimum_size_changed.connect(_layout_chrome)
+	_stamp_plate.minimum_size_changed.connect(_layout_chrome)
+	_saved_pill.minimum_size_changed.connect(_layout_chrome)
+	_layout_chrome.call_deferred()
 
 
-func _style_pill_active(btn: Button, active: bool) -> void:
-	if btn == null:
+func _layout_chrome() -> void:
+	## Event driven: runs on resize and when a plate's content changes size.
+	if _root_control == null:
 		return
-	if active:
-		btn.add_theme_color_override("font_color", DS.INK_ON_LIGHT)
-		btn.add_theme_color_override("font_hover_color", DS.INK_ON_LIGHT)
-		btn.add_theme_stylebox_override("normal", UIKit.make_box(DS.INK_PRIMARY, DS.INK_PRIMARY, 1, DS.RADIUS_SHARP, 10, 5))
-		btn.add_theme_stylebox_override("hover", UIKit.make_box(Color.WHITE, Color.WHITE, 1, DS.RADIUS_SHARP, 10, 5))
-	else:
-		btn.add_theme_color_override("font_color", DS.INK_SECONDARY)
-		btn.add_theme_color_override("font_hover_color", DS.INK_PRIMARY)
-		btn.add_theme_stylebox_override("normal", UIKit.make_box(DS.SURFACE, DS.HAIRLINE, 1, DS.RADIUS_SHARP, 10, 5))
-		btn.add_theme_stylebox_override("hover", UIKit.make_box(DS.SURFACE_HI, DS.HAIRLINE_HI, 1, DS.RADIUS_SHARP, 10, 5))
+	var vp: Vector2 = _root_control.size
+	var pad_x: float = frame_pad_x(vp.x)
+	_stamp_plate.size = _stamp_plate.get_combined_minimum_size()
+	_stamp_plate.position = Vector2(pad_x, TOP_PLATE_Y)
+	_tele_plate.size = _tele_plate.get_combined_minimum_size()
+	_tele_plate.position = Vector2(vp.x - pad_x - _tele_plate.size.x, TOP_PLATE_Y)
+	_saved_pill.size = _saved_pill.get_combined_minimum_size()
+	_saved_pill.position = Vector2(roundf(vp.x * 0.5 - _saved_pill.size.x * 0.5), TOP_PLATE_Y)
+	var dock_sz: Vector2 = _dock_card.get_combined_minimum_size()
+	dock_sz.x = minf(dock_sz.x, vp.x - pad_x * 2.0)
+	_dock_card.size = dock_sz
+	_dock_card.position = Vector2(roundf(vp.x * 0.5 - dock_sz.x * 0.5), vp.y - DOCK_GAP - dock_sz.y)
+	if _viewfinder != null:
+		_viewfinder.dock_h = dock_sz.y
+		_viewfinder.queue_redraw()
 
 
 func _refresh_labels() -> void:
 	if _top_stamp_lbl != null:
-		_top_stamp_lbl.text = "PHOTO  ·  %s  ·  %s" % [_city_label, _species_label]
+		_top_stamp_lbl.text = "%s · %s" % [_city_label, _species_label]
 	if _telemetry_lbl != null:
 		_telemetry_lbl.text = get_telemetry_text()
 	if _look_badge_lbl != null:
 		var look := _get_look_entry(_active_look_id)
 		_look_badge_lbl.text = String(look.get("label", "NATURAL"))
+	if _frame_lbl != null:
+		_frame_lbl.text = "%02d / 36" % clampi(_frame_counter, 1, 36)
 	if _zoom_mm_lbl != null:
 		_zoom_mm_lbl.text = "%dmm" % _focal_mm
 
 
 func _refresh_button_states() -> void:
-	for lid in _look_buttons.keys():
-		_style_pill_active(_look_buttons[lid] as Button, String(lid) == _active_look_id)
-	for p_name in _pose_buttons.keys():
-		_style_pill_active(_pose_buttons[p_name] as Button, String(p_name) == _active_pose)
+	if _look_tabs != null:
+		_look_tabs.set_active_tab(_active_look_id)
+	if _pose_tabs != null:
+		_pose_tabs.set_active_tab(_active_pose)
 	if _grid_button != null:
-		_grid_button.text = "GRID ON" if _grid_enabled else "GRID OFF"
-		_style_pill_active(_grid_button, _grid_enabled)
+		_grid_button.set_caption("Grid on" if _grid_enabled else "Grid off")
+		_grid_button.set_active(_grid_enabled)
 
 
 func _on_drag_surface_input(event: InputEvent) -> void:

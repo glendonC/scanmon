@@ -20,6 +20,7 @@ const MARKER: String = "# ui-system: unified"
 const FILES: Array[String] = [
 	"res://ui/scan_screen.gd",
 	"res://ui/emergence_screen.gd",
+	"res://ui/photo_mode_controller.gd",
 ]
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
 const TOUCH_RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0), Vector2(1206.0, 556.0)]
@@ -57,6 +58,8 @@ func _run() -> void:
 	for res in RESOLUTIONS:
 		await _test_emergence(res)
 	await _test_flow_chrome_shared()
+	for res in RESOLUTIONS:
+		await _test_photo(res)
 
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	print("-----------------------------------------------------------------")
