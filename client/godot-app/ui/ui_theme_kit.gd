@@ -1,158 +1,623 @@
 class_name ScanmonUIKit
 extends RefCounted
-## Scanmon Game-Native Design System, Tonal Color Theory & Bestiary Kit (Godot 4.7.2).
+# ui-system: unified
+## Species data, enrichment and content-art helpers (Godot 4.7.2).
 ##
-## Grounds the 4-screen interactive experience in:
-##  1. Harmonious monochromatic/analogous Material-Family Tonal Color Theory:
-##     Every `dominant_material` defines a sunlit 3D stage gradient AND a matching
-##     harmonious light-mode tonal inspector palette (zero clashing stark-white SaaS panels!)
-##  2. Bundled SIL OFL 1.1 Geist & Geist Mono variable fonts loaded directly via
-##     FontFile.data (works cleanly on fresh headless checkouts & iOS .pck exports!)
-##  3. QOVES thin, clean two-tone inline titles (Geist 300, value shift within tonal family)
-##  4. Custom vector iconography for the 6 Physical Reaction Channels (Kinetic, Electric,
-##     Thermal, Fluid, Acoustic, Optical) & Material Order crests
-##  5. Additive loader for Claude Opus 5.5 `species_enrichments_v1.json` with rich fallbacks
+## Chrome styling does not live here. Tokens, type, plates and components come from ScanmonDS
+## (res://ui/design_system.gd). This file keeps:
+##  1. Data helpers: species enrichment, blueprint descriptors, ability reaction text, discovery badges.
+##  2. Content art (inside the ds-content region): material palettes, channel colors and icons,
+##     creature silhouettes. Content may use pigment and round shapes; chrome may not.
+##  3. A ds-legacy block of retired names that still compile and now draw the unified geometry.
+## It is deleted.
 
-const GEIST_VAR_PATH: String = "res://assets/fonts/Geist-Variable.ttf"
-const GEIST_MONO_PATH: String = "res://assets/fonts/GeistMono-Variable.ttf"
+const DSRef = preload("res://ui/design_system.gd")
+
 const ENRICHMENTS_PATH: String = "res://assets/fixtures/species_enrichments_v1.json"
 const DISCOVERED_SPECIES_PATH: String = "res://assets/fixtures/discovered_species_v1.json"
 const WAVE5_SPECIES_PATH: String = "res://assets/fixtures/wave5_discovered_species.json"
 const WAVE6_SPECIES_PATH: String = "res://assets/fixtures/wave6_discovered_species.json"
 
-# --- Core Neutral Surfaces & Ink Hierarchy (preserved for compatibility & neutral chrome) ---
-const PAPER_BG: Color = Color("#FAF8F5")
-const PAPER_ELEVATED: Color = Color("#FFFFFF")
-const PAPER_INSET: Color = Color("#F2EFEA")
-const PAPER_FROSTED: Color = Color(0.980, 0.973, 0.961, 0.93)
-const HAIRLINE: Color = Color("#E4E1DA")
-const HAIRLINE_SOFT: Color = Color("#ECEAE4")
-
-const INK_PRIMARY: Color = Color("#182026")
-const INK_SECONDARY: Color = Color("#4B5964")
-const INK_MUTED: Color = Color("#8A9BA5")      # QOVES cool mineral muted tone
-const INK_TERTIARY: Color = Color("#A8B4BC")
-
-const PILL_DARK: Color = Color("#1A222E")
-const PILL_DARK_HOVER: Color = Color("#283345")
-const OPTICAL_BG: Color = Color("#06080C")
-const OPTICAL_SURFACE: Color = Color("#0D1119")
-
-# --- Game-Native Translucent Dark-Slate HUD Chrome (for sunlit NYC readability) ---
-const HUD_GLASS_BG: Color = Color(0.068, 0.088, 0.125, 0.80)
-const HUD_GLASS_ELEVATED: Color = Color(0.095, 0.122, 0.172, 0.88)
-const HUD_GLASS_BORDER: Color = Color(1.0, 1.0, 1.0, 0.16)
-const HUD_GLASS_BORDER_BRIGHT: Color = Color(1.0, 1.0, 1.0, 0.30)
-
-const WHITE_PRIMARY: Color = Color("#FFFFFF")
-const WHITE_MUTED: Color = Color(1.0, 1.0, 1.0, 0.72)
-const WHITE_HAIRLINE: Color = Color(1.0, 1.0, 1.0, 0.28)
-
-# --- UI Design System v2 ("Leica Optical Editorial-Kinetic") Canonical Tokens ---
-const PAPER_PARCHMENT: Color = Color("#F6F3EC")
-const INK_OBSIDIAN: Color = Color(0.063, 0.078, 0.106, 0.86)
-const INK_CHARCOAL: Color = Color(0.110, 0.133, 0.176, 0.80)
-const HAIRLINE_IVORY: Color = Color(0.953, 0.937, 0.902, 0.42)
-const SIGNAL_TERRACOTTA: Color = Color("#D95232")
-const OPTICAL_COBALT: Color = Color("#2E6BE6")
-const COHERENCE_JADE: Color = Color("#32C88E")
-const POISE_AMBER: Color = Color("#F2B138")
-const SHATTER_CRIMSON: Color = Color("#E62E4D")
-
-# --- UI Design System v3 ("Field Instrument" Unified Dark Chassis + Lit 3D World) ---
-const V3_OBSIDIAN: Color = Color("#0D1016")
-const V3_SURFACE: Color = Color("#1A202B")
-const V3_SURFACE_HI: Color = Color("#242C3A")
-const V3_GLASS: Color = Color(0.071, 0.086, 0.118, 0.84)
-const V3_GLASS_HI: Color = Color(0.102, 0.125, 0.169, 0.92)
-const V3_IVORY: Color = Color("#F5F3EE")
-const V3_IVORY_SOFT: Color = Color("#C7C5BE")
-const V3_IVORY_DIM: Color = Color(0.961, 0.953, 0.933, 0.72)
-const V3_MUTED: Color = Color("#898E9B")
-const V3_HAIRLINE: Color = Color(0.961, 0.953, 0.933, 0.14)
-const V3_HAIRLINE_HI: Color = Color(0.961, 0.953, 0.933, 0.30)
-const V3_EMBER: Color = Color("#E85D35")
-const V3_GOLD: Color = Color("#E6A832")
-const V3_MINT: Color = Color("#3CC88C")
-const V3_COBALT: Color = Color("#4B83E8")
-
-# --- UI Design System v6 ("Director Swiss-Architectural": Destiny 2 + Mirror's Edge Catalyst) ---
-# ONE strict sharp architectural corner radius scale across every non-radial container: 2 / 2 / 4 px.
-const V4_RADIUS_SM: int = 2
-const V4_RADIUS_MD: int = 2
-const V4_RADIUS_LG: int = 4
-
-const V4_SPACE_XS: int = 4
-const V4_SPACE_SM: int = 8
-const V4_SPACE_MD: int = 12
-const V4_SPACE_LG: int = 16
-const V4_SPACE_XL: int = 24
-
-const V4_BG_DEEP: Color = Color(0.039, 0.051, 0.071, 0.94)
-const V4_BG_SOLID: Color = Color("#0A0D12")
-const V4_GLASS: Color = Color(0.043, 0.055, 0.078, 0.90)
-const V4_GLASS_SUBTLE: Color = Color(0.055, 0.071, 0.102, 0.76)
-const V4_SURFACE: Color = Color("#171D29")
-const V4_SURFACE_HI: Color = Color("#21293A")
-const V4_INK_PRIMARY: Color = Color("#F4F2EC")
-const V4_INK_SECONDARY: Color = Color("#B4BDCB")
-const V4_INK_MUTED: Color = Color("#737D8E")
-const V4_HAIRLINE: Color = Color(0.957, 0.949, 0.925, 0.12)
-const V4_HAIRLINE_HI: Color = Color(0.957, 0.949, 0.925, 0.36)
-const V4_ACCENT: Color = Color("#E04E2E")
-const V4_SEM_GOOD: Color = Color("#39D99B")
-const V4_SEM_WARN: Color = Color("#F2B138")
-const V4_SEM_DANGER: Color = Color("#E84848")
-
-# v5/v6 Tactical Faction, Mode Taxonomy & Scroll Mask Tokens
-const V5_ALLY_JADE: Color = Color("#39D99B")
-const V5_ALLY_IVORY: Color = Color("#F4F2EC")
-const V5_ENEMY_CORAL: Color = Color("#E84848")
-const V5_WILD_AMBER: Color = Color("#F2B138")
-const V6_MODE_CITY: Color = Color("#3CC8F0")
-const V6_MODE_COURT: Color = Color("#F2B138")
-const V6_MODE_RAID: Color = Color("#E84848")
-const V6_MODE_PVP: Color = Color("#6384FF")
-const V6_MODE_QUEST: Color = Color("#39D99B")
-const V5_SCROLL_FADE_PX: float = 30.0
-const V5_GRID_UNIT: int = 4
-
-# --- Fonts live in ScanmonDS (res://ui/design_system.gd); these names stay as thin delegates ---
-const DSRef = preload("res://ui/design_system.gd")
-const FadedScrollContainer = DSRef.FadedScroll
-
 static var _enrichments_loaded: bool = false
 static var _enrichments_by_species: Dictionary = {}
 
 
-static func ensure_fonts() -> bool:
-	return DSRef.ensure_fonts()
+# =============================================================================
+# Data helpers
+# =============================================================================
+static func short_origin_descriptor(bp: Dictionary) -> String:
+	var orig_arch: String = String(bp.get("origin_archetype", "")).strip_edges()
+	if not orig_arch.is_empty():
+		var cleaned := orig_arch.replace("_", " ").strip_edges()
+		if String(bp.get("encounter_mode", "")) == "MATERIAL_FORM_VARIANT":
+			var mat_s: String = String(bp.get("taxonomy", {}).get("dominant_material", ""))
+			if mat_s == "metal_alloy":
+				return "steel " + cleaned.replace("coffee ", "")
+		return cleaned
+	var card: Dictionary = bp.get("origin_swatch_card", {})
+	var raw: String = String(card.get("generic_origin_label", "")).strip_edges()
+	if raw.is_empty():
+		var tax: Dictionary = bp.get("taxonomy", {})
+		return get_material_palette(String(tax.get("dominant_material", ""))).get("short_family", "living specimen")
+	var words := raw.split(" ", false)
+	if words.size() <= 2:
+		return raw
+	# Avoid returning truncated trailing prepositions like "and o" / "with b"
+	var stop_words := ["and", "with", "of", "in", "on", "to", "for", "by", "a", "an", "the"]
+	var filtered: PackedStringArray = []
+	for w in words:
+		var lw := w.to_lower()
+		if lw.length() <= 1 or stop_words.has(lw):
+			continue
+		filtered.append(w)
+	if filtered.size() >= 2:
+		return "%s %s" % [filtered[filtered.size() - 2], filtered[filtered.size() - 1]]
+	return "%s %s" % [words[0], words[1]]
 
+static func extract_accent_colors(bp: Dictionary) -> Array[Color]:
+	var hexes := extract_four_swatches(bp)
+	return [Color(hexes[0]), Color(hexes[1])]
 
-static func font_display_light() -> Font:
-	return DSRef.font_face(DSRef.Face.DISPLAY_LIGHT)
+static func humanize_slug(slug: String) -> String:
+	var cleaned := slug.strip_edges()
+	var colon_idx := cleaned.find(":")
+	if colon_idx >= 0:
+		cleaned = cleaned.substr(colon_idx + 1)
+	for prefix in ["passive_", "order_", "crest_", "shell_", "tail_", "eyes_", "species_", "abl_", "face_", "kit_"]:
+		if cleaned.to_lower().begins_with(prefix):
+			cleaned = cleaned.substr(prefix.length())
+	var parts := cleaned.split("_", false)
+	var out: PackedStringArray = []
+	for p in parts:
+		if not p.is_empty():
+			out.append(p.capitalize())
+	return " ".join(out)
 
+static func get_clean_anatomy_callout(species_id: String, bp: Dictionary, slot_key: String) -> Dictionary:
+	## Returns clean, human-readable `{title, sub}` for Studio 3D Anatomy callouts:
+	## strictly zero leaked internal slugs (`SHELL:KILNMUG CREST`) or dev floats (`RATIO 0.85`).
+	var sid := species_id.strip_edges().to_lower()
+	if not sid.is_empty() and not sid.begins_with("species_"):
+		sid = "species_" + sid
+	var enrich: Dictionary = get_species_enrichment(sid, bp)
+	var mapping: Dictionary = enrich.get("object_to_anatomy_mapping", {})
+	var morph: Dictionary = bp.get("morphology", {})
+	var mod: Dictionary = morph.get("modular_parts", {})
+	var face_arch: String = String(morph.get("face_archetype", "")).strip_edges().to_lower()
+	var limb_kit: String = String(morph.get("limb_kit", "")).strip_edges().to_lower()
 
-static func font_light() -> Font:
-	return DSRef.font_face(DSRef.Face.LIGHT)
+	match slot_key:
+		"crest":
+			var raw_c := String(mapping.get("head_crest", "")).strip_edges()
+			if raw_c.is_empty() or raw_c.contains(":"):
+				raw_c = humanize_slug(String(mod.get("head_crest", "sculpted_crown")))
+			return {"title": "CREST", "sub": _trim_callout_phrase(raw_c, 32)}
+		"eyes":
+			var eye_map := {
+				"carved_ceramic_eyes": "Kiln-carved expressive eyes",
+				"aperture_lens_iris": "Optical shutter iris eyes",
+				"led_pixel_visor": "Luminous LED matrix visor",
+				"glowing_slot_eyes": "Radiant chassis slot eyes",
+				"acoustic_fhole_eyes": "Resonant F-hole eyes",
+				"watch_dial_eyes": "Chronograph dial eyes",
+				"button_stitch_eyes": "Hand-stitched button eyes",
+				"sticker_decal_eyes": "Enamel emblem eyes",
+			}
+			var eye_desc: String = String(eye_map.get(face_arch, ""))
+			if eye_desc.is_empty():
+				var es := humanize_slug(String(mod.get("eye_style", "expressive_eyes")))
+				eye_desc = es if not es.is_empty() else "Expressive optical eyes"
+			return {"title": "EYES", "sub": _trim_callout_phrase(eye_desc, 32)}
+		"body":
+			var raw_b := String(mapping.get("torso_shell", "")).strip_edges()
+			if raw_b.is_empty() or raw_b.contains(":"):
+				raw_b = String(mapping.get("source_object_archetype", "Sculpted object vessel"))
+			return {"title": "BODY", "sub": _trim_callout_phrase(raw_b, 32)}
+		"handle":
+			var raw_h := String(mapping.get("tail_appendage", "")).strip_edges()
+			if raw_h.is_empty() or raw_h.contains(":"):
+				raw_h = "Curved ceramic loop handle" if sid.contains("kilnmug") else "Sculpted counterweight form"
+			var title_h := "HANDLE" if (raw_h.to_lower().contains("handle") or sid in ["species_kilnmug", "species_percolark", "species_brothknell"]) else "SIDE FORM"
+			return {"title": title_h, "sub": _trim_callout_phrase(raw_h, 32)}
+		"orbit":
+			var raw_o := String(mapping.get("tail_appendage", "")).strip_edges()
+			if raw_o.is_empty():
+				raw_o = "Floating resonant orbit ring"
+			return {"title": "ORBIT", "sub": _trim_callout_phrase(raw_o, 32)}
+		"tail":
+			var raw_t := String(mapping.get("tail_appendage", "")).strip_edges()
+			if raw_t.is_empty() or raw_t.contains(":"):
+				raw_t = humanize_slug(String(mod.get("tail_tip", "balanced_tail")))
+			return {"title": "TAIL", "sub": _trim_callout_phrase(raw_t, 32)}
+		_:
+			var raw_l := String(mapping.get("limbs_locomotion", "")).strip_edges()
+			if raw_l.is_empty() or raw_l.contains(":"):
+				var limb_map := {
+					"ceramic_pot_feet": "Glazed stoneware pot feet",
+					"wheel_truck_legs": "Rolling alloy skate trucks",
+					"braided_cord_limbs": "Flex braided cable limbs",
+					"floating_orbit_parts": "Hovering magnetic poise",
+					"stubby_mechanical_feet": "Compact articulated footings",
+				}
+				raw_l = String(limb_map.get(limb_kit, "Balanced agile footings"))
+			return {"title": "FEET", "sub": _trim_callout_phrase(raw_l, 32)}
 
+static func _trim_callout_phrase(text: String, max_chars: int = 34) -> String:
+	var s := text.strip_edges()
+	if s.ends_with("."):
+		s = s.substr(0, s.length() - 1).strip_edges()
+	for sep in [" that ", " built for ", " acting as ", " absorbing ", " flexing ", " refracting ", " tuning ", " loops ", " splits ", " which ", " while ", " with "]:
+		var idx := s.to_lower().find(sep)
+		if idx >= 12:
+			s = s.substr(0, idx).strip_edges()
+			break
+	for lead in ["The ", "A ", "An "]:
+		if s.begins_with(lead) and s.length() > 14:
+			s = s.substr(lead.length()).strip_edges()
+			if s.length() > 0:
+				s = s.left(1).to_upper() + s.substr(1)
+			break
+	if s.length() > max_chars:
+		var comma_i := s.find(",")
+		if comma_i >= 14 and comma_i <= max_chars:
+			s = s.substr(0, comma_i).strip_edges()
+	if s.length() > max_chars:
+		var cut := s.substr(0, max_chars)
+		var sp := cut.rfind(" ")
+		if sp >= 12:
+			cut = cut.substr(0, sp)
+		s = cut.strip_edges()
+	for trail in [" loops", " splits into", " splits", " bends", " coils", " vents", " hums", " glows", " forms", " into"]:
+		if s.to_lower().ends_with(trail):
+			s = s.substr(0, s.length() - trail.length()).strip_edges()
+	return s
 
-static func font_regular() -> Font:
-	return DSRef.font_face(DSRef.Face.REGULAR)
+static func load_species_enrichments() -> Dictionary:
+	if _enrichments_loaded:
+		return _enrichments_by_species
+	_enrichments_loaded = true
+	_enrichments_by_species.clear()
 
+	if not FileAccess.file_exists(ENRICHMENTS_PATH):
+		return _enrichments_by_species
 
-static func font_medium() -> Font:
-	return DSRef.font_face(DSRef.Face.MEDIUM)
+	var raw := FileAccess.get_file_as_string(ENRICHMENTS_PATH)
+	if raw.is_empty():
+		return _enrichments_by_species
+	var parsed: Variant = JSON.parse_string(raw)
+	if typeof(parsed) == TYPE_DICTIONARY:
+		var d: Dictionary = parsed
+		if d.has("enrichments"):
+			var inner: Variant = d["enrichments"]
+			if typeof(inner) == TYPE_DICTIONARY:
+				for k in (inner as Dictionary).keys():
+					_enrichments_by_species[String(k)] = inner[k]
+			elif typeof(inner) == TYPE_ARRAY:
+				for item in (inner as Array):
+					if typeof(item) == TYPE_DICTIONARY and item.has("species_id"):
+						_enrichments_by_species[String(item["species_id"])] = item
+		else:
+			for k in d.keys():
+				if typeof(d[k]) == TYPE_DICTIONARY:
+					_enrichments_by_species[String(k)] = d[k]
+	elif typeof(parsed) == TYPE_ARRAY:
+		for item in (parsed as Array):
+			if typeof(item) == TYPE_DICTIONARY and item.has("species_id"):
+				_enrichments_by_species[String(item["species_id"])] = item
+	return _enrichments_by_species
 
+static func get_species_enrichment(species_id: String, bp: Dictionary = {}) -> Dictionary:
+	load_species_enrichments()
+	if _enrichments_by_species.has(species_id):
+		return _enrichments_by_species[species_id]
 
-static func font_mono() -> Font:
-	return DSRef.font_face(DSRef.Face.MONO)
+	# Rich deterministic Object-DNA fallbacks when species_enrichments_v1.json is absent or live-scanned
+	match species_id:
+		"species_kilnmug":
+			return {
+				"tagline": "Stoneware vessel awakened with kiln-fired thermal memory.",
+				"field_notes": "Retains radiant heat inside its glazed stoneware hull, venting boiling scalds onto park hydrants to raise dense steam clouds.",
+				"object_to_anatomy_mapping": {
+					"source_object_archetype": "Glazed Terracotta Ceramic Mug",
+					"torso_shell": "Flared stoneware vessel body with speckled kiln glaze",
+					"head_crest": "Rolled rim-lip crown that channels escaping heat",
+					"limbs_locomotion": "Sturdy terracotta footings built for springy hops",
+					"tail_appendage": "Curved ceramic loop handle acting as counterweight",
+					"material_contrast": "Glossy terracotta glaze against raw unglazed stoneware foot",
+				},
+				"ability_flavor": {
+					"abl_kilnmug_rim_bash": "Slams its reinforced ceramic rim forward, cracking brittle stone planters and pressurizing street hydrants.",
+					"abl_kilnmug_scald_splash": "Tips its hollow crest to spill superheated water across plaza stone, priming conductive wet zones.",
+					"abl_kilnmug_handle_hop": "Coils off its stoneware loop handle into an arcing vault that slams down with kiln weight.",
+					"abl_kilnmug_kiln_surge": "Superheats surrounding wet pavement into a roaring steam quench plume that shatters rival poise.",
+				},
+			}
+		"species_voltcoil":
+			return {
+				"tagline": "Tension-wound spring alloy humming with inductive charge.",
+				"field_notes": "Stores kinetic energy inside its copper-steel ribs, arcing lightning across wet pavement into Washington Square's cast-iron lampposts.",
+				"object_to_anatomy_mapping": {
+					"source_object_archetype": "Coiled Copper-Steel Tension Spring",
+					"torso_shell": "Helical tension-coil spine flexing under stored torque",
+					"head_crest": "Twin copper inductor prongs tuning stray voltage",
+					"limbs_locomotion": "Four elastic steel struts built for explosive sprints",
+					"tail_appendage": "Spark-gap prong tail discharging excess static arcs",
+					"material_contrast": "Brushed copper-steel ribbing paired with cool anodized cyan luster",
+				},
+				"ability_flavor": {
+					"abl_voltcoil_spark_snap": "Snaps a coiled forelimb forward with a crisp static bite that amplifies sharply on wet targets.",
+					"abl_voltcoil_arc_lance": "Fires a high-velocity inductive bolt that leaps through hydrant puddles into cast-iron streetlamps.",
+					"abl_voltcoil_spring_bound": "Compresses its helical torso and launches through fluid spray with a crackling landing impulse.",
+					"abl_voltcoil_galvanic_discharge": "Unloads its full coil capacitance into a wide conductive field that overloads nearby metallic props.",
+				},
+			}
+		"species_plushdamper":
+			return {
+				"tagline": "Quilted wool bolster engineered to swallow shockwaves.",
+				"field_notes": "Dense woven fiber absorbs resonant impacts and hydrant spray alike, turning reckless rushes into cushioned rebounds.",
+				"object_to_anatomy_mapping": {
+					"source_object_archetype": "Knitted Wool Cushion Bolster",
+					"torso_shell": "Quilted knit bolster chassis absorbing heavy poise shock",
+					"head_crest": "Stitched yarn tuft fluffing up when bracing for impact",
+					"limbs_locomotion": "Padded quad-step paws muffling footsteps on granite",
+					"tail_appendage": "Pom-bob wool tail balancing wide low-friction bounces",
+					"material_contrast": "Sage-woven knit texture bordered by warm cream whipstitch seams",
+				},
+				"ability_flavor": {
+					"abl_plushdamper_felt_boop": "Delivers a springy cushioned shove that rebounds rivals cleanly across wet plaza tiles.",
+					"abl_plushdamper_cushion_pad": "Spreads a low-friction woven baffle zone that deadens acoustic waves and deflects charges.",
+					"abl_plushdamper_loft_pounce": "Tucks its stitched ears and bounds forward in a buoyant arc, bypassing optical glares.",
+					"abl_plushdamper_muffle_bounce": "Inflates its dense bolster core and drops a shock-absorbing slam that splashes soaked areas.",
+				},
+			}
+		"species_lumenfacet", "species_prismlens":
+			return {
+				"tagline": "Chamfered borosilicate prism bending sunlight into sharp arcs.",
+				"field_notes": "Focuses midday Washington Square glare through crisp bevels, etching reflective caustic fields and chiming bronze sculptures.",
+				"object_to_anatomy_mapping": {
+					"source_object_archetype": "Faceted Borosilicate Glass Prism",
+					"torso_shell": "Cleaved crystal chassis refracting ambient daylight",
+					"head_crest": "Crown of optical bevels aligning focused light beams",
+					"limbs_locomotion": "Agile crystalline legs gliding lightly over plaza stone",
+					"tail_appendage": "Pendulum lens counterweight ringing with glass harmonics",
+					"material_contrast": "Mirror-smooth quartz facets edged with iridescent violet dispersion",
+				},
+				"ability_flavor": {
+					"abl_lumenfacet_glint_beam": "Clips a razor-focused beam from its brow bevels, stinging primed targets with concentrated heat.",
+					"abl_lumenfacet_caustic_patch": "Projects a dazzling reflective caustic circle across granite that focuses thermal glare.",
+					"abl_lumenfacet_mirror_slip": "Bends light around its silhouette to slip past kinetic strikes while firing a trailing shard.",
+					"abl_lumenfacet_solar_lens": "Aligns all three prism facets to sweep a searing optical cone that superheats stone tiles.",
+				},
+			}
+		_:
+			var mod: Dictionary = bp.get("morphology", {}).get("modular_parts", {})
+			var card: Dictionary = bp.get("origin_swatch_card", {})
+			var ident: Dictionary = bp.get("personal_identity", {})
+			return {
+				"tagline": String(ident.get("origin_quirk", "Compiled from everyday physical material geometry.")),
+				"field_notes": String(ident.get("origin_quirk", "Physically compiled specimen ready for Washington Square reactions.")),
+				"object_to_anatomy_mapping": {
+					"source_object_archetype": String(card.get("generic_origin_label", "Scanned Object")).capitalize(),
+					"torso_shell": humanize_slug(String(mod.get("back_shell", "shell_chassis"))) + " core hull",
+					"head_crest": humanize_slug(String(mod.get("head_crest", "crest_crown"))) + " crest",
+					"limbs_locomotion": String(bp.get("taxonomy", {}).get("rig_archetype", "biped")).replace("_", " ").capitalize() + " stance",
+					"tail_appendage": humanize_slug(String(mod.get("tail_tip", "tail_tip"))) + " tail",
+					"material_contrast": "Extracted 4-swatch CIELAB surface finish",
+				},
+				"ability_flavor": {},
+			}
 
+static func compute_physical_axes(bp: Dictionary) -> Array[Dictionary]:
+	var u: Dictionary = bp.get("shader_uniforms", {})
+	var tax: Dictionary = bp.get("taxonomy", {})
+	var stats: Dictionary = bp.get("combat_budget", {}).get("stats", {})
+	var mat: String = String(tax.get("dominant_material", "ceramic_mineral"))
+	var metallic: float = float(u.get("metallic", 0.05))
+	var roughness: float = float(u.get("roughness", 0.45))
+	var iridescence: float = float(u.get("iridescence_weight", 0.05))
+	var sheen: float = float(u.get("sheen_weight", 0.05))
+	var sss: float = float(u.get("sss_weight", 0.12))
 
-static func font_mono_med() -> Font:
-	return DSRef.font_face(DSRef.Face.MONO_MEDIUM)
+	var rigidity: float = clampf(1.0 - sheen * 0.72 - sss * 0.25 + (0.25 if mat == "ceramic_mineral" else 0.0), 0.18, 0.96)
+	var conduct: float = clampf(metallic * 0.88 + (0.14 if mat == "glass_crystalline" else 0.08), 0.08, 0.98)
+	var thermal: float = clampf((0.88 if mat == "ceramic_mineral" else 0.42) + (1.0 - roughness) * 0.16, 0.16, 0.96)
+	var elastic: float = clampf(sheen * 0.65 + float(stats.get("speed_rating", 65)) / 135.0, 0.20, 0.94)
+	var acoustic: float = clampf((0.78 if mat == "organic_fibrous" else 0.56) + (1.0 - metallic) * 0.18, 0.24, 0.92)
+	var optical: float = clampf(iridescence * 0.72 + (1.0 - roughness) * 0.42, 0.14, 0.96)
+	var density: float = clampf(float(stats.get("poise_max", 70)) / 92.0, 0.28, 0.94)
 
+	return [
+		{"code": "RIG", "name": "Rigidity", "val": rigidity},
+		{"code": "CND", "name": "Conductivity", "val": conduct},
+		{"code": "THM", "name": "Thermal", "val": thermal},
+		{"code": "ELS", "name": "Elasticity", "val": elastic},
+		{"code": "ACO", "name": "Acoustic", "val": acoustic},
+		{"code": "OPT", "name": "Optical", "val": optical},
+		{"code": "DNS", "name": "Density", "val": density},
+	]
 
+static func compute_channel_affinities(bp: Dictionary) -> Array[Dictionary]:
+	# Monster Hunter: World-inspired 6-channel Physical Property Affinity & NYC Reaction matrix
+	var tax: Dictionary = bp.get("taxonomy", {})
+	var u: Dictionary = bp.get("shader_uniforms", {})
+	var abilities: Array = bp.get("abilities", [])
+	var mat: String = String(tax.get("dominant_material", "ceramic_mineral"))
+
+	var counts: Dictionary = {
+		"Kinetic": 0,
+		"Electric": 0,
+		"Thermal": 0,
+		"Fluid": 0,
+		"Acoustic": 0,
+		"Optical": 0,
+	}
+	for ab in abilities:
+		var tags: Array = ab.get("channel_tags", [])
+		for t in tags:
+			var ts := String(t)
+			if counts.has(ts):
+				counts[ts] = int(counts[ts]) + 1
+		var nodes: Array = ab.get("dag", {}).get("nodes", [])
+		for nd in nodes:
+			var nc := String(nd.get("channel", ""))
+			if counts.has(nc) and not tags.has(nc):
+				counts[nc] = int(counts[nc]) + 1
+
+	var metallic: float = float(u.get("metallic", 0.05))
+	var iridescence: float = float(u.get("iridescence_weight", 0.05))
+	var sheen: float = float(u.get("sheen_weight", 0.05))
+
+	var base_stars: Dictionary = {
+		"Kinetic": 2,
+		"Electric": 1,
+		"Thermal": 1,
+		"Fluid": 1,
+		"Acoustic": 1,
+		"Optical": 1,
+	}
+	match mat:
+		"ceramic_mineral":
+			base_stars = {"Kinetic": 3, "Electric": 1, "Thermal": 3, "Fluid": 2, "Acoustic": 2, "Optical": 1}
+		"metal_alloy":
+			base_stars = {"Kinetic": 2, "Electric": 3, "Thermal": 2, "Fluid": 1, "Acoustic": 2, "Optical": 2}
+		"organic_fibrous":
+			base_stars = {"Kinetic": 3, "Electric": 1, "Thermal": 1, "Fluid": 3, "Acoustic": 3, "Optical": 1}
+		"glass_crystalline":
+			base_stars = {"Kinetic": 1, "Electric": 1, "Thermal": 2, "Fluid": 1, "Acoustic": 2, "Optical": 3}
+
+	# Boost stars based on actual compiled ability DAG presence & material reflectance
+	if metallic > 0.70:
+		base_stars["Electric"] = 3
+	if iridescence > 0.65:
+		base_stars["Optical"] = 3
+	if sheen > 0.65:
+		base_stars["Acoustic"] = 3
+	for ch in counts.keys():
+		var c_n: int = int(counts[ch])
+		if c_n >= 2:
+			base_stars[ch] = 3
+		elif c_n == 1:
+			base_stars[ch] = maxi(int(base_stars[ch]), 2)
+
+	return [
+		{"channel": "Kinetic", "short": "KINETIC", "stars": clampi(int(base_stars["Kinetic"]), 1, 3), "cue": "RUPTURE"},
+		{"channel": "Electric", "short": "ELECTRIC", "stars": clampi(int(base_stars["Electric"]), 1, 3), "cue": "WET ARC"},
+		{"channel": "Thermal", "short": "THERMAL", "stars": clampi(int(base_stars["Thermal"]), 1, 3), "cue": "STEAM"},
+		{"channel": "Fluid", "short": "FLUID", "stars": clampi(int(base_stars["Fluid"]), 1, 3), "cue": "SOAK ZONE"},
+		{"channel": "Acoustic", "short": "ACOUSTIC", "stars": clampi(int(base_stars["Acoustic"]), 1, 3), "cue": "RESONATE"},
+		{"channel": "Optical", "short": "OPTICAL", "stars": clampi(int(base_stars["Optical"]), 1, 3), "cue": "REFRACT"},
+	]
+
+static func describe_ability_world_reactions(ab: Dictionary) -> String:
+	var tags: Array = ab.get("channel_tags", [])
+	var nodes: Array = ab.get("dag", {}).get("nodes", [])
+	var surface_tags: PackedStringArray = []
+	for nd in nodes:
+		var st: Variant = nd.get("surface_tag", null)
+		if st != null and not String(st).is_empty():
+			surface_tags.append(String(st).to_upper())
+
+	if tags.has("Electric"):
+		return "CHAINS THROUGH WET PUDDLES -> CHARGES CAST-IRON LAMPS & STAGGERS RIVALS"
+	if tags.has("Thermal") and tags.has("Fluid"):
+		return "SUPERHEATS WET ZONES -> STEAM QUENCH PLUME & BRITTLE THERMAL SHOCK"
+	if tags.has("Optical") and tags.has("Thermal"):
+		return "FOCUSES PLAZA GLARE -> REFLECTIVE CAUSTIC PATCH & THERMAL SCORCH"
+	if tags.has("Optical"):
+		return "REFRACTS DAYLIGHT BEAMS -> PRISMATIC GLARE & CRYSTAL RESONANCE"
+	if tags.has("Thermal"):
+		return "IGNITES DRY FOUNTAINS / QUENCHES ON HYDRANT SPRAY -> STEAM CLOUD"
+	if tags.has("Acoustic") or (not nodes.is_empty() and nodes.size() > 1 and String(nodes[1].get("channel", "")) == "Acoustic"):
+		return "RESONATES BRONZE SCULPTURES & SHATTERS BRITTLE PLANTERS"
+	if tags.has("Fluid"):
+		return "SOAKS PLAZA STONE -> CREATES CONDUCTIVE WET PUDDLE FOR ARC CHAINS"
+	if surface_tags.has("LOWFRICTION"):
+		return "CUSHIONS PAVEMENT -> LOW-FRICTION DEFLECTION & ACOUSTIC DAMPING"
+	return "RUPTURES NYC HYDRANTS -> SPAWNS CONDUCTIVE WET PUDDLE ARENA"
+
+static func describe_ability_reaction_chain(ab: Dictionary) -> Array[Dictionary]:
+	var tags: Array = ab.get("channel_tags", [])
+	var nodes: Array = ab.get("dag", {}).get("nodes", [])
+	var surface_tags: PackedStringArray = []
+	for nd in nodes:
+		var st: Variant = nd.get("surface_tag", null)
+		if st != null and not String(st).is_empty():
+			surface_tags.append(String(st).to_upper())
+
+	if tags.has("Electric"):
+		return [
+			{"label": "WET PUDDLE", "channel": "Fluid"},
+			{"label": "ARC CHAIN", "channel": "Electric"},
+			{"label": "IRON LAMP", "channel": "Electric"},
+			{"label": "STAGGER", "channel": "Kinetic"},
+		]
+	if tags.has("Thermal") and tags.has("Fluid"):
+		return [
+			{"label": "SOAK STONE", "channel": "Fluid"},
+			{"label": "SCALD HEAT", "channel": "Thermal"},
+			{"label": "STEAM PLUME", "channel": "Fluid"},
+			{"label": "SHATTER", "channel": "Thermal"},
+		]
+	if tags.has("Optical") and tags.has("Thermal"):
+		return [
+			{"label": "SUNLIT PLAZA", "channel": "Optical"},
+			{"label": "CAUSTIC LENS", "channel": "Optical"},
+			{"label": "SUPERHEAT", "channel": "Thermal"},
+			{"label": "POISE BREAK", "channel": "Thermal"},
+		]
+	if tags.has("Optical"):
+		return [
+			{"label": "PRISM RAY", "channel": "Optical"},
+			{"label": "REFRACT", "channel": "Optical"},
+			{"label": "BRONZE RING", "channel": "Acoustic"},
+		]
+	if surface_tags.has("LOWFRICTION"):
+		return [
+			{"label": "CUSHION ZONE", "channel": "Kinetic"},
+			{"label": "LOW FRICTION", "channel": "Fluid"},
+			{"label": "DAMPEN WAVE", "channel": "Acoustic"},
+		]
+	if tags.has("Fluid"):
+		return [
+			{"label": "SPLASH ZONE", "channel": "Fluid"},
+			{"label": "WET PUDDLE", "channel": "Fluid"},
+			{"label": "PRIME ARC", "channel": "Electric"},
+		]
+	return [
+		{"label": "HYDRANT", "channel": "Kinetic"},
+		{"label": "RUPTURE", "channel": "Kinetic"},
+		{"label": "WET PUDDLE", "channel": "Fluid"},
+		{"label": "ARC READY", "channel": "Electric"},
+	]
+
+static func detect_discovery_badge(bp: Dictionary, meta: Dictionary = {}) -> Dictionary:
+	# Compounding Species Pioneer & Material Form Variant detection (supports top-level, nested taxonomy/discovery, or explicit meta)
+	var tax: Dictionary = bp.get("taxonomy", {})
+	var disc: Dictionary = bp.get("discovery", {})
+	var disc_meta: Dictionary = bp.get("discovery_metadata", {})
+
+	var enc_mode: String = String(meta.get("encounter_mode", bp.get("encounter_mode", disc.get("encounter_mode", disc_meta.get("encounter_mode", ""))))).to_upper()
+	var is_first: bool = bool(meta.get("is_first_discovery", bp.get("is_first_discovery", disc.get("is_first_discovery", disc_meta.get("is_first_discovery", false)))))
+	var pioneer_id: String = String(meta.get("first_discoverer_player_id", bp.get("first_discoverer_player_id", disc.get("first_discoverer_player_id", disc_meta.get("first_discoverer_player_id", ""))))).strip_edges()
+	var match_zone: String = String(meta.get("match_zone", tax.get("match_zone", bp.get("match_zone", "")))).to_lower()
+	var disp_name: String = String(bp.get("display_name", ""))
+
+	if enc_mode == "MATERIAL_FORM_VARIANT" or match_zone == "divergent_morph":
+		return {
+			"kind": "variant",
+			"badge": "MATERIAL FORM VARIANT",
+			"short_badge": "FORM VARIANT",
+			"pioneer": pioneer_id,
+		}
+
+	if enc_mode == "FIRST_DISCOVERY_GENESIS" or is_first or (not pioneer_id.is_empty() and pioneer_id != "system_canonical"):
+		return {
+			"kind": "pioneer",
+			"badge": "FIRST DISCOVERY · NEW SPECIES RECORDED",
+			"short_badge": "FIRST DISCOVERY",
+			"pioneer": pioneer_id if not pioneer_id.is_empty() else "NYC SCOUT",
+		}
+
+	var has_mat_prefix: bool = false
+	var dash_idx: int = disp_name.find("-")
+	if dash_idx > 1 and dash_idx < disp_name.length() - 2:
+		var prefix: String = disp_name.left(dash_idx).to_lower()
+		for mat_kw in ["steel", "copper", "iron", "brass", "chrome", "glass", "crystal", "quartz", "ceramic", "clay", "terracotta", "wool", "felt", "plush", "rubber", "polymer", "wood", "stone", "obsidian"]:
+			if prefix == mat_kw:
+				has_mat_prefix = true
+				break
+
+	if has_mat_prefix:
+		return {
+			"kind": "variant",
+			"badge": "MATERIAL FORM VARIANT",
+			"short_badge": "FORM VARIANT",
+			"pioneer": pioneer_id,
+		}
+
+	return {
+		"kind": "canonical",
+		"badge": "",
+		"short_badge": "CANONICAL",
+		"pioneer": "",
+	}
+
+static func load_discovered_species() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var seen_ids: Dictionary = {}
+	for src_path in [DISCOVERED_SPECIES_PATH, WAVE5_SPECIES_PATH, WAVE6_SPECIES_PATH]:
+		if not FileAccess.file_exists(src_path):
+			continue
+		var raw := FileAccess.get_file_as_string(src_path)
+		if raw.is_empty():
+			continue
+		var parsed: Variant = JSON.parse_string(raw)
+		var items: Array = []
+		if typeof(parsed) == TYPE_ARRAY:
+			items = parsed
+		elif typeof(parsed) == TYPE_DICTIONARY:
+			var d: Dictionary = parsed
+			for key in ["species", "discovered_species", "blueprints", "entries", "records"]:
+				if d.has(key) and typeof(d[key]) == TYPE_ARRAY:
+					items = d[key]
+					break
+				elif d.has(key) and typeof(d[key]) == TYPE_DICTIONARY:
+					for sub_k in (d[key] as Dictionary).keys():
+						items.append(d[key][sub_k])
+					break
+		for raw_item in items:
+			if typeof(raw_item) != TYPE_DICTIONARY:
+				continue
+			var entry: Dictionary = raw_item
+			var normalized: Dictionary = {}
+			# Normalize nested `blueprint` wrapper while preserving Compounding Species pioneer metadata & Opus enrichments
+			if entry.has("blueprint") and typeof(entry["blueprint"]) == TYPE_DICTIONARY:
+				var merged: Dictionary = (entry["blueprint"] as Dictionary).duplicate(true)
+				for meta_k in ["encounter_mode", "first_discoverer_player_id", "is_first_discovery", "discovered_at", "discovery_location", "origin_archetype"]:
+					if entry.has(meta_k) and not merged.has(meta_k):
+						merged[meta_k] = entry[meta_k]
+				var r_branch: String = String(entry.get("route_branch", ""))
+				if not r_branch.is_empty() and not merged.has("encounter_mode"):
+					merged["encounter_mode"] = r_branch
+					if r_branch == "FIRST_DISCOVERY_GENESIS":
+						merged["is_first_discovery"] = true
+				if entry.has("pioneer_metadata") and typeof(entry["pioneer_metadata"]) == TYPE_DICTIONARY:
+					var pm: Dictionary = entry["pioneer_metadata"]
+					if pm.has("first_discoverer_player_id") and not merged.has("first_discoverer_player_id"):
+						merged["first_discoverer_player_id"] = String(pm["first_discoverer_player_id"])
+					if pm.has("discovered_utc") and not merged.has("discovered_at"):
+						merged["discovered_at"] = String(pm["discovered_utc"])
+				if entry.has("species_template") and typeof(entry["species_template"]) == TYPE_DICTIONARY:
+					var st: Dictionary = entry["species_template"]
+					if st.has("object_archetype_key") and not merged.has("origin_archetype"):
+						merged["origin_archetype"] = String(st["object_archetype_key"])
+					var sid: String = String(merged.get("species_id", st.get("species_id", "")))
+					if not sid.is_empty() and not _enrichments_by_species.has(sid):
+						var lore_d: Dictionary = st.get("lore", {}) if typeof(st.get("lore", null)) == TYPE_DICTIONARY else {}
+						_enrichments_by_species[sid] = {
+							"species_id": sid,
+							"tagline": String(lore_d.get("tagline", "")),
+							"field_notes": String(lore_d.get("field_notes", "")),
+							"object_to_anatomy_mapping": st.get("object_to_anatomy_mapping", {}),
+							"counterplay_tips": st.get("counterplay_tips", []),
+							"ability_flavor": {},
+						}
+				normalized = merged
+			else:
+				normalized = entry.duplicate(true)
+			var norm_sid := String(normalized.get("species_id", ""))
+			if not norm_sid.is_empty() and seen_ids.has(norm_sid):
+				continue
+			if not norm_sid.is_empty():
+				seen_ids[norm_sid] = true
+			out.append(normalized)
+	return out
+
+# =============================================================================
+# Content art: creature pigment, material palettes, channel icons, silhouettes.
+# Never use these colors or shapes for borders, headings, panel tints or plates.
+# =============================================================================
+# ds-content: begin
 static func get_material_palette(dominant_material: String) -> Dictionary:
 	match dominant_material:
 		"ceramic_mineral":
@@ -336,7 +801,6 @@ static func get_material_palette(dominant_material: String) -> Dictionary:
 				],
 			}
 
-
 static func get_channel_color(channel: String) -> Color:
 	match channel:
 		"Kinetic":
@@ -353,191 +817,6 @@ static func get_channel_color(channel: String) -> Color:
 			return Color("#5861E3")
 		_:
 			return Color("#5B6B76")
-
-
-static func make_box(
-	bg: Color,
-	border: Color = Color(0, 0, 0, 0),
-	border_w: int = 0,
-	radius: int = 12,
-	pad_h: int = 14,
-	pad_v: int = 10,
-	shadow_size: int = 0,
-	shadow_col: Color = Color(0.09, 0.12, 0.15, 0.08)
-) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(border_w)
-	sb.set_corner_radius_all(radius)
-	sb.content_margin_left = pad_h
-	sb.content_margin_right = pad_h
-	sb.content_margin_top = pad_v
-	sb.content_margin_bottom = pad_v
-	if shadow_size > 0:
-		sb.shadow_size = shadow_size
-		sb.shadow_color = shadow_col
-		sb.shadow_offset = Vector2(0.0, maxf(1.0, float(shadow_size) * 0.35))
-	sb.anti_aliasing = true
-	return sb
-
-
-static func make_hairline(horizontal: bool = true, color: Color = HAIRLINE) -> ColorRect:
-	var line := ColorRect.new()
-	line.color = color
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if horizontal:
-		line.custom_minimum_size = Vector2(0, 1)
-		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	else:
-		line.custom_minimum_size = Vector2(1, 0)
-		line.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	return line
-
-
-static func make_two_tone_title(
-	primary_text: String,
-	muted_text: String,
-	font_size: int = 30,
-	on_dark: bool = false
-) -> RichTextLabel:
-	var rtl := RichTextLabel.new()
-	rtl.bbcode_enabled = true
-	rtl.fit_content = true
-	rtl.scroll_active = false
-	rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rtl.add_theme_font_override("normal_font", font_display_light() if font_size >= 22 else font_light())
-	rtl.add_theme_font_size_override("normal_font_size", font_size)
-	rtl.add_theme_color_override("default_color", WHITE_PRIMARY if on_dark else INK_PRIMARY)
-	set_two_tone_text(rtl, primary_text, muted_text, on_dark)
-	return rtl
-
-
-static func set_two_tone_text(
-	rtl: RichTextLabel,
-	primary_text: String,
-	muted_text: String,
-	on_dark: bool = false
-) -> void:
-	var c_prim: Color = WHITE_PRIMARY if on_dark else INK_PRIMARY
-	var c_mute: Color = Color(1.0, 1.0, 1.0, 0.72) if on_dark else INK_MUTED
-	set_two_tone_text_colored(rtl, primary_text, muted_text, c_prim, c_mute)
-
-
-static func set_two_tone_text_colored(
-	rtl: RichTextLabel,
-	primary_text: String,
-	muted_text: String,
-	primary_col: Color,
-	muted_col: Color
-) -> void:
-	var p_hex: String = "#" + primary_col.to_html(true)
-	var m_hex: String = "#" + muted_col.to_html(true)
-	if muted_text.is_empty():
-		rtl.text = "[color=%s]%s[/color]" % [p_hex, primary_text]
-	else:
-		rtl.text = "[color=%s]%s[/color] [color=%s]%s[/color]" % [p_hex, primary_text, m_hex, muted_text]
-
-
-static func make_mono_label(
-	text_val: String,
-	font_size: int = 11,
-	color: Color = INK_MUTED,
-	medium: bool = false
-) -> Label:
-	var lbl := Label.new()
-	lbl.text = text_val
-	lbl.add_theme_font_override("font", font_mono_med() if medium else font_mono())
-	lbl.add_theme_font_size_override("font_size", font_size)
-	lbl.add_theme_color_override("font_color", color)
-	return lbl
-
-
-static func make_body_label(
-	text_val: String,
-	font_size: int = 13,
-	color: Color = INK_SECONDARY,
-	weight: String = "regular"
-) -> Label:
-	var lbl := Label.new()
-	lbl.text = text_val
-	match weight:
-		"light":
-			lbl.add_theme_font_override("font", font_light())
-		"medium":
-			lbl.add_theme_font_override("font", font_medium())
-		_:
-			lbl.add_theme_font_override("font", font_regular())
-	lbl.add_theme_font_size_override("font_size", font_size)
-	lbl.add_theme_color_override("font_color", color)
-	return lbl
-
-
-static func make_pill_tag(
-	text_val: String,
-	bg: Color,
-	fg: Color,
-	border: Color = Color(0, 0, 0, 0),
-	font_size: int = 10
-) -> PanelContainer:
-	var pc := PanelContainer.new()
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pc.add_theme_stylebox_override("panel", make_box(bg, border, 1 if border.a > 0.01 else 0, V4_RADIUS_SM, 8, 3))
-	var lbl := make_mono_label(text_val, font_size, fg, true)
-	pc.add_child(lbl)
-	return pc
-
-
-static func make_v4_panel(
-	bg: Color = V4_GLASS,
-	border: Color = V4_HAIRLINE,
-	radius: int = V4_RADIUS_MD,
-	pad_h: int = 12,
-	pad_v: int = 8,
-	shadow_size: int = 0
-) -> StyleBoxFlat:
-	return make_box(
-		bg,
-		border,
-		1 if border.a > 0.01 else 0,
-		radius,
-		pad_h,
-		pad_v,
-		shadow_size,
-		Color(0.01, 0.02, 0.04, 0.36)
-	)
-
-
-static func short_origin_descriptor(bp: Dictionary) -> String:
-	var orig_arch: String = String(bp.get("origin_archetype", "")).strip_edges()
-	if not orig_arch.is_empty():
-		var cleaned := orig_arch.replace("_", " ").strip_edges()
-		if String(bp.get("encounter_mode", "")) == "MATERIAL_FORM_VARIANT":
-			var mat_s: String = String(bp.get("taxonomy", {}).get("dominant_material", ""))
-			if mat_s == "metal_alloy":
-				return "steel " + cleaned.replace("coffee ", "")
-		return cleaned
-	var card: Dictionary = bp.get("origin_swatch_card", {})
-	var raw: String = String(card.get("generic_origin_label", "")).strip_edges()
-	if raw.is_empty():
-		var tax: Dictionary = bp.get("taxonomy", {})
-		return get_material_palette(String(tax.get("dominant_material", ""))).get("short_family", "living specimen")
-	var words := raw.split(" ", false)
-	if words.size() <= 2:
-		return raw
-	# Avoid returning truncated trailing prepositions like "and o" / "with b"
-	var stop_words := ["and", "with", "of", "in", "on", "to", "for", "by", "a", "an", "the"]
-	var filtered: PackedStringArray = []
-	for w in words:
-		var lw := w.to_lower()
-		if lw.length() <= 1 or stop_words.has(lw):
-			continue
-		filtered.append(w)
-	if filtered.size() >= 2:
-		return "%s %s" % [filtered[filtered.size() - 2], filtered[filtered.size() - 1]]
-	return "%s %s" % [words[0], words[1]]
-
 
 static func extract_four_swatches(bp: Dictionary) -> Array[String]:
 	var out: Array[String] = []
@@ -557,453 +836,6 @@ static func extract_four_swatches(bp: Dictionary) -> Array[String]:
 	while out.size() < 4:
 		out.append("#D8CFC2")
 	return out
-
-
-static func extract_accent_colors(bp: Dictionary) -> Array[Color]:
-	var hexes := extract_four_swatches(bp)
-	return [Color(hexes[0]), Color(hexes[1])]
-
-
-static func humanize_slug(slug: String) -> String:
-	var cleaned := slug.strip_edges()
-	var colon_idx := cleaned.find(":")
-	if colon_idx >= 0:
-		cleaned = cleaned.substr(colon_idx + 1)
-	for prefix in ["passive_", "order_", "crest_", "shell_", "tail_", "eyes_", "species_", "abl_", "face_", "kit_"]:
-		if cleaned.to_lower().begins_with(prefix):
-			cleaned = cleaned.substr(prefix.length())
-	var parts := cleaned.split("_", false)
-	var out: PackedStringArray = []
-	for p in parts:
-		if not p.is_empty():
-			out.append(p.capitalize())
-	return " ".join(out)
-
-
-static func get_clean_anatomy_callout(species_id: String, bp: Dictionary, slot_key: String) -> Dictionary:
-	## Returns clean, human-readable `{title, sub}` for Studio 3D Anatomy callouts:
-	## strictly zero leaked internal slugs (`SHELL:KILNMUG CREST`) or dev floats (`RATIO 0.85`).
-	var sid := species_id.strip_edges().to_lower()
-	if not sid.is_empty() and not sid.begins_with("species_"):
-		sid = "species_" + sid
-	var enrich: Dictionary = get_species_enrichment(sid, bp)
-	var mapping: Dictionary = enrich.get("object_to_anatomy_mapping", {})
-	var morph: Dictionary = bp.get("morphology", {})
-	var mod: Dictionary = morph.get("modular_parts", {})
-	var face_arch: String = String(morph.get("face_archetype", "")).strip_edges().to_lower()
-	var limb_kit: String = String(morph.get("limb_kit", "")).strip_edges().to_lower()
-
-	match slot_key:
-		"crest":
-			var raw_c := String(mapping.get("head_crest", "")).strip_edges()
-			if raw_c.is_empty() or raw_c.contains(":"):
-				raw_c = humanize_slug(String(mod.get("head_crest", "sculpted_crown")))
-			return {"title": "CREST", "sub": _trim_callout_phrase(raw_c, 32)}
-		"eyes":
-			var eye_map := {
-				"carved_ceramic_eyes": "Kiln-carved expressive eyes",
-				"aperture_lens_iris": "Optical shutter iris eyes",
-				"led_pixel_visor": "Luminous LED matrix visor",
-				"glowing_slot_eyes": "Radiant chassis slot eyes",
-				"acoustic_fhole_eyes": "Resonant F-hole eyes",
-				"watch_dial_eyes": "Chronograph dial eyes",
-				"button_stitch_eyes": "Hand-stitched button eyes",
-				"sticker_decal_eyes": "Enamel emblem eyes",
-			}
-			var eye_desc: String = String(eye_map.get(face_arch, ""))
-			if eye_desc.is_empty():
-				var es := humanize_slug(String(mod.get("eye_style", "expressive_eyes")))
-				eye_desc = es if not es.is_empty() else "Expressive optical eyes"
-			return {"title": "EYES", "sub": _trim_callout_phrase(eye_desc, 32)}
-		"body":
-			var raw_b := String(mapping.get("torso_shell", "")).strip_edges()
-			if raw_b.is_empty() or raw_b.contains(":"):
-				raw_b = String(mapping.get("source_object_archetype", "Sculpted object vessel"))
-			return {"title": "BODY", "sub": _trim_callout_phrase(raw_b, 32)}
-		"handle":
-			var raw_h := String(mapping.get("tail_appendage", "")).strip_edges()
-			if raw_h.is_empty() or raw_h.contains(":"):
-				raw_h = "Curved ceramic loop handle" if sid.contains("kilnmug") else "Sculpted counterweight form"
-			var title_h := "HANDLE" if (raw_h.to_lower().contains("handle") or sid in ["species_kilnmug", "species_percolark", "species_brothknell"]) else "SIDE FORM"
-			return {"title": title_h, "sub": _trim_callout_phrase(raw_h, 32)}
-		"orbit":
-			var raw_o := String(mapping.get("tail_appendage", "")).strip_edges()
-			if raw_o.is_empty():
-				raw_o = "Floating resonant orbit ring"
-			return {"title": "ORBIT", "sub": _trim_callout_phrase(raw_o, 32)}
-		"tail":
-			var raw_t := String(mapping.get("tail_appendage", "")).strip_edges()
-			if raw_t.is_empty() or raw_t.contains(":"):
-				raw_t = humanize_slug(String(mod.get("tail_tip", "balanced_tail")))
-			return {"title": "TAIL", "sub": _trim_callout_phrase(raw_t, 32)}
-		_:
-			var raw_l := String(mapping.get("limbs_locomotion", "")).strip_edges()
-			if raw_l.is_empty() or raw_l.contains(":"):
-				var limb_map := {
-					"ceramic_pot_feet": "Glazed stoneware pot feet",
-					"wheel_truck_legs": "Rolling alloy skate trucks",
-					"braided_cord_limbs": "Flex braided cable limbs",
-					"floating_orbit_parts": "Hovering magnetic poise",
-					"stubby_mechanical_feet": "Compact articulated footings",
-				}
-				raw_l = String(limb_map.get(limb_kit, "Balanced agile footings"))
-			return {"title": "FEET", "sub": _trim_callout_phrase(raw_l, 32)}
-
-
-static func _trim_callout_phrase(text: String, max_chars: int = 34) -> String:
-	var s := text.strip_edges()
-	if s.ends_with("."):
-		s = s.substr(0, s.length() - 1).strip_edges()
-	for sep in [" that ", " built for ", " acting as ", " absorbing ", " flexing ", " refracting ", " tuning ", " loops ", " splits ", " which ", " while ", " with "]:
-		var idx := s.to_lower().find(sep)
-		if idx >= 12:
-			s = s.substr(0, idx).strip_edges()
-			break
-	for lead in ["The ", "A ", "An "]:
-		if s.begins_with(lead) and s.length() > 14:
-			s = s.substr(lead.length()).strip_edges()
-			if s.length() > 0:
-				s = s.left(1).to_upper() + s.substr(1)
-			break
-	if s.length() > max_chars:
-		var comma_i := s.find(",")
-		if comma_i >= 14 and comma_i <= max_chars:
-			s = s.substr(0, comma_i).strip_edges()
-	if s.length() > max_chars:
-		var cut := s.substr(0, max_chars)
-		var sp := cut.rfind(" ")
-		if sp >= 12:
-			cut = cut.substr(0, sp)
-		s = cut.strip_edges()
-	for trail in [" loops", " splits into", " splits", " bends", " coils", " vents", " hums", " glows", " forms", " into"]:
-		if s.to_lower().ends_with(trail):
-			s = s.substr(0, s.length() - trail.length()).strip_edges()
-	return s
-
-
-static func load_species_enrichments() -> Dictionary:
-	if _enrichments_loaded:
-		return _enrichments_by_species
-	_enrichments_loaded = true
-	_enrichments_by_species.clear()
-
-	if not FileAccess.file_exists(ENRICHMENTS_PATH):
-		return _enrichments_by_species
-
-	var raw := FileAccess.get_file_as_string(ENRICHMENTS_PATH)
-	if raw.is_empty():
-		return _enrichments_by_species
-	var parsed: Variant = JSON.parse_string(raw)
-	if typeof(parsed) == TYPE_DICTIONARY:
-		var d: Dictionary = parsed
-		if d.has("enrichments"):
-			var inner: Variant = d["enrichments"]
-			if typeof(inner) == TYPE_DICTIONARY:
-				for k in (inner as Dictionary).keys():
-					_enrichments_by_species[String(k)] = inner[k]
-			elif typeof(inner) == TYPE_ARRAY:
-				for item in (inner as Array):
-					if typeof(item) == TYPE_DICTIONARY and item.has("species_id"):
-						_enrichments_by_species[String(item["species_id"])] = item
-		else:
-			for k in d.keys():
-				if typeof(d[k]) == TYPE_DICTIONARY:
-					_enrichments_by_species[String(k)] = d[k]
-	elif typeof(parsed) == TYPE_ARRAY:
-		for item in (parsed as Array):
-			if typeof(item) == TYPE_DICTIONARY and item.has("species_id"):
-				_enrichments_by_species[String(item["species_id"])] = item
-	return _enrichments_by_species
-
-
-static func get_species_enrichment(species_id: String, bp: Dictionary = {}) -> Dictionary:
-	load_species_enrichments()
-	if _enrichments_by_species.has(species_id):
-		return _enrichments_by_species[species_id]
-
-	# Rich deterministic Object-DNA fallbacks when species_enrichments_v1.json is absent or live-scanned
-	match species_id:
-		"species_kilnmug":
-			return {
-				"tagline": "Stoneware vessel awakened with kiln-fired thermal memory.",
-				"field_notes": "Retains radiant heat inside its glazed stoneware hull, venting boiling scalds onto park hydrants to raise dense steam clouds.",
-				"object_to_anatomy_mapping": {
-					"source_object_archetype": "Glazed Terracotta Ceramic Mug",
-					"torso_shell": "Flared stoneware vessel body with speckled kiln glaze",
-					"head_crest": "Rolled rim-lip crown that channels escaping heat",
-					"limbs_locomotion": "Sturdy terracotta footings built for springy hops",
-					"tail_appendage": "Curved ceramic loop handle acting as counterweight",
-					"material_contrast": "Glossy terracotta glaze against raw unglazed stoneware foot",
-				},
-				"ability_flavor": {
-					"abl_kilnmug_rim_bash": "Slams its reinforced ceramic rim forward, cracking brittle stone planters and pressurizing street hydrants.",
-					"abl_kilnmug_scald_splash": "Tips its hollow crest to spill superheated water across plaza stone, priming conductive wet zones.",
-					"abl_kilnmug_handle_hop": "Coils off its stoneware loop handle into an arcing vault that slams down with kiln weight.",
-					"abl_kilnmug_kiln_surge": "Superheats surrounding wet pavement into a roaring steam quench plume that shatters rival poise.",
-				},
-			}
-		"species_voltcoil":
-			return {
-				"tagline": "Tension-wound spring alloy humming with inductive charge.",
-				"field_notes": "Stores kinetic energy inside its copper-steel ribs, arcing lightning across wet pavement into Washington Square's cast-iron lampposts.",
-				"object_to_anatomy_mapping": {
-					"source_object_archetype": "Coiled Copper-Steel Tension Spring",
-					"torso_shell": "Helical tension-coil spine flexing under stored torque",
-					"head_crest": "Twin copper inductor prongs tuning stray voltage",
-					"limbs_locomotion": "Four elastic steel struts built for explosive sprints",
-					"tail_appendage": "Spark-gap prong tail discharging excess static arcs",
-					"material_contrast": "Brushed copper-steel ribbing paired with cool anodized cyan luster",
-				},
-				"ability_flavor": {
-					"abl_voltcoil_spark_snap": "Snaps a coiled forelimb forward with a crisp static bite that amplifies sharply on wet targets.",
-					"abl_voltcoil_arc_lance": "Fires a high-velocity inductive bolt that leaps through hydrant puddles into cast-iron streetlamps.",
-					"abl_voltcoil_spring_bound": "Compresses its helical torso and launches through fluid spray with a crackling landing impulse.",
-					"abl_voltcoil_galvanic_discharge": "Unloads its full coil capacitance into a wide conductive field that overloads nearby metallic props.",
-				},
-			}
-		"species_plushdamper":
-			return {
-				"tagline": "Quilted wool bolster engineered to swallow shockwaves.",
-				"field_notes": "Dense woven fiber absorbs resonant impacts and hydrant spray alike, turning reckless rushes into cushioned rebounds.",
-				"object_to_anatomy_mapping": {
-					"source_object_archetype": "Knitted Wool Cushion Bolster",
-					"torso_shell": "Quilted knit bolster chassis absorbing heavy poise shock",
-					"head_crest": "Stitched yarn tuft fluffing up when bracing for impact",
-					"limbs_locomotion": "Padded quad-step paws muffling footsteps on granite",
-					"tail_appendage": "Pom-bob wool tail balancing wide low-friction bounces",
-					"material_contrast": "Sage-woven knit texture bordered by warm cream whipstitch seams",
-				},
-				"ability_flavor": {
-					"abl_plushdamper_felt_boop": "Delivers a springy cushioned shove that rebounds rivals cleanly across wet plaza tiles.",
-					"abl_plushdamper_cushion_pad": "Spreads a low-friction woven baffle zone that deadens acoustic waves and deflects charges.",
-					"abl_plushdamper_loft_pounce": "Tucks its stitched ears and bounds forward in a buoyant arc, bypassing optical glares.",
-					"abl_plushdamper_muffle_bounce": "Inflates its dense bolster core and drops a shock-absorbing slam that splashes soaked areas.",
-				},
-			}
-		"species_lumenfacet", "species_prismlens":
-			return {
-				"tagline": "Chamfered borosilicate prism bending sunlight into sharp arcs.",
-				"field_notes": "Focuses midday Washington Square glare through crisp bevels, etching reflective caustic fields and chiming bronze sculptures.",
-				"object_to_anatomy_mapping": {
-					"source_object_archetype": "Faceted Borosilicate Glass Prism",
-					"torso_shell": "Cleaved crystal chassis refracting ambient daylight",
-					"head_crest": "Crown of optical bevels aligning focused light beams",
-					"limbs_locomotion": "Agile crystalline legs gliding lightly over plaza stone",
-					"tail_appendage": "Pendulum lens counterweight ringing with glass harmonics",
-					"material_contrast": "Mirror-smooth quartz facets edged with iridescent violet dispersion",
-				},
-				"ability_flavor": {
-					"abl_lumenfacet_glint_beam": "Clips a razor-focused beam from its brow bevels, stinging primed targets with concentrated heat.",
-					"abl_lumenfacet_caustic_patch": "Projects a dazzling reflective caustic circle across granite that focuses thermal glare.",
-					"abl_lumenfacet_mirror_slip": "Bends light around its silhouette to slip past kinetic strikes while firing a trailing shard.",
-					"abl_lumenfacet_solar_lens": "Aligns all three prism facets to sweep a searing optical cone that superheats stone tiles.",
-				},
-			}
-		_:
-			var mod: Dictionary = bp.get("morphology", {}).get("modular_parts", {})
-			var card: Dictionary = bp.get("origin_swatch_card", {})
-			var ident: Dictionary = bp.get("personal_identity", {})
-			return {
-				"tagline": String(ident.get("origin_quirk", "Compiled from everyday physical material geometry.")),
-				"field_notes": String(ident.get("origin_quirk", "Physically compiled specimen ready for Washington Square reactions.")),
-				"object_to_anatomy_mapping": {
-					"source_object_archetype": String(card.get("generic_origin_label", "Scanned Object")).capitalize(),
-					"torso_shell": humanize_slug(String(mod.get("back_shell", "shell_chassis"))) + " core hull",
-					"head_crest": humanize_slug(String(mod.get("head_crest", "crest_crown"))) + " crest",
-					"limbs_locomotion": String(bp.get("taxonomy", {}).get("rig_archetype", "biped")).replace("_", " ").capitalize() + " stance",
-					"tail_appendage": humanize_slug(String(mod.get("tail_tip", "tail_tip"))) + " tail",
-					"material_contrast": "Extracted 4-swatch CIELAB surface finish",
-				},
-				"ability_flavor": {},
-			}
-
-
-static func compute_physical_axes(bp: Dictionary) -> Array[Dictionary]:
-	var u: Dictionary = bp.get("shader_uniforms", {})
-	var tax: Dictionary = bp.get("taxonomy", {})
-	var stats: Dictionary = bp.get("combat_budget", {}).get("stats", {})
-	var mat: String = String(tax.get("dominant_material", "ceramic_mineral"))
-	var metallic: float = float(u.get("metallic", 0.05))
-	var roughness: float = float(u.get("roughness", 0.45))
-	var iridescence: float = float(u.get("iridescence_weight", 0.05))
-	var sheen: float = float(u.get("sheen_weight", 0.05))
-	var sss: float = float(u.get("sss_weight", 0.12))
-
-	var rigidity: float = clampf(1.0 - sheen * 0.72 - sss * 0.25 + (0.25 if mat == "ceramic_mineral" else 0.0), 0.18, 0.96)
-	var conduct: float = clampf(metallic * 0.88 + (0.14 if mat == "glass_crystalline" else 0.08), 0.08, 0.98)
-	var thermal: float = clampf((0.88 if mat == "ceramic_mineral" else 0.42) + (1.0 - roughness) * 0.16, 0.16, 0.96)
-	var elastic: float = clampf(sheen * 0.65 + float(stats.get("speed_rating", 65)) / 135.0, 0.20, 0.94)
-	var acoustic: float = clampf((0.78 if mat == "organic_fibrous" else 0.56) + (1.0 - metallic) * 0.18, 0.24, 0.92)
-	var optical: float = clampf(iridescence * 0.72 + (1.0 - roughness) * 0.42, 0.14, 0.96)
-	var density: float = clampf(float(stats.get("poise_max", 70)) / 92.0, 0.28, 0.94)
-
-	return [
-		{"code": "RIG", "name": "Rigidity", "val": rigidity},
-		{"code": "CND", "name": "Conductivity", "val": conduct},
-		{"code": "THM", "name": "Thermal", "val": thermal},
-		{"code": "ELS", "name": "Elasticity", "val": elastic},
-		{"code": "ACO", "name": "Acoustic", "val": acoustic},
-		{"code": "OPT", "name": "Optical", "val": optical},
-		{"code": "DNS", "name": "Density", "val": density},
-	]
-
-
-static func compute_channel_affinities(bp: Dictionary) -> Array[Dictionary]:
-	# Monster Hunter: World-inspired 6-channel Physical Property Affinity & NYC Reaction matrix
-	var tax: Dictionary = bp.get("taxonomy", {})
-	var u: Dictionary = bp.get("shader_uniforms", {})
-	var abilities: Array = bp.get("abilities", [])
-	var mat: String = String(tax.get("dominant_material", "ceramic_mineral"))
-
-	var counts: Dictionary = {
-		"Kinetic": 0,
-		"Electric": 0,
-		"Thermal": 0,
-		"Fluid": 0,
-		"Acoustic": 0,
-		"Optical": 0,
-	}
-	for ab in abilities:
-		var tags: Array = ab.get("channel_tags", [])
-		for t in tags:
-			var ts := String(t)
-			if counts.has(ts):
-				counts[ts] = int(counts[ts]) + 1
-		var nodes: Array = ab.get("dag", {}).get("nodes", [])
-		for nd in nodes:
-			var nc := String(nd.get("channel", ""))
-			if counts.has(nc) and not tags.has(nc):
-				counts[nc] = int(counts[nc]) + 1
-
-	var metallic: float = float(u.get("metallic", 0.05))
-	var iridescence: float = float(u.get("iridescence_weight", 0.05))
-	var sheen: float = float(u.get("sheen_weight", 0.05))
-
-	var base_stars: Dictionary = {
-		"Kinetic": 2,
-		"Electric": 1,
-		"Thermal": 1,
-		"Fluid": 1,
-		"Acoustic": 1,
-		"Optical": 1,
-	}
-	match mat:
-		"ceramic_mineral":
-			base_stars = {"Kinetic": 3, "Electric": 1, "Thermal": 3, "Fluid": 2, "Acoustic": 2, "Optical": 1}
-		"metal_alloy":
-			base_stars = {"Kinetic": 2, "Electric": 3, "Thermal": 2, "Fluid": 1, "Acoustic": 2, "Optical": 2}
-		"organic_fibrous":
-			base_stars = {"Kinetic": 3, "Electric": 1, "Thermal": 1, "Fluid": 3, "Acoustic": 3, "Optical": 1}
-		"glass_crystalline":
-			base_stars = {"Kinetic": 1, "Electric": 1, "Thermal": 2, "Fluid": 1, "Acoustic": 2, "Optical": 3}
-
-	# Boost stars based on actual compiled ability DAG presence & material reflectance
-	if metallic > 0.70:
-		base_stars["Electric"] = 3
-	if iridescence > 0.65:
-		base_stars["Optical"] = 3
-	if sheen > 0.65:
-		base_stars["Acoustic"] = 3
-	for ch in counts.keys():
-		var c_n: int = int(counts[ch])
-		if c_n >= 2:
-			base_stars[ch] = 3
-		elif c_n == 1:
-			base_stars[ch] = maxi(int(base_stars[ch]), 2)
-
-	return [
-		{"channel": "Kinetic", "short": "KINETIC", "stars": clampi(int(base_stars["Kinetic"]), 1, 3), "cue": "RUPTURE"},
-		{"channel": "Electric", "short": "ELECTRIC", "stars": clampi(int(base_stars["Electric"]), 1, 3), "cue": "WET ARC"},
-		{"channel": "Thermal", "short": "THERMAL", "stars": clampi(int(base_stars["Thermal"]), 1, 3), "cue": "STEAM"},
-		{"channel": "Fluid", "short": "FLUID", "stars": clampi(int(base_stars["Fluid"]), 1, 3), "cue": "SOAK ZONE"},
-		{"channel": "Acoustic", "short": "ACOUSTIC", "stars": clampi(int(base_stars["Acoustic"]), 1, 3), "cue": "RESONATE"},
-		{"channel": "Optical", "short": "OPTICAL", "stars": clampi(int(base_stars["Optical"]), 1, 3), "cue": "REFRACT"},
-	]
-
-
-static func describe_ability_world_reactions(ab: Dictionary) -> String:
-	var tags: Array = ab.get("channel_tags", [])
-	var nodes: Array = ab.get("dag", {}).get("nodes", [])
-	var surface_tags: PackedStringArray = []
-	for nd in nodes:
-		var st: Variant = nd.get("surface_tag", null)
-		if st != null and not String(st).is_empty():
-			surface_tags.append(String(st).to_upper())
-
-	if tags.has("Electric"):
-		return "CHAINS THROUGH WET PUDDLES -> CHARGES CAST-IRON LAMPS & STAGGERS RIVALS"
-	if tags.has("Thermal") and tags.has("Fluid"):
-		return "SUPERHEATS WET ZONES -> STEAM QUENCH PLUME & BRITTLE THERMAL SHOCK"
-	if tags.has("Optical") and tags.has("Thermal"):
-		return "FOCUSES PLAZA GLARE -> REFLECTIVE CAUSTIC PATCH & THERMAL SCORCH"
-	if tags.has("Optical"):
-		return "REFRACTS DAYLIGHT BEAMS -> PRISMATIC GLARE & CRYSTAL RESONANCE"
-	if tags.has("Thermal"):
-		return "IGNITES DRY FOUNTAINS / QUENCHES ON HYDRANT SPRAY -> STEAM CLOUD"
-	if tags.has("Acoustic") or (not nodes.is_empty() and nodes.size() > 1 and String(nodes[1].get("channel", "")) == "Acoustic"):
-		return "RESONATES BRONZE SCULPTURES & SHATTERS BRITTLE PLANTERS"
-	if tags.has("Fluid"):
-		return "SOAKS PLAZA STONE -> CREATES CONDUCTIVE WET PUDDLE FOR ARC CHAINS"
-	if surface_tags.has("LOWFRICTION"):
-		return "CUSHIONS PAVEMENT -> LOW-FRICTION DEFLECTION & ACOUSTIC DAMPING"
-	return "RUPTURES NYC HYDRANTS -> SPAWNS CONDUCTIVE WET PUDDLE ARENA"
-
-
-static func describe_ability_reaction_chain(ab: Dictionary) -> Array[Dictionary]:
-	var tags: Array = ab.get("channel_tags", [])
-	var nodes: Array = ab.get("dag", {}).get("nodes", [])
-	var surface_tags: PackedStringArray = []
-	for nd in nodes:
-		var st: Variant = nd.get("surface_tag", null)
-		if st != null and not String(st).is_empty():
-			surface_tags.append(String(st).to_upper())
-
-	if tags.has("Electric"):
-		return [
-			{"label": "WET PUDDLE", "channel": "Fluid"},
-			{"label": "ARC CHAIN", "channel": "Electric"},
-			{"label": "IRON LAMP", "channel": "Electric"},
-			{"label": "STAGGER", "channel": "Kinetic"},
-		]
-	if tags.has("Thermal") and tags.has("Fluid"):
-		return [
-			{"label": "SOAK STONE", "channel": "Fluid"},
-			{"label": "SCALD HEAT", "channel": "Thermal"},
-			{"label": "STEAM PLUME", "channel": "Fluid"},
-			{"label": "SHATTER", "channel": "Thermal"},
-		]
-	if tags.has("Optical") and tags.has("Thermal"):
-		return [
-			{"label": "SUNLIT PLAZA", "channel": "Optical"},
-			{"label": "CAUSTIC LENS", "channel": "Optical"},
-			{"label": "SUPERHEAT", "channel": "Thermal"},
-			{"label": "POISE BREAK", "channel": "Thermal"},
-		]
-	if tags.has("Optical"):
-		return [
-			{"label": "PRISM RAY", "channel": "Optical"},
-			{"label": "REFRACT", "channel": "Optical"},
-			{"label": "BRONZE RING", "channel": "Acoustic"},
-		]
-	if surface_tags.has("LOWFRICTION"):
-		return [
-			{"label": "CUSHION ZONE", "channel": "Kinetic"},
-			{"label": "LOW FRICTION", "channel": "Fluid"},
-			{"label": "DAMPEN WAVE", "channel": "Acoustic"},
-		]
-	if tags.has("Fluid"):
-		return [
-			{"label": "SPLASH ZONE", "channel": "Fluid"},
-			{"label": "WET PUDDLE", "channel": "Fluid"},
-			{"label": "PRIME ARC", "channel": "Electric"},
-		]
-	return [
-		{"label": "HYDRANT", "channel": "Kinetic"},
-		{"label": "RUPTURE", "channel": "Kinetic"},
-		{"label": "WET PUDDLE", "channel": "Fluid"},
-		{"label": "ARC READY", "channel": "Electric"},
-	]
-
 
 static func draw_specimen_glyph(
 	canvas: CanvasItem,
@@ -1042,7 +874,6 @@ static func draw_specimen_glyph(
 		var closed := pts.duplicate()
 		closed.append(pts[0])
 		canvas.draw_polyline(closed, color, stroke_width, true)
-
 
 static func draw_channel_icon(
 	canvas: CanvasItem,
@@ -1110,131 +941,6 @@ static func draw_channel_icon(
 			# Kinetic: sharp impact hex with crisp radial kinetic slash
 			draw_specimen_glyph(canvas, "hex", center, r * 0.86, color, stroke_w, 0.0, false)
 			draw_specimen_glyph(canvas, "diamond", center, r * 0.42, color, 1.0, 0.0, true)
-
-
-# =============================================================================
-# UI Design System v2 ("Leica Optical Editorial-Kinetic") Drawing Primitives
-# =============================================================================
-
-static func make_mitered_box(
-	bg: Color,
-	border: Color = V4_HAIRLINE,
-	border_w: int = 1,
-	radius: int = V4_RADIUS_MD,
-	pad_h: int = 12,
-	pad_v: int = 8,
-	shadow_size: int = 0,
-	shadow_col: Color = Color(0.01, 0.02, 0.04, 0.34)
-) -> StyleBoxFlat:
-	return make_box(bg, border, border_w, radius, pad_h, pad_v, shadow_size, shadow_col)
-
-
-static func draw_v4_plate(
-	ci: CanvasItem,
-	rect: Rect2,
-	radius_px: int,
-	fill: Color,
-	border: Color = Color(0.0, 0.0, 0.0, 0.0),
-	border_w: float = 1.0,
-	shadow_alpha: float = 0.0
-) -> void:
-	## Canonical SCANMON v4 architectural rounded container (4 / 8 / 12 px radius scale).
-	if ci == null or rect.size.x < 2.0 or rect.size.y < 2.0:
-		return
-	var r: int = clampi(radius_px, 0, int(floorf(minf(rect.size.x, rect.size.y) * 0.5)))
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = fill
-	sb.border_color = border
-	var bw: int = int(roundf(border_w)) if (border.a > 0.004 and border_w > 0.0) else 0
-	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(r)
-	if shadow_alpha > 0.004:
-		sb.shadow_size = 10
-		sb.shadow_color = Color(0.01, 0.015, 0.03, shadow_alpha)
-		sb.shadow_offset = Vector2(0.0, 4.0)
-	sb.anti_aliasing = true
-	ci.draw_style_box(sb, rect)
-
-
-static func draw_chamfered_plate(
-	ci: CanvasItem,
-	rect: Rect2,
-	chamfer_px: float,
-	fill: Color,
-	border: Color,
-	border_w: float = 1.0,
-	top_sheen: Color = Color(0.0, 0.0, 0.0, 0.0)
-) -> void:
-	## Unified onto v4 architectural radius scale (eliminates v3 45-deg chamfer / rounded-rect clash).
-	if ci == null or rect.size.x < 4.0 or rect.size.y < 4.0:
-		return
-	var r: int = V4_RADIUS_SM if chamfer_px <= 5.5 else V4_RADIUS_MD
-	draw_v4_plate(ci, rect, r, fill, border, border_w)
-	if top_sheen.a > 0.004 and rect.size.x > float(r * 2 + 4):
-		ci.draw_line(
-			Vector2(rect.position.x + float(r), rect.position.y + 1.0),
-			Vector2(rect.position.x + rect.size.x - float(r), rect.position.y + 1.0),
-			Color(top_sheen.r, top_sheen.g, top_sheen.b, minf(top_sheen.a, 0.16)),
-			1.0,
-			true
-		)
-
-
-static func draw_anodized_medallion(
-	ci: CanvasItem,
-	center: Vector2,
-	radius: float,
-	fill: Color,
-	outer_rim: Color,
-	_inner_rim: Color = Color(0.0, 0.0, 0.0, 0.0),
-	ring_w: float = 1.15
-) -> void:
-	## Clean single-ring circular action button (no noisy double-bezel hardware rings).
-	if ci == null or radius < 4.0:
-		return
-	ci.draw_circle(center + Vector2(0.0, 2.0), radius, Color(0.01, 0.015, 0.025, 0.30))
-	ci.draw_circle(center, radius, fill)
-	if outer_rim.a > 0.004 and ring_w > 0.0:
-		ci.draw_arc(center, radius, 0.0, TAU, 48, outer_rim, ring_w, true)
-
-
-static func draw_skewed_plate(
-	ci: CanvasItem,
-	rect: Rect2,
-	_skew_px: float,
-	fill: Color,
-	border: Color,
-	border_w: float = 1.0
-) -> void:
-	## Unified onto v4 straight architectural bars (eliminates clashing -10 deg skewed parallelograms).
-	if ci == null or rect.size.x < 2.0 or rect.size.y < 2.0:
-		return
-	var r: int = 2 if rect.size.y <= 10.0 else (V4_RADIUS_SM if rect.size.y <= 26.0 else V4_RADIUS_MD)
-	draw_v4_plate(ci, rect, r, fill, border, border_w)
-
-
-static func draw_radial_cooldown_arc(
-	ci: CanvasItem,
-	center: Vector2,
-	radius: float,
-	ratio: float,
-	col: Color,
-	width: float = 2.6
-) -> void:
-	## Draws a crisp 360-degree Leica radial progress sweep arc starting at 12 o'clock.
-	if ci == null or radius < 2.0:
-		return
-	var clamped: float = clampf(ratio, 0.0, 1.0)
-	if clamped <= 0.002:
-		return
-	var start_a: float = -PI * 0.5
-	var end_a: float = start_a + TAU * clamped
-	var segs: int = maxi(8, int(ceilf(48.0 * clamped)))
-	ci.draw_arc(center, radius, start_a, end_a, segs, col, width, true)
-	# Crisp leading optical pointer pip at sweep head
-	var tip := center + Vector2(cos(end_a), sin(end_a)) * radius
-	ci.draw_circle(tip, maxf(1.4, width * 0.62), col.lightened(0.32))
-
 
 static func draw_species_silhouette(
 	ci: CanvasItem,
@@ -1485,6 +1191,337 @@ static func draw_species_silhouette(
 			draw_specimen_glyph(ci, "diamond", center, r * 0.78, col, sw, 0.0, true)
 			draw_specimen_glyph(ci, "diamond", center, r * 0.36, cut_col, sw, 0.0, true)
 
+# ds-content: end
+
+
+# =============================================================================
+# Legacy names (delete in ds-03). Each one maps to the ScanmonDS name in the table in
+# ScanmonDS design tokens. Shapes are already unified: one radius, 1 px
+# hairlines, no shadows, no circles, no skew, no radial cooldown, and no text under the floor.
+# =============================================================================
+# ds-legacy: begin
+const GEIST_VAR_PATH: String = "res://assets/fonts/Geist-Variable.ttf"
+const GEIST_MONO_PATH: String = "res://assets/fonts/GeistMono-Variable.ttf"
+const FadedScrollContainer = DSRef.FadedScroll
+
+# Light paper theme. Values are kept: pointing them at ink plates would put dark ink on dark plates
+# in callers that still pair them with light material palettes.
+const PAPER_BG: Color = Color("#FAF8F5")
+const PAPER_ELEVATED: Color = Color("#FFFFFF")
+const PAPER_INSET: Color = Color("#F2EFEA")
+const PAPER_FROSTED: Color = Color(0.980, 0.973, 0.961, 0.93)
+const HAIRLINE: Color = Color("#E4E1DA")
+const HAIRLINE_SOFT: Color = Color("#ECEAE4")
+const INK_PRIMARY: Color = Color("#182026")
+const INK_SECONDARY: Color = Color("#4B5964")
+const INK_MUTED: Color = Color("#8A9BA5")
+const INK_TERTIARY: Color = Color("#A8B4BC")
+
+# Every dark chrome token of v2 to v6 now resolves to a unified token.
+const PILL_DARK: Color = DSRef.PLATE_HI
+const PILL_DARK_HOVER: Color = DSRef.PLATE_HI
+const OPTICAL_BG: Color = DSRef.INK_ON_SIGNAL
+const OPTICAL_SURFACE: Color = DSRef.PLATE_HI
+const HUD_GLASS_BG: Color = DSRef.PLATE
+const HUD_GLASS_ELEVATED: Color = DSRef.PLATE_HI
+const HUD_GLASS_BORDER: Color = DSRef.HAIRLINE
+const HUD_GLASS_BORDER_BRIGHT: Color = DSRef.HAIRLINE_HI
+const WHITE_PRIMARY: Color = DSRef.INK
+const WHITE_MUTED: Color = DSRef.INK_2
+const WHITE_HAIRLINE: Color = DSRef.HAIRLINE_HI
+const PAPER_PARCHMENT: Color = DSRef.INK
+const INK_OBSIDIAN: Color = DSRef.PLATE
+const INK_CHARCOAL: Color = DSRef.PLATE
+const HAIRLINE_IVORY: Color = DSRef.HAIRLINE_HI
+const SIGNAL_TERRACOTTA: Color = DSRef.SIGNAL
+const OPTICAL_COBALT: Color = DSRef.SIGNAL
+const COHERENCE_JADE: Color = DSRef.SEM_ALLY
+const POISE_AMBER: Color = DSRef.SEM_BREAK
+const SHATTER_CRIMSON: Color = DSRef.SEM_DANGER
+const V3_OBSIDIAN: Color = DSRef.INK_ON_SIGNAL
+const V3_SURFACE: Color = DSRef.PLATE_HI
+const V3_SURFACE_HI: Color = DSRef.PLATE_HI
+const V3_GLASS: Color = DSRef.PLATE
+const V3_GLASS_HI: Color = DSRef.PLATE_HI
+const V3_IVORY: Color = DSRef.INK
+const V3_IVORY_SOFT: Color = DSRef.INK_2
+const V3_IVORY_DIM: Color = DSRef.INK_2
+const V3_MUTED: Color = DSRef.INK_3
+const V3_HAIRLINE: Color = DSRef.HAIRLINE
+const V3_HAIRLINE_HI: Color = DSRef.HAIRLINE_HI
+const V3_EMBER: Color = DSRef.SIGNAL
+const V3_GOLD: Color = DSRef.SEM_BREAK
+const V3_MINT: Color = DSRef.SEM_ALLY
+const V3_COBALT: Color = DSRef.SIGNAL
+const V4_RADIUS_SM: int = DSRef.RADIUS
+const V4_RADIUS_MD: int = DSRef.RADIUS
+const V4_RADIUS_LG: int = DSRef.RADIUS
+const V4_SPACE_XS: int = DSRef.SPACE_XS
+const V4_SPACE_SM: int = DSRef.SPACE_SM
+const V4_SPACE_MD: int = DSRef.SPACE_MD
+const V4_SPACE_LG: int = DSRef.SPACE_LG
+const V4_SPACE_XL: int = DSRef.SPACE_XL
+const V4_BG_DEEP: Color = DSRef.PANEL
+const V4_BG_SOLID: Color = DSRef.INK_ON_SIGNAL
+const V4_GLASS: Color = DSRef.PLATE
+const V4_GLASS_SUBTLE: Color = DSRef.PLATE
+const V4_SURFACE: Color = DSRef.PLATE_HI
+const V4_SURFACE_HI: Color = DSRef.PLATE_HI
+const V4_INK_PRIMARY: Color = DSRef.INK
+const V4_INK_SECONDARY: Color = DSRef.INK_2
+const V4_INK_MUTED: Color = DSRef.INK_3
+const V4_HAIRLINE: Color = DSRef.HAIRLINE
+const V4_HAIRLINE_HI: Color = DSRef.HAIRLINE_HI
+const V4_ACCENT: Color = DSRef.SIGNAL
+const V4_SEM_GOOD: Color = DSRef.SEM_ALLY
+const V4_SEM_WARN: Color = DSRef.SEM_BREAK
+const V4_SEM_DANGER: Color = DSRef.SEM_DANGER
+const V5_ALLY_JADE: Color = DSRef.SEM_ALLY
+const V5_ALLY_IVORY: Color = DSRef.INK
+const V5_ENEMY_CORAL: Color = DSRef.SEM_DANGER
+const V5_WILD_AMBER: Color = DSRef.SEM_BREAK
+const V6_MODE_CITY: Color = DSRef.INK_2
+const V6_MODE_COURT: Color = DSRef.SEM_BREAK
+const V6_MODE_RAID: Color = DSRef.SEM_DANGER
+const V6_MODE_PVP: Color = DSRef.INK_2
+const V6_MODE_QUEST: Color = DSRef.SEM_ALLY
+const V5_SCROLL_FADE_PX: float = 24.0
+const V5_GRID_UNIT: int = DSRef.HALF
+
+
+static func ensure_fonts() -> bool:
+	return DSRef.ensure_fonts()
+
+
+static func font_display_light() -> Font:
+	return DSRef.font_face(DSRef.Face.DISPLAY_LIGHT)
+
+
+static func font_light() -> Font:
+	return DSRef.font_face(DSRef.Face.LIGHT)
+
+
+static func font_regular() -> Font:
+	return DSRef.font_face(DSRef.Face.REGULAR)
+
+
+static func font_medium() -> Font:
+	return DSRef.font_face(DSRef.Face.MEDIUM)
+
+
+static func font_mono() -> Font:
+	return DSRef.font_face(DSRef.Face.MONO)
+
+
+static func font_mono_med() -> Font:
+	return DSRef.font_face(DSRef.Face.MONO_MEDIUM)
+
+
+static func make_box(
+	bg: Color,
+	border: Color = DSRef.CLEAR,
+	border_w: int = 0,
+	radius: int = DSRef.RADIUS,
+	pad_h: int = 14,
+	pad_v: int = 10,
+	_shadow_size: int = 0,
+	_shadow_col: Color = DSRef.CLEAR
+) -> StyleBoxFlat:
+	## Use DS.style_plate. One radius, a 1 px border at most, never a shadow.
+	var sb: StyleBoxFlat = DSRef.style_plate(bg, border if border_w > 0 else DSRef.CLEAR, pad_h, pad_v)
+	if radius <= 0:
+		sb.set_corner_radius_all(DSRef.SQUARE)
+	return sb
+
+
+static func make_hairline(horizontal: bool = true, color: Color = HAIRLINE) -> ColorRect:
+	return DSRef.make_hairline(horizontal, color)
+
+
+static func make_two_tone_title(
+	primary_text: String,
+	muted_text: String,
+	font_size: int = 30,
+	on_dark: bool = false
+) -> RichTextLabel:
+	var rtl := RichTextLabel.new()
+	rtl.bbcode_enabled = true
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rtl.add_theme_font_override("normal_font", font_display_light() if font_size >= 22 else font_light())
+	rtl.add_theme_font_size_override("normal_font_size", maxi(font_size, DSRef.TYPE_FLOOR))
+	rtl.add_theme_color_override("default_color", WHITE_PRIMARY if on_dark else INK_PRIMARY)
+	set_two_tone_text(rtl, primary_text, muted_text, on_dark)
+	return rtl
+
+
+static func set_two_tone_text(
+	rtl: RichTextLabel,
+	primary_text: String,
+	muted_text: String,
+	on_dark: bool = false
+) -> void:
+	var c_prim: Color = WHITE_PRIMARY if on_dark else INK_PRIMARY
+	var c_mute: Color = WHITE_MUTED if on_dark else INK_MUTED
+	set_two_tone_text_colored(rtl, primary_text, muted_text, c_prim, c_mute)
+
+
+static func set_two_tone_text_colored(
+	rtl: RichTextLabel,
+	primary_text: String,
+	muted_text: String,
+	primary_col: Color,
+	muted_col: Color
+) -> void:
+	var p_hex: String = "#" + primary_col.to_html(true)
+	var m_hex: String = "#" + muted_col.to_html(true)
+	if muted_text.is_empty():
+		rtl.text = "[color=%s]%s[/color]" % [p_hex, primary_text]
+	else:
+		rtl.text = "[color=%s]%s[/color] [color=%s]%s[/color]" % [p_hex, primary_text, m_hex, muted_text]
+
+
+static func make_mono_label(
+	text_val: String,
+	font_size: int = DSRef.TYPE_FLOOR,
+	color: Color = INK_MUTED,
+	medium: bool = false
+) -> Label:
+	## Use DS.make_label(text, DS.Type.CAPTION or DS.Type.NUM). Sizes under the type floor are raised to it.
+	var lbl := Label.new()
+	lbl.text = text_val
+	lbl.add_theme_font_override("font", font_mono_med() if medium else font_mono())
+	lbl.add_theme_font_size_override("font_size", maxi(font_size, DSRef.TYPE_FLOOR))
+	lbl.add_theme_color_override("font_color", color)
+	return lbl
+
+
+static func make_body_label(
+	text_val: String,
+	font_size: int = DSRef.TYPE_FLOOR_HUD,
+	color: Color = INK_SECONDARY,
+	weight: String = "regular"
+) -> Label:
+	## Use DS.make_label(text, DS.Type.BODY or DS.Type.LABEL). Sizes under the type floor are raised to it.
+	var lbl := Label.new()
+	lbl.text = text_val
+	match weight:
+		"light":
+			lbl.add_theme_font_override("font", font_light())
+		"medium":
+			lbl.add_theme_font_override("font", font_medium())
+		_:
+			lbl.add_theme_font_override("font", font_regular())
+	lbl.add_theme_font_size_override("font_size", maxi(font_size, DSRef.TYPE_FLOOR))
+	lbl.add_theme_color_override("font_color", color)
+	return lbl
+
+
+static func make_pill_tag(
+	text_val: String,
+	bg: Color,
+	fg: Color,
+	border: Color = DSRef.CLEAR,
+	font_size: int = DSRef.TYPE_FLOOR
+) -> PanelContainer:
+	## Use DS.make_stat_chip or DS.make_keycap. Drawn as a square chip, never a pill.
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_theme_stylebox_override("panel", make_box(bg, border, 1 if border.a > 0.01 else 0, DSRef.RADIUS, 8, 3))
+	pc.add_child(make_mono_label(text_val, font_size, fg, true))
+	return pc
+
+
+static func make_v4_panel(
+	bg: Color = V4_GLASS,
+	border: Color = V4_HAIRLINE,
+	radius: int = V4_RADIUS_MD,
+	pad_h: int = 12,
+	pad_v: int = 8,
+	_shadow_size: int = 0
+) -> StyleBoxFlat:
+	return make_box(bg, border, 1 if border.a > 0.01 else 0, radius, pad_h, pad_v)
+
+
+static func make_mitered_box(
+	bg: Color,
+	border: Color = V4_HAIRLINE,
+	border_w: int = 1,
+	radius: int = V4_RADIUS_MD,
+	pad_h: int = 12,
+	pad_v: int = 8,
+	_shadow_size: int = 0,
+	_shadow_col: Color = DSRef.CLEAR
+) -> StyleBoxFlat:
+	return make_box(bg, border, border_w, radius, pad_h, pad_v)
+
+
+static func draw_v4_plate(
+	ci: CanvasItem,
+	rect: Rect2,
+	radius_px: int,
+	fill: Color,
+	border: Color = DSRef.CLEAR,
+	border_w: float = 1.0,
+	_shadow_alpha: float = 0.0
+) -> void:
+	## Use DS.draw_plate. No per-call allocation, one radius, no shadow.
+	DSRef.draw_plate(ci, rect, fill, border, mini(radius_px, DSRef.RADIUS), border_w)
+
+
+static func draw_chamfered_plate(
+	ci: CanvasItem,
+	rect: Rect2,
+	_chamfer_px: float,
+	fill: Color,
+	border: Color,
+	border_w: float = 1.0,
+	_top_sheen: Color = DSRef.CLEAR
+) -> void:
+	DSRef.draw_plate(ci, rect, fill, border, DSRef.RADIUS, border_w)
+
+
+static func draw_anodized_medallion(
+	ci: CanvasItem,
+	center: Vector2,
+	radius: float,
+	fill: Color,
+	outer_rim: Color,
+	_inner_rim: Color = DSRef.CLEAR,
+	_ring_w: float = 1.0
+) -> void:
+	## Use DS.draw_icon_tile. The medallion is now a square tile with the same bounds.
+	if ci == null or radius < 4.0:
+		return
+	DSRef.draw_plate(ci, Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0), fill, outer_rim)
+
+
+static func draw_skewed_plate(
+	ci: CanvasItem,
+	rect: Rect2,
+	_skew_px: float,
+	fill: Color,
+	border: Color,
+	border_w: float = 1.0
+) -> void:
+	DSRef.draw_plate(ci, rect, fill, border, DSRef.RADIUS, border_w)
+
+
+static func draw_radial_cooldown_arc(
+	ci: CanvasItem,
+	center: Vector2,
+	radius: float,
+	ratio: float,
+	col: Color,
+	_width: float = 3.0
+) -> void:
+	## Use DS.draw_cooldown_sweep. Cooldowns are linear: a 3 px bar along the bottom of the old bounds.
+	if ci == null or radius < 2.0 or ratio <= 0.002:
+		return
+	DSRef.draw_bar(ci, Rect2(center.x - radius, center.y + radius - 3.0, radius * 2.0, 3.0), ratio, col)
+
 
 static func draw_optical_utility_icon(
 	ci: CanvasItem,
@@ -1493,282 +1530,11 @@ static func draw_optical_utility_icon(
 	radius: float,
 	col: Color
 ) -> void:
-	## Draws crisp 1.5px Leica optical vector icons for utility & tactical command controls.
+	## Use DS.draw_glyph(ci, kind, rect, color). Same kinds, drawn from straight strokes and squares.
 	if ci == null or radius < 2.0:
 		return
-	var r: float = radius
-	var sw: float = 1.5
-	match icon_kind.strip_edges().to_lower():
-		"tree", "atlas", "species_tree":
-			# 3-stage evolutionary branching species tree glyph
-			var root_pt := center + Vector2(-r * 0.65, 0.0)
-			var mid_pt := center + Vector2(-r * 0.08, 0.0)
-			var top_pt := center + Vector2(r * 0.62, -r * 0.50)
-			var bot_pt := center + Vector2(r * 0.62, r * 0.50)
-			ci.draw_line(root_pt, mid_pt, col, sw, true)
-			ci.draw_line(mid_pt, top_pt, col, sw, true)
-			ci.draw_line(mid_pt, bot_pt, col, sw, true)
-			ci.draw_circle(root_pt, r * 0.21, col)
-			ci.draw_circle(mid_pt, r * 0.17, col)
-			ci.draw_circle(top_pt, r * 0.21, col)
-			ci.draw_circle(bot_pt, r * 0.21, col)
-
-		"room":
-			# 3 connected multiplayer peer nodes
-			var n0 := center + Vector2(0.0, -r * 0.64)
-			var n1 := center + Vector2(-r * 0.64, r * 0.48)
-			var n2 := center + Vector2(r * 0.64, r * 0.48)
-			ci.draw_line(n0, n1, col, sw, true)
-			ci.draw_line(n0, n2, col, sw, true)
-			ci.draw_line(n1, n2, col, sw, true)
-			for np in [n0, n1, n2]:
-				ci.draw_circle(np, r * 0.22, col)
-
-		"time", "time_noon":
-			# Radiant sun dial with cardinal rays
-			ci.draw_arc(center, r * 0.36, 0.0, TAU, 16, col, sw, true)
-			for i in range(8):
-				var a: float = float(i) * (PI * 0.25)
-				var d := Vector2(cos(a), sin(a))
-				ci.draw_line(center + d * (r * 0.56), center + d * (r * 0.88), col, sw, true)
-
-		"time_twilight", "time_night":
-			# Sharp twilight crescent moon
-			ci.draw_arc(center, r * 0.64, 0.45, PI * 1.55, 18, col, sw * 1.1, true)
-			ci.draw_arc(center + Vector2(r * 0.28, -r * 0.16), r * 0.52, 0.90, PI * 1.28, 12, col, sw, true)
-			ci.draw_circle(center + Vector2(r * 0.44, -r * 0.44), 1.4, col)
-
-		"map":
-			# Precision Leica compass diamond + N needle
-			draw_specimen_glyph(ci, "diamond", center, r * 0.82, col, sw, 0.0, false)
-			var needle := PackedVector2Array([
-				center + Vector2(0.0, -r * 0.52),
-				center + Vector2(r * 0.22, 0.0),
-				center + Vector2(0.0, r * 0.46),
-				center + Vector2(-r * 0.22, 0.0),
-			])
-			ci.draw_colored_polygon(needle, col)
-
-		"studio":
-			# Faceted optical prism / isometric cube frame
-			var pts := PackedVector2Array()
-			for i in range(6):
-				var a: float = -PI * 0.5 + float(i) * (TAU / 6.0)
-				pts.append(center + Vector2(cos(a), sin(a)) * (r * 0.82))
-			var closed := pts.duplicate()
-			closed.append(pts[0])
-			ci.draw_polyline(closed, col, sw, true)
-			ci.draw_line(center, pts[1], col, sw * 0.85, true)
-			ci.draw_line(center, pts[3], col, sw * 0.85, true)
-			ci.draw_line(center, pts[5], col, sw * 0.85, true)
-
-		"scout":
-			# Human Scout silhouette (head + shoulder arch + viewfinder chest pip)
-			ci.draw_arc(center + Vector2(0.0, -r * 0.40), r * 0.28, 0.0, TAU, 16, col, sw, true)
-			ci.draw_arc(center + Vector2(0.0, r * 0.72), r * 0.66, PI * 1.15, PI * 1.85, 16, col, sw, true)
-			ci.draw_circle(center + Vector2(0.0, r * 0.42), 1.4, col)
-
-		"photo":
-			# Leica shutter camera body + top finder + circular lens
-			var body := Rect2(center + Vector2(-r * 0.78, -r * 0.44), Vector2(r * 1.56, r * 1.02))
-			ci.draw_rect(body, col, false, sw)
-			ci.draw_line(center + Vector2(-r * 0.34, -r * 0.44), center + Vector2(-r * 0.22, -r * 0.68), col, sw, true)
-			ci.draw_line(center + Vector2(-r * 0.22, -r * 0.68), center + Vector2(r * 0.22, -r * 0.68), col, sw, true)
-			ci.draw_line(center + Vector2(r * 0.22, -r * 0.68), center + Vector2(r * 0.34, -r * 0.44), col, sw, true)
-			ci.draw_arc(center + Vector2(0.0, r * 0.08), r * 0.28, 0.0, TAU, 16, col, sw, true)
-
-		"scan":
-			# 4-corner Leica optical viewfinder brackets + center pip
-			var b: float = r * 0.76
-			var l: float = r * 0.36
-			for sx in [-1.0, 1.0]:
-				for sy in [-1.0, 1.0]:
-					var corner := center + Vector2(sx * b, sy * b)
-					ci.draw_line(corner, corner + Vector2(-sx * l, 0.0), col, sw, true)
-					ci.draw_line(corner, corner + Vector2(0.0, -sy * l), col, sw, true)
-			ci.draw_line(center + Vector2(-r * 0.34, 0.0), center + Vector2(r * 0.34, 0.0), col, sw * 0.85, true)
-			ci.draw_circle(center, 1.5, col)
-
-		"help":
-			# Crisp geometric question mark glyph
-			ci.draw_arc(center + Vector2(0.0, -r * 0.28), r * 0.34, PI * 1.05, TAU + 0.45, 14, col, sw, true)
-			ci.draw_line(center + Vector2(r * 0.16, -r * 0.02), center + Vector2(0.0, r * 0.22), col, sw, true)
-			ci.draw_line(center + Vector2(0.0, r * 0.22), center + Vector2(0.0, r * 0.38), col, sw, true)
-			ci.draw_circle(center + Vector2(0.0, r * 0.70), 1.4, col)
-
-		"focus":
-			# Precision concentric target crosshairs + locked diamond core
-			ci.draw_arc(center, r * 0.66, 0.0, TAU, 24, col, sw, true)
-			for a in [0.0, PI * 0.5, PI, PI * 1.5]:
-				var d := Vector2(cos(a), sin(a))
-				ci.draw_line(center + d * (r * 0.38), center + d * (r * 0.94), col, sw, true)
-			draw_specimen_glyph(ci, "diamond", center, r * 0.26, col, 1.0, 0.0, true)
-
-		"burst":
-			# Coordinated squad signature 8-ray kinetic starburst
-			var star := PackedVector2Array()
-			for i in range(8):
-				var a: float = -PI * 0.5 + float(i) * (TAU / 8.0)
-				var rad: float = (r * 0.92) if (i % 2 == 0) else (r * 0.34)
-				star.append(center + Vector2(cos(a), sin(a)) * rad)
-			ci.draw_colored_polygon(star, col)
-			ci.draw_arc(center, r * 0.62, 0.0, TAU, 20, Color(col.r, col.g, col.b, col.a * 0.45), 1.0, true)
-
-		"recall":
-			# Sweeping return arc arrow back to trainer anchor pip
-			ci.draw_arc(center, r * 0.62, -PI * 0.85, PI * 0.70, 20, col, sw * 1.1, true)
-			var tip := center + Vector2(cos(-PI * 0.85), sin(-PI * 0.85)) * (r * 0.62)
-			ci.draw_polyline(PackedVector2Array([
-				tip + Vector2(r * 0.32, -r * 0.04),
-				tip,
-				tip + Vector2(r * 0.04, r * 0.32),
-			]), col, sw * 1.1, true)
-			ci.draw_circle(center, r * 0.20, col)
-
-		"sync":
-			# Interlocking twin neural/synchro orbital diamonds
-			var c1 := center + Vector2(-r * 0.24, 0.0)
-			var c2 := center + Vector2(r * 0.24, 0.0)
-			draw_specimen_glyph(ci, "diamond", c1, r * 0.52, col, sw, 0.0, false)
-			draw_specimen_glyph(ci, "diamond", c2, r * 0.52, col, sw, 0.0, false)
-			ci.draw_circle(center, r * 0.16, col)
-
-		"dodge":
-			# Crisp dual forward kinetic velocity chevrons >>
-			for ox in [-r * 0.28, r * 0.22]:
-				ci.draw_polyline(PackedVector2Array([
-					center + Vector2(ox - r * 0.26, -r * 0.50),
-					center + Vector2(ox + r * 0.24, 0.0),
-					center + Vector2(ox - r * 0.26, r * 0.50),
-				]), col, sw * 1.2, true)
-
-		_:
-			draw_specimen_glyph(ci, "diamond", center, r * 0.68, col, sw, 0.0, false)
-
-
-static func detect_discovery_badge(bp: Dictionary, meta: Dictionary = {}) -> Dictionary:
-	# Compounding Species Pioneer & Material Form Variant detection (supports top-level, nested taxonomy/discovery, or explicit meta)
-	var tax: Dictionary = bp.get("taxonomy", {})
-	var disc: Dictionary = bp.get("discovery", {})
-	var disc_meta: Dictionary = bp.get("discovery_metadata", {})
-
-	var enc_mode: String = String(meta.get("encounter_mode", bp.get("encounter_mode", disc.get("encounter_mode", disc_meta.get("encounter_mode", ""))))).to_upper()
-	var is_first: bool = bool(meta.get("is_first_discovery", bp.get("is_first_discovery", disc.get("is_first_discovery", disc_meta.get("is_first_discovery", false)))))
-	var pioneer_id: String = String(meta.get("first_discoverer_player_id", bp.get("first_discoverer_player_id", disc.get("first_discoverer_player_id", disc_meta.get("first_discoverer_player_id", ""))))).strip_edges()
-	var match_zone: String = String(meta.get("match_zone", tax.get("match_zone", bp.get("match_zone", "")))).to_lower()
-	var disp_name: String = String(bp.get("display_name", ""))
-
-	if enc_mode == "MATERIAL_FORM_VARIANT" or match_zone == "divergent_morph":
-		return {
-			"kind": "variant",
-			"badge": "MATERIAL FORM VARIANT",
-			"short_badge": "FORM VARIANT",
-			"pioneer": pioneer_id,
-		}
-
-	if enc_mode == "FIRST_DISCOVERY_GENESIS" or is_first or (not pioneer_id.is_empty() and pioneer_id != "system_canonical"):
-		return {
-			"kind": "pioneer",
-			"badge": "FIRST DISCOVERY · NEW SPECIES RECORDED",
-			"short_badge": "FIRST DISCOVERY",
-			"pioneer": pioneer_id if not pioneer_id.is_empty() else "NYC SCOUT",
-		}
-
-	var has_mat_prefix: bool = false
-	var dash_idx: int = disp_name.find("-")
-	if dash_idx > 1 and dash_idx < disp_name.length() - 2:
-		var prefix: String = disp_name.left(dash_idx).to_lower()
-		for mat_kw in ["steel", "copper", "iron", "brass", "chrome", "glass", "crystal", "quartz", "ceramic", "clay", "terracotta", "wool", "felt", "plush", "rubber", "polymer", "wood", "stone", "obsidian"]:
-			if prefix == mat_kw:
-				has_mat_prefix = true
-				break
-
-	if has_mat_prefix:
-		return {
-			"kind": "variant",
-			"badge": "MATERIAL FORM VARIANT",
-			"short_badge": "FORM VARIANT",
-			"pioneer": pioneer_id,
-		}
-
-	return {
-		"kind": "canonical",
-		"badge": "",
-		"short_badge": "CANONICAL",
-		"pioneer": "",
-	}
-
-
-static func load_discovered_species() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var seen_ids: Dictionary = {}
-	for src_path in [DISCOVERED_SPECIES_PATH, WAVE5_SPECIES_PATH, WAVE6_SPECIES_PATH]:
-		if not FileAccess.file_exists(src_path):
-			continue
-		var raw := FileAccess.get_file_as_string(src_path)
-		if raw.is_empty():
-			continue
-		var parsed: Variant = JSON.parse_string(raw)
-		var items: Array = []
-		if typeof(parsed) == TYPE_ARRAY:
-			items = parsed
-		elif typeof(parsed) == TYPE_DICTIONARY:
-			var d: Dictionary = parsed
-			for key in ["species", "discovered_species", "blueprints", "entries", "records"]:
-				if d.has(key) and typeof(d[key]) == TYPE_ARRAY:
-					items = d[key]
-					break
-				elif d.has(key) and typeof(d[key]) == TYPE_DICTIONARY:
-					for sub_k in (d[key] as Dictionary).keys():
-						items.append(d[key][sub_k])
-					break
-		for raw_item in items:
-			if typeof(raw_item) != TYPE_DICTIONARY:
-				continue
-			var entry: Dictionary = raw_item
-			var normalized: Dictionary = {}
-			# Normalize nested `blueprint` wrapper while preserving Compounding Species pioneer metadata & Opus enrichments
-			if entry.has("blueprint") and typeof(entry["blueprint"]) == TYPE_DICTIONARY:
-				var merged: Dictionary = (entry["blueprint"] as Dictionary).duplicate(true)
-				for meta_k in ["encounter_mode", "first_discoverer_player_id", "is_first_discovery", "discovered_at", "discovery_location", "origin_archetype"]:
-					if entry.has(meta_k) and not merged.has(meta_k):
-						merged[meta_k] = entry[meta_k]
-				var r_branch: String = String(entry.get("route_branch", ""))
-				if not r_branch.is_empty() and not merged.has("encounter_mode"):
-					merged["encounter_mode"] = r_branch
-					if r_branch == "FIRST_DISCOVERY_GENESIS":
-						merged["is_first_discovery"] = true
-				if entry.has("pioneer_metadata") and typeof(entry["pioneer_metadata"]) == TYPE_DICTIONARY:
-					var pm: Dictionary = entry["pioneer_metadata"]
-					if pm.has("first_discoverer_player_id") and not merged.has("first_discoverer_player_id"):
-						merged["first_discoverer_player_id"] = String(pm["first_discoverer_player_id"])
-					if pm.has("discovered_utc") and not merged.has("discovered_at"):
-						merged["discovered_at"] = String(pm["discovered_utc"])
-				if entry.has("species_template") and typeof(entry["species_template"]) == TYPE_DICTIONARY:
-					var st: Dictionary = entry["species_template"]
-					if st.has("object_archetype_key") and not merged.has("origin_archetype"):
-						merged["origin_archetype"] = String(st["object_archetype_key"])
-					var sid: String = String(merged.get("species_id", st.get("species_id", "")))
-					if not sid.is_empty() and not _enrichments_by_species.has(sid):
-						var lore_d: Dictionary = st.get("lore", {}) if typeof(st.get("lore", null)) == TYPE_DICTIONARY else {}
-						_enrichments_by_species[sid] = {
-							"species_id": sid,
-							"tagline": String(lore_d.get("tagline", "")),
-							"field_notes": String(lore_d.get("field_notes", "")),
-							"object_to_anatomy_mapping": st.get("object_to_anatomy_mapping", {}),
-							"counterplay_tips": st.get("counterplay_tips", []),
-							"ability_flavor": {},
-						}
-				normalized = merged
-			else:
-				normalized = entry.duplicate(true)
-			var norm_sid := String(normalized.get("species_id", ""))
-			if not norm_sid.is_empty() and seen_ids.has(norm_sid):
-				continue
-			if not norm_sid.is_empty():
-				seen_ids[norm_sid] = true
-			out.append(normalized)
-	return out
+	var half: float = radius / 0.62
+	DSRef.draw_glyph(ci, icon_kind.strip_edges().to_lower(), Rect2(center - Vector2(half, half), Vector2(half, half) * 2.0), col)
 
 
 static func make_faded_scroll(
@@ -1776,4 +1542,4 @@ static func make_faded_scroll(
 	p_fade_px: float = V5_SCROLL_FADE_PX
 ) -> FadedScrollContainer:
 	return DSRef.make_faded_scroll(p_fade_color, p_fade_px)
-
+# ds-legacy: end

@@ -104,7 +104,16 @@ const QR_DARK: Color = Color("#0A0D12")
 
 # --- Type scale (base px per Type role) ---
 const TYPE_BASE: Array[int] = [40, 22, 16, 14, 13, 12, 13, 20]
+const TYPE_FLOOR: int = 12
+const TYPE_FLOOR_HUD: int = 13
 # ds-tokens: end
+
+## Every kind draw_glyph knows. Anything else draws a square pip.
+const GLYPH_KINDS: Array[String] = [
+	"close", "chevron_right", "chevron_left", "chevron_down", "chevron_up", "check", "plus", "minus", "alert",
+	"arrow_up", "target", "recall", "team", "swap", "lock", "map", "scan", "studio", "photo", "atlas", "time",
+	"night", "help", "burst", "dodge", "person", "strike",
+]
 
 enum Type { DISPLAY, TITLE, HEADING, BODY, LABEL, CAPTION, NUM, NUM_LG }
 enum Face { DISPLAY_LIGHT, LIGHT, REGULAR, MEDIUM, MONO, MONO_MEDIUM }
@@ -492,6 +501,87 @@ static func draw_glyph(ci: CanvasItem, kind: String, rect: Rect2, color: Color =
 		"lock":
 			ci.draw_rect(Rect2(roundf(c.x - r * 0.8), roundf(c.y - r * 0.1), roundf(r * 1.6), roundf(r * 1.1)), color, true)
 			ci.draw_rect(Rect2(roundf(c.x - r * 0.45) + 0.5, roundf(c.y - r) + 0.5, roundf(r * 0.9), roundf(r)), color, false, weight)
+		"map":
+			var mw: float = roundf(r * 2.0)
+			var mh: float = roundf(r * 1.5)
+			var mo := Vector2(roundf(c.x - mw * 0.5) + 0.5, roundf(c.y - mh * 0.5) + 0.5)
+			ci.draw_rect(Rect2(mo, Vector2(mw, mh)), color, false, weight)
+			ci.draw_line(mo + Vector2(roundf(mw / 3.0), 0.0), mo + Vector2(roundf(mw / 3.0), mh), color, weight, true)
+			ci.draw_line(mo + Vector2(roundf(mw * 2.0 / 3.0), 0.0), mo + Vector2(roundf(mw * 2.0 / 3.0), mh), color, weight, true)
+		"scan":
+			var k: float = r * 0.45
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var corner := c + Vector2(sx * r, sy * r)
+					ci.draw_line(corner, corner - Vector2(sx * k, 0.0), color, weight, true)
+					ci.draw_line(corner, corner - Vector2(0.0, sy * k), color, weight, true)
+			ci.draw_line(c + Vector2(-r * 0.55, 0.0), c + Vector2(r * 0.55, 0.0), color, weight, true)
+		"studio":
+			var sw: float = roundf(r * 1.1)
+			ci.draw_rect(Rect2(roundf(c.x - sw * 0.5) + 0.5, roundf(c.y - r) + 0.5, sw, sw), color, false, weight)
+			ci.draw_line(c + Vector2(-r, r), c + Vector2(r, r), color, weight, true)
+			ci.draw_line(c + Vector2(0.0, r * 0.1), c + Vector2(0.0, r), color, weight, true)
+		"photo":
+			var pw: float = roundf(r * 2.0)
+			var ph: float = roundf(r * 1.4)
+			var po := Vector2(roundf(c.x - pw * 0.5) + 0.5, roundf(c.y - ph * 0.5 + r * 0.15) + 0.5)
+			ci.draw_rect(Rect2(po, Vector2(pw, ph)), color, false, weight)
+			ci.draw_rect(Rect2(roundf(c.x - r * 0.35), roundf(po.y - r * 0.3), roundf(r * 0.7), roundf(r * 0.3)), color, true)
+			var lens: float = maxf(3.0, roundf(r * 0.6))
+			ci.draw_rect(Rect2(roundf(c.x - lens * 0.5), roundf(po.y + ph * 0.5 - lens * 0.5), lens, lens), color, true)
+		"atlas", "tree", "species_tree":
+			var node: float = maxf(3.0, roundf(r * 0.5))
+			var a0 := c + Vector2(-r, 0.0)
+			var a1 := c + Vector2(r, -r * 0.7)
+			var a2 := c + Vector2(r, r * 0.7)
+			ci.draw_line(a0, c, color, weight, true)
+			ci.draw_line(c, Vector2(c.x, a1.y), color, weight, true)
+			ci.draw_line(c, Vector2(c.x, a2.y), color, weight, true)
+			ci.draw_line(Vector2(c.x, a1.y), a1, color, weight, true)
+			ci.draw_line(Vector2(c.x, a2.y), a2, color, weight, true)
+			for an in [a0, a1, a2]:
+				ci.draw_rect(Rect2(roundf(an.x - node * 0.5), roundf(an.y - node * 0.5), node, node), color, true)
+		"time", "time_noon":
+			var core: float = maxf(4.0, roundf(r * 0.8))
+			ci.draw_rect(Rect2(roundf(c.x - core * 0.5), roundf(c.y - core * 0.5), core, core), color, true)
+			for ray in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				ci.draw_line(c + ray * r * 0.75, c + ray * r * 1.15, color, weight, true)
+		"night", "time_twilight", "time_night":
+			var nb: float = roundf(r * 1.6)
+			var no := Vector2(roundf(c.x - nb * 0.5), roundf(c.y - nb * 0.5))
+			ci.draw_rect(Rect2(no + Vector2(0.5, 0.5), Vector2(nb, nb)), color, false, weight)
+			ci.draw_rect(Rect2(no, Vector2(roundf(nb * 0.5), nb)), color, true)
+		"help":
+			ci.draw_line(c + Vector2(-r * 0.55, -r * 0.55), c + Vector2(-r * 0.55, -r), color, weight, true)
+			ci.draw_line(c + Vector2(-r * 0.55, -r), c + Vector2(r * 0.55, -r), color, weight, true)
+			ci.draw_line(c + Vector2(r * 0.55, -r), c + Vector2(r * 0.55, -r * 0.1), color, weight, true)
+			ci.draw_line(c + Vector2(r * 0.55, -r * 0.1), c + Vector2(0.0, -r * 0.1), color, weight, true)
+			ci.draw_line(c + Vector2(0.0, -r * 0.1), c + Vector2(0.0, r * 0.35), color, weight, true)
+			var dot: float = maxf(2.0, roundf(r * 0.3))
+			ci.draw_rect(Rect2(roundf(c.x - dot * 0.5), roundf(c.y + r - dot), dot, dot), color, true)
+		"burst":
+			for ray in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				ci.draw_line(c + ray * r * 0.35, c + ray * r * 1.1, color, weight, true)
+			for dg in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+				ci.draw_line(c + dg * r * 0.3, c + dg * r * 0.7, color, weight, true)
+		"dodge":
+			for ox in [-r * 0.45, r * 0.35]:
+				ci.draw_line(c + Vector2(ox - r * 0.4, -r * 0.8), c + Vector2(ox + r * 0.4, 0.0), color, weight, true)
+				ci.draw_line(c + Vector2(ox - r * 0.4, r * 0.8), c + Vector2(ox + r * 0.4, 0.0), color, weight, true)
+		"person", "scout":
+			var head: float = maxf(3.0, roundf(r * 0.7))
+			ci.draw_rect(Rect2(roundf(c.x - head * 0.5), roundf(c.y - r), head, head), color, true)
+			ci.draw_rect(Rect2(roundf(c.x - r * 0.8), roundf(c.y + r * 0.05), roundf(r * 1.6), roundf(r * 0.95)), color, true)
+		"strike":
+			ci.draw_line(c + Vector2(-r, r), c + Vector2(r * 0.7, -r * 0.7), color, weight, true)
+			ci.draw_line(c + Vector2(r * 0.15, -r), c + Vector2(r, -r * 0.15), color, weight, true)
+			ci.draw_line(c + Vector2(-r * 0.75, r * 0.2), c + Vector2(-r * 0.2, r * 0.75), color, weight, true)
+		"focus":
+			draw_glyph(ci, "target", rect, color, weight)
+		"room":
+			draw_glyph(ci, "team", rect, color, weight)
+		"sync":
+			draw_glyph(ci, "swap", rect, color, weight)
 		_:
 			draw_pip(ci, c, maxf(4.0, roundf(r)), color)
 

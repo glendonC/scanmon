@@ -23,6 +23,13 @@ const LEGACY_BLOCK_FILES: Array[String] = [
 	"res://ui/design_system.gd", "res://ui/ui_theme_kit.gd", "res://ui/scanmon_pill_button.gd",
 ]
 
+## Only these files may hold a "# ds-content: begin" .. "# ds-content: end" region: creature pigment,
+## material palettes, channel icons and silhouettes. Color literals and round shapes are legal inside.
+const CONTENT_BLOCK_FILES: Array[String] = ["res://ui/ui_theme_kit.gd"]
+const CONTENT_RULES: Array[String] = [
+	"hex color literal", "numeric Color() literal", "named Color constant", "circle or arc in chrome",
+]
+
 const TEXT_TOKENS: Array[String] = ["INK", "INK_2", "INK_3", "SIGNAL", "SEM_DANGER_TEXT"]
 const PLATE_TOKENS: Array[String] = ["PLATE", "PLATE_HI", "PANEL", "INPUT"]
 const SEMANTIC_TOKENS: Array[String] = ["SEM_ALLY", "SEM_DANGER", "SEM_BREAK"]
@@ -63,7 +70,7 @@ func _draw() -> void:
 	ds.draw_cooldown_sweep(self, Rect2(8, 100, 64, 48), 0.5)
 	ds.draw_keycap(self, Rect2(8, 150, 20, 20), "F")
 	ds.draw_icon_tile(self, Rect2(40, 150, 32, 32))
-	for kind in ["close", "chevron_right", "chevron_left", "chevron_down", "chevron_up", "check", "plus", "minus", "alert", "arrow_up", "target", "recall", "team", "swap", "lock", "unknown_kind"]:
+	for kind in ds.GLYPH_KINDS + ["focus", "room", "sync", "tree", "scout", "time_night", "unknown_kind"]:
 		ds.draw_glyph(self, kind, Rect2(80, 150, 24, 24))
 	ds.draw_pip(self, Vector2(120, 160), 8.0)
 	for role in range(8):
@@ -134,6 +141,7 @@ func _process(_delta: float) -> bool:
 			_test_contrast()
 			_test_signal()
 			_test_zones_and_lod()
+			_test_legacy_shims()
 			_build_components()
 			_stage = 1
 			_frames = 0
@@ -357,6 +365,59 @@ func _test_zones_and_lod() -> void:
 
 
 # =============================================================================
+# 1b. Legacy names in ScanmonUIKit and the pill button already produce the unified geometry
+# =============================================================================
+func _test_legacy_shims() -> void:
+	var kit := load("res://ui/ui_theme_kit.gd") as GDScript
+	_assert(kit != null, "ui_theme_kit.gd loads")
+	if kit == null:
+		return
+	var radius: int = int(_tok("RADIUS"))
+	var floor_px: int = int(_tok("TYPE_FLOOR")) if _consts.has("TYPE_FLOOR") else 12
+	var kc: Dictionary = kit.get_script_constant_map()
+	for rad_name in ["V4_RADIUS_SM", "V4_RADIUS_MD", "V4_RADIUS_LG"]:
+		_assert(kc.has(rad_name) and int(kc[rad_name]) == radius, "UIKit.%s resolves to the single radius" % rad_name)
+	_assert(kc.has("V4_ACCENT") and kc["V4_ACCENT"] == _tok("SIGNAL"), "UIKit.V4_ACCENT resolves to SIGNAL")
+	_assert(kc.has("V4_GLASS") and kc["V4_GLASS"] == _tok("PLATE"), "UIKit.V4_GLASS resolves to PLATE")
+	_assert(kc.has("V4_INK_MUTED") and kc["V4_INK_MUTED"] == _tok("INK_3"), "UIKit.V4_INK_MUTED resolves to INK_3")
+	var box: Variant = kit.call("make_box", _tok("PLATE"), _tok("HAIRLINE"), 3, 999, 12, 8, 14)
+	_assert(box is StyleBoxFlat, "UIKit.make_box still returns a StyleBoxFlat")
+	if box is StyleBoxFlat:
+		var sb := box as StyleBoxFlat
+		_assert(sb.corner_radius_top_left == radius and sb.corner_radius_bottom_right == radius, "UIKit.make_box clamps a 999 px pill radius to the single radius")
+		_assert(sb.shadow_size == 0, "UIKit.make_box draws no shadow")
+		_assert(sb.border_width_left == 1, "UIKit.make_box draws a 1 px border at most")
+	var mono: Variant = kit.call("make_mono_label", "HP", 7)
+	_assert(mono is Label and (mono as Label).get_theme_font_size("font_size") >= floor_px, "UIKit.make_mono_label raises a 7 px request to the type floor")
+	if mono is Node:
+		(mono as Node).free()
+	var body: Variant = kit.call("make_body_label", "Body", 9)
+	_assert(body is Label and (body as Label).get_theme_font_size("font_size") >= floor_px, "UIKit.make_body_label raises a 9 px request to the type floor")
+	if body is Node:
+		(body as Node).free()
+	var tag: Variant = kit.call("make_pill_tag", "TAG", _tok("PLATE_HI"), _tok("INK"))
+	_assert(tag is PanelContainer, "UIKit.make_pill_tag still returns a PanelContainer")
+	if tag is PanelContainer:
+		var tsb := (tag as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+		_assert(tsb != null and tsb.corner_radius_top_left == radius, "UIKit.make_pill_tag is a square chip, not a pill")
+		(tag as Node).free()
+	var pill_script := load("res://ui/scanmon_pill_button.gd") as GDScript
+	_assert(pill_script != null, "scanmon_pill_button.gd loads")
+	if pill_script != null:
+		var pill: Control = pill_script.new()
+		pill.call("configure", "Hatch", "diamond", 0, _tok("SIGNAL"), true)
+		var inner: Node = pill.get_child(0) if pill.get_child_count() > 0 else null
+		_assert(inner != null and inner.get_script() == _ds.get_script_constant_map().get("DSButton"), "the pill button shim wraps one DSButton")
+		_assert(pill.custom_minimum_size.y >= float(_tok("BTN_H_SM")), "the pill button shim takes a unified button height")
+		var hits: Array[int] = [0]
+		pill.connect("pressed", func() -> void: hits[0] += 1)
+		if inner != null:
+			inner.emit_signal("pressed")
+		_assert(hits[0] == 1, "the pill button shim forwards pressed")
+		pill.free()
+
+
+# =============================================================================
 # 2. Components instantiate, draw and free with 0 orphans
 # =============================================================================
 func _build_components() -> void:
@@ -430,6 +491,7 @@ func _test_orphans() -> void:
 # 3. Source scan
 # =============================================================================
 var _rules: Array = []
+var _bracket_key_rx: RegEx = null
 
 
 func _rx(pattern: String) -> RegEx:
@@ -441,6 +503,7 @@ func _rx(pattern: String) -> RegEx:
 
 
 func _compile_rules() -> void:
+	_bracket_key_rx = _rx("\\[(?:[A-Z0-9]|SPACE|TAB|ESC|ENTER|SHIFT|CTRL|LMB|RMB)\\]")
 	# [rule id, regex, skip_in_ds_file, token_rule (skipped in the ds token block)]
 	_rules = [
 		["local StyleBoxFlat.new()", _rx("StyleBoxFlat\\.new\\("), true, false],
@@ -454,7 +517,6 @@ func _compile_rules() -> void:
 		["retired token", _rx("\\.(MODE_(CITY|COURT|RAID|PVP|QUEST)|LIGHT_(GLASS|GLASS_HI|INK|INK_SUB|HAIRLINE|HAIRLINE_HI)|RADIUS_(SHARP|CARD|BADGE)|BG_(CANVAS|ELEVATED|GLASS|GLASS_SUBTLE)|SURFACE|SURFACE_HI|INPUT_BG|INK_(PRIMARY|SECONDARY|MUTED|TERTIARY|ON_LIGHT|OBSIDIAN|CHARCOAL)|SEM_(GOOD|WARN)|HAIRLINE_(SOFT|IVORY)|V[3-6]_[A-Z0-9_]+|PAPER_[A-Z_]+|HUD_GLASS_[A-Z_]+|WHITE_(PRIMARY|MUTED|HAIRLINE)|PILL_DARK(_HOVER)?|OPTICAL_(BG|SURFACE|COBALT)|SIGNAL_TERRACOTTA|COHERENCE_JADE|POISE_AMBER|SHATTER_CRIMSON)\\b"), false, false],
 		["pill button", _rx("(scanmon_pill_button\\.gd|\\bScanmonPillButton\\b|\\bPillBtnCls\\b)"), false, false],
 		["symbol used as icon", _rx("[\\x{00D7}\\x{2715}\\x{2716}\\x{2726}\\x{25C6}\\x{25C7}\\x{25CF}\\x{25CB}\\x{25B2}\\x{25BC}\\x{25B6}\\x{25C0}\\x{2605}\\x{2606}\\x{2713}\\x{2714}]"), false, false],
-		["bracket text used as keycap", _rx("[\"'][^\"']*\\[(?:[A-Z0-9]|SPACE|TAB|ESC|ENTER|SHIFT|CTRL|LMB|RMB)\\][^\"']*[\"']"), false, false],
 		["em dash in a string", _rx("\\x{2014}"), false, false],
 		["local font size", _rx("font_size_override\\([^,]+,\\s*\\d+\\s*\\)"), false, false],
 		["local font size", _rx("\\b\\w*(font_size|font_sz|fsz)\\w*\\s*(:\\s*int\\s*)?:?=\\s*\\d+\\b"), false, false],
@@ -481,6 +543,30 @@ func _strip_strings(line: String) -> String:
 				out += ch
 			else:
 				out += ch
+		i += 1
+	return out
+
+
+func _strings_only(line: String) -> String:
+	## The contents of every string literal on the line, joined by newlines.
+	var out := ""
+	var in_str := false
+	var quote := ""
+	var i: int = 0
+	while i < line.length():
+		var ch := line[i]
+		if in_str:
+			if ch == "\\" and i + 1 < line.length():
+				out += line[i + 1]
+				i += 1
+			elif ch == quote:
+				in_str = false
+				out += "\n"
+			else:
+				out += ch
+		elif ch == "\"" or ch == "'":
+			in_str = true
+			quote = ch
 		i += 1
 	return out
 
@@ -547,7 +633,7 @@ func _literal_font_arg(line: String) -> bool:
 func _scan_file(path: String) -> Dictionary:
 	var fa := FileAccess.open(path, FileAccess.READ)
 	if fa == null:
-		return {"marked": false, "violations": [], "allows": 0, "legacy_block": false}
+		return {"marked": false, "violations": [], "allows": 0, "legacy_block": false, "content_block": false}
 	var lines: PackedStringArray = fa.get_as_text().split("\n")
 	fa.close()
 	var marked: bool = false
@@ -558,6 +644,8 @@ func _scan_file(path: String) -> Dictionary:
 	var in_tokens: bool = false
 	var in_legacy: bool = false
 	var has_legacy_block: bool = false
+	var in_content: bool = false
+	var has_content_block: bool = false
 	var allows: int = 0
 	var violations: Array = []
 	for i in range(lines.size()):
@@ -576,6 +664,13 @@ func _scan_file(path: String) -> Dictionary:
 		if line == "# ds-legacy: end":
 			in_legacy = false
 			continue
+		if line == "# ds-content: begin":
+			in_content = true
+			has_content_block = true
+			continue
+		if line == "# ds-content: end":
+			in_content = false
+			continue
 		if line.is_empty() or line.begins_with("#"):
 			continue
 		if raw.contains(ALLOW_TAG):
@@ -592,11 +687,18 @@ func _scan_file(path: String) -> Dictionary:
 				continue
 			if in_legacy and LEGACY_BLOCK_FILES.has(path) and String(rule[0]) != "circle or arc in chrome" and String(rule[0]) != "skew or matrix transform":
 				continue
+			if in_content and CONTENT_BLOCK_FILES.has(path) and CONTENT_RULES.has(String(rule[0])):
+				continue
 			if (rule[1] as RegEx).search(code) != null:
 				violations.append([i + 1, String(rule[0]), line.left(110)])
 		if not (in_legacy and LEGACY_BLOCK_FILES.has(path)) and _literal_font_arg(code):
 			violations.append([i + 1, "local font size", line.left(110)])
-	return {"marked": marked, "violations": violations, "allows": allows, "legacy_block": has_legacy_block}
+		if _bracket_key_rx.search(_strings_only(code)) != null:
+			violations.append([i + 1, "bracket text used as keycap", line.left(110)])
+	return {
+		"marked": marked, "violations": violations, "allows": allows,
+		"legacy_block": has_legacy_block, "content_block": has_content_block,
+	}
 
 
 func _collect_gd(dir_path: String, out: Array[String]) -> void:
@@ -633,6 +735,8 @@ func _test_source_scan() -> void:
 		var viol: Array = res["violations"]
 		if bool(res["legacy_block"]):
 			_assert(LEGACY_BLOCK_FILES.has(path), "%s may not hold a ds-legacy block" % path)
+		if bool(res["content_block"]):
+			_assert(CONTENT_BLOCK_FILES.has(path), "%s may not hold a ds-content region" % path)
 		if bool(res["marked"]):
 			marked_count += 1
 			seen_marked.append(path)
