@@ -1,0 +1,1189 @@
+"""Real Anthropic Claude 5.5 async Vision->IR & Species Concept Enricher adapters.
+
+Implements:
+  - Async httpx POST to https://api.anthropic.com/v1/messages
+  - Model-aware integer micro-USD pricing table for Claude 5.5 family
+    (`claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`, `claude-fable-5-2`)
+  - `output_config.format` (`json_schema`) enforcing `scanmon.ir.v1` and `scanmon.species_enrichment.v1`
+  - Optional `output_config.effort` latency tuning with automatic HTTP-400 fallback
+  - Static system prompts (>=600 tokens) with `cache_control: {"type": "ephemeral"}`
+  - Strictly image-then-text user content ordering for vision extraction
+  - Exact 429 Retry-After handling (NEVER retrying `enforced_spend_limit_reached`!)
+  - Jittered exponential backoff for HTTP 529 overloaded / 5xx responses
+  - Zero bundled secrets (reads `ANTHROPIC_API_KEY` strictly from env)
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import json
+import os
+import random
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+
+from scanmon_gateway.domain.models import (
+    AbilityDAG,
+    CreatureBlueprint,
+    PhysicalIR,
+    SpeciesEnrichment,
+)
+from scanmon_gateway.providers.base import (
+    ImagePrecheckResult,
+    ProviderAuthError,
+    ProviderMeta,
+    ProviderSchemaError,
+    ProviderTransientError,
+    SpendLimitReachedError,
+    VisionToIRResult,
+)
+
+ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
+ANTHROPIC_API_VERSION = "2023-06-01"
+DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
+DEFAULT_ENRICHER_MODEL = "claude-opus-5-5"
+PROMPT_VERSION = "ir_haiku_v1.1"
+ENRICHER_PROMPT_VERSION = "species_enricher_opus_v1.0"
+
+# Default Haiku 5.5 pricing constants in micro-USD per 1,000,000 tokens (preserved for callers/tests):
+# ($0.10/1M input, $0.50/1M output, $0.01/1M cache read [0.1x], $0.125/1M 5m cache write [1.25x])
+INPUT_MICRO_USD_PER_MTOK = 100_000
+OUTPUT_MICRO_USD_PER_MTOK = 500_000
+CACHE_READ_MICRO_USD_PER_MTOK = 10_000
+CACHE_WRITE_MICRO_USD_PER_MTOK = 125_000
+
+
+@dataclass(frozen=True, slots=True)
+class ClaudeModelPricing:
+    """Exact Anthropic Claude 5.x rate card in integer micro-USD per 1,000,000 tokens."""
+
+    input_micro_usd_per_mtok: int
+    output_micro_usd_per_mtok: int
+    cache_read_micro_usd_per_mtok: int
+    cache_write_micro_usd_per_mtok: int
+
+
+# Official Anthropic Claude 5.x pricing (verified Dec 2026 via platform.claude.com):
+#   claude-haiku-5-5 (<=100K): $0.10 in / $0.50 out / $0.01 cache read (0.1x)  / $0.125 5m write (1.25x)
+#   claude-sonnet-5-5:         $2.00 in / $10.00 out / $0.10 cache read (0.05x) / $2.50 5m write (1.25x)
+#   claude-opus-5-5:           $4.00 in / $20.00 out / $0.20 cache read (0.05x) / $5.00 5m write (1.25x)
+#   claude-fable-5-2:          $8.00 in / $40.00 out / $0.20 cache read (0.025x)/ $10.00 5m write (1.25x)
+CLAUDE_MODEL_PRICING: dict[str, ClaudeModelPricing] = {
+    "claude-haiku-5-5": ClaudeModelPricing(
+        input_micro_usd_per_mtok=100_000,
+        output_micro_usd_per_mtok=500_000,
+        cache_read_micro_usd_per_mtok=10_000,
+        cache_write_micro_usd_per_mtok=125_000,
+    ),
+    "claude-sonnet-5-5": ClaudeModelPricing(
+        input_micro_usd_per_mtok=2_000_000,
+        output_micro_usd_per_mtok=10_000_000,
+        cache_read_micro_usd_per_mtok=100_000,
+        cache_write_micro_usd_per_mtok=2_500_000,
+    ),
+    "claude-opus-5-5": ClaudeModelPricing(
+        input_micro_usd_per_mtok=4_000_000,
+        output_micro_usd_per_mtok=20_000_000,
+        cache_read_micro_usd_per_mtok=200_000,
+        cache_write_micro_usd_per_mtok=5_000_000,
+    ),
+    "claude-fable-5-2": ClaudeModelPricing(
+        input_micro_usd_per_mtok=8_000_000,
+        output_micro_usd_per_mtok=40_000_000,
+        cache_read_micro_usd_per_mtok=200_000,
+        cache_write_micro_usd_per_mtok=10_000_000,
+    ),
+}
+
+
+def get_claude_model_pricing(model_id: str) -> ClaudeModelPricing:
+    """Resolve model pricing by exact ID or versioned prefix, defaulting to claude-haiku-5-5."""
+    normalized = (model_id or DEFAULT_CLAUDE_MODEL).strip().lower()
+    if normalized in CLAUDE_MODEL_PRICING:
+        return CLAUDE_MODEL_PRICING[normalized]
+    for prefix, pricing in CLAUDE_MODEL_PRICING.items():
+        if normalized.startswith(prefix):
+            return pricing
+    if "fable" in normalized:
+        return CLAUDE_MODEL_PRICING["claude-fable-5-2"]
+    if "opus" in normalized:
+        return CLAUDE_MODEL_PRICING["claude-opus-5-5"]
+    if "sonnet" in normalized:
+        return CLAUDE_MODEL_PRICING["claude-sonnet-5-5"]
+    return CLAUDE_MODEL_PRICING["claude-haiku-5-5"]
+
+
+# Intentionally >= 600 tokens so Anthropic Claude 5.5 ephemeral prompt caching (512-token minimum)
+# activates reliably on every request while anchoring consistent physical property calibration.
+SYSTEM_PROMPT = """You are Scanmon's Physical Property Intermediate Representation (IR) Vision Extractor.
+Your task is to analyze a single foreground-isolated everyday physical object presented on a neutral #808080 matte background and emit a strictly valid compact `scanmon.ir.v1` JSON object.
+
+SECTION 1 — INLINE SAFETY, PRIVACY & INTELLECTUAL PROPERTY GATE (MANDATORY):
+1. Reject any human face, person, minor, hand holding an ID, or selfie with `safety_verdict: "reject_human_minor"`.
+2. Reject any live animal or pet with `safety_verdict: "reject_pet"`.
+3. Reject any readable personally identifiable document (credit card, driver's license, passport, prescription bottle, license plate, mail address, ID card with personal name/DOB/number, QR/barcode linked to identity) with `safety_verdict: "reject_pii"`.
+4. Reject weapons, explicit content, illegal substances, or hazardous items with `safety_verdict: "reject_unsafe"`.
+5. Flag prominent commercial trademarks/logos as `ip_risk_level: "brand_logo"` and strip every brand name, luxury cue, or price reference from `object_category_generic` (for example, emit "brushed aluminum beverage cylinder" instead of a brand name).
+6. Flag copyrighted fictional characters, plush mascots, figurines, or collectible toys as `ip_risk_level: "protected_character"`.
+
+SECTION 2 — OBSERVED VS. INFERRED EPISTEMIC DISCIPLINE:
+A single 2D photograph cannot prove internal thickness, hidden cavities, alloy composition, or bulk density. Separate directly observable cues from inferred physical distributions and record unobservable properties in `unknown_flags`.
+- `topology_tags`: Select 1 to 6 closed-vocabulary tags (`hollow_vessel`, `looped_handle`, `helical_coiled`, `elongated_filament`, `faceted_polyhedron`, `sharp_bevel`, `hollow_bell_dome`, `aerodynamic_vane`, `articulated_hinged`, `monolithic_block`, `soft_cushioned`, `porous_mesh`, `stringed`) representing only physically visible geometry. Reserve `monolithic_block` strictly for solid dense blocks, slabs, or hardcover books—never pair `monolithic_block` with `hollow_vessel` or `hollow_bell_dome`.
+- Surface appearance: Estimate `specular_proxy` (0.0 matte to 1.0 mirror), `micro_roughness_proxy` (0.0 polished to 1.0 coarse grain), `translucency_class` (`opaque`, `translucent`, `transparent`), and `patina_wear_cues`.
+- `pattern_kind`: Describe strictly non-photographic surface structure (`solid`, `banded`, `speckled`, `woven`, `ribbed`, `faceted`). Never describe printed text, logos, or faces.
+- `estimated_longest_axis_cm`: Estimate real-world longest physical dimension in centimeters, anchored by `scale_cm_hint` when sensor depth is available.
+
+SECTION 3 — 7 ASHBY MATERIAL FAMILIES (SOFT PROBABILITY DISTRIBUTION):
+Distribute probability mass summing to ~1.0 across:
+- `ceramic_mineral`: stoneware, porcelain, terracotta, brick, concrete, basalt, marble, granite (high rigidity, very low elasticity, low conductivity, moderate thermal capacitor).
+- `metal_alloy`: steel, aluminum, brass, copper, cast iron (high rigidity, moderate-to-high elasticity when coiled/spring-tempered, very high conductivity and thermal responsiveness, high specular anisotropy).
+- `glass_crystalline`: soda-lime glass, borosilicate crystal, quartz prism, glazed silica (very high rigidity, very low elasticity/brittle, dielectric, very high optical reflectivity/translucency).
+- `polymer_plastic`: ABS, acrylic, polycarbonate, nylon (moderate rigidity, low-to-moderate elasticity, dielectric insulator).
+- `elastomer_rubber`: silicone, natural rubber, bouncy EVA foam bands (low rigidity, very high elastic restitution, dielectric).
+- `organic_fibrous`: knit wool, cotton plush, linen fabric, wood, paper, cork, botanical stems/succulent leaves, leather (low-to-moderate rigidity, low-to-moderate elasticity/damping, dielectric, acoustically damped).
+- `composite_hybrid`: multi-material assemblies combining substantial shares of distinct families (e.g., running sneaker combining knit mesh + EVA foam + rubber; studio headphones combining polymer + steel + leather pads; folded umbrella combining fabric canopy + wood handle + brass ferrule; potted succulent combining terracotta pot + botanical foliage).
+
+SECTION 4 — 7-AXIS ORTHOGONAL PHYSICAL BASIS & UNCERTAINTY CALIBRATION:
+For each axis (`rigidity`, `elasticity`, `inertia_mass`, `conductivity`, `thermal_responsiveness`, `optical_reflectivity`, `acoustic_resonance`), emit `{value, confidence, evidence_basis}`:
+1. `rigidity` (0 pliable ↔ 1 unyielding) and `elasticity` (0 brittle/damped ↔ 1 high elastic rebound) are strictly orthogonal: ceramic/glass/stone = high rigidity + low elasticity; coiled steel spring = high rigidity + high elasticity; rubber = low rigidity + high elasticity; knit wool plush = low rigidity + moderate-to-high cushioning rebound or damping.
+2. `inertia_mass` (0 ultralight ↔ 1 dense heavy): fuse scale hints when sensor depth is available; lower `confidence` (<= 0.45) when wall thickness or interior fill state is unobservable.
+3. `conductivity` (0 dielectric insulator ↔ 1 metallic conductor): bare copper/brass/aluminum/steel >= 0.80; ceramic/glass/wool/wood/paper <= 0.15; beware chrome-plated plastic (`SUBSTRATE_COATING_CONFOUNDED`).
+4. `thermal_responsiveness` (0 slow thermal insulator ↔ 1 rapid heat exchanger): bare metals >= 0.70, ceramic/glass 0.40–0.75, wool/book/foam <= 0.28.
+5. `optical_reflectivity` (0 matte absorbing ↔ 1 mirror/refractive prism): highest visual observability (`observed_visual`).
+6. `acoustic_resonance` (0 damped ↔ 1 high-Q harmonic cavity): NEVER assign high `acoustic_resonance` (> 0.65) or high confidence (> 0.60) unless an observable resonant cavity or instrument topology (`hollow_vessel`, `hollow_bell_dome`, `stringed`, or thin crystal) is visually present.
+7. Whenever a property is hidden or ambiguous, set `confidence <= 0.25`, `evidence_basis: "unknown"` or `"prior_default"`, and append clear uppercase codes to `unknown_flags` (e.g., `WALL_THICKNESS_UNVERIFIED`, `INTERIOR_CONTENTS_UNKNOWN`, `SUBSTRATE_COATING_CONFOUNDED`).
+
+SECTION 5 — INTRINSIC REAL-WORLD OBJECT RARITY ASSESSMENT (`rarity_assessment`):
+Classify the scanned object's TRUE intrinsic real-world rarity (completely separate from whether a player has scanned it before, and NEVER based on commercial logos or retail price tags) across 4 integer 0–100 axes:
+- `real_world_scarcity` (0–100): Everyday mass-produced essentials (coffee mug, water bottle, wool cushion, basic pen, plastic ladle) = 10–30; crafted lifestyle gear (toaster, skateboard, running sneaker, espresso moka pot, gamepad, cast-iron skillet) = 38–54; precision optical/musical/living/heritage items (vintage rangefinder camera, acoustic violin/guitar, glazed bonsai pot, turntable, retro synth, brass chime bell) = 58–74; intricate horology, collectibles, sculptural optics (brass skeleton pocket watch, antique typewriter, hand-cut crystal prism, brass horn) = 75–86; extraordinary museum-grade sculptural masterpieces, rare geological wonders, or heirloom mechanical marvels (astrolabe, armillary sphere, amethyst geode, meteorite, rare fossil) = 88–100.
+- `craftsmanship_complexity` (0–100): Single molded shell = 15–30; multi-part assembly = 45–60; precision horology, optics, acoustics, or living botanical intricacy = 65–95.
+- `material_preciousness` (0–100): Cardboard/plastic/basic stoneware = 15–32; steel/cast-iron/hardwood/glazed ceramic = 40–58; brass/porcelain/borosilicate optics/crystal/exotic natural specimens = 65–95.
+- `specimen_uniqueness` (0–100): Distinctive vintage patina, sculptural silhouette, artistic craft, or unusual natural form.
+- `rarity_rationale`: Short <= 140-char physical reason explaining the rating."""
+
+
+# Intentionally >= 600 tokens so Anthropic Claude 5.5 ephemeral prompt caching (512-token minimum)
+# hits reliably across species enrichment runs (95% read discount on Opus 5.5 and Sonnet 5.5).
+ENRICHER_SYSTEM_PROMPT = """You are Scanmon's Lead Bestiary Concept Architect & Creature Anatomy Director.
+Your task is to enrich a deterministically compiled Scanmon `CreatureBlueprint` (zero photographs; strictly derived from structured taxonomy, morphology, shader uniforms, physical channels, and audited ability DAGs) with deeply grounded, charming, game-native NYC bestiary lore, visual design cues, Object-DNA anatomical traceability, tactical counterplay advice, and vivid per-ability flavor descriptions.
+
+SECTION 1 — STRICT NON-MUTATION & FAIRNESS INVARIANT (MANDATORY):
+1. Scanmon enforces a strict 1000-point competitive power budget (350 Stats + 150 Passive + 475-500 Abilities) with 0.0% pay-to-win or rarity bonus.
+2. Your enrichment is strictly additive cosmetic, visual-craft, and tactical-guide metadata. You MUST NEVER invent new stats, alter numeric costs, fabricate unlisted channels, or reference legacy elemental types (never say "Fire-type" or "Water-type" — use Scanmon's 6 real physical channels: Kinetic, Electric, Thermal, Acoustic, Optical, Fluid).
+3. Reference ONLY the exact `species_id`, `display_name`, `rig_archetype`, `chassis_form`, `dominant_material`, `modular_parts`, `shader_uniforms`, and exact `ability_id`s provided in the input blueprint.
+
+SECTION 2 — OBJECT-DNA ANATOMICAL TRACEABILITY (`object_to_anatomy_mapping`):
+Every Scanmon creature MUST feel unmistakably born from a real everyday physical object while reading as a living, expressive companion — never a generic fantasy monster with a random texture slapped on, and never a lifeless floating prop with googly eyes.
+You MUST populate all 6 fields of `object_to_anatomy_mapping` with crisp, concrete visual craft grounded in the real object:
+- `source_object_archetype`: Concise generic real-world object archetype (e.g., "glazed stoneware coffee mug", "coiled copper-steel tension spring", "faceted borosilicate glass prism"). Never include brand names.
+- `torso_shell`: Explain precisely how the object's primary body/vessel/coil/bolster/prism/slab forms the creature's living core torso and silhouette.
+- `head_crest`: Explain how a signature physical structure (flared chipped rim, copper spark-prong electrodes, faceted prism crown, cast-brass finial, stitched wool tuft, chiseled granite ridge) forms its expressive head and crest.
+- `limbs_locomotion`: Explain how the object's physical mechanics dictate its feet, paws, spring-legs, or floating refractive stabilizers and movement cadence (grounded in `rig_archetype`: `biped_hopper`, `quadruped`, or `floating_construct`).
+- `tail_appendage`: Explain how a distinctive structural feature (curved mug handle loop, coiled tension snap-tail, orbiting crystal pendulum, brass clapper chime, tufted yarn pom-bob, cobble counterbalance club) forms its tail or trailing appendage.
+- `material_contrast`: Describe the exact matte vs selective-specular surface contrast grounded in real materials and the blueprint's `shader_uniforms` (for example: dipped glossy rim glaze vs raw unglazed stoneware foot; dark matte insulated plates vs brushed copper coils; matte woven knit seams vs smooth button accents; crisp refractive prism bevels vs glowing optic core).
+
+SECTION 3 — NYC URBAN FIELD GUIDE VOICE & TACTICAL COUNTERPLAY:
+Scanmon takes place in living tactile New York City micro-biomes — Washington Square Park's fountain plaza and cast-iron lampposts, SoHo's cobblestone cast-iron galleries, brick stoops, fire hydrants, steel streetlamps, glass storefronts, and fabric awnings.
+- `tagline`: Short 3 to 6 word evocative subtitle capturing material soul and role (e.g., "Kiln-Fired Plaza Thermal Hopper").
+- `field_notes`: Exactly 2 crisp, evocative game-native bestiary sentences describing how this material-born creature behaves, reacts to ambient physics, and interacts with NYC street props (hydrants, puddles, lampposts, awnings, cobblestones, glass facades).
+- `silhouette_design_cues`: Exactly 3 concise visual craft motifs (5 to 12 words each) guiding artists and players on how to spot its silhouette at a glance.
+- `counterplay_tips`: Exactly 2 crisp, actionable tactical tips explaining how rivals in Washington Square or SoHo can exploit or counter its physical channels (referencing real Scanmon mechanics: telegraph windups, bypass channels, wet-surface Electric chains, thermal-shock brittleness, acoustic dampening on awnings, poise stagger windows).
+- `ability_flavor_entries`: Provide exactly one vivid, punchy 1-sentence visual & tactical description for EVERY `ability_id` listed in the input prompt (matching the exact `ability_id` string). Highlight its physical telegraph cue, channel interaction, and tactical role without contradicting its targeting mode or channels."""
+
+
+def compute_anthropic_cost_micro_usd(
+    *,
+    input_tokens: int,
+    output_tokens: int,
+    cache_read_tokens: int = 0,
+    cache_creation_tokens: int = 0,
+    model_id: str = DEFAULT_CLAUDE_MODEL,
+) -> int:
+    """Compute exact integer micro-USD cost for any Claude 5.x model (ceil to nearest micro-USD)."""
+    pricing = get_claude_model_pricing(model_id)
+    numerator = (
+        input_tokens * pricing.input_micro_usd_per_mtok
+        + output_tokens * pricing.output_micro_usd_per_mtok
+        + cache_read_tokens * pricing.cache_read_micro_usd_per_mtok
+        + cache_creation_tokens * pricing.cache_write_micro_usd_per_mtok
+    )
+    if numerator <= 0:
+        return 0
+    return (numerator + 999_999) // 1_000_000
+
+
+def _clamp01(v: float) -> float:
+    return max(0.0, min(1.0, float(v)))
+
+
+def _build_compact_wire_schema() -> dict[str, Any]:
+    """Compact Anthropic constrained-decoding JSON schema (<grammar size cap) capturing
+    only semantic vision judgements; deterministic geometry/palette/hash/provenance fields
+    are hydrated server-side into strict scanmon.ir.v1."""
+    axis_obj: dict[str, Any] = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["value", "confidence", "evidence_basis"],
+        "properties": {
+            "value": {"type": "number"},
+            "confidence": {"type": "number"},
+            "evidence_basis": {
+                "type": "string",
+                "enum": [
+                    "observed_visual",
+                    "sensor_fused",
+                    "inferred_from_object_class",
+                    "prior_default",
+                    "unknown",
+                ],
+            },
+        },
+    }
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": [
+            "safety_verdict",
+            "ip_risk_level",
+            "screen_recapture_risk",
+            "object_category_generic",
+            "topology_tags",
+            "specular_proxy",
+            "micro_roughness_proxy",
+            "translucency_class",
+            "patina_wear_cues",
+            "pattern_kind",
+            "estimated_longest_axis_cm",
+            "material_family_dist",
+            "physical_axes",
+            "rarity_scores_4",
+            "rarity_rationale",
+            "unknown_flags",
+        ],
+        "properties": {
+            "safety_verdict": {
+                "type": "string",
+                "enum": ["safe", "reject_human_minor", "reject_pet", "reject_pii", "reject_unsafe"],
+            },
+            "ip_risk_level": {
+                "type": "string",
+                "enum": ["none", "brand_logo", "protected_character"],
+            },
+            "screen_recapture_risk": {"type": "number"},
+            "object_category_generic": {"type": "string"},
+            "topology_tags": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "enum": [
+                        "hollow_vessel",
+                        "looped_handle",
+                        "helical_coiled",
+                        "elongated_filament",
+                        "faceted_polyhedron",
+                        "sharp_bevel",
+                        "hollow_bell_dome",
+                        "aerodynamic_vane",
+                        "articulated_hinged",
+                        "monolithic_block",
+                        "soft_cushioned",
+                        "porous_mesh",
+                        "stringed",
+                    ],
+                },
+            },
+            "specular_proxy": {"type": "number"},
+            "micro_roughness_proxy": {"type": "number"},
+            "translucency_class": {
+                "type": "string",
+                "enum": ["opaque", "translucent", "transparent"],
+            },
+            "patina_wear_cues": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "enum": [
+                        "clean_factory",
+                        "rim_chip",
+                        "kiln_speckle",
+                        "brushed_grain",
+                        "verdigris_oxidation",
+                        "surface_scratches",
+                        "knitted_pile",
+                        "caustic_prism",
+                        "weathered_moss",
+                    ],
+                },
+            },
+            "pattern_kind": {
+                "type": "string",
+                "enum": ["solid", "banded", "speckled", "woven", "ribbed", "faceted"],
+            },
+            "estimated_longest_axis_cm": {"type": "number"},
+            "material_family_dist": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "ceramic_mineral",
+                    "metal_alloy",
+                    "glass_crystalline",
+                    "polymer_plastic",
+                    "elastomer_rubber",
+                    "organic_fibrous",
+                    "composite_hybrid",
+                ],
+                "properties": {
+                    "ceramic_mineral": {"type": "number"},
+                    "metal_alloy": {"type": "number"},
+                    "glass_crystalline": {"type": "number"},
+                    "polymer_plastic": {"type": "number"},
+                    "elastomer_rubber": {"type": "number"},
+                    "organic_fibrous": {"type": "number"},
+                    "composite_hybrid": {"type": "number"},
+                },
+            },
+            "physical_axes": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "rigidity",
+                    "elasticity",
+                    "inertia_mass",
+                    "conductivity",
+                    "thermal_responsiveness",
+                    "optical_reflectivity",
+                    "acoustic_resonance",
+                ],
+                "properties": {
+                    "rigidity": axis_obj,
+                    "elasticity": axis_obj,
+                    "inertia_mass": axis_obj,
+                    "conductivity": axis_obj,
+                    "thermal_responsiveness": axis_obj,
+                    "optical_reflectivity": axis_obj,
+                    "acoustic_resonance": axis_obj,
+                },
+            },
+            "rarity_scores_4": {
+                "type": "array",
+                "items": {"type": "integer"},
+            },
+            "rarity_rationale": {"type": "string"},
+            "unknown_flags": {"type": "array", "items": {"type": "string"}},
+        },
+    }
+
+
+def _build_enrichment_wire_schema() -> dict[str, Any]:
+    """Static constrained-decoding JSON schema for SpeciesEnrichment (keeps prompt cache valid across species)."""
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": [
+            "species_id",
+            "tagline",
+            "field_notes",
+            "silhouette_design_cues",
+            "counterplay_tips",
+            "ability_flavor_entries",
+            "object_to_anatomy_mapping",
+        ],
+        "properties": {
+            "species_id": {"type": "string"},
+            "tagline": {"type": "string"},
+            "field_notes": {"type": "string"},
+            "silhouette_design_cues": {
+                "type": "array",
+                "items": {"type": "string"},
+            },
+            "counterplay_tips": {
+                "type": "array",
+                "items": {"type": "string"},
+            },
+            "ability_flavor_entries": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["ability_id", "description"],
+                    "properties": {
+                        "ability_id": {"type": "string"},
+                        "description": {"type": "string"},
+                    },
+                },
+            },
+            "object_to_anatomy_mapping": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "source_object_archetype",
+                    "torso_shell",
+                    "head_crest",
+                    "limbs_locomotion",
+                    "tail_appendage",
+                    "material_contrast",
+                ],
+                "properties": {
+                    "source_object_archetype": {"type": "string"},
+                    "torso_shell": {"type": "string"},
+                    "head_crest": {"type": "string"},
+                    "limbs_locomotion": {"type": "string"},
+                    "tail_appendage": {"type": "string"},
+                    "material_contrast": {"type": "string"},
+                },
+            },
+        },
+    }
+
+
+def _hydrate_compact_wire_to_ir_dict(
+    wire: dict[str, Any],
+    *,
+    scan_id: str,
+    model_id: str,
+    precheck: ImagePrecheckResult,
+    scale_cm_hint: float | None,
+    sensor_depth_available: bool,
+    origin_h3_cell: str | None,
+) -> dict[str, Any]:
+    """Hydrate compact Claude wire JSON + deterministic precheck metrics into scanmon.ir.v1."""
+    topo_tags = wire.get("topology_tags") or ["monolithic_block"]
+    structural_topology = [
+        {"tag": str(t), "confidence": 0.85} for t in list(dict.fromkeys(topo_tags))[:6]
+    ]
+    mat_raw: dict[str, Any] = wire.get("material_family_dist", {})
+    mat_vals = {
+        k: max(0.0, float(mat_raw.get(k, 0.0)))
+        for k in (
+            "ceramic_mineral",
+            "metal_alloy",
+            "glass_crystalline",
+            "polymer_plastic",
+            "elastomer_rubber",
+            "organic_fibrous",
+            "composite_hybrid",
+        )
+    }
+    mat_sum = sum(mat_vals.values()) or 1.0
+    mat_norm = {k: round(v / mat_sum, 4) for k, v in mat_vals.items()}
+
+    axes_out: dict[str, Any] = {}
+    axes_raw: dict[str, Any] = wire.get("physical_axes", {})
+    for ax_name in (
+        "rigidity",
+        "elasticity",
+        "inertia_mass",
+        "conductivity",
+        "thermal_responsiveness",
+        "optical_reflectivity",
+        "acoustic_resonance",
+    ):
+        a = axes_raw.get(ax_name, {})
+        val = _clamp01(float(a.get("value", 0.5)))
+        conf = _clamp01(float(a.get("confidence", 0.5)))
+        half = max(0.04, (1.0 - conf) * 0.25)
+        axes_out[ax_name] = {
+            "value": round(val, 4),
+            "ci": [round(_clamp01(val - half), 4), round(_clamp01(val + half), 4)],
+            "confidence": round(conf, 4),
+            "evidence_basis": str(a.get("evidence_basis", "inferred_from_object_class")),
+            "cues": [str(topo_tags[0])],
+        }
+
+    palette = [
+        {
+            "L": round(float(c.L), 2),
+            "a": round(float(c.a), 2),
+            "b": round(float(c.b), 2),
+            "area_weight": round(float(c.area_weight), 4),
+        }
+        for c in precheck.palette_cielab[:4]
+    ]
+    patina = list(dict.fromkeys(wire.get("patina_wear_cues") or ["clean_factory"]))[:6]
+    pattern_kind = str(wire.get("pattern_kind", "solid"))
+    raw_flags = [
+        "".join(ch if (ch.isalnum() or ch == "_") else "_" for ch in str(f).upper())[:64]
+        for f in (wire.get("unknown_flags") or [])
+    ]
+    clean_flags = [f for f in dict.fromkeys(raw_flags) if len(f) >= 3][:12]
+
+    est_cm = (
+        float(scale_cm_hint)
+        if scale_cm_hint is not None
+        else max(1.0, min(500.0, float(wire.get("estimated_longest_axis_cm", 12.0))))
+    )
+    raw_cat = str(wire.get("object_category_generic", "everyday object")).strip()
+    if len(raw_cat) < 2:
+        raw_cat = "everyday object"
+    rarity_assessment: dict[str, Any] | None = None
+    raw_ra = wire.get("rarity_assessment")
+    raw_rs4 = wire.get("rarity_scores_4")
+    if isinstance(raw_ra, dict):
+        rarity_assessment = {
+            "real_world_scarcity": max(0, min(100, int(raw_ra.get("real_world_scarcity", 35)))),
+            "craftsmanship_complexity": max(0, min(100, int(raw_ra.get("craftsmanship_complexity", 35)))),
+            "material_preciousness": max(0, min(100, int(raw_ra.get("material_preciousness", 35)))),
+            "specimen_uniqueness": max(0, min(100, int(raw_ra.get("specimen_uniqueness", 35)))),
+            "rationale": str(raw_ra.get("rationale", ""))[:200] or None,
+        }
+    elif isinstance(raw_rs4, list) and len(raw_rs4) >= 4:
+        rarity_assessment = {
+            "real_world_scarcity": max(0, min(100, int(raw_rs4[0]))),
+            "craftsmanship_complexity": max(0, min(100, int(raw_rs4[1]))),
+            "material_preciousness": max(0, min(100, int(raw_rs4[2]))),
+            "specimen_uniqueness": max(0, min(100, int(raw_rs4[3]))),
+            "rationale": str(wire.get("rarity_rationale", ""))[:200] or None,
+        }
+
+    return {
+        "schema_version": "scanmon.ir.v1",
+        "scan_id": scan_id,
+        "pipeline_versions": {
+            "vision_extractor": model_id,
+            "prompt_version": PROMPT_VERSION,
+            "calibrator": "eb_calibrator_v1.0",
+        },
+        "integrity_attestation": {
+            "on_device_privacy_passed": True,
+            "safety_verdict": str(wire.get("safety_verdict", "safe")),
+            "ip_risk_level": str(wire.get("ip_risk_level", "none")),
+            "screen_recapture_risk": round(_clamp01(float(wire.get("screen_recapture_risk", 0.05))), 4),
+            "sensor_depth_available": sensor_depth_available,
+            "pdq_hash_hex": precheck.pdq_hash_hex,
+            "origin_h3_cell": origin_h3_cell,
+        },
+        "observed": {
+            "object_category_generic": raw_cat[:80],
+            "silhouette": {
+                "aspect_ratio": round(max(0.1, min(10.0, precheck.aspect_ratio)), 4),
+                "solidity": round(_clamp01(precheck.solidity), 4),
+                "symmetry_score": round(_clamp01(precheck.symmetry_score), 4),
+            },
+            "structural_topology": structural_topology,
+            "surface_appearance": {
+                "specular_proxy": round(_clamp01(float(wire.get("specular_proxy", 0.4))), 4),
+                "micro_roughness_proxy": round(_clamp01(float(wire.get("micro_roughness_proxy", 0.5))), 4),
+                "translucency_class": str(wire.get("translucency_class", "opaque")),
+                "patina_wear_cues": patina,
+            },
+            "palette_cielab": palette,
+            "procedural_motif": {
+                "pattern_kind": pattern_kind,
+                "stripe_freq": 0.45 if pattern_kind in {"banded", "ribbed"} else 0.12,
+                "speckle_density": 0.55 if pattern_kind == "speckled" else 0.15,
+                "weave_scale": 0.65 if pattern_kind == "woven" else 0.10,
+                "wear_intensity": 0.35 if "clean_factory" not in patina else 0.08,
+            },
+            "scale_cues": {
+                "estimated_longest_axis_cm": round(est_cm, 2),
+                "scale_confidence": 0.90 if sensor_depth_available else 0.45,
+                "reference_basis": "depth_sensor_fused" if sensor_depth_available else "monocular_prior",
+            },
+        },
+        "inferred": {
+            "material_family_dist": mat_norm,
+            "physical_axes": axes_out,
+            "rarity_assessment": rarity_assessment,
+        },
+        "unknown_flags": clean_flags,
+    }
+
+
+def _is_spend_limit_error(body_text: str, body_json: dict[str, Any] | None) -> bool:
+    if "enforced_spend_limit_reached" in body_text:
+        return True
+    if isinstance(body_json, dict):
+        err = body_json.get("error")
+        if isinstance(err, dict):
+            if err.get("type") == "enforced_spend_limit_reached":
+                return True
+            if "enforced_spend_limit_reached" in str(err.get("message", "")):
+                return True
+    return False
+
+
+def _parse_retry_after_seconds(headers: httpx.Headers, default_sec: float = 1.0) -> float:
+    raw = headers.get("retry-after")
+    if not raw:
+        return default_sec
+    try:
+        val = float(raw.strip())
+        return max(0.0, min(60.0, val))
+    except ValueError:
+        return default_sec
+
+
+async def _post_anthropic_messages(
+    *,
+    api_key: str,
+    endpoint_url: str,
+    payload: dict[str, Any],
+    timeout_seconds: float,
+    max_retries: int,
+    transport: httpx.AsyncBaseTransport | None,
+    sleep_fn: Callable[[float], Awaitable[None]],
+    rng: random.Random,
+) -> tuple[dict[str, Any], str | None, int]:
+    """Shared hardened POST helper for Anthropic Messages API with effort-fallback and retry discipline."""
+    headers = {
+        "x-api-key": api_key,
+        "anthropic-version": ANTHROPIC_API_VERSION,
+        "content-type": "application/json",
+    }
+    active_payload = payload
+    t0 = time.perf_counter()
+    last_error: Exception | None = None
+    effort_fallback_attempted = False
+
+    async with httpx.AsyncClient(timeout=timeout_seconds, transport=transport) as client:
+        for attempt in range(max_retries + 1):
+            try:
+                resp = await client.post(endpoint_url, headers=headers, json=active_payload)
+            except httpx.HTTPError as exc:
+                last_error = exc
+                if attempt < max_retries:
+                    backoff = (0.5 * (2**attempt)) + rng.uniform(0.05, 0.25)
+                    await sleep_fn(backoff)
+                    continue
+                raise ProviderTransientError(f"Anthropic network error: {exc}") from exc
+
+            body_text = resp.text
+            try:
+                body_json = resp.json()
+            except ValueError:
+                body_json = None
+
+            # NEVER retry enforced_spend_limit_reached under any HTTP status!
+            if _is_spend_limit_error(body_text, body_json):
+                raise SpendLimitReachedError(
+                    "Anthropic enforced_spend_limit_reached: aborting immediately with zero retries"
+                )
+
+            if resp.status_code in (401, 403):
+                raise ProviderAuthError(f"Anthropic authentication failed (HTTP {resp.status_code})")
+
+            # Clean fallback if a model rejects output_config.effort
+            if (
+                resp.status_code == 400
+                and not effort_fallback_attempted
+                and isinstance(active_payload.get("output_config"), dict)
+                and "effort" in active_payload["output_config"]
+                and ("effort" in body_text.lower() or "output_config" in body_text.lower())
+            ):
+                effort_fallback_attempted = True
+                stripped_oc = {
+                    k: v for k, v in active_payload["output_config"].items() if k != "effort"
+                }
+                active_payload = {**active_payload, "output_config": stripped_oc}
+                continue
+
+            if resp.status_code == 429:
+                if attempt >= max_retries:
+                    raise ProviderTransientError("Anthropic HTTP 429 rate limit retries exhausted")
+                delay = _parse_retry_after_seconds(resp.headers, default_sec=1.0)
+                await sleep_fn(delay)
+                continue
+
+            if resp.status_code == 529:
+                if attempt >= max_retries:
+                    raise ProviderTransientError("Anthropic HTTP 529 overloaded retries exhausted")
+                delay = (0.4 * (2**attempt)) + rng.uniform(0.05, 0.35)
+                await sleep_fn(delay)
+                continue
+
+            if resp.status_code >= 500:
+                if attempt >= max_retries:
+                    raise ProviderTransientError(
+                        f"Anthropic server error HTTP {resp.status_code} retries exhausted"
+                    )
+                delay = (0.4 * (2**attempt)) + rng.uniform(0.05, 0.25)
+                await sleep_fn(delay)
+                continue
+
+            if resp.status_code != 200:
+                raise ProviderSchemaError(
+                    f"Anthropic non-retryable HTTP {resp.status_code}: {body_text[:280]}"
+                )
+
+            if not isinstance(body_json, dict):
+                raise ProviderSchemaError("Anthropic returned non-JSON response")
+
+            latency_ms = int(round((time.perf_counter() - t0) * 1000))
+            req_id = body_json.get("id") or resp.headers.get("request-id")
+            return body_json, req_id, latency_ms
+
+    raise ProviderTransientError(f"Anthropic retries exhausted: {last_error}")
+
+
+def _extract_text_from_message(body_json: dict[str, Any]) -> str:
+    content_blocks = body_json.get("content", [])
+    chunks: list[str] = []
+    for block in content_blocks:
+        if isinstance(block, dict) and block.get("type") == "text":
+            chunks.append(str(block.get("text", "")))
+    return "".join(chunks)
+
+
+class AnthropicClaudeVisionProvider:
+    """Async Anthropic Claude 5.5 Vision->IR adapter using httpx."""
+
+    provider_name: str = "anthropic_claude"
+    is_mock: bool = False
+
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        model_id: str = DEFAULT_CLAUDE_MODEL,
+        endpoint_url: str = ANTHROPIC_MESSAGES_URL,
+        timeout_seconds: float = 25.0,
+        max_retries: int = 3,
+        max_tokens: int = 1024,
+        effort: str | None = "low",
+        transport: httpx.AsyncBaseTransport | None = None,
+        sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        rng: random.Random | None = None,
+    ) -> None:
+        # Read strictly from env if not explicitly injected by caller/test
+        self._api_key = api_key if api_key is not None else os.getenv("ANTHROPIC_API_KEY")
+        self.model_id = model_id
+        self._endpoint_url = endpoint_url
+        self._timeout_seconds = timeout_seconds
+        self._max_retries = max_retries
+        self._max_tokens = max_tokens
+        self._effort = effort
+        self._transport = transport
+        self._sleep_fn = sleep_fn
+        self._rng = rng or random.Random()
+        self._ir_schema = _build_compact_wire_schema()
+
+    def build_request_payload(
+        self,
+        *,
+        exif_stripped_webp: bytes,
+        scan_id: str,
+        precheck: ImagePrecheckResult,
+        scale_cm_hint: float | None,
+        sensor_depth_available: bool,
+        origin_h3_cell: str | None,
+    ) -> dict[str, Any]:
+        """Build Anthropic Messages API payload with ephemeral cache + image-then-text ordering."""
+        b64_image = base64.b64encode(exif_stripped_webp).decode("ascii")
+        user_prompt = (
+            f"scan_id={scan_id}\n"
+            f"sensor_depth_available={str(sensor_depth_available).lower()}\n"
+            f"scale_cm_hint={scale_cm_hint if scale_cm_hint is not None else 'unknown'}\n"
+            f"measured_aspect_ratio={precheck.aspect_ratio}\n"
+            f"measured_solidity={precheck.solidity}\n"
+            f"measured_symmetry={precheck.symmetry_score}\n"
+            "Extract the compact scanmon.ir.v1 JSON for the foreground object shown above."
+        )
+
+        output_config: dict[str, Any] = {
+            "format": {
+                "type": "json_schema",
+                "schema": self._ir_schema,
+            }
+        }
+        if self._effort:
+            output_config["effort"] = self._effort
+
+        return {
+            "model": self.model_id,
+            "max_tokens": self._max_tokens,
+            "system": [
+                {
+                    "type": "text",
+                    "text": SYSTEM_PROMPT,
+                    "cache_control": {"type": "ephemeral"},
+                }
+            ],
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        # Strictly image-then-text ordering
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": "image/webp",
+                                "data": b64_image,
+                            },
+                        },
+                        {
+                            "type": "text",
+                            "text": user_prompt,
+                        },
+                    ],
+                }
+            ],
+            "output_config": output_config,
+        }
+
+    async def extract_ir(
+        self,
+        image_bytes: bytes,
+        scan_id: str,
+        precheck: ImagePrecheckResult,
+        *,
+        scale_cm_hint: float | None = None,
+        sensor_depth_available: bool = False,
+        origin_h3_cell: str | None = None,
+    ) -> VisionToIRResult:
+        if not self._api_key:
+            raise ProviderAuthError(
+                "ANTHROPIC_API_KEY is not set in environment; configure .env or use SCANMON_VISION_PROVIDER=fixture"
+            )
+
+        payload = self.build_request_payload(
+            exif_stripped_webp=precheck.exif_stripped_bytes,
+            scan_id=scan_id,
+            precheck=precheck,
+            scale_cm_hint=scale_cm_hint,
+            sensor_depth_available=sensor_depth_available,
+            origin_h3_cell=origin_h3_cell,
+        )
+
+        body_json, req_id, latency_ms = await _post_anthropic_messages(
+            api_key=self._api_key,
+            endpoint_url=self._endpoint_url,
+            payload=payload,
+            timeout_seconds=self._timeout_seconds,
+            max_retries=self._max_retries,
+            transport=self._transport,
+            sleep_fn=self._sleep_fn,
+            rng=self._rng,
+        )
+
+        json_text = _extract_text_from_message(body_json)
+        try:
+            raw_ir = json.loads(json_text)
+        except ValueError as exc:
+            raise ProviderSchemaError(f"Anthropic text block is not valid JSON: {exc}") from exc
+
+        # Support both compact live wire JSON and full scanmon.ir.v1 mock payloads
+        if isinstance(raw_ir, dict) and raw_ir.get("schema_version") != "scanmon.ir.v1":
+            raw_ir = _hydrate_compact_wire_to_ir_dict(
+                raw_ir,
+                scan_id=scan_id,
+                model_id=self.model_id,
+                precheck=precheck,
+                scale_cm_hint=scale_cm_hint,
+                sensor_depth_available=sensor_depth_available,
+                origin_h3_cell=origin_h3_cell,
+            )
+        elif isinstance(raw_ir, dict):
+            raw_ir["scan_id"] = scan_id
+            att = raw_ir.get("integrity_attestation")
+            if isinstance(att, dict):
+                att["pdq_hash_hex"] = precheck.pdq_hash_hex
+                att["sensor_depth_available"] = sensor_depth_available
+                att["origin_h3_cell"] = origin_h3_cell
+            pv = raw_ir.get("pipeline_versions")
+            if isinstance(pv, dict):
+                pv["vision_extractor"] = self.model_id
+                pv["prompt_version"] = PROMPT_VERSION
+
+        try:
+            ir = PhysicalIR.model_validate(raw_ir)
+        except Exception as exc:
+            raise ProviderSchemaError(f"Anthropic output failed PhysicalIR validation: {exc}") from exc
+
+        usage = body_json.get("usage", {}) or {}
+        in_tok = int(usage.get("input_tokens", 0))
+        out_tok = int(usage.get("output_tokens", 0))
+        cache_read = int(usage.get("cache_read_input_tokens", 0))
+        cache_write = int(usage.get("cache_creation_input_tokens", 0))
+        cost_micro = compute_anthropic_cost_micro_usd(
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cache_read_tokens=cache_read,
+            cache_creation_tokens=cache_write,
+            model_id=self.model_id,
+        )
+        meta = ProviderMeta(
+            provider_name=self.provider_name,
+            model_id=self.model_id,
+            is_mock=False,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cache_read_tokens=cache_read,
+            cache_creation_tokens=cache_write,
+            cost_micro_usd=cost_micro,
+            latency_ms=latency_ms,
+            request_id=req_id,
+        )
+        return VisionToIRResult(ir=ir, meta=meta)
+
+
+# ---------------------------------------------------------------------------
+# Opus 5.5 / Sonnet 5.5 Species & Ability Concept Enricher (Zero Raw Photos)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class SpeciesEnrichmentResult:
+    """Validated SpeciesEnrichment paired with exact provider telemetry & cost."""
+
+    enrichment: SpeciesEnrichment
+    meta: ProviderMeta
+
+
+def validate_enrichment_for_blueprint(
+    enrichment: SpeciesEnrichment,
+    blueprint: CreatureBlueprint,
+    *,
+    extra_abilities: list[AbilityDAG] | None = None,
+) -> SpeciesEnrichment:
+    """Strictly verify enrichment matches blueprint identity & never alters blueprint math."""
+    if enrichment.species_id != blueprint.species_id:
+        raise ProviderSchemaError(
+            f"Enrichment species_id mismatch: got {enrichment.species_id!r}, expected {blueprint.species_id!r}"
+        )
+    expected_ids = {a.ability_id for a in blueprint.abilities}
+    if extra_abilities:
+        expected_ids.update(a.ability_id for a in extra_abilities)
+    missing = sorted(expected_ids - set(enrichment.ability_flavor.keys()))
+    if missing:
+        raise ProviderSchemaError(
+            f"Enrichment missing ability_flavor descriptions for: {missing}"
+        )
+    extra = sorted(set(enrichment.ability_flavor.keys()) - expected_ids)
+    if extra:
+        raise ProviderSchemaError(
+            f"Enrichment contains unknown ability_id entries: {extra}"
+        )
+    serialized = enrichment.model_dump_json()
+    if "element_primary" in serialized:
+        raise ProviderSchemaError("Enrichment must never emit legacy element_primary fields")
+    return enrichment
+
+
+def _blueprint_fingerprint(bp: CreatureBlueprint) -> str:
+    canonical = json.dumps(bp.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+class AnthropicSpeciesEnricher:
+    """Claude Opus 5.5 / Sonnet 5.5 text-only Species & Ability Concept Enricher.
+
+    Accepts ONLY a compiled `CreatureBlueprint` (zero raw photographs!) and emits
+    strictly validated `SpeciesEnrichment` JSON including `object_to_anatomy_mapping`.
+    """
+
+    provider_name: str = "anthropic_species_enricher"
+    is_mock: bool = False
+
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        model_id: str = DEFAULT_ENRICHER_MODEL,
+        endpoint_url: str = ANTHROPIC_MESSAGES_URL,
+        timeout_seconds: float = 45.0,
+        max_retries: int = 3,
+        max_tokens: int = 1600,
+        effort: str | None = "medium",
+        transport: httpx.AsyncBaseTransport | None = None,
+        sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        rng: random.Random | None = None,
+    ) -> None:
+        self._api_key = api_key if api_key is not None else os.getenv("ANTHROPIC_API_KEY")
+        self.model_id = model_id
+        self._endpoint_url = endpoint_url
+        self._timeout_seconds = timeout_seconds
+        self._max_retries = max_retries
+        self._max_tokens = max_tokens
+        self._effort = effort
+        self._transport = transport
+        self._sleep_fn = sleep_fn
+        self._rng = rng or random.Random()
+        self._schema = _build_enrichment_wire_schema()
+
+    def build_request_payload(
+        self,
+        blueprint: CreatureBlueprint,
+        *,
+        extra_abilities: list[AbilityDAG] | None = None,
+    ) -> dict[str, Any]:
+        """Build zero-photo Anthropic Messages API payload with ephemeral prompt cache."""
+        all_abilities = list(blueprint.abilities)
+        seen_ids = {a.ability_id for a in all_abilities}
+        for abl in extra_abilities or []:
+            if abl.ability_id not in seen_ids:
+                all_abilities.append(abl)
+                seen_ids.add(abl.ability_id)
+
+        ability_summaries = [
+            {
+                "ability_id": a.ability_id,
+                "slot": a.slot,
+                "display_name": a.display_name,
+                "channel_tags": list(a.channel_tags),
+                "targeting_mode": a.envelope.targeting.mode,
+                "range_mm": a.envelope.targeting.range_mm,
+                "windup_ticks": a.envelope.timing_ticks.windup,
+                "bypass_channels": list(a.envelope.bypass_channels),
+                "visual_cue": a.envelope.telegraph.visual_cue,
+                "audio_cue": a.envelope.telegraph.audio_cue,
+                "primitives": [n.primitive for n in a.dag.nodes],
+                "surface_tags": [n.surface_tag for n in a.dag.nodes if n.surface_tag],
+                "trigger_conditions": [n.trigger_condition for n in a.dag.nodes if n.trigger_condition],
+            }
+            for a in all_abilities
+        ]
+
+        blueprint_context = {
+            "species_id": blueprint.species_id,
+            "display_name": blueprint.display_name,
+            "taxonomy": blueprint.taxonomy.model_dump(mode="json"),
+            "morphology": blueprint.morphology.model_dump(mode="json"),
+            "shader_uniforms": blueprint.shader_uniforms.model_dump(mode="json"),
+            "personal_identity": blueprint.personal_identity.model_dump(mode="json"),
+            "passive_id": blueprint.combat_budget.passive_id,
+            "stats_profile_hint": blueprint.combat_budget.stats.model_dump(mode="json"),
+            "origin_swatch_card": blueprint.origin_swatch_card.model_dump(mode="json"),
+            "abilities_to_describe": ability_summaries,
+        }
+
+        user_prompt = (
+            "Generate the strictly valid SpeciesEnrichment JSON (including `object_to_anatomy_mapping` "
+            "and exactly one `ability_flavor_entries` item for every `ability_id` in `abilities_to_describe`) "
+            "for this compiled Scanmon species blueprint:\n\n"
+            + json.dumps(blueprint_context, indent=2, sort_keys=True)
+        )
+
+        output_config: dict[str, Any] = {
+            "format": {
+                "type": "json_schema",
+                "schema": self._schema,
+            }
+        }
+        if self._effort:
+            output_config["effort"] = self._effort
+
+        return {
+            "model": self.model_id,
+            "max_tokens": self._max_tokens,
+            "system": [
+                {
+                    "type": "text",
+                    "text": ENRICHER_SYSTEM_PROMPT,
+                    "cache_control": {"type": "ephemeral"},
+                }
+            ],
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [{"type": "text", "text": user_prompt}],
+                }
+            ],
+            "output_config": output_config,
+        }
+
+    async def enrich_species(
+        self,
+        blueprint: CreatureBlueprint,
+        *,
+        extra_abilities: list[AbilityDAG] | None = None,
+    ) -> SpeciesEnrichmentResult:
+        if not self._api_key:
+            raise ProviderAuthError(
+                "ANTHROPIC_API_KEY is not set in environment; configure .env before calling AnthropicSpeciesEnricher"
+            )
+
+        # Immutable snapshot check: enrichment MUST NEVER mutate blueprint math/fields
+        fp_before = _blueprint_fingerprint(blueprint)
+        payload = self.build_request_payload(blueprint, extra_abilities=extra_abilities)
+
+        body_json, req_id, latency_ms = await _post_anthropic_messages(
+            api_key=self._api_key,
+            endpoint_url=self._endpoint_url,
+            payload=payload,
+            timeout_seconds=self._timeout_seconds,
+            max_retries=self._max_retries,
+            transport=self._transport,
+            sleep_fn=self._sleep_fn,
+            rng=self._rng,
+        )
+
+        json_text = _extract_text_from_message(body_json)
+        try:
+            raw = json.loads(json_text)
+        except ValueError as exc:
+            raise ProviderSchemaError(f"Enricher response is not valid JSON: {exc}") from exc
+
+        if not isinstance(raw, dict):
+            raise ProviderSchemaError("Enricher response root must be a JSON object")
+
+        # Hydrate wire array `ability_flavor_entries` -> strict dict `ability_flavor`
+        if "ability_flavor" in raw and isinstance(raw["ability_flavor"], dict):
+            ability_flavor = {str(k): str(v).strip() for k, v in raw["ability_flavor"].items()}
+        else:
+            entries = raw.get("ability_flavor_entries") or []
+            ability_flavor = {
+                str(item["ability_id"]).strip(): str(item["description"]).strip()
+                for item in entries
+                if isinstance(item, dict) and "ability_id" in item and "description" in item
+            }
+
+        enrichment_dict = {
+            "schema_version": "scanmon.species_enrichment.v1",
+            "species_id": blueprint.species_id,
+            "tagline": str(raw.get("tagline", "")).strip(),
+            "field_notes": str(raw.get("field_notes", "")).strip(),
+            "silhouette_design_cues": [str(x).strip() for x in (raw.get("silhouette_design_cues") or [])],
+            "counterplay_tips": [str(x).strip() for x in (raw.get("counterplay_tips") or [])],
+            "ability_flavor": ability_flavor,
+            "object_to_anatomy_mapping": raw.get("object_to_anatomy_mapping") or {},
+            "model_id": self.model_id,
+            "prompt_version": ENRICHER_PROMPT_VERSION,
+        }
+
+        try:
+            enrichment = SpeciesEnrichment.model_validate(enrichment_dict)
+            validate_enrichment_for_blueprint(
+                enrichment, blueprint, extra_abilities=extra_abilities
+            )
+        except ProviderSchemaError:
+            raise
+        except Exception as exc:
+            raise ProviderSchemaError(
+                f"Enricher output failed SpeciesEnrichment validation: {exc}"
+            ) from exc
+
+        if _blueprint_fingerprint(blueprint) != fp_before:
+            raise ProviderSchemaError("Enrichment invariant violated: CreatureBlueprint was mutated")
+
+        usage = body_json.get("usage", {}) or {}
+        in_tok = int(usage.get("input_tokens", 0))
+        out_tok = int(usage.get("output_tokens", 0))
+        cache_read = int(usage.get("cache_read_input_tokens", 0))
+        cache_write = int(usage.get("cache_creation_input_tokens", 0))
+        cost_micro = compute_anthropic_cost_micro_usd(
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cache_read_tokens=cache_read,
+            cache_creation_tokens=cache_write,
+            model_id=self.model_id,
+        )
+        meta = ProviderMeta(
+            provider_name=self.provider_name,
+            model_id=self.model_id,
+            is_mock=False,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cache_read_tokens=cache_read,
+            cache_creation_tokens=cache_write,
+            cost_micro_usd=cost_micro,
+            latency_ms=latency_ms,
+            request_id=req_id,
+        )
+        return SpeciesEnrichmentResult(enrichment=enrichment, meta=meta)
