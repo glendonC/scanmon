@@ -53,6 +53,15 @@ const COMPASS_BARE: Vector2 = Vector2(360, 24)
 const PROMPT_MAX: Vector2 = Vector2(320, 72)
 const TICKER_MAX: Vector2 = Vector2(320, 28)
 const TOOLTIP_MAX_W: float = 280.0
+const TOUCH_MIN: int = 44
+const TOUCH_TILE: int = 64
+const TOUCH_STICK: int = 128
+const TOUCH_KNOB: int = 48
+const MARKER_TILE: int = 20
+const STEPS_H: int = 28
+const CITY_CARD: Vector2 = Vector2(280, 88)
+const CODE_CELL: Vector2 = Vector2(48, 56)
+const RADAR_MIN: Vector2 = Vector2(280, 220)
 
 # --- World-space nametag LOD ---
 const TAG_H_NEAR: int = 36
@@ -103,10 +112,13 @@ const QR_LIGHT: Color = Color("#F8F7F4")
 const QR_DARK: Color = Color("#0A0D12")
 
 # --- Type scale (base px per Type role) ---
-const TYPE_BASE: Array[int] = [40, 22, 16, 14, 13, 12, 13, 20]
+const TYPE_BASE: Array[int] = [40, 22, 16, 14, 13, 12, 13, 20, 32]
 const TYPE_FLOOR: int = 12
 const TYPE_FLOOR_HUD: int = 13
 # ds-tokens: end
+
+const EXPOSED_WORD: String = "EXPOSED"
+const TOOLTIP_NODE: String = "DSTooltip"
 
 ## Every kind draw_glyph knows. Anything else draws a square pip.
 const GLYPH_KINDS: Array[String] = [
@@ -115,13 +127,22 @@ const GLYPH_KINDS: Array[String] = [
 	"night", "help", "burst", "dodge", "person", "strike",
 ]
 
-enum Type { DISPLAY, TITLE, HEADING, BODY, LABEL, CAPTION, NUM, NUM_LG }
+enum Type { DISPLAY, TITLE, HEADING, BODY, LABEL, CAPTION, NUM, NUM_LG, NUM_XL }
 enum Face { DISPLAY_LIGHT, LIGHT, REGULAR, MEDIUM, MONO, MONO_MEDIUM }
 enum Tone { NEUTRAL, SIGNAL, DANGER, BREAK, ALLY, OFF }
 enum Faction { NEUTRAL, ALLY, ENEMY }
 enum TagTier { NEAR, MID, FAR }
 enum BarKind { HP_ALLY, HP_ENEMY, BREAK }
 enum SquadState { ACTIVE, BENCHED, DOWN }
+enum MarkerState { IDLE, CURRENT, SELECTED, LOCKED }
+
+## State flags for draw_city_card and draw_roster_row.
+const ITEM_SELECTED: int = 1
+const ITEM_LOCKED: int = 2
+const ITEM_HOVER: int = 4
+const ITEM_CURRENT: int = 8
+const ITEM_DONE: int = 16
+const ITEM_EMPTY: int = 32
 
 const DOCK_ACTIVE: int = 1
 const DOCK_DISABLED: int = 2
@@ -134,6 +155,7 @@ static var _faces: Array[Font] = []
 static var _base_geist: FontFile = null
 static var _base_mono: FontFile = null
 static var _sb: StyleBoxFlat = null
+static var _poly: PackedVector2Array = PackedVector2Array()
 
 
 # =============================================================================
@@ -198,7 +220,7 @@ static func type_font(role: int) -> Font:
 			return font_face(Face.DISPLAY_LIGHT)
 		Type.BODY:
 			return font_face(Face.REGULAR)
-		Type.CAPTION, Type.NUM, Type.NUM_LG:
+		Type.CAPTION, Type.NUM, Type.NUM_LG, Type.NUM_XL:
 			return font_face(Face.MONO_MEDIUM)
 		_:
 			return font_face(Face.MEDIUM)
@@ -753,7 +775,8 @@ static func draw_squad_card(
 	portrait: Texture2D = null,
 	ghost_ratio: float = -1.0
 ) -> void:
-	## 256 x 48 squad card. Active shows the signal underline, benched drops to tertiary ink.
+	## 256 x 48 squad card. Active shows the signal underline. Benched keeps the full plate and a
+	## readable name (INK_2); only the portrait and the bars dim.
 	if ci == null:
 		return
 	var benched: bool = state != SquadState.ACTIVE
@@ -765,7 +788,7 @@ static func draw_squad_card(
 	var x0: float = tile.end.x + 10.0
 	var x1: float = rect.end.x - 8.0
 	var key_sz: Vector2 = keycap_size(slot_key)
-	draw_text(ci, Rect2(x0, rect.position.y + 5.0, x1 - x0 - key_sz.x - 8.0, 20.0), member_name, Type.LABEL, INK_3 if benched else INK)
+	draw_text(ci, Rect2(x0, rect.position.y + 5.0, x1 - x0 - key_sz.x - 8.0, 20.0), member_name, Type.LABEL, INK_2 if benched else INK)
 	if not slot_key.is_empty():
 		draw_keycap(ci, Rect2(x1 - key_sz.x, rect.position.y + 5.0, key_sz.x, key_sz.y), slot_key, Tone.OFF if benched else Tone.NEUTRAL)
 	var num_w: float = 60.0
@@ -773,10 +796,11 @@ static func draw_squad_card(
 	if state == SquadState.DOWN:
 		draw_text(ci, Rect2(x0, rect.position.y + 26.0, x1 - x0, 18.0), "DOWN", Type.CAPTION, SEM_DANGER_TEXT)
 	else:
-		draw_hp_bar(ci, Rect2(x0, rect.position.y + 31.0, bar_w, 4.0), hp_ratio, false, ghost_ratio)
+		var bar_dim: float = 0.5 if benched else 1.0
+		draw_bar(ci, Rect2(x0, rect.position.y + 31.0, bar_w, 4.0), hp_ratio, alpha(SEM_ALLY, bar_dim), ghost_ratio)
 		if break_ratio >= 0.0:
-			draw_break_bar(ci, Rect2(x0, rect.position.y + 37.0, bar_w, 2.0), break_ratio)
-		draw_text(ci, Rect2(x1 - num_w, rect.position.y + 26.0, num_w, 18.0), hp_text, Type.NUM, INK_3 if benched else INK_2, HORIZONTAL_ALIGNMENT_RIGHT)
+			draw_bar(ci, Rect2(x0, rect.position.y + 37.0, bar_w, 2.0), break_ratio, alpha(SEM_BREAK, bar_dim))
+		draw_text(ci, Rect2(x1 - num_w, rect.position.y + 26.0, num_w, 18.0), hp_text, Type.NUM, INK_2, HORIZONTAL_ALIGNMENT_RIGHT)
 	if state == SquadState.ACTIVE:
 		draw_underline(ci, rect)
 
@@ -795,6 +819,8 @@ static func draw_boss_header(
 	ghost_ratio: float = -1.0
 ) -> void:
 	## 480 x 88 boss header (56 without parts): name, tag, HP, break, segmented weakpoints.
+	## An exposed part is told apart from the break bar by shape and words, not by a new color: its
+	## label gains a 12 px amber pip, switches to INK and carries the word EXPOSED when it fits.
 	if ci == null:
 		return
 	draw_plate(ci, rect)
@@ -817,7 +843,18 @@ static func draw_boss_header(
 		for i in range(n):
 			var seg: Rect2 = segment_rect(seg_row, i, n)
 			var exposed: bool = ((exposed_mask >> i) & 1) == 1
-			draw_text(ci, Rect2(seg.position.x, y + 66.0, seg.size.x, 16.0), part_names[i], Type.CAPTION, INK if exposed else INK_3)
+			if not exposed:
+				draw_text(ci, Rect2(seg.position.x, y + 66.0, seg.size.x, 16.0), part_names[i], Type.CAPTION, INK_3)
+				continue
+			draw_pip(ci, Vector2(seg.position.x + 6.0, y + 74.0), float(TAG_PIP), SEM_BREAK)
+			var part_w: float = text_size(part_names[i], Type.CAPTION).x
+			var word_w: float = text_size(EXPOSED_WORD, Type.CAPTION).x
+			var label_x: float = seg.position.x + float(TAG_PIP) + 6.0
+			if label_x + part_w + 12.0 + word_w <= seg.end.x:
+				draw_text(ci, Rect2(label_x, y + 66.0, part_w + 2.0, 16.0), part_names[i], Type.CAPTION, INK)
+				draw_text(ci, Rect2(seg.end.x - word_w - 2.0, y + 66.0, word_w + 2.0, 16.0), EXPOSED_WORD, Type.CAPTION, INK, HORIZONTAL_ALIGNMENT_RIGHT)
+			else:
+				draw_text(ci, Rect2(label_x, y + 66.0, seg.end.x - label_x, 16.0), part_names[i], Type.CAPTION, INK)
 
 
 static func draw_alert(
@@ -986,6 +1023,333 @@ static func draw_interact_chip(ci: CanvasItem, rect: Rect2, key_text: String, la
 
 
 # =============================================================================
+# Screen draw helpers: map, cards, touch, charts, viewfinder, steps, roster, code
+# =============================================================================
+static func map_marker_size(label: String, sub: String = "") -> Vector2:
+	var w: float = float(MARKER_TILE)
+	if not label.is_empty():
+		w += 4.0 + 6.0 + text_size(label.to_upper(), Type.CAPTION).x + 6.0
+		if not sub.is_empty():
+			w += text_size(sub, Type.NUM).x + 8.0
+	return Vector2(ceilf(w / 4.0) * 4.0, float(MARKER_TILE))
+
+
+static func draw_map_marker(ci: CanvasItem, rect: Rect2, label: String, state: int = MarkerState.IDLE, sub: String = "") -> void:
+	## Map or atlas marker: a 20 px ink tile holding a square pip (a lock when locked), then an optional
+	## label plate. The map position is the centre of the tile: rect.position + Vector2(10, 10).
+	if ci == null:
+		return
+	var tile := Rect2(rect.position.round(), Vector2(MARKER_TILE, MARKER_TILE))
+	var lit: bool = state == MarkerState.CURRENT or state == MarkerState.SELECTED
+	draw_plate(ci, tile, PLATE, HAIRLINE_HI if lit else HAIRLINE)
+	if state == MarkerState.LOCKED:
+		draw_glyph(ci, "lock", tile, INK_3)
+	else:
+		draw_pip(ci, tile.get_center(), 8.0, SIGNAL if lit else INK_2)
+	if label.is_empty():
+		return
+	var plate := Rect2(tile.end.x + 4.0, tile.position.y, maxf(0.0, rect.size.x - float(MARKER_TILE) - 4.0), float(MARKER_TILE))
+	draw_plate(ci, plate, PLATE)
+	var sub_w: float = 0.0 if sub.is_empty() else text_size(sub, Type.NUM).x + 8.0
+	draw_text(ci, Rect2(plate.position.x + 6.0, plate.position.y, plate.size.x - 12.0 - sub_w, plate.size.y), label.to_upper(), Type.CAPTION, INK_3 if state == MarkerState.LOCKED else INK)
+	if not sub.is_empty():
+		draw_text(ci, Rect2(plate.end.x - sub_w - 4.0, plate.position.y, sub_w, plate.size.y), sub, Type.NUM, INK_2, HORIZONTAL_ALIGNMENT_RIGHT)
+	if state == MarkerState.SELECTED:
+		draw_underline(ci, plate)
+
+
+static func draw_city_card(
+	ci: CanvasItem,
+	rect: Rect2,
+	title: String,
+	overline: String = "",
+	meta: String = "",
+	thumb: Texture2D = null,
+	state: int = 0
+) -> void:
+	## 280 x 88 city or destination card: 64 px thumbnail tile, overline, title, one meta line.
+	if ci == null:
+		return
+	var locked: bool = (state & ITEM_LOCKED) != 0
+	var selected: bool = (state & ITEM_SELECTED) != 0
+	var fill: Color = PLATE_HI if (state & ITEM_HOVER) != 0 else PLATE
+	draw_plate(ci, rect, mix_over(fill, SIGNAL_WASH) if selected else fill, HAIRLINE_HI if selected else HAIRLINE)
+	var tile := Rect2(rect.position.x + 12.0, rect.position.y + 12.0, 64.0, 64.0)
+	draw_icon_tile(ci, tile)
+	if locked:
+		draw_glyph(ci, "lock", tile.grow(-16.0), INK_3)
+	elif thumb != null:
+		ci.draw_texture_rect(thumb, tile.grow(-1.0), false)
+	else:
+		draw_glyph(ci, "map", tile.grow(-16.0), INK_2)
+	var x0: float = tile.end.x + 12.0
+	var x1: float = rect.end.x - 12.0
+	var ox: float = x0
+	if (state & ITEM_CURRENT) != 0:
+		draw_pip(ci, Vector2(x0 + 4.0, rect.position.y + 20.0), 8.0, SIGNAL)
+		ox += 14.0
+	if not overline.is_empty():
+		draw_text(ci, Rect2(ox, rect.position.y + 12.0, x1 - ox, 16.0), overline.to_upper(), Type.CAPTION, INK_3)
+	draw_text(ci, Rect2(x0, rect.position.y + 30.0, x1 - x0, 24.0), title, Type.HEADING, INK_3 if locked else INK)
+	if not meta.is_empty():
+		draw_text(ci, Rect2(x0, rect.position.y + 58.0, x1 - x0, 18.0), meta, Type.LABEL, INK_3 if locked else INK_2)
+	if selected:
+		draw_underline(ci, rect)
+
+
+static func draw_touch_tile(
+	ci: CanvasItem,
+	rect: Rect2,
+	glyph: String,
+	label: String = "",
+	state: int = 0,
+	cooldown_ratio: float = 0.0
+) -> void:
+	## Touch action tile. Same square family as the dock; the hit rect is never under TOUCH_MIN.
+	## Uses the DOCK_* state flags. The label shows only on tiles at least 56 px tall.
+	if ci == null:
+		return
+	var off: bool = (state & DOCK_DISABLED) != 0
+	var down: bool = (state & DOCK_PRESSED) != 0
+	draw_plate(ci, rect, PLATE_HI if down else PLATE, HAIRLINE_HI if down else HAIRLINE)
+	var with_label: bool = not label.is_empty() and rect.size.y >= 56.0
+	var side: float = roundf(minf(rect.size.x, rect.size.y) * 0.5)
+	var gc := Vector2(rect.get_center().x, rect.get_center().y - (8.0 if with_label else 0.0))
+	var col: Color = INK_OFF if off else (INK_3 if cooldown_ratio > 0.002 else INK)
+	draw_glyph(ci, glyph, Rect2(gc - Vector2(side, side) * 0.5, Vector2(side, side)), col, 2.0)
+	if with_label:
+		draw_text(ci, Rect2(rect.position.x + 1.0, rect.end.y - 20.0, rect.size.x - 2.0, 16.0), label.to_upper(), Type.CAPTION, INK_OFF if off else INK_2, HORIZONTAL_ALIGNMENT_CENTER)
+	if cooldown_ratio > 0.002:
+		draw_cooldown_sweep(ci, Rect2(rect.position.x + 1.0, rect.end.y - 4.0, rect.size.x - 2.0, 3.0), cooldown_ratio)
+	elif (state & DOCK_ACTIVE) != 0:
+		draw_underline(ci, rect)
+
+
+static func draw_touch_stick(ci: CanvasItem, rect: Rect2, knob: Vector2 = Vector2.ZERO, engaged: bool = false) -> void:
+	## Virtual stick in the square family: a dim square well with corner ticks and a square knob.
+	## knob is the stick vector, each axis in -1..1. The well carries no text, so it may stay translucent.
+	if ci == null or rect.size.x < float(TOUCH_KNOB) or rect.size.y < float(TOUCH_KNOB):
+		return
+	var r := Rect2(rect.position.round(), rect.size.round())
+	ci.draw_rect(r, alpha(PLATE, 0.45 if engaged else 0.3), true)
+	ci.draw_rect(r.grow(-0.5), HAIRLINE_HI if engaged else HAIRLINE, false, 1.0)
+	var tick: float = 12.0
+	for sx in [0.0, 1.0]:
+		for sy in [0.0, 1.0]:
+			var corner := Vector2(r.position.x + sx * r.size.x, r.position.y + sy * r.size.y)
+			var dx: float = tick if sx == 0.0 else -tick
+			var dy: float = tick if sy == 0.0 else -tick
+			ci.draw_line(corner, corner + Vector2(dx, 0.0), INK_2, 2.0)
+			ci.draw_line(corner, corner + Vector2(0.0, dy), INK_2, 2.0)
+	var travel: Vector2 = (r.size - Vector2(TOUCH_KNOB, TOUCH_KNOB)) * 0.5
+	var kc: Vector2 = r.get_center() + Vector2(clampf(knob.x, -1.0, 1.0), clampf(knob.y, -1.0, 1.0)) * travel
+	var kr := Rect2(kc - Vector2(TOUCH_KNOB, TOUCH_KNOB) * 0.5, Vector2(TOUCH_KNOB, TOUCH_KNOB))
+	draw_plate(ci, kr, PLATE_HI, HAIRLINE_HI)
+	draw_pip(ci, kc, 8.0, SIGNAL if engaged else INK_2)
+
+
+static func draw_chart_frame(ci: CanvasItem, rect: Rect2, title: String, value_text: String = "") -> Rect2:
+	## Plate with a caption row and a hairline. Returns the inner plot rect for draw_radar or bars.
+	if ci == null:
+		return rect
+	draw_plate(ci, rect, PLATE)
+	draw_text(ci, Rect2(rect.position.x + 12.0, rect.position.y + 6.0, rect.size.x - 24.0, 20.0), title.to_upper(), Type.CAPTION, INK_3)
+	if not value_text.is_empty():
+		draw_text(ci, Rect2(rect.position.x + 12.0, rect.position.y + 6.0, rect.size.x - 24.0, 20.0), value_text, Type.NUM, INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	draw_hairline(ci, Vector2(rect.position.x + 1.0, rect.position.y + 32.0), Vector2(rect.end.x - 1.0, rect.position.y + 32.0))
+	return Rect2(rect.position.x + 12.0, rect.position.y + 40.0, rect.size.x - 24.0, rect.size.y - 48.0)
+
+
+static func _radar_point(c: Vector2, radius: float, index: int, count: int) -> Vector2:
+	var a: float = -PI * 0.5 + float(index) * TAU / float(count)
+	return c + Vector2(cos(a), sin(a)) * radius
+
+
+static func draw_radar(
+	ci: CanvasItem,
+	rect: Rect2,
+	values: PackedFloat32Array,
+	labels: PackedStringArray,
+	value_texts: PackedStringArray = PackedStringArray(),
+	stroke: Color = INK,
+	fill: Color = SIGNAL_WASH
+) -> void:
+	## Stat radar from straight strokes only: 3 neutral rings, spokes, one value polygon, square
+	## vertex pips. values are 0..1. Draw it on a plate (draw_chart_frame). stroke and fill may carry
+	## creature pigment: the polygon is content, the frame is chrome.
+	var n: int = values.size()
+	if ci == null or n < 3:
+		return
+	var c: Vector2 = rect.get_center()
+	var radius: float = maxf(16.0, minf(rect.size.x * 0.5 - 72.0, rect.size.y * 0.5 - 22.0))
+	for ring in range(1, 4):
+		var rr: float = radius * float(ring) / 3.0
+		for i in range(n):
+			ci.draw_line(_radar_point(c, rr, i, n), _radar_point(c, rr, (i + 1) % n, n), HAIRLINE_HI if ring == 3 else HAIRLINE, 1.0, true)
+	_poly.resize(n)
+	for i in range(n):
+		ci.draw_line(c, _radar_point(c, radius, i, n), HAIRLINE, 1.0, true)
+		_poly[i] = _radar_point(c, radius * clampf(values[i], 0.04, 1.0), i, n)
+	if fill.a > 0.004:
+		ci.draw_colored_polygon(_poly, fill)
+	for i in range(n):
+		ci.draw_line(_poly[i], _poly[(i + 1) % n], stroke, 1.5, true)
+	for i in range(n):
+		draw_pip(ci, _poly[i], 4.0, stroke)
+		var anchor: Vector2 = _radar_point(c, radius + 10.0, i, n)
+		var dir: Vector2 = (anchor - c).normalized()
+		var lab: String = labels[i].to_upper() if i < labels.size() else ""
+		var val: String = value_texts[i] if i < value_texts.size() else ""
+		var val_w: float = 0.0 if val.is_empty() else text_size(val, Type.NUM).x + 6.0
+		var total: float = val_w + text_size(lab, Type.CAPTION).x
+		var x: float = anchor.x - total * 0.5
+		if dir.x > 0.3:
+			x = anchor.x
+		elif dir.x < -0.3:
+			x = anchor.x - total
+		var y: float = anchor.y - 8.0 + dir.y * 8.0
+		if not val.is_empty():
+			draw_text(ci, Rect2(x, y, val_w, 16.0), val, Type.NUM, INK)
+		draw_text(ci, Rect2(x + val_w, y, total - val_w + 2.0, 16.0), lab, Type.CAPTION, INK_3)
+
+
+static func draw_viewfinder(ci: CanvasItem, rect: Rect2, show_thirds: bool = false, leg: float = 24.0, color: Color = INK) -> void:
+	## Photo frame: four 2 px corner brackets, a centre tick and optional rule-of-thirds lines.
+	## It sits on the bare world, so every stroke rides a dark keyline and reads on sky and on night.
+	if ci == null or rect.size.x < leg * 2.0 or rect.size.y < leg * 2.0:
+		return
+	var r := Rect2(rect.position.round(), rect.size.round())
+	var key: Color = alpha(INK_ON_SIGNAL, 0.55)
+	if show_thirds:
+		var third: Color = alpha(color, 0.6)
+		for k in [1.0, 2.0]:
+			var vx: float = roundf(r.position.x + r.size.x * k / 3.0)
+			var hy: float = roundf(r.position.y + r.size.y * k / 3.0)
+			ci.draw_rect(Rect2(vx - 1.0, r.position.y, 3.0, r.size.y), alpha(key, 0.3), true)
+			ci.draw_rect(Rect2(r.position.x, hy - 1.0, r.size.x, 3.0), alpha(key, 0.3), true)
+			ci.draw_rect(Rect2(vx, r.position.y, 1.0, r.size.y), third, true)
+			ci.draw_rect(Rect2(r.position.x, hy, r.size.x, 1.0), third, true)
+	for pass_i in range(2):
+		var col: Color = key if pass_i == 0 else color
+		var w: float = 4.0 if pass_i == 0 else 2.0
+		var ext: float = 1.0 if pass_i == 0 else 0.0
+		for sx in [0.0, 1.0]:
+			for sy in [0.0, 1.0]:
+				var corner := Vector2(r.position.x + sx * r.size.x, r.position.y + sy * r.size.y)
+				var hx: float = (leg + ext) if sx == 0.0 else -(leg + ext)
+				var vy: float = (leg + ext) if sy == 0.0 else -(leg + ext)
+				var bx: float = -ext if sx == 0.0 else ext
+				var by: float = -ext if sy == 0.0 else ext
+				ci.draw_line(corner + Vector2(bx, 0.0), corner + Vector2(hx, 0.0), col, w)
+				ci.draw_line(corner + Vector2(0.0, by), corner + Vector2(0.0, vy), col, w)
+		var c: Vector2 = r.get_center().round()
+		ci.draw_line(c + Vector2(-6.0 - ext, 0.0), c + Vector2(6.0 + ext, 0.0), col, w - 1.0)
+		ci.draw_line(c + Vector2(0.0, -6.0 - ext), c + Vector2(0.0, 6.0 + ext), col, w - 1.0)
+
+
+static func draw_letterbox(ci: CanvasItem, outer: Rect2, inner: Rect2, color: Color = SCRIM) -> void:
+	## Dims everything in outer that lies outside inner (photo crop, focus cutout).
+	if ci == null:
+		return
+	ci.draw_rect(Rect2(outer.position.x, outer.position.y, outer.size.x, maxf(0.0, inner.position.y - outer.position.y)), color, true)
+	ci.draw_rect(Rect2(outer.position.x, inner.end.y, outer.size.x, maxf(0.0, outer.end.y - inner.end.y)), color, true)
+	ci.draw_rect(Rect2(outer.position.x, inner.position.y, maxf(0.0, inner.position.x - outer.position.x), inner.size.y), color, true)
+	ci.draw_rect(Rect2(inner.end.x, inner.position.y, maxf(0.0, outer.end.x - inner.end.x), inner.size.y), color, true)
+
+
+static func draw_progress_steps(ci: CanvasItem, rect: Rect2, labels: PackedStringArray, current: int, ratio: float = 0.0) -> void:
+	## Step progress for scan and emergence: one 4 px segment per step with its label under it.
+	## Done steps are neutral ink, the current step fills with SIGNAL, pending steps are empty track.
+	var n: int = labels.size()
+	if ci == null or n <= 0:
+		return
+	var gap: float = 4.0
+	var seg_w: float = floorf((rect.size.x - gap * float(n - 1)) / float(n))
+	for i in range(n):
+		var x: float = rect.position.x + float(i) * (seg_w + gap)
+		var bar := Rect2(x, rect.position.y, seg_w, 4.0)
+		if i < current:
+			draw_bar(ci, bar, 1.0, INK_2)
+		elif i == current:
+			draw_bar(ci, bar, clampf(ratio, 0.0, 1.0), SIGNAL)
+		else:
+			draw_bar(ci, bar, 0.0, SIGNAL)
+		var col: Color = INK if i == current else (INK_2 if i < current else INK_3)
+		draw_text(ci, Rect2(x, rect.position.y + 8.0, seg_w, 16.0), labels[i].to_upper(), Type.CAPTION, col)
+
+
+static func draw_roster_row(
+	ci: CanvasItem,
+	rect: Rect2,
+	member_name: String,
+	sub: String = "",
+	status: String = "",
+	portrait: Texture2D = null,
+	state: int = 0
+) -> void:
+	## 52 px roster row: 40 px portrait tile (any Texture2D, a live ViewportTexture included), name,
+	## one sub line, status on the right. Done is INK plus a check glyph, never a green light.
+	if ci == null:
+		return
+	var selected: bool = (state & ITEM_SELECTED) != 0
+	var empty: bool = (state & ITEM_EMPTY) != 0
+	if selected:
+		ci.draw_rect(rect, mix_over(PLATE, SIGNAL_WASH), true)
+	elif (state & ITEM_HOVER) != 0:
+		ci.draw_rect(rect, PLATE_HI, true)
+	var tile := Rect2(rect.position.x + 8.0, rect.position.y + roundf((rect.size.y - 40.0) * 0.5), 40.0, 40.0)
+	draw_icon_tile(ci, tile)
+	if empty:
+		draw_glyph(ci, "plus", tile.grow(-8.0), INK_3)
+	elif portrait != null:
+		ci.draw_texture_rect(portrait, tile.grow(-1.0), false)
+	else:
+		draw_glyph(ci, "person", tile.grow(-8.0), INK_2)
+	var x0: float = tile.end.x + 12.0
+	var x1: float = rect.end.x - 12.0
+	var status_w: float = 0.0
+	if not status.is_empty():
+		status_w = text_size(status.to_upper(), Type.CAPTION).x
+		var done: bool = (state & ITEM_DONE) != 0
+		draw_text(ci, Rect2(x1 - status_w, rect.position.y, status_w + 2.0, rect.size.y), status.to_upper(), Type.CAPTION, INK if done else INK_3)
+		if done:
+			draw_glyph(ci, "check", Rect2(x1 - status_w - 22.0, rect.get_center().y - 8.0, 16.0, 16.0), INK)
+			status_w += 24.0
+		status_w += 12.0
+	var nx: float = x0
+	if (state & ITEM_CURRENT) != 0:
+		draw_pip(ci, Vector2(x0 + 4.0, rect.position.y + 18.0), 8.0, SIGNAL)
+		nx += 14.0
+	var one_line: bool = sub.is_empty()
+	draw_text(ci, Rect2(nx, rect.position.y + (0.0 if one_line else 7.0), x1 - nx - status_w, rect.size.y if one_line else 22.0), member_name, Type.LABEL, INK_3 if empty else INK)
+	if not one_line:
+		draw_text(ci, Rect2(x0, rect.position.y + 28.0, x1 - x0 - status_w, 16.0), sub.to_upper(), Type.CAPTION, INK_3)
+	draw_hairline(ci, Vector2(rect.position.x, rect.end.y - 1.0), Vector2(rect.end.x, rect.end.y - 1.0))
+	if selected:
+		draw_underline(ci, rect)
+
+
+static func code_display_size(cells: int = 4) -> Vector2:
+	var n: int = maxi(1, cells)
+	return Vector2(float(n) * CODE_CELL.x + float(n - 1) * 4.0, CODE_CELL.y)
+
+
+static func draw_code_display(ci: CanvasItem, rect: Rect2, code: String, cells: int = 4) -> void:
+	## Big room code: one 48 x 56 tile per character in NUM_XL. Missing characters show a dim dash.
+	if ci == null:
+		return
+	var n: int = maxi(1, cells)
+	var text: String = code.strip_edges().to_upper()
+	for i in range(n):
+		var cell := Rect2(rect.position.x + float(i) * (CODE_CELL.x + 4.0), rect.position.y, CODE_CELL.x, CODE_CELL.y)
+		draw_plate(ci, cell, PLATE_HI, HAIRLINE_HI)
+		if i < text.length():
+			draw_text(ci, cell, text[i], Type.NUM_XL, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			draw_glyph(ci, "minus", cell, INK_OFF, 2.0)
+
+
+# =============================================================================
 # Layout: safe margin and the Play HUD zone budget
 # =============================================================================
 static func compute_safe_margin_x(vp_w: float, base_margin: float = MARGIN) -> float:
@@ -1055,17 +1419,66 @@ static func make_dock(tiles: Array = []) -> HBoxContainer:
 
 
 static func make_tooltip(title: String, body: String = "") -> PanelContainer:
-	var pc := make_plate(PANEL, SPACE_MD, SPACE_SM)
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vb := make_col(SPACE_XS)
-	pc.add_child(vb)
-	vb.add_child(make_label(title, Type.LABEL, INK))
-	if not body.is_empty():
-		var b := make_label(body, Type.BODY, INK_2)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.custom_minimum_size = Vector2(minf(TOOLTIP_MAX_W - 24.0, text_size(body, Type.BODY).x + 2.0), 0.0)
-		vb.add_child(b)
-	return pc
+	## A detached tooltip plate. Prefer show_tooltip_at or attach_tooltip, which place it by code.
+	var tip := DSTooltip.new()
+	tip.set_content(title, body)
+	return tip
+
+
+static func show_tooltip_at(anchor: Variant, title: String, body: String = "", host: Control = null) -> PanelContainer:
+	## Shows the one tooltip of a host next to an anchor: a Control (its global rect) or a Rect2 in
+	## global canvas coordinates. The host defaults to the anchor Control. The tooltip is a child of the
+	## host, so it hides and frees with it. It sits 4 px below the anchor, flips above when it would
+	## leave the viewport, and is clamped to the safe margin. Returns the tooltip.
+	var owner_ctl: Control = host
+	var rect := Rect2()
+	if anchor is Control:
+		rect = (anchor as Control).get_global_rect()
+		if owner_ctl == null:
+			owner_ctl = anchor as Control
+	elif anchor is Rect2:
+		rect = anchor as Rect2
+	if owner_ctl == null or not owner_ctl.is_inside_tree():
+		return null
+	var tip := owner_ctl.get_node_or_null(TOOLTIP_NODE) as DSTooltip
+	if tip == null:
+		tip = DSTooltip.new()
+		tip.name = TOOLTIP_NODE
+		tip.top_level = true
+		tip.z_index = 100
+		owner_ctl.add_child(tip)
+	tip.set_content(title, body)
+	tip.visible = true
+	tip.reset_size()
+	var vp: Vector2 = owner_ctl.get_viewport_rect().size
+	var sz: Vector2 = tip.get_combined_minimum_size()
+	var pos := Vector2(rect.position.x, rect.end.y + float(SPACE_XS))
+	if pos.y + sz.y > vp.y - float(SPACE_SM):
+		pos.y = rect.position.y - float(SPACE_XS) - sz.y
+	pos.x = clampf(pos.x, float(SPACE_SM), maxf(float(SPACE_SM), vp.x - sz.x - float(SPACE_SM)))
+	pos.y = maxf(float(SPACE_SM), pos.y)
+	tip.global_position = pos.round()
+	return tip
+
+
+static func hide_tooltip(host: Control) -> void:
+	if host == null:
+		return
+	var tip := host.get_node_or_null(TOOLTIP_NODE) as Control
+	if tip != null:
+		tip.visible = false
+
+
+static func attach_tooltip(control: Control, title: String, body: String = "") -> void:
+	## Hover and focus show the tooltip under the control; leaving hides it. Event driven, no polling.
+	if control == null:
+		return
+	var show_it := func() -> void: ScanmonDS.show_tooltip_at(control, title, body)
+	var hide_it := func() -> void: ScanmonDS.hide_tooltip(control)
+	control.mouse_entered.connect(show_it)
+	control.focus_entered.connect(show_it)
+	control.mouse_exited.connect(hide_it)
+	control.focus_exited.connect(hide_it)
 
 
 static func make_input(
@@ -1148,6 +1561,46 @@ static func make_faded_scroll(fade_color: Color = PANEL, fade_px: float = SPACE_
 # =============================================================================
 # DSButton: the one button family
 # =============================================================================
+class DSTooltip extends PanelContainer:
+	## The tooltip plate: title in LABEL, optional body in BODY wrapped at TOOLTIP_MAX_W.
+	## Its size is computed from the text, so it is correct the moment set_content returns.
+	var title: String = ""
+	var body: String = ""
+	var _content: Control = null
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_theme_stylebox_override("panel", ScanmonDS.style_plate(PANEL, HAIRLINE_HI, SPACE_MD, SPACE_SM))
+		_content = Control.new()
+		_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_content.draw.connect(_draw_content)
+		add_child(_content)
+
+	func set_content(p_title: String, p_body: String = "") -> void:
+		title = p_title
+		body = p_body
+		var max_w: float = float(TOOLTIP_MAX_W) - float(SPACE_MD) * 2.0
+		var w: float = minf(max_w, ScanmonDS.text_size(title, Type.LABEL).x + 2.0)
+		var h: float = 20.0
+		if not body.is_empty():
+			var font: Font = ScanmonDS.type_font(Type.BODY)
+			var px: int = ScanmonDS.type_size(Type.BODY)
+			w = maxf(w, minf(max_w, font.get_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2.0))
+			h += float(SPACE_XS) + font.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, w, px).y
+		_content.custom_minimum_size = Vector2(ceilf(w), ceilf(h))
+		_content.queue_redraw()
+		reset_size()
+
+	func _draw_content() -> void:
+		var w: float = _content.size.x
+		ScanmonDS.draw_text(_content, Rect2(0.0, 0.0, w, 20.0), title, Type.LABEL, INK)
+		if body.is_empty():
+			return
+		var font: Font = ScanmonDS.type_font(Type.BODY)
+		var px: int = ScanmonDS.type_size(Type.BODY)
+		_content.draw_multiline_string(font, Vector2(0.0, 20.0 + float(SPACE_XS) + font.get_ascent(px)), body, HORIZONTAL_ALIGNMENT_LEFT, w, px, -1, INK_2)
+
+
 class DSButton extends Control:
 	signal pressed
 
@@ -2309,6 +2762,404 @@ class DSModalShell extends Control:
 
 	func _emit_close() -> void:
 		close_requested.emit()
+
+
+# =============================================================================
+# Screen nodes (map, cards, touch, charts, viewfinder, steps, roster, code)
+# =============================================================================
+class DSMapMarker extends Control:
+	## Clickable map or atlas marker. Place it with position = map_point - anchor_offset().
+	signal pressed
+
+	var label: String = ""
+	var sub: String = ""
+	var state: int = MarkerState.IDLE
+	var _down: bool = false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		custom_minimum_size = ScanmonDS.map_marker_size("")
+
+	func set_marker(p_label: String, p_state: int = MarkerState.IDLE, p_sub: String = "") -> DSMapMarker:
+		label = p_label
+		sub = p_sub
+		state = p_state
+		custom_minimum_size = ScanmonDS.map_marker_size(label, sub)
+		size = custom_minimum_size
+		queue_redraw()
+		return self
+
+	func set_state(p_state: int) -> void:
+		if state != p_state:
+			state = p_state
+			queue_redraw()
+
+	func anchor_offset() -> Vector2:
+		return Vector2(MARKER_TILE, MARKER_TILE) * 0.5
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			var mb := event as InputEventMouseButton
+			if mb.pressed:
+				_down = true
+			else:
+				if _down and state != MarkerState.LOCKED and Rect2(Vector2.ZERO, size).has_point(mb.position):
+					pressed.emit()
+				_down = false
+			accept_event()
+
+	func _draw() -> void:
+		ScanmonDS.draw_map_marker(self, Rect2(Vector2.ZERO, size), label, state, sub)
+
+
+class DSCityCard extends Control:
+	## 280 x 88 city or destination card.
+	signal pressed
+
+	var title: String = ""
+	var overline: String = ""
+	var meta: String = ""
+	var thumb: Texture2D = null
+	var selected: bool = false
+	var locked: bool = false
+	var current: bool = false
+	var _hovered: bool = false
+	var _down: bool = false
+
+	func _init() -> void:
+		custom_minimum_size = CITY_CARD
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		focus_mode = Control.FOCUS_ALL
+
+	func set_city(p_title: String, p_overline: String = "", p_meta: String = "", p_thumb: Texture2D = null) -> DSCityCard:
+		title = p_title
+		overline = p_overline
+		meta = p_meta
+		thumb = p_thumb
+		queue_redraw()
+		return self
+
+	func set_selected(is_on: bool) -> void:
+		if selected != is_on:
+			selected = is_on
+			queue_redraw()
+
+	func set_locked(is_on: bool) -> void:
+		if locked != is_on:
+			locked = is_on
+			queue_redraw()
+
+	func set_current(is_on: bool) -> void:
+		if current != is_on:
+			current = is_on
+			queue_redraw()
+
+	func get_state() -> int:
+		var st: int = 0
+		if selected or has_focus():
+			st |= ITEM_SELECTED
+		if locked:
+			st |= ITEM_LOCKED
+		if _hovered:
+			st |= ITEM_HOVER
+		if current:
+			st |= ITEM_CURRENT
+		return st
+
+	func _ready() -> void:
+		mouse_entered.connect(_set_hovered.bind(true))
+		mouse_exited.connect(_set_hovered.bind(false))
+		focus_entered.connect(queue_redraw)
+		focus_exited.connect(queue_redraw)
+
+	func _set_hovered(h: bool) -> void:
+		_hovered = h
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			var mb := event as InputEventMouseButton
+			if mb.pressed:
+				_down = true
+			else:
+				if _down and Rect2(Vector2.ZERO, size).has_point(mb.position):
+					pressed.emit()
+				_down = false
+			accept_event()
+		elif event.is_action_pressed("ui_accept"):
+			pressed.emit()
+			accept_event()
+
+	func _draw() -> void:
+		ScanmonDS.draw_city_card(self, Rect2(Vector2.ZERO, size), title, overline, meta, thumb, get_state())
+
+
+class DSTouchTile extends Control:
+	## Touch action tile: pressed on touch down, released on touch up, one finger per tile.
+	signal pressed
+	signal released
+
+	var glyph: String = ""
+	var label: String = ""
+	var cooldown_ratio: float = 0.0
+	var active: bool = false
+	var disabled: bool = false
+	var _touch_index: int = -1
+	var _down: bool = false
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(TOUCH_TILE, TOUCH_TILE)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func configure(p_glyph: String, p_label: String = "", side: float = TOUCH_TILE) -> DSTouchTile:
+		glyph = p_glyph
+		label = p_label
+		var s: float = maxf(float(TOUCH_MIN), side)
+		custom_minimum_size = Vector2(s, s)
+		queue_redraw()
+		return self
+
+	func set_cooldown(ratio: float) -> void:
+		var k: float = clampf(ratio, 0.0, 1.0)
+		if not is_equal_approx(k, cooldown_ratio):
+			cooldown_ratio = k
+			queue_redraw()
+
+	func set_active(is_on: bool) -> void:
+		if active != is_on:
+			active = is_on
+			queue_redraw()
+
+	func set_disabled(is_off: bool) -> void:
+		if disabled != is_off:
+			disabled = is_off
+			if disabled:
+				_set_down(false)
+			queue_redraw()
+
+	func is_held() -> bool:
+		return _down
+
+	func _set_down(is_down: bool) -> void:
+		if _down == is_down:
+			return
+		_down = is_down
+		if _down:
+			pressed.emit()
+		else:
+			_touch_index = -1
+			released.emit()
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if disabled:
+			return
+		if event is InputEventScreenTouch:
+			var st := event as InputEventScreenTouch
+			if st.pressed and _touch_index == -1:
+				_touch_index = st.index
+				_set_down(true)
+				accept_event()
+			elif not st.pressed and st.index == _touch_index:
+				_set_down(false)
+				accept_event()
+		elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_set_down((event as InputEventMouseButton).pressed)
+			accept_event()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree() and _down:
+			_set_down(false)
+
+	func _draw() -> void:
+		var st: int = 0
+		if active:
+			st |= DOCK_ACTIVE
+		if disabled:
+			st |= DOCK_DISABLED
+		if _down:
+			st |= DOCK_PRESSED
+		ScanmonDS.draw_touch_tile(self, Rect2(Vector2.ZERO, size), glyph, label, st, cooldown_ratio)
+
+
+class DSRadar extends Control:
+	## Stat radar. Sits on a plate; set_axes redraws, nothing runs per frame.
+	var labels: PackedStringArray = PackedStringArray()
+	var values: PackedFloat32Array = PackedFloat32Array()
+	var value_texts: PackedStringArray = PackedStringArray()
+	var stroke: Color = INK
+	var fill: Color = SIGNAL_WASH
+
+	func _init() -> void:
+		custom_minimum_size = RADAR_MIN
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_axes(p_labels: PackedStringArray, p_values: PackedFloat32Array, p_value_texts: PackedStringArray = PackedStringArray()) -> DSRadar:
+		labels = p_labels
+		values = p_values
+		value_texts = p_value_texts
+		queue_redraw()
+		return self
+
+	func set_colors(p_stroke: Color, p_fill: Color) -> void:
+		stroke = p_stroke
+		fill = p_fill
+		queue_redraw()
+
+	func _draw() -> void:
+		ScanmonDS.draw_radar(self, Rect2(Vector2.ZERO, size), values, labels, value_texts, stroke, fill)
+
+
+class DSViewfinder extends Control:
+	## Photo mode frame. Fills its rect; never blocks input.
+	var show_thirds: bool = false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_thirds(is_on: bool) -> void:
+		if show_thirds != is_on:
+			show_thirds = is_on
+			queue_redraw()
+
+	func _draw() -> void:
+		ScanmonDS.draw_viewfinder(self, Rect2(Vector2.ZERO, size), show_thirds)
+
+
+class DSProgressSteps extends Control:
+	## Step progress for scan and emergence flows.
+	var labels: PackedStringArray = PackedStringArray()
+	var current: int = 0
+	var ratio: float = 0.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(240, STEPS_H)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_steps(p_labels: PackedStringArray) -> DSProgressSteps:
+		labels = p_labels
+		custom_minimum_size = Vector2(maxf(240.0, float(labels.size()) * 96.0), STEPS_H)
+		queue_redraw()
+		return self
+
+	func set_progress(p_current: int, p_ratio: float = 0.0) -> void:
+		var k: float = clampf(p_ratio, 0.0, 1.0)
+		if p_current != current or absf(k - ratio) >= 0.004:
+			current = p_current
+			ratio = k
+			queue_redraw()
+
+	func _draw() -> void:
+		ScanmonDS.draw_progress_steps(self, Rect2(Vector2.ZERO, size), labels, current, ratio)
+
+
+class DSRosterRow extends Control:
+	## 52 px roster row with a portrait tile that accepts any Texture2D, live viewports included.
+	signal pressed
+
+	var member_name: String = ""
+	var sub: String = ""
+	var status: String = ""
+	var portrait: Texture2D = null
+	var selected: bool = false
+	var done: bool = false
+	var local: bool = false
+	var empty: bool = false
+	var _hovered: bool = false
+	var _down: bool = false
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(240, ROW_H_TALL)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func set_member(p_name: String, p_sub: String = "", p_portrait: Texture2D = null) -> DSRosterRow:
+		member_name = p_name
+		sub = p_sub
+		portrait = p_portrait
+		empty = false
+		queue_redraw()
+		return self
+
+	func set_empty(p_label: String = "Open slot") -> DSRosterRow:
+		member_name = p_label
+		sub = ""
+		status = ""
+		portrait = null
+		empty = true
+		done = false
+		queue_redraw()
+		return self
+
+	func set_status(p_status: String, is_done: bool = false) -> void:
+		if status != p_status or done != is_done:
+			status = p_status
+			done = is_done
+			queue_redraw()
+
+	func set_selected(is_on: bool) -> void:
+		if selected != is_on:
+			selected = is_on
+			queue_redraw()
+
+	func set_local(is_on: bool) -> void:
+		if local != is_on:
+			local = is_on
+			queue_redraw()
+
+	func _ready() -> void:
+		mouse_entered.connect(_set_hovered.bind(true))
+		mouse_exited.connect(_set_hovered.bind(false))
+
+	func _set_hovered(h: bool) -> void:
+		_hovered = h
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			var mb := event as InputEventMouseButton
+			if mb.pressed:
+				_down = true
+			else:
+				if _down and Rect2(Vector2.ZERO, size).has_point(mb.position):
+					pressed.emit()
+				_down = false
+			accept_event()
+
+	func _draw() -> void:
+		var st: int = 0
+		if selected:
+			st |= ITEM_SELECTED
+		if _hovered:
+			st |= ITEM_HOVER
+		if local:
+			st |= ITEM_CURRENT
+		if done:
+			st |= ITEM_DONE
+		if empty:
+			st |= ITEM_EMPTY
+		ScanmonDS.draw_roster_row(self, Rect2(Vector2.ZERO, size), member_name, sub, status, portrait, st)
+
+
+class DSCodeDisplay extends Control:
+	## Big room code, one tile per character.
+	var code: String = ""
+	var cells: int = 4
+
+	func _init() -> void:
+		custom_minimum_size = ScanmonDS.code_display_size(cells)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_code(p_code: String, p_cells: int = 4) -> DSCodeDisplay:
+		code = p_code
+		cells = maxi(1, p_cells)
+		custom_minimum_size = ScanmonDS.code_display_size(cells)
+		queue_redraw()
+		return self
+
+	func _draw() -> void:
+		ScanmonDS.draw_code_display(self, Rect2(Vector2.ZERO, size), code, cells)
 
 
 # =============================================================================

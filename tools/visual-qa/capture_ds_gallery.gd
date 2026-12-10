@@ -9,6 +9,9 @@ extends SceneTree
 ##   ds_hud_rain   London twilight, dark rain.   Top-center: boss header with an exposed part.
 ##   ds_panel      Full-screen panel sample over the dimmed world (header, tabs, rows, cards,
 ##                 buttons, input, stat chips, bars, tooltip, key hints).
+##   ds_kit        Screen components over the bright NYC noon world: map markers, city cards, stat
+##                 radar in a chart frame, progress steps, room code, roster rows, viewfinder,
+##                 touch stick and touch tiles.
 ##
 ## Run (WITHOUT --headless):
 ##   /opt/homebrew/bin/godot --rendering-driver metal --path client/godot-app --script ../../tools/visual-qa/capture_ds_gallery.gd
@@ -23,6 +26,8 @@ const DEFAULT_OUT: String = "outputs/visual-qa/ds"
 const RESOLUTIONS: Array[Vector2i] = [Vector2i(1280, 800), Vector2i(1720, 720)]
 const SHOTS: Array[Dictionary] = [
 	{"id": "ds_hud_sky", "city": "nyc_manhattan_lower", "tod": "noon", "kind": "hud", "top": "compass",
+		"player": Vector3(2.0, 0.05, -2.0), "cam": Vector3(4.6, 0.9, 3.4), "look": Vector3(0.0, 9.5, -26.0), "fov": 56.0},
+	{"id": "ds_kit", "city": "nyc_manhattan_lower", "tod": "noon", "kind": "kit", "top": "",
 		"player": Vector3(2.0, 0.05, -2.0), "cam": Vector3(4.6, 0.9, 3.4), "look": Vector3(0.0, 9.5, -26.0), "fov": 56.0},
 	{"id": "ds_hud_stone", "city": "nyc_manhattan_lower", "tod": "noon", "kind": "hud", "top": "boss",
 		"player": Vector3(13.0, 0.05, -25.0), "cam": Vector3(15.4, 1.9, -19.6), "look": Vector3(14.0, 6.2, -34.0), "fov": 46.0},
@@ -79,6 +84,15 @@ class PortraitTile extends Control:
 			DS.draw_glyph(self, "lock", r.grow(-6.0), DS.INK_3)
 
 
+class StickMock extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(DS.TOUCH_STICK, DS.TOUCH_STICK)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		DS.draw_touch_stick(self, Rect2(Vector2.ZERO, size), Vector2(0.55, -0.7), true)
+
+
 var _main: MainCtrlCls = null
 var _cam: Camera3D = null
 var _layer: CanvasLayer = null
@@ -93,6 +107,7 @@ var _portraits: Array[Texture2D] = []
 var _names: Array[String] = ["Kilnmug", "Voltcoil", "Plushdamper"]
 var _saved: int = 0
 var _ticker_text: String = "New York · Lower Manhattan"
+var _tip_anchor: Control = null
 
 
 func _initialize() -> void:
@@ -211,9 +226,16 @@ func _process(delta: float) -> bool:
 			var shot: Dictionary = _queue[_step]
 			_set_resolution(shot["res"])
 			_stage_world(shot)
+			_tip_anchor = null
 			_build_overlay(shot)
+			_phase = "anchor"
+			_wait = 6
+		"anchor":
+			# Layout has settled: the tooltip is placed by ScanmonDS against the hovered row.
+			if _tip_anchor != null and is_instance_valid(_tip_anchor):
+				DS.show_tooltip_at(_tip_anchor, "Percolark", "Steel order. Seen at dawn near cafe steam vents.")
 			_phase = "shoot"
-			_wait = 14
+			_wait = 8
 		"shoot":
 			var shot2: Dictionary = _queue[_step]
 			var res: Vector2i = shot2["res"]
@@ -257,10 +279,13 @@ func _build_overlay(shot: Dictionary) -> void:
 	_overlay.size = vp
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_overlay)
-	if String(shot["kind"]) == "panel":
-		_build_panel_sample(vp)
-	else:
-		_build_hud(vp, String(shot["top"]))
+	match String(shot["kind"]):
+		"panel":
+			_build_panel_sample(vp)
+		"kit":
+			_build_kit(vp)
+		_:
+			_build_hud(vp, String(shot["top"]))
 
 
 func _place(node: Control, pos: Vector2) -> void:
@@ -433,6 +458,7 @@ func _build_panel_sample(vp: Vector2) -> void:
 			lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.hbox.add_child(lv)
 		rows.add_child(row)
+		_tip_anchor = row
 		if i == 0:
 			row.set_selected(true)
 		elif i == 2:
@@ -525,9 +551,128 @@ func _build_panel_sample(vp: Vector2) -> void:
 		hint.add_child(hl)
 		hints.add_child(hint)
 
-	# Tooltip sample, under the last (locked) list row
-	var tip := DS.make_tooltip("Percolark", "Steel order. Seen at dawn near cafe steam vents.")
-	_overlay.add_child(tip)
-	tip.reset_size()
-	var rows_top: float = 24.0 + float(DS.HEADER_H) + 16.0 + float(DS.TAB_H) + 16.0 + float(DS.INPUT_H) + 12.0
-	tip.position = (panel.position + Vector2(24.0 + 52.0, rows_top + 5.0 * float(DS.ROW_H_TALL) + 8.0)).round()
+
+# =============================================================================
+# Screen component kit (map, cards, radar, steps, code, roster, viewfinder, touch)
+# =============================================================================
+func _kit_caption(text: String) -> PanelContainer:
+	var pc := DS.make_plate(DS.PLATE, DS.SPACE_SM, DS.SPACE_XS)
+	pc.add_child(DS.make_label(text, DS.Type.CAPTION, DS.INK_3))
+	return pc
+
+
+func _build_kit(vp: Vector2) -> void:
+	var m: float = DS.compute_safe_margin_x(vp.x)
+	var top: float = float(DS.MARGIN)
+
+	# Map markers straight on the world (left)
+	_place(_kit_caption("Map markers"), Vector2(m, top))
+	var marker_specs: Array = [
+		["Washington Sq", DS.MarkerState.CURRENT, "You", Vector2(0, 36)],
+		["Soho", DS.MarkerState.IDLE, "1.2 km", Vector2(150, 68)],
+		["Shibuya", DS.MarkerState.SELECTED, "Warp", Vector2(20, 100)],
+		["Hongdae", DS.MarkerState.LOCKED, "", Vector2(170, 132)],
+		["", DS.MarkerState.IDLE, "", Vector2(236, 36)],
+		["", DS.MarkerState.LOCKED, "", Vector2(256, 104)],
+	]
+	for spec in marker_specs:
+		var mk := DS.DSMapMarker.new().set_marker(String(spec[0]), int(spec[1]), String(spec[2]))
+		_place(mk, Vector2(m, top) + (spec[3] as Vector2))
+
+	# City cards (left, under the markers)
+	var cards := DS.make_col(DS.SPACE_SM)
+	_place(cards, Vector2(m, top + 172.0))
+	var c0 := DS.DSCityCard.new().set_city("New York", "United States", "7 species · 3 trainers", _portraits[0] if _portraits.size() > 0 else null)
+	c0.set_selected(true)
+	c0.set_current(true)
+	cards.add_child(c0)
+	cards.add_child(DS.DSCityCard.new().set_city("Tokyo", "Japan", "5 species · 2 trainers"))
+	var c2 := DS.DSCityCard.new().set_city("Seoul", "Korea", "Reach level 12")
+	c2.set_locked(true)
+	cards.add_child(c2)
+
+	# Middle: radar in a chart frame, steps, room code
+	var mid_x: float = roundf(vp.x * 0.5 - 170.0)
+	var chart := DS.make_plate(DS.PLATE, DS.SPACE_MD, DS.SPACE_SM)
+	_place(chart, Vector2(mid_x, top))
+	var chart_col := DS.make_col(DS.SPACE_XS)
+	chart.add_child(chart_col)
+	var chart_head := DS.make_row(DS.SPACE_SM)
+	var chart_title := DS.make_label("Kilnmug stats", DS.Type.CAPTION, DS.INK_3)
+	chart_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chart_head.add_child(chart_title)
+	chart_head.add_child(DS.make_label("888", DS.Type.NUM, DS.INK))
+	chart_col.add_child(chart_head)
+	chart_col.add_child(DS.make_hairline())
+	var radar := DS.DSRadar.new().set_axes(
+		PackedStringArray(["Heart", "Poise", "Speed", "Recov", "Charge"]),
+		PackedFloat32Array([0.64, 0.63, 0.56, 0.61, 0.56]),
+		PackedStringArray(["64", "63", "56", "61", "56"]))
+	radar.custom_minimum_size = Vector2(316, 216)
+	chart_col.add_child(radar)
+
+	var steps_plate := DS.make_plate(DS.PLATE, DS.SPACE_MD, DS.SPACE_MD)
+	_place(steps_plate, Vector2(mid_x, top + 276.0))
+	var steps := DS.DSProgressSteps.new().set_steps(PackedStringArray(["Capture", "Analyze", "Hatch"]))
+	steps.custom_minimum_size = Vector2(316, DS.STEPS_H)
+	steps.set_progress(1, 0.55)
+	steps_plate.add_child(steps)
+
+	var code_plate := DS.make_plate(DS.PLATE, DS.SPACE_MD, DS.SPACE_MD)
+	_place(code_plate, Vector2(mid_x, top + 340.0))
+	var code_row := DS.make_row(DS.SPACE_LG)
+	code_plate.add_child(code_row)
+	code_row.add_child(DS.DSCodeDisplay.new().set_code("NYC", 4))
+	var code_txt := DS.make_col(DS.SPACE_XS)
+	code_txt.alignment = BoxContainer.ALIGNMENT_CENTER
+	code_txt.add_child(DS.make_label("Room code", DS.Type.CAPTION, DS.INK_3))
+	code_txt.add_child(DS.make_label("Share to invite", DS.Type.LABEL, DS.INK_2))
+	code_row.add_child(code_txt)
+
+	# Right: roster and viewfinder
+	var right_w: float = 320.0
+	var rx: float = vp.x - m - right_w
+	var roster := DS.make_plate(DS.PLATE, 0, 0)
+	_place(roster, Vector2(rx, top))
+	var roster_col := DS.make_col(0)
+	roster.add_child(roster_col)
+	var r0 := DS.DSRosterRow.new().set_member("Glendon", "Host · Kilnmug", _portraits[0] if _portraits.size() > 0 else null)
+	r0.set_local(true)
+	r0.set_status("Ready", true)
+	var r1 := DS.DSRosterRow.new().set_member("Maya", "Voltcoil", _portraits[1] if _portraits.size() > 1 else null)
+	r1.set_status("Ready", true)
+	r1.set_selected(true)
+	var r2 := DS.DSRosterRow.new().set_member("Ren", "Plushdamper", _portraits[2] if _portraits.size() > 2 else null)
+	r2.set_status("Choosing")
+	var r3 := DS.DSRosterRow.new().set_empty("Open slot")
+	for rr in [r0, r1, r2, r3]:
+		rr.custom_minimum_size = Vector2(right_w, DS.ROW_H_TALL)
+		roster_col.add_child(rr)
+
+	var vf := DS.DSViewfinder.new()
+	vf.set_thirds(true)
+	vf.size = Vector2(right_w, 180.0)
+	_place(vf, Vector2(rx, top + 4.0 * float(DS.ROW_H_TALL) + 24.0))
+	var vf_chips := DS.make_row(DS.SPACE_XS)
+	_place(vf_chips, Vector2(rx, top + 4.0 * float(DS.ROW_H_TALL) + 24.0 + 188.0))
+	vf_chips.add_child(DS.make_stat_chip("Lens", "28 mm"))
+	vf_chips.add_child(DS.make_stat_chip("Grid", "On"))
+
+	# Bottom: touch stick and touch tiles
+	var stick := StickMock.new()
+	_place(stick, Vector2(m, vp.y - float(DS.MARGIN) - float(DS.TOUCH_STICK)))
+	var touch := DS.make_row(DS.SPACE_SM)
+	touch.alignment = BoxContainer.ALIGNMENT_END
+	var t0 := DS.DSTouchTile.new().configure("dodge", "Dodge")
+	var t1 := DS.DSTouchTile.new().configure("recall", "Recall")
+	t1.set_cooldown(0.45)
+	var t2 := DS.DSTouchTile.new().configure("strike", "Strike", 80.0)
+	t2.set_active(true)
+	var t3 := DS.DSTouchTile.new().configure("scan", "", float(DS.TOUCH_MIN))
+	for tt in [t3, t0, t1, t2]:
+		tt.size_flags_vertical = Control.SIZE_SHRINK_END
+		touch.add_child(tt)
+	_overlay.add_child(touch)
+	touch.reset_size()
+	var tsz: Vector2 = touch.get_combined_minimum_size()
+	touch.position = Vector2(vp.x - m - tsz.x, vp.y - float(DS.MARGIN) - tsz.y).round()

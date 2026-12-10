@@ -33,12 +33,14 @@ const CONTENT_RULES: Array[String] = [
 const TEXT_TOKENS: Array[String] = ["INK", "INK_2", "INK_3", "SIGNAL", "SEM_DANGER_TEXT"]
 const PLATE_TOKENS: Array[String] = ["PLATE", "PLATE_HI", "PANEL", "INPUT"]
 const SEMANTIC_TOKENS: Array[String] = ["SEM_ALLY", "SEM_DANGER", "SEM_BREAK"]
-const TYPE_ROLES: Array[String] = ["DISPLAY", "TITLE", "HEADING", "BODY", "LABEL", "CAPTION", "NUM", "NUM_LG"]
+const TYPE_ROLES: Array[String] = ["DISPLAY", "TITLE", "HEADING", "BODY", "LABEL", "CAPTION", "NUM", "NUM_LG", "NUM_XL"]
 const HUD_ROLES: Array[String] = ["LABEL", "NUM", "NUM_LG"]
 const COMPONENT_CLASSES: Array[String] = [
 	"DSButton", "DSTabBar", "DSCard", "DSListRow", "DSBar", "DSKeycap", "DSDockTile", "DSSquadCard",
 	"DSBossHeader", "DSAlertBanner", "DSCompassStrip", "DSNametag", "DSInteractChip", "DSPromptPlate",
-	"DSTicker", "DSStatChip", "DSScreenHeader", "DSModalShell", "QRCodeView", "FadedScroll",
+	"DSTicker", "DSStatChip", "DSScreenHeader", "DSModalShell", "QRCodeView", "FadedScroll", "DSTooltip",
+	"DSMapMarker", "DSCityCard", "DSTouchTile", "DSRadar", "DSViewfinder", "DSProgressSteps", "DSRosterRow",
+	"DSCodeDisplay",
 ]
 const COMPONENT_FACTORIES: Array = [
 	["make_plate", []], ["make_scrim", []], ["make_hairline", []], ["make_label", ["Label"]],
@@ -53,6 +55,9 @@ const DRAW_HELPERS: Array[String] = [
 	"draw_text", "draw_dock_tile", "draw_squad_card", "draw_nametag", "draw_objective_marker",
 	"draw_interact_chip", "type_font", "type_size", "ui_scale", "style_plate", "style_label",
 	"hud_zone_rects", "tag_tier_for", "compute_safe_margin_x",
+	"draw_map_marker", "draw_city_card", "draw_touch_tile", "draw_touch_stick", "draw_chart_frame", "draw_radar",
+	"draw_viewfinder", "draw_letterbox", "draw_progress_steps", "draw_roster_row", "draw_code_display",
+	"show_tooltip_at", "hide_tooltip", "attach_tooltip",
 ]
 const PROBE_SOURCE: String = """extends Control
 var ds
@@ -73,8 +78,22 @@ func _draw() -> void:
 	for kind in ds.GLYPH_KINDS + ["focus", "room", "sync", "tree", "scout", "time_night", "unknown_kind"]:
 		ds.draw_glyph(self, kind, Rect2(80, 150, 24, 24))
 	ds.draw_pip(self, Vector2(120, 160), 8.0)
-	for role in range(8):
+	for role in range(9):
 		ds.draw_text(self, Rect2(8, 190, 200, 24), "Sample 128", role)
+	ds.draw_map_marker(self, Rect2(8, 400, 120, 20), "Soho", 2, "1.2 km")
+	ds.draw_map_marker(self, Rect2(140, 400, 20, 20), "", 3)
+	ds.draw_city_card(self, Rect2(8, 430, 280, 88), "Tokyo", "Japan", "5 species", null, 1 | 8)
+	ds.draw_city_card(self, Rect2(300, 430, 280, 88), "Seoul", "Korea", "", null, 2)
+	ds.draw_touch_tile(self, Rect2(8, 530, 64, 64), "strike", "Strike", 8, 0.4)
+	ds.draw_touch_stick(self, Rect2(80, 530, 128, 128), Vector2(0.5, -1.0), true)
+	var plot: Rect2 = ds.draw_chart_frame(self, Rect2(220, 530, 320, 280), "Stats", "888")
+	ds.draw_radar(self, plot, PackedFloat32Array([0.6, 0.7, 0.5, 0.9, 0.4]), PackedStringArray(["Heart", "Poise", "Speed", "Recov", "Charge"]), PackedStringArray(["64", "63", "56", "61", "56"]))
+	ds.draw_viewfinder(self, Rect2(560, 430, 240, 160), true)
+	ds.draw_letterbox(self, Rect2(560, 430, 300, 200), Rect2(580, 450, 200, 120))
+	ds.draw_progress_steps(self, Rect2(560, 640, 400, 28), PackedStringArray(["Capture", "Analyze", "Hatch"]), 1, 0.5)
+	ds.draw_roster_row(self, Rect2(560, 680, 320, 52), "Glendon", "Host", "Ready", null, 8 | 16)
+	ds.draw_roster_row(self, Rect2(560, 732, 320, 52), "Open slot", "", "", null, 32)
+	ds.draw_code_display(self, Rect2(8, 700, 204, 56), "NY", 4)
 	ds.draw_dock_tile(self, Rect2(8, 220, 64, 72), "J", "STRIKE", 1, 0.4, "3")
 	ds.draw_squad_card(self, Rect2(8, 300, 256, 48), "Kilnmug", "1", 0.8, "64/80", 0.5, 0)
 	for tier in range(3):
@@ -142,6 +161,7 @@ func _process(_delta: float) -> bool:
 			_test_signal()
 			_test_zones_and_lod()
 			_test_legacy_shims()
+			_test_touch_and_code()
 			_build_components()
 			_stage = 1
 			_frames = 0
@@ -474,10 +494,76 @@ func _verify_components() -> void:
 	if _holder != null:
 		for child in _holder.get_children():
 			_assert(child.is_inside_tree(), "%s entered the tree" % child.name)
+		_test_tooltip_anchor()
 		_holder.get_parent().remove_child(_holder)
 		_holder.free()
 		_holder = null
 		_probe = null
+
+
+func _test_touch_and_code() -> void:
+	## Touch targets never shrink under 44 px and a touch tile reports press and release.
+	_assert(int(_tok("TOUCH_MIN")) >= 44, "TOUCH_MIN is at least 44 px")
+	_assert(int(_tok("TOUCH_TILE")) >= int(_tok("TOUCH_MIN")), "TOUCH_TILE is at least the minimum thumb target")
+	var tile_script: Variant = _consts.get("DSTouchTile", null)
+	if tile_script is GDScript:
+		var tile: Control = (tile_script as GDScript).new()
+		tile.call("configure", "strike", "", 20.0)
+		_assert(tile.custom_minimum_size.x >= 44.0 and tile.custom_minimum_size.y >= 44.0, "a 20 px touch tile request is raised to the 44 px thumb target")
+		var seen: Array[int] = [0, 0]
+		tile.connect("pressed", func() -> void: seen[0] += 1)
+		tile.connect("released", func() -> void: seen[1] += 1)
+		var down := InputEventScreenTouch.new()
+		down.index = 2
+		down.pressed = true
+		tile.call("_gui_input", down)
+		var other := InputEventScreenTouch.new()
+		other.index = 3
+		other.pressed = false
+		tile.call("_gui_input", other)
+		_assert(seen[0] == 1 and seen[1] == 0 and bool(tile.call("is_held")), "a touch tile holds until its own finger lifts")
+		var up := InputEventScreenTouch.new()
+		up.index = 2
+		up.pressed = false
+		tile.call("_gui_input", up)
+		_assert(seen[0] == 1 and seen[1] == 1 and not bool(tile.call("is_held")), "a touch tile releases on its own finger")
+		tile.free()
+	if _has_static("code_display_size"):
+		var cs: Variant = _ds.call("code_display_size", 4)
+		_assert(cs is Vector2 and (cs as Vector2) == Vector2(204, 56), "a 4 character code display is 204 x 56")
+	if _has_static("map_marker_size"):
+		var ms: Variant = _ds.call("map_marker_size", "")
+		_assert(ms is Vector2 and (ms as Vector2) == Vector2(20, 20), "a bare map marker is the 20 px tile")
+
+
+func _test_tooltip_anchor() -> void:
+	## The tooltip is placed by code against its anchor, one per host, and flips above near the bottom.
+	if not _has_static("show_tooltip_at"):
+		_assert(false, "ScanmonDS.show_tooltip_at exists")
+		return
+	var vp: Vector2 = _holder.get_viewport_rect().size
+	var anchor := Control.new()
+	anchor.position = Vector2(200, 120)
+	anchor.size = Vector2(160, 40)
+	_holder.add_child(anchor)
+	var tip: Variant = _ds.call("show_tooltip_at", anchor, "Title", "Body text for the tooltip.")
+	_assert(tip is PanelContainer, "show_tooltip_at returns the tooltip plate")
+	if tip is PanelContainer:
+		var t := tip as PanelContainer
+		var ar: Rect2 = anchor.get_global_rect()
+		_assert(t.get_parent() == anchor, "the tooltip is a child of its host and frees with it")
+		_assert(is_equal_approx(t.global_position.y, ar.end.y + 4.0), "the tooltip sits 4 px below its anchor")
+		_assert(is_equal_approx(t.global_position.x, ar.position.x), "the tooltip is left aligned with its anchor")
+		var again: Variant = _ds.call("show_tooltip_at", anchor, "Second", "")
+		_assert(again == tip, "a host keeps exactly one tooltip")
+		var low := Rect2(vp.x - 40.0, vp.y - 20.0, 30.0, 16.0)
+		var flipped: Variant = _ds.call("show_tooltip_at", low, "Edge", "Near the bottom right corner.", anchor)
+		if flipped is PanelContainer:
+			var f := flipped as PanelContainer
+			_assert(f.global_position.y + f.size.y <= low.position.y, "the tooltip flips above an anchor at the bottom edge")
+			_assert(f.global_position.x + f.size.x <= vp.x, "the tooltip is clamped inside the viewport")
+		_ds.call("hide_tooltip", anchor)
+		_assert(not t.visible, "hide_tooltip hides the tooltip")
 
 
 func _test_orphans() -> void:
