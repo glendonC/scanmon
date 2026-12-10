@@ -1908,8 +1908,13 @@ async def route_and_compile_species(
     specimen_id: str | None = None,
     m1_rig_compat: bool = False,
     defer_shell_synthesis: bool = False,
+    on_stage: Callable[[str], None] | None = None,
 ) -> GrowthRouteResult:
-    """Execute the Compounding Species Dual-Space 3-Branch Routing & Compilation pipeline."""
+    """Execute the Compounding Species Dual-Space 3-Branch Routing & Compilation pipeline.
+
+    `on_stage` is told when the slow steps of a first discovery begin ("designing_species",
+    "building_body"), so a waiting client can show what the server is really doing.
+    """
     if ir.integrity_attestation.safety_verdict != "safe":
         raise ValueError(
             f"Cannot route unsafe IR: safety_verdict={ir.integrity_attestation.safety_verdict}"
@@ -2064,6 +2069,8 @@ async def route_and_compile_species(
     existing_names = [str(r.template_dict.get("display_name", r.species_id)) for r in existing_records]
 
     # 3a. Call Claude Opus 5.5 ONCE to design the brand-new species
+    if on_stage is not None:
+        on_stage("designing_species")
     genesis_result = await genesis_provider.synthesize_species(
         ir=ir,
         object_archetype_key=query_key,
@@ -2115,6 +2122,8 @@ async def route_and_compile_species(
     pending_shell_spec: dict[str, Any] | None = None
     maturation_status: Literal["ready", "maturing"] = "ready"
 
+    if on_stage is not None:
+        on_stage("building_body")
     if defer_shell_synthesis:
         pending_shell_spec = shell_spec_payload
         maturation_status = "maturing"

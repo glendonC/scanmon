@@ -16,9 +16,11 @@ import math
 import struct
 import hmac
 import json
+import logging
 import re
 import secrets
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -31,6 +33,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from scanmon_gateway import __version__
 from scanmon_gateway.api.join_web import create_join_web_router
 from scanmon_gateway.api.rooms import create_rooms_router
+from scanmon_gateway.api.scan_jobs import ScanJob, ScanJobStore, seen_facts_from_ir
 from scanmon_gateway.config import MAX_IMAGE_PIXELS, MAX_UPLOAD_BYTES, REPO_ROOT, GatewaySettings
 from scanmon_gateway.domain.compiler import (
     compile_creature_blueprint,
@@ -286,6 +289,9 @@ def create_app(
     in_flight_player_scans: dict[str, int] = defaultdict(int)
     in_flight_reserved_micro_usd = 0
     estimated_scan_reserve_micro_usd = 1_000  # Conservative $0.001 reserve per concurrent remote call
+    # Scans the client polls for (x-scan-job: true). Tasks are held so they are not collected mid-run.
+    scan_jobs = ScanJobStore()
+    scan_job_tasks: set[asyncio.Task[None]] = set()
 
     app = FastAPI(
         title="Scanmon AI Gateway",
@@ -813,73 +819,25 @@ def create_app(
             payload["enrichment"] = enrichment.model_dump(mode="json")
         return payload
 
-    @app.post("/v1/scans", dependencies=[Depends(verify_lan_auth)])
-    async def create_scan(request: Request) -> JSONResponse:
+    async def _execute_scan(
+        *,
+        precheck: ImagePrecheckResult,
+        player_id: str,
+        scale_cm_hint: float | None,
+        sensor_depth_available: bool,
+        origin_h3_cell: str | None,
+        m1_rig_compat: bool,
+        raw_async_hdr: str | None,
+        target_room_code: str | None,
+        on_stage: Callable[[str], None] | None = None,
+        on_seen: Callable[[dict[str, Any]], None] | None = None,
+    ) -> dict[str, Any]:
+        """Run one scan from a checked image to the reply. Raises HTTPException on every refusal."""
         nonlocal in_flight_reserved_micro_usd
-        content_type = request.headers.get("content-type", "").lower()
 
-        player_id = request.headers.get("x-player-id", "player_local_dev").strip() or "player_local_dev"
-        scale_cm_hint: float | None = None
-        sensor_depth_available = (
-            request.headers.get("x-sensor-depth-available", "false").strip().lower()
-            in {"1", "true", "yes"}
-        )
-        # Default NULL per privacy contract
-        origin_h3_cell: str | None = request.headers.get("x-origin-h3-cell") or None
-        m1_rig_compat = (
-            request.headers.get("x-m1-rig-compat", "false").strip().lower()
-            in {"1", "true", "yes"}
-        )
-
-        raw_scale_hdr = request.headers.get("x-scale-cm-hint")
-        if raw_scale_hdr:
-            try:
-                scale_cm_hint = float(raw_scale_hdr)
-            except ValueError as exc:
-                raise HTTPException(status_code=422, detail="Invalid x-scale-cm-hint") from exc
-
-        if content_type.startswith("multipart/form-data"):
-            form = await request.form()
-            upload = form.get("file")
-            if upload is None or not hasattr(upload, "read"):
-                raise HTTPException(status_code=422, detail="Multipart upload requires 'file' field")
-            try:
-                image_bytes = await upload.read()
-            finally:
-                if hasattr(upload, "close"):
-                    await upload.close()
-            if form.get("player_id"):
-                player_id = str(form.get("player_id")).strip()
-            if form.get("scale_cm_hint"):
-                try:
-                    scale_cm_hint = float(str(form.get("scale_cm_hint")))
-                except ValueError as exc:
-                    raise HTTPException(status_code=422, detail="Invalid scale_cm_hint") from exc
-            if form.get("sensor_depth_available") is not None:
-                sensor_depth_available = str(form.get("sensor_depth_available")).strip().lower() in {
-                    "1",
-                    "true",
-                    "yes",
-                }
-            if form.get("origin_h3_cell"):
-                origin_h3_cell = str(form.get("origin_h3_cell")).strip()
-            if form.get("m1_rig_compat") is not None:
-                m1_rig_compat = str(form.get("m1_rig_compat")).strip().lower() in {"1", "true", "yes"}
-        else:
-            image_bytes = await request.body()
-
-        # 1. Image precheck (size cap, decompression bomb guard, 784x784 check, EXIF strip, PDQ+CIELAB)
-        try:
-            precheck = run_image_precheck(
-                image_bytes,
-                require_exact_784=cfg.require_exact_784,
-            )
-        except PayloadTooLargeError as exc:
-            raise HTTPException(status_code=413, detail=str(exc)) from exc
-        except DecompressionBombError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        except ImagePrecheckError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        def _stage(stage_id: str) -> None:
+            if on_stage is not None:
+                on_stage(stage_id)
 
         scan_id = f"scn_{generate_uuidv7()}"
         scale_band = scale_band_from_cm(scale_cm_hint)
@@ -898,6 +856,7 @@ def create_app(
             scale_band=scale_band,
         )
         if re_hit is not None:
+            _stage("recognised")
             updated = repository.record_re_encounter(
                 scan_id=scan_id,
                 player_id=player_id,
@@ -928,7 +887,7 @@ def create_app(
             re_enrichment = repository.get_species_enrichment(updated.blueprint.species_id)
             if re_enrichment is not None:
                 re_payload["enrichment"] = re_enrichment.model_dump(mode="json")
-            return JSONResponse(status_code=200, content=re_payload)
+            return re_payload
 
         # 3. Collision-safe IR Cache Lookup & atomic in-flight quota/spend reservation
         cached = repository.find_cached_ir(
@@ -976,6 +935,7 @@ def create_app(
             reserved_player_slot = True
 
         try:
+            _stage("looking")
             if cached is not None:
                 cache_hit = True
                 # Clone cached IR with fresh scan_id and current PDQ hash -> $0 inference, unique specimen identity!
@@ -1046,6 +1006,11 @@ def create_app(
                     },
                 )
 
+            # The facts read off the photo are shared only once the scan has passed the gate above.
+            seen = seen_facts_from_ir(ir)
+            if on_seen is not None:
+                on_seen(seen)
+
             # 7. Compounding Species Dual-Space 3-Branch Routing & Deterministic Compilation (UUIDv7)
             specimen_id = f"spc_{generate_uuidv7()}"
             growth_branch = "CORE_SPECIES_MATCH"
@@ -1053,13 +1018,11 @@ def create_app(
             discovery_count = 1
             genesis_meta_out: ProviderMeta | None = None
             shell_maturation_status = "ready"
-            raw_async_hdr = request.headers.get("x-async-shell")
             use_async_shell = (
                 cfg.async_shell_synthesis
                 if raw_async_hdr is None
                 else raw_async_hdr.strip().lower() not in {"0", "false", "no"}
             )
-            target_room_code = request.headers.get("x-room-code") or None
 
             # P1-B: Gate Branch 3 Opus 5.5 Genesis strictly by remaining daily spend budget!
             effective_genesis_provider = active_genesis_provider
@@ -1074,6 +1037,7 @@ def create_app(
                         effective_genesis_provider = None
 
             try:
+                _stage("matching")
                 growth_res = await route_and_compile_species(
                     ir=ir,
                     player_id=player_id,
@@ -1084,6 +1048,7 @@ def create_app(
                     specimen_id=specimen_id,
                     m1_rig_compat=m1_rig_compat,
                     defer_shell_synthesis=use_async_shell,
+                    on_stage=_stage,
                 )
                 compiled_bp = growth_res.blueprint
                 compiled_m1_rig = growth_res.m1_playable_rig
@@ -1108,6 +1073,7 @@ def create_app(
                     )
             except ValueError:
                 # Offline fixture mode or budget-capped genesis gracefully falls back
+                _stage("building_body")
                 compiled = compile_creature_blueprint(
                     ir,
                     specimen_id=specimen_id,
@@ -1117,6 +1083,7 @@ def create_app(
                 compiled_m1_rig = compiled.m1_playable_rig
 
             # 8. Local-First Persistence (SQLite WAL STRICT + SHA-256 JSON Blob Store)
+            _stage("saving")
             repository.save_novel_scan_and_specimen(
                 player_id=player_id,
                 ir=ir,
@@ -1155,11 +1122,127 @@ def create_app(
             "provider_meta": asdict(meta),
             "genesis_meta": asdict(genesis_meta_out) if genesis_meta_out is not None else None,
             "blueprint": compiled_bp.model_dump(mode="json"),
+            "seen": seen,
         }
         cached_enrichment = repository.get_species_enrichment(compiled_bp.species_id)
         if cached_enrichment is not None:
             response_payload["enrichment"] = cached_enrichment.model_dump(mode="json")
 
-        return JSONResponse(status_code=200, content=response_payload)
+        return response_payload
+
+    async def _run_scan_job(job: ScanJob, scan_kwargs: dict[str, Any]) -> None:
+        """Run a polled scan to its end. Every outcome lands in the job, never in a lost task."""
+        try:
+            result = await _execute_scan(
+                **scan_kwargs, on_stage=job.enter_stage, on_seen=job.set_seen
+            )
+        except HTTPException as exc:
+            job.fail(exc.status_code, exc.detail)
+        except Exception:  # noqa: BLE001 - the client must be told, whatever went wrong
+            logging.getLogger("scanmon_gateway.scan_jobs").exception(
+                "scan job %s failed", job.job_id
+            )
+            job.fail(500, "The server hit an unexpected error while making this creature.")
+        else:
+            job.finish(result)
+
+    @app.post("/v1/scans", dependencies=[Depends(verify_lan_auth)])
+    async def create_scan(request: Request) -> JSONResponse:
+        content_type = request.headers.get("content-type", "").lower()
+
+        player_id = request.headers.get("x-player-id", "player_local_dev").strip() or "player_local_dev"
+        scale_cm_hint: float | None = None
+        sensor_depth_available = (
+            request.headers.get("x-sensor-depth-available", "false").strip().lower()
+            in {"1", "true", "yes"}
+        )
+        # Default NULL per privacy contract
+        origin_h3_cell: str | None = request.headers.get("x-origin-h3-cell") or None
+        m1_rig_compat = (
+            request.headers.get("x-m1-rig-compat", "false").strip().lower()
+            in {"1", "true", "yes"}
+        )
+
+        raw_scale_hdr = request.headers.get("x-scale-cm-hint")
+        if raw_scale_hdr:
+            try:
+                scale_cm_hint = float(raw_scale_hdr)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail="Invalid x-scale-cm-hint") from exc
+
+        if content_type.startswith("multipart/form-data"):
+            form = await request.form()
+            upload = form.get("file")
+            if upload is None or not hasattr(upload, "read"):
+                raise HTTPException(status_code=422, detail="Multipart upload requires 'file' field")
+            try:
+                image_bytes = await upload.read()
+            finally:
+                if hasattr(upload, "close"):
+                    await upload.close()
+            if form.get("player_id"):
+                player_id = str(form.get("player_id")).strip()
+            if form.get("scale_cm_hint"):
+                try:
+                    scale_cm_hint = float(str(form.get("scale_cm_hint")))
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail="Invalid scale_cm_hint") from exc
+            if form.get("sensor_depth_available") is not None:
+                sensor_depth_available = str(form.get("sensor_depth_available")).strip().lower() in {
+                    "1",
+                    "true",
+                    "yes",
+                }
+            if form.get("origin_h3_cell"):
+                origin_h3_cell = str(form.get("origin_h3_cell")).strip()
+            if form.get("m1_rig_compat") is not None:
+                m1_rig_compat = str(form.get("m1_rig_compat")).strip().lower() in {"1", "true", "yes"}
+        else:
+            image_bytes = await request.body()
+
+        # 1. Image precheck (size cap, decompression bomb guard, 784x784 check, EXIF strip, PDQ+CIELAB)
+        try:
+            precheck = run_image_precheck(
+                image_bytes,
+                require_exact_784=cfg.require_exact_784,
+            )
+        except PayloadTooLargeError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
+        except DecompressionBombError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ImagePrecheckError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        scan_kwargs: dict[str, Any] = {
+            "precheck": precheck,
+            "player_id": player_id,
+            "scale_cm_hint": scale_cm_hint,
+            "sensor_depth_available": sensor_depth_available,
+            "origin_h3_cell": origin_h3_cell,
+            "m1_rig_compat": m1_rig_compat,
+            "raw_async_hdr": request.headers.get("x-async-shell"),
+            "target_room_code": request.headers.get("x-room-code") or None,
+        }
+        wants_job = request.headers.get("x-scan-job", "false").strip().lower() in {"1", "true", "yes"}
+        if wants_job:
+            # The reply comes at once; the client polls GET /v1/scans/jobs/{job_id} for stages.
+            job = scan_jobs.create(player_id)
+            task = asyncio.create_task(_run_scan_job(job, scan_kwargs))
+            scan_job_tasks.add(task)
+            task.add_done_callback(scan_job_tasks.discard)
+            return JSONResponse(status_code=202, content=job.to_public())
+
+        payload = await _execute_scan(**scan_kwargs)
+        return JSONResponse(status_code=200, content=payload)
+
+    @app.get("/v1/scans/jobs/{job_id}", dependencies=[Depends(verify_lan_auth)])
+    async def get_scan_job(job_id: str) -> JSONResponse:
+        job = scan_jobs.get(job_id)
+        if job is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Scan job not found: {job_id}",
+            )
+        return JSONResponse(status_code=200, content=job.to_public())
 
     return app
