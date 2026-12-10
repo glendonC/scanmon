@@ -315,6 +315,8 @@ var _standout_value: Label = null
 var _standout_timer: Timer = null
 var _standout_tween: Tween = null
 var _handoff: bool = false
+var _photo_landing: bool = false
+var _pending_tag: String = ""
 
 var _blueprint: Dictionary = {}
 var _discovery_meta: Dictionary = {}
@@ -426,10 +428,14 @@ func _sync_active_state() -> void:
 # =============================================================================
 # Public API: waiting for the server
 # =============================================================================
-func begin_scan(photo: Texture2D, photo_image: Image = null) -> void:
+func begin_scan(photo: Texture2D, photo_image: Image = null, from_camera: bool = false) -> void:
 	## The photo has just been sent. Shows it and starts the list of server stages. `photo_image`
 	## is the same picture as an image, when the caller has it, so colours can be found in it
-	## without reading the texture back.
+	## without reading the texture back. `from_camera` says the player took it with the camera a
+	## moment ago: it is then shown mirrored, as the camera showed it, and it is still flying in
+	## from the camera stage, so its tag waits until it has landed (`photo_landed`).
+	_photo_landing = from_camera
+	_pending_tag = ""
 	_handoff = false
 	_photo_image = photo_image
 	_phase = Phase.WAITING
@@ -454,8 +460,8 @@ func begin_scan(photo: Texture2D, photo_image: Image = null) -> void:
 	if _photo_overlay != null:
 		_photo_overlay.picture_kind = 2
 		_photo_overlay.picture_texture = photo
-		_photo_overlay.picture_mirrored = false
-		_photo_overlay.tag_text = "YOUR PHOTO"
+		_photo_overlay.picture_mirrored = from_camera
+		_photo_overlay.tag_text = "" if from_camera else "YOUR PHOTO"
 		_photo_overlay.caption_text = ""
 		_photo_overlay.queue_redraw()
 	if _header != null:
@@ -468,6 +474,21 @@ func begin_scan(photo: Texture2D, photo_image: Image = null) -> void:
 		_wait_timer.start()
 	_sync_wait_rows()
 	_sync_phase_ui()
+
+
+func photo_landed() -> void:
+	## The photo from the camera stage has come to rest on this screen: its tag may appear.
+	if not _photo_landing:
+		return
+	_photo_landing = false
+	if _photo_overlay == null or (_phase != Phase.WAITING and _phase != Phase.FAILED):
+		return
+	_photo_overlay.tag_text = _pending_tag if not _pending_tag.is_empty() else "YOUR PHOTO"
+	_photo_overlay.queue_redraw()
+
+
+func is_photo_landing() -> bool:
+	return _photo_landing
 
 
 func apply_scan_progress(job: Dictionary) -> void:
@@ -1659,6 +1680,10 @@ func _tag_photo(object_name: String) -> void:
 		return
 	var room: float = _photo_region.size.x - (FACTS_W + float(DS.SPACE_XL) * 2.0) - float(DS.SPACE_XL) * 2.0 - float(DS.SPACE_MD) * 2.0
 	var text: String = DS.fit_text(object_name.to_upper(), DS.Type.CAPTION, maxf(96.0, room))
+	if _photo_landing:
+		# The photo is still flying in from the camera stage: the tag appears when it lands.
+		_pending_tag = text
+		return
 	if text != _photo_overlay.tag_text:
 		_photo_overlay.tag_text = text
 		_photo_overlay.queue_redraw()
@@ -1675,6 +1700,10 @@ func _lift_colors(index: int, at_once: bool) -> void:
 	if _photo_image == null and _photo_overlay != null and _photo_overlay.picture_texture != null:
 		_photo_image = _photo_overlay.picture_texture.get_image()
 	var uvs: Array[Vector2] = PhotoFxCls.locate_colors(_photo_image, cols)
+	if _photo_overlay != null and _photo_overlay.picture_mirrored:
+		# A camera photo is shown mirrored, so a mark sits on the other side of the middle.
+		for i in range(uvs.size()):
+			uvs[i] = Vector2(1.0 - uvs[i].x, uvs[i].y)
 	if _photo_fx == null or uvs.size() != cols.size() or cols.is_empty():
 		_fact_list.set_swatches_landed(99)
 		return

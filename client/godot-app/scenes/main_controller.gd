@@ -163,6 +163,10 @@ var emergence_screen: EmergenceScreenCls = null
 var _last_scan_jpeg: PackedByteArray = PackedByteArray()
 var _last_scan_scale_cm: float = 12.0
 var _last_scan_has_depth: bool = false
+## True for the one scan whose photo was just taken with the laptop camera (shown mirrored, and
+## flown in from the camera stage). `_last_scan_from_camera` remembers it for a retry.
+var _scan_photo_from_camera: bool = false
+var _last_scan_from_camera: bool = false
 var inspection_screen: InspectionScreenCls = null
 var map_intro_screen: MapIntroCls = null
 var current_ui_screen: String = SCREEN_INSPECT
@@ -823,6 +827,8 @@ func _wire_signals() -> void:
 		if audio_engine != null:
 			audio_engine.play_camera_shutter_click()
 	)
+	scan_screen.capture_cue.connect(_on_scan_capture_cue)
+	scan_screen.handoff_finished.connect(func(): emergence_screen.photo_landed())
 	scan_screen.set_native_capture(platform_bridge.is_ios_native_available())
 	scan_screen.back_to_inspect_pressed.connect(func():
 		if audio_engine != null:
@@ -1871,6 +1877,7 @@ func _on_scan_photo_file_requested(image_path: String) -> void:
 		audio_engine.play_ui_sfx("emergence_distill")
 	if scan_screen != null:
 		scan_screen.set_status_message("Sending %s." % image_path.get_file())
+	_scan_photo_from_camera = false
 	if platform_bridge != null:
 		platform_bridge.capture_photo_or_import(image_path)
 
@@ -1880,6 +1887,7 @@ func _on_scan_camera_photo_requested(image: Image) -> void:
 	platform_bridge.trigger_haptic("light")
 	if audio_engine != null:
 		audio_engine.play_ui_sfx("emergence_distill")
+	_scan_photo_from_camera = true
 	platform_bridge.submit_scan_image(image)
 
 
@@ -2139,13 +2147,32 @@ func _on_capture_completed(jpeg: PackedByteArray, scale_cm: float, has_depth: bo
 	_last_scan_jpeg = jpeg
 	_last_scan_scale_cm = scale_cm
 	_last_scan_has_depth = has_depth
+	var from_camera: bool = _scan_photo_from_camera
+	_last_scan_from_camera = from_camera
+	_scan_photo_from_camera = false
 	var photo_tex: Texture2D = null
 	var img := Image.new()
 	if img.load_jpg_from_buffer(jpeg) == OK:
 		photo_tex = ImageTexture.create_from_image(img)
-	emergence_screen.begin_scan(photo_tex, img if photo_tex != null else null)
+	emergence_screen.begin_scan(photo_tex, img if photo_tex != null else null, from_camera)
 	set_ui_screen(SCREEN_EMERGENCE, true)
 	platform_bridge.scan_via_local_gateway(jpeg, scale_cm, has_depth)
+	if from_camera:
+		# The camera stage flies the frozen photo over and says when it has landed. If it never
+		# says so (no hand-off ran), the photo's tag still appears after the hand-off's length.
+		get_tree().create_timer(0.8).timeout.connect(emergence_screen.photo_landed)
+
+
+func _on_scan_capture_cue(cue: String, pitch: float) -> void:
+	## The camera stage's own moments: the object is first seen, then three rising ticks while
+	## the lock fills. Losing the object is silent, and the shutter click marks the lock itself.
+	if audio_engine == null:
+		return
+	match cue:
+		"found":
+			audio_engine.play_ui_sfx("ui_tap")
+		"lock_step":
+			audio_engine.play_reveal_sfx("reveal_deal", pitch)
 
 
 func _on_scan_retry_requested() -> void:
@@ -2155,6 +2182,7 @@ func _on_scan_retry_requested() -> void:
 		return
 	if audio_engine != null:
 		audio_engine.play_ui_sfx("ui_tap")
+	_scan_photo_from_camera = _last_scan_from_camera
 	_on_capture_completed(_last_scan_jpeg, _last_scan_scale_cm, _last_scan_has_depth)
 
 

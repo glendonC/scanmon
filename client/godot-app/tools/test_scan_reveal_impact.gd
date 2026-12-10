@@ -669,6 +669,25 @@ func _test_analysis_on_photo(res: Vector2) -> void:
 	em.begin_scan(photo, img)
 	_assert(fx.colors.is_empty() and box.modulate.a < 0.01 and title.text == "" and list.marked == -1 and overlay.tag_text == "YOUR PHOTO" and em.get_standout().is_empty(), "%s: a new scan starts with a clean photo" % tag)
 
+	# A photo just taken with the camera: mirrored as the camera showed it, and its tag waits
+	# until the camera stage has flown it over.
+	em.begin_scan(photo, img, true)
+	_assert(overlay.picture_mirrored and overlay.tag_text == "" and em.is_photo_landing(), "%s: a camera photo is shown mirrored and has no tag while it flies in" % tag)
+	em.apply_scan_seen(_seen_fixture())
+	em._on_fact_tick()
+	_assert(overlay.tag_text == "", "%s: a fact that lands before the photo does not put a tag under the flying photo" % tag)
+	em.photo_landed()
+	_assert(overlay.tag_text == "GLAZED TERRACOTTA CERAMIC MUG" and not em.is_photo_landing(), "%s: once the photo has landed its tag appears, already named (%s)" % [tag, overlay.tag_text])
+	for i in range(3):
+		em._on_fact_tick()
+	_assert(fx.uvs.size() == 3 and fx.uvs[0].x < 0.33 and fx.uvs[1].x > 0.67, "%s: on a mirrored photo each mark is on the mirrored side (%s)" % [tag, str(fx.uvs)])
+	em.begin_scan(photo, img, true)
+	em.photo_landed()
+	em.photo_landed()
+	_assert(overlay.tag_text == "YOUR PHOTO", "%s: a camera photo that lands before any fact is tagged as the player's photo" % tag)
+	em.begin_scan(photo, img)
+	_assert(not overlay.picture_mirrored and overlay.tag_text == "YOUR PHOTO" and not em.is_photo_landing(), "%s: a photo from a file is not mirrored and is tagged at once" % tag)
+
 	# A photo given only as a texture is read back once, and still works.
 	em.begin_scan(photo)
 	em.apply_scan_seen(_seen_fixture())
