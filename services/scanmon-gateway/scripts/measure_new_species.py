@@ -13,7 +13,7 @@ Money: a new species costs about $0.12 (one species design call) plus about $0.0
 reading). Against a server that can reach the real model the script prints the plan and the
 cost and stops unless `--paid` is given.
 
-    uv run python scripts/measure_new_species.py --url http://127.0.0.1:8792 \
+    uv run python scripts/measure_new_species.py --url http://127.0.0.1:8080 \
         --photo ~/Pictures/stapler.jpg --photo ~/Pictures/kettle.jpg --paid
 
 `--drawn N` uses N drawn shapes instead of photos. That checks the plumbing against a server
@@ -390,7 +390,7 @@ def summarize(rows: list[dict[str, Any]]) -> str:
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--url", default="http://127.0.0.1:8792", help="the running server")
+    parser.add_argument("--url", default="http://127.0.0.1:8080", help="the running server (default: the launcher's port, 8080)")
     parser.add_argument(
         "--token", default=os.getenv(TOKEN_ENV), help=f"the room token (default: ${TOKEN_ENV})"
     )

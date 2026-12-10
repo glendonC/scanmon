@@ -16,9 +16,9 @@ photo: another photo of the same kind of object (another phone, another angle) t
 back as a known kind. Use an underscore inside an object name (`water_bottle.jpg`).
 JPEG, PNG or WebP; an iPhone HEIC photo has to be exported as JPEG first.
 
-    uv run python scripts/seed_species.py --url http://127.0.0.1:8787 --token <room token> \
+    uv run python scripts/seed_species.py --url http://127.0.0.1:8080 --token <room token> \
         --photos ~/Pictures/scanmon-seed --dry-run
-    uv run python scripts/seed_species.py --url http://127.0.0.1:8787 --token <room token> \
+    uv run python scripts/seed_species.py --url http://127.0.0.1:8080 --token <room token> \
         --photos ~/Pictures/scanmon-seed --paid
 
 Money: about $0.127 for an object the index has never held (one species design call and one
@@ -152,7 +152,7 @@ def judge_check(
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--url", default="http://127.0.0.1:8787", help="the running server")
+    parser.add_argument("--url", default="http://127.0.0.1:8080", help="the running server (default: the launcher's port, 8080)")
     parser.add_argument(
         "--token",
         default=os.getenv(measure.TOKEN_ENV),
