@@ -416,6 +416,17 @@ func _test_flow_chrome_shared() -> void:
 	var bar_a := _find_first(scan, func(n): return n.name == "FlowTopBar") as Control
 	var bar_b := _find_first(em, func(n): return n.name == "FlowTopBar") as Control
 	_assert(bar_a != null and bar_b != null and bar_a.get_global_rect() == bar_b.get_global_rect(), "scan and emergence share one header bar rect")
+	# The flow chrome keeps the 24 px screen margin like every other screen.
+	var m: float = float(DS.MARGIN)
+	if bar_a != null:
+		var br: Rect2 = bar_a.get_global_rect()
+		_assert(absf(br.position.x - m) <= 0.5 and absf(br.position.y - m) <= 0.5 and absf(res.x - br.end.x - m) <= 0.5, "the flow header bar keeps the 24 px margin (%s)" % str(br))
+	var deck := _find_first(scan, func(n): return n.name == "ScanDeckPanel") as Control
+	_assert(deck != null, "scan side panel present")
+	if deck != null and bar_a != null:
+		var dr: Rect2 = deck.get_global_rect()
+		_assert(absf(res.x - dr.end.x - m) <= 0.5 and absf(res.y - dr.end.y - m) <= 0.5, "the scan side panel keeps the right and bottom margin (%s)" % str(dr))
+		_assert(dr.position.y >= bar_a.get_global_rect().end.y + float(DS.SPACE_SM) - 0.5, "the scan side panel sits 8 px under the header bar")
 	var st_a := _find_first(scan, func(n): return n.name == "FlowSteps")
 	var st_b := _find_first(em, func(n): return n.name == "FlowSteps")
 	_assert(st_a != null and st_b != null and st_a is DS.DSProgressSteps and st_a.get("labels") == st_b.get("labels"), "scan and emergence show the same progress steps")

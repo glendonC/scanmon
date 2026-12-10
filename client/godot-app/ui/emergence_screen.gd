@@ -138,7 +138,7 @@ func is_meet_enabled() -> bool:
 
 func get_subject_rect() -> Rect2:
 	## The square the creature is framed in: between the header and the info plate.
-	var top: float = ScanScreenCls.TOP_BAR_H
+	var top: float = ScanScreenCls.FLOW_TOP
 	var bottom: float = _info_plate.position.y if _info_plate != null else size.y
 	var avail_h: float = maxf(0.0, bottom - top - float(DS.SPACE_XL) * 2.0)
 	var side: float = minf(avail_h, size.x - float(DS.SPACE_XXXL) * 2.0)

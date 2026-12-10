@@ -22,6 +22,10 @@ signal jump_to_play_pressed
 
 ## Shared scan flow chrome: one header height, one panel width, one step list for both screens.
 const TOP_BAR_H: float = 58.0
+## The flow chrome keeps the screen margin like every other screen: the header bar sits 24 px in
+## from the top and sides, and everything under it starts at FLOW_TOP.
+const FLOW_MARGIN: float = float(DS.MARGIN)
+const FLOW_TOP: float = FLOW_MARGIN + TOP_BAR_H + float(DS.SPACE_SM)
 const PANEL_W: float = 400.0
 const FLOW_STEPS: PackedStringArray = ["scan", "emerge", "meet"]
 const STAGE_FOV: float = 31.0
@@ -79,7 +83,10 @@ static func make_top_bar(header: Control) -> PanelContainer:
 	var bar := DS.make_plate(DS.PANEL, DS.SPACE_XL, 0)
 	bar.name = "FlowTopBar"
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	bar.offset_bottom = TOP_BAR_H
+	bar.offset_left = FLOW_MARGIN
+	bar.offset_right = -FLOW_MARGIN
+	bar.offset_top = FLOW_MARGIN
+	bar.offset_bottom = FLOW_MARGIN + TOP_BAR_H
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	bar.add_child(header)
 	return bar
@@ -552,8 +559,8 @@ func _build_layout() -> void:
 	_stage_region.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage_region.anchor_right = 1.0
 	_stage_region.anchor_bottom = 1.0
-	_stage_region.offset_top = TOP_BAR_H
-	_stage_region.offset_right = -PANEL_W
+	_stage_region.offset_top = FLOW_TOP
+	_stage_region.offset_right = -(PANEL_W + FLOW_MARGIN)
 	add_child(_stage_region)
 
 	_overlay = StageOverlay.new()
@@ -611,8 +618,10 @@ func _build_layout() -> void:
 	_side_panel.anchor_left = 1.0
 	_side_panel.anchor_right = 1.0
 	_side_panel.anchor_bottom = 1.0
-	_side_panel.offset_left = -PANEL_W
-	_side_panel.offset_top = TOP_BAR_H
+	_side_panel.offset_left = -(PANEL_W + FLOW_MARGIN)
+	_side_panel.offset_right = -FLOW_MARGIN
+	_side_panel.offset_top = FLOW_TOP
+	_side_panel.offset_bottom = -FLOW_MARGIN
 	add_child(_side_panel)
 
 	var outer := DS.make_col(DS.SPACE_LG)
