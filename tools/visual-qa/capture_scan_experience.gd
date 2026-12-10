@@ -44,7 +44,30 @@ const SHOT_IDS: Array[String] = [
 	"reveal_done",
 	"reveal_done_glass",
 	"world_landing",
+	"reveal_tell_common",
+	"reveal_rarity_mythic",
+	"reveal_impact_common",
+	"reveal_impact_rare",
+	"reveal_impact_mythic",
+	"reveal_burst_rare",
+	"reveal_name_stamp",
+	"reveal_new_species_stamp",
+	"reveal_rest_common",
+	"sheet_reveal_common",
+	"sheet_impact_rare",
+	"sheet_reveal_epic",
+	"sheet_new_species",
 ]
+
+## Contact sheets: one picture holding a row of moments of the reveal, so motion can be judged.
+## Each entry: creature index, tier, new species, and the moments as [beat, seconds into it].
+const SHEETS: Dictionary = {
+	"sheet_reveal_common": {"bp": 2, "tier": "common", "first": false, "at": [[0, 0.15], [0, 0.45], [1, 0.1], [1, 0.4], [2, 0.3], [2, 0.7], [3, 0.03], [3, 0.12], [3, 0.3], [4, 0.05], [4, 0.4], [8, 0.0]]},
+	"sheet_impact_rare": {"bp": 0, "tier": "rare", "first": false, "at": [[2, 0.80], [2, 0.88], [3, 0.0], [3, 0.05], [3, 0.10], [3, 0.14], [3, 0.18], [3, 0.24], [3, 0.32], [3, 0.42], [3, 0.55], [4, 0.02]]},
+	"sheet_reveal_epic": {"bp": 3, "tier": "epic", "first": false, "at": [[0, 0.4], [0, 1.3], [1, 0.1], [1, 0.5], [1, 1.2], [2, 0.5], [2, 0.95], [3, 0.05], [3, 0.2], [3, 0.6], [4, 0.1], [6, 1.0]]},
+	"sheet_new_species": {"bp": 1, "tier": "mythic", "first": true, "at": [[0, 0.8], [1, 0.6], [2, 0.6], [3, 0.06], [3, 0.3], [4, 0.1], [4, 1.0], [5, 0.05], [5, 0.25], [5, 0.9], [5, 1.8], [6, 1.2]]},
+}
+const SHEET_COLS: int = 4
 
 const MAIN_SCENE: String = "res://scenes/main.tscn"
 const DEFAULT_RES: String = "1280x800,1720x720"
@@ -73,6 +96,7 @@ var _live_room: String = "NYC1"
 var _live_name: String = "Ada"
 var _live_object: String = "mug"
 var _live_n: int = 0
+var _sheet: Image = null
 
 
 func _initialize() -> void:
@@ -227,6 +251,26 @@ func _dispatch(sid: String) -> bool:
 			return await _shot_reveal(3, 8, 0.0, "epic", false)
 		"world_landing":
 			return await _shot_world_landing()
+		"reveal_tell_common":
+			return await _shot_reveal(2, 0, 0.45, "common", false)
+		"reveal_rarity_mythic":
+			return await _shot_reveal(1, 1, 1.2, "mythic", false)
+		"reveal_impact_common":
+			return await _shot_reveal(2, 3, 0.03, "common", false)
+		"reveal_impact_rare":
+			return await _shot_reveal(0, 3, 0.04, "rare", false)
+		"reveal_impact_mythic":
+			return await _shot_reveal(1, 3, 0.05, "mythic", false)
+		"reveal_burst_rare":
+			return await _shot_reveal(0, 3, 0.30, "rare", false)
+		"reveal_name_stamp":
+			return await _shot_reveal(0, 4, 0.06, "rare", false)
+		"reveal_new_species_stamp":
+			return await _shot_reveal(1, 5, 0.20, "mythic", true)
+		"reveal_rest_common":
+			return await _shot_reveal(2, 8, 0.0, "common", false)
+	if SHEETS.has(sid):
+		return await _shot_sheet(sid)
 	_notes.append("no builder for '%s'" % sid)
 	return false
 
@@ -600,6 +644,46 @@ func _shot_reveal(bp_index: int, beat: int, into_s: float, tier: String, first: 
 	return true
 
 
+func _shot_sheet(sid: String) -> bool:
+	## A contact sheet: the reveal held at a list of moments, each drawn and laid into one picture.
+	_stop_feeding()
+	var spec: Dictionary = SHEETS[sid]
+	var em := _emergence()
+	var bps: Array = _main.get("golden_blueprints")
+	if bps.is_empty():
+		_notes.append("no sample creature")
+		return false
+	var bp: Dictionary = (bps[mini(int(spec["bp"]), bps.size() - 1)] as Dictionary).duplicate(true)
+	var tax: Dictionary = bp.get("taxonomy", {})
+	tax["rarity_tier"] = String(spec["tier"])
+	bp["taxonomy"] = tax
+	var meta: Dictionary = {"is_first_discovery": true, "first_discoverer_name": "Glendon"} if bool(spec["first"]) else {}
+	em.call("set_preview_state", bp, 0.0, 1.65, meta)
+	_main.call("set_ui_screen", "EMERGENCE", false)
+	await _settle(0.5)
+	var total: float = float(em.call("get_reveal_duration"))
+	var moments: Array = spec["at"]
+	var cell := Vector2i(int(root.size.x / 2.0), int(root.size.y / 2.0))
+	var rows: int = int(ceil(float(moments.size()) / float(SHEET_COLS)))
+	var sheet := Image.create(cell.x * SHEET_COLS, cell.y * rows, false, Image.FORMAT_RGBA8)
+	for i in range(moments.size()):
+		var m: Array = moments[i]
+		var at: float = float(em.call("get_beat_start", int(m[0]))) + float(m[1])
+		em.call("set_preview_state", bp, at / total, 1.65, meta)
+		await _wait_frames(3)
+		_draw_now()
+		var frame := root.get_texture().get_image()
+		if frame == null or frame.is_empty():
+			_notes.append("frame %d could not be read" % i)
+			return false
+		frame.convert(Image.FORMAT_RGBA8)
+		frame.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(frame, Rect2i(Vector2i.ZERO, cell), Vector2i((i % SHEET_COLS) * cell.x, int(i / float(SHEET_COLS)) * cell.y))
+	_sheet = sheet
+	_notes.append("%d moments of %s, %s%s" % [moments.size(), String(bp.get("display_name", "?")), String(spec["tier"]), ", new species" if bool(spec["first"]) else ""])
+	return true
+
+
 # ----------------------------------------------------------------------------------------------
 # Synthetic camera feed
 # ----------------------------------------------------------------------------------------------
@@ -749,11 +833,14 @@ func _save(job: Dictionary) -> void:
 	_draw_now()
 	var res: Vector2i = job["res"]
 	var img := root.get_texture().get_image()
+	if _sheet != null:
+		img = _sheet
+		_sheet = null
+	elif img != null and not img.is_empty() and (img.get_width() != res.x or img.get_height() != res.y):
+		_notes.append("image is %dx%d" % [img.get_width(), img.get_height()])
 	if img == null or img.is_empty():
 		_record(job, "fail", "", "viewport returned no image")
 		return
-	if img.get_width() != res.x or img.get_height() != res.y:
-		_notes.append("image is %dx%d" % [img.get_width(), img.get_height()])
 	var name := "%02d_%s_%dx%d.png" % [SHOT_IDS.find(String(job["id"])) + 1, String(job["id"]), res.x, res.y]
 	var path := _out_dir.path_join(name)
 	var err := img.save_png(path)
