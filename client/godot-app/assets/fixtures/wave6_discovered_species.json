@@ -1,0 +1,4484 @@
+{
+  "adr": "ADR-008",
+  "blueprints": [
+    {
+      "abilities": [
+        {
+          "ability_id": "abl_percolark_percolark_spout_spurt",
+          "budget_audit": {
+            "computed_cost_pts": 118,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Thermal",
+            "Fluid"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "Projectile",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Fluid",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1600,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_PRIMED"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Spout Spurt",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 12,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "line_projectile",
+              "radius_mm": 1200,
+              "range_mm": 8500
+            },
+            "telegraph": {
+              "audio_cue": "Sharp sputtering hiss ending in a wet spit-pop",
+              "min_telegraph_ticks": 9,
+              "visual_cue": "Spout snout flares amber and fires a scalding dark-brew jet with"
+            },
+            "timing_ticks": {
+              "active": 6,
+              "cooldown": 50,
+              "recovery": 10,
+              "windup": 11
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "basic"
+        },
+        {
+          "ability_id": "abl_percolark_percolark_gurgle_spill",
+          "budget_audit": {
+            "computed_cost_pts": 120,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Fluid",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Fluid",
+                "displacement_mm": 400,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 3400,
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "surface_tag": "Superheated",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 0,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 1200,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Gurgle Spill",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 24,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "cone_ground",
+              "radius_mm": 2600,
+              "range_mm": 5000
+            },
+            "telegraph": {
+              "audio_cue": "Rising throaty percolator gurgle then a sizzling splash",
+              "min_telegraph_ticks": 14,
+              "visual_cue": "Lid flips open and a frothing brew wave splashes forward, leavin"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 150,
+              "recovery": 14,
+              "windup": 16
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_1"
+        },
+        {
+          "ability_id": "abl_percolark_percolark_gasket_seal",
+          "budget_audit": {
+            "computed_cost_pts": 107,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3600,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1000,
+                "parent_id": "n1",
+                "primitive": "Absorb",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Gasket Seal",
+          "envelope": {
+            "bypass_channels": [
+              "Electric"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "Hard screw-thread clunk followed by a muffled pressurized hum",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Lid slams shut and facets lock with a glowing silver rim ring wh"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        {
+          "ability_id": "abl_percolark_percolark_crown_eruption",
+          "budget_audit": {
+            "computed_cost_pts": 130,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Thermal",
+            "Fluid"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 5700,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": "Wet",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Fluid",
+                "displacement_mm": 1400,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 900,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Crown Eruption",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 36,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 3400,
+              "range_mm": 6000
+            },
+            "telegraph": {
+              "audio_cue": "Escalating whistle and rattling lid crescendo bursting into a ro",
+              "min_telegraph_ticks": 22,
+              "visual_cue": "Gold valve stud glows and a red pressure ring telegraphs on the "
+            },
+            "timing_ticks": {
+              "active": 14,
+              "cooldown": 280,
+              "recovery": 19,
+              "windup": 24
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "signature"
+        }
+      ],
+      "combat_budget": {
+        "abilities_pts": 475,
+        "passive_id": "passive_pressure_build_gurgle",
+        "passive_pts": 150,
+        "stats": {
+          "coherence_max": 81,
+          "poise_max": 76,
+          "speed_rating": 50,
+          "recovery_rating": 62,
+          "capacity_rating": 81
+        },
+        "stats_pts": 350,
+        "total_pts": 975,
+        "rarity_tier": "uncommon",
+        "xp_curve_mult": 1.0,
+        "evolution_stage": 1,
+        "evolution_stat_mult": 1.0,
+        "evolution_applied": false,
+        "rarity_passive_id": null,
+        "rarity_passive_label": null,
+        "rarity_passive_desc": null
+      },
+      "display_name": "Percolark",
+      "morphology": {
+        "blendshapes": {
+          "crest_prominence": 0.744,
+          "head_scale_ratio": 0.702,
+          "limb_length_ratio": 0.421,
+          "tail_volume": 0.658,
+          "torso_elongation": 0.5091,
+          "torso_roundness": 0.7951
+        },
+        "height_m": 0.993,
+        "modular_parts": {
+          "back_shell": "shell:percolark_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:percolark_crest",
+          "tail_tip": "tail_percolark_charm"
+        },
+        "body_mode": "object_chassis",
+        "face_archetype": "glowing_slot_eyes",
+        "face_mount": {
+          "offset": [
+            0.0,
+            0.055,
+            0.132
+          ],
+          "scale": 0.9,
+          "rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "limb_kit": "stubby_mechanical_feet",
+        "chassis_scale": 2.52,
+        "shell_hashes": {
+          "torso_sha256": "2e47babb328aa02bf07865796ad7aa810a7b6b99ed4f3d88ee77ccd8c0d64b54",
+          "crest_sha256": "5bd6499b4241671c1d8c867ed5381d268f71886bf7c53cf2a8053f463b6d4fa3"
+        }
+      },
+      "origin_swatch_card": {
+        "contour_kind": "percolark_silhouette",
+        "generic_origin_label": "octagonal red silver italian moka espresso pot",
+        "material_tags": [
+          "metal_alloy",
+          "ceramic_mineral"
+        ],
+        "swatch_hex_colors": [
+          "#CF2C31",
+          "#CED2D5",
+          "#3D332C",
+          "#D7A95B"
+        ]
+      },
+      "personal_identity": {
+        "origin_quirk": "Brushed crimson-aluminum facets that hiss with warm steam on idle",
+        "temperament": "mischievous",
+        "voice_pitch_semitones": 0.49,
+        "voice_timbre": "metallic_ping"
+      },
+      "schema_version": "scanmon.blueprint.v1",
+      "shader_uniforms": {
+        "accent_rgb": [
+          0.2408,
+          0.1984,
+          0.1679
+        ],
+        "albedo_primary_rgb": [
+          0.8109,
+          0.1728,
+          0.1931
+        ],
+        "albedo_secondary_rgb": [
+          0.8064,
+          0.8243,
+          0.8359
+        ],
+        "iridescence_weight": 0.792,
+        "metallic": 0.946,
+        "patina_wear": 0.2,
+        "pattern_kind": "faceted",
+        "pattern_scale": 4.475,
+        "rim_strength": 0.378,
+        "roughness": 0.212,
+        "shader_variant": "metal_iridescent",
+        "sheen_weight": 0.036,
+        "sss_weight": 0.12
+      },
+      "species_id": "species_percolark",
+      "specimen_id": "01a259b9-05d3-7659-ab85-783a13d7c1d5",
+      "taxonomy": {
+        "chassis_form": "VESSEL",
+        "discovery_rarity_tier": "artisanal",
+        "dominant_material": "metal_alloy",
+        "match_zone": "core_match",
+        "rig_archetype": "biped_hopper",
+        "taxonomic_order": "order_vesselformes_octafacetidae",
+        "rarity_tier": "uncommon",
+        "rarity_score": 49,
+        "rarity_breakdown": {
+          "real_world_scarcity": 44,
+          "craftsmanship_complexity": 54,
+          "material_preciousness": 48,
+          "specimen_uniqueness": 52,
+          "rationale": "Faceted cast-aluminum Italian moka espresso boiler."
+        },
+        "is_first_discovery": true,
+        "evolution_stage": 1
+      }
+    },
+    {
+      "abilities": [
+        {
+          "ability_id": "abl_brothknell_brothknell_chopstick_jab",
+          "budget_audit": {
+            "computed_cost_pts": 116,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1600,
+                "parent_id": "n1",
+                "primitive": "TriggerReaction",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_PRIMED"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Chopstick Jab",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 12,
+            "targeting": {
+              "arc_deg": 120,
+              "mode": "melee_arc",
+              "radius_mm": 1200,
+              "range_mm": 9400
+            },
+            "telegraph": {
+              "audio_cue": "crisp wooden clack followed by a faint sizzle",
+              "min_telegraph_ticks": 9,
+              "visual_cue": "twin bamboo batons flick forward in a quick pinch with a puff of"
+            },
+            "timing_ticks": {
+              "active": 6,
+              "cooldown": 50,
+              "recovery": 10,
+              "windup": 11
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "basic"
+        },
+        {
+          "ability_id": "abl_brothknell_brothknell_ladle_scald",
+          "budget_audit": {
+            "computed_cost_pts": 123,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Fluid",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Fluid",
+                "displacement_mm": 400,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "surface_tag": "Superheated",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 0,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 1200,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Ladle Scald",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 24,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "cone_ground",
+              "radius_mm": 2600,
+              "range_mm": 4500
+            },
+            "telegraph": {
+              "audio_cue": "heavy liquid slosh and a rolling simmer hiss",
+              "min_telegraph_ticks": 14,
+              "visual_cue": "the bowl tilts and sloshes a fan of golden broth that coats the "
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 155,
+              "recovery": 14,
+              "windup": 16
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_1"
+        },
+        {
+          "ability_id": "abl_brothknell_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 109,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3600,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1000,
+                "parent_id": "n1",
+                "primitive": "Redirect",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Glazed Rim Ward Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "a ringing ceramic ding that hums on each deflection",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Brothknell ducks and flips its bowl shell forwar_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        {
+          "ability_id": "abl_brothknell_brothknell_kiln_simmer_geyser",
+          "budget_audit": {
+            "computed_cost_pts": 127,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Thermal",
+            "Fluid"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 6000,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": "Wet",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Fluid",
+                "displacement_mm": 1400,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 800,
+                "parent_id": "n1",
+                "primitive": "SurfaceAlter",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Kiln Simmer Geyser",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 36,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 3400,
+              "range_mm": 5000
+            },
+            "telegraph": {
+              "audio_cue": "a rising kettle-whistle crescendo, then a deep bowl-gong boom an",
+              "min_telegraph_ticks": 22,
+              "visual_cue": "the bowl glows kiln-orange and bubbles over for a long telegraph"
+            },
+            "timing_ticks": {
+              "active": 14,
+              "cooldown": 280,
+              "recovery": 19,
+              "windup": 24
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "signature"
+        }
+      ],
+      "combat_budget": {
+        "abilities_pts": 475,
+        "passive_id": "passive_steam_retention_glaze",
+        "passive_pts": 150,
+        "stats": {
+          "coherence_max": 80,
+          "poise_max": 73,
+          "speed_rating": 43,
+          "recovery_rating": 72,
+          "capacity_rating": 82
+        },
+        "stats_pts": 350,
+        "total_pts": 975,
+        "rarity_tier": "uncommon",
+        "xp_curve_mult": 1.0,
+        "evolution_stage": 1,
+        "evolution_stat_mult": 1.0,
+        "evolution_applied": false,
+        "rarity_passive_id": null,
+        "rarity_passive_label": null,
+        "rarity_passive_desc": null
+      },
+      "display_name": "Brothknell",
+      "morphology": {
+        "blendshapes": {
+          "crest_prominence": 0.653,
+          "head_scale_ratio": 0.726,
+          "limb_length_ratio": 0.399,
+          "tail_volume": 0.694,
+          "torso_elongation": 0.2455,
+          "torso_roundness": 0.7732
+        },
+        "height_m": 1.001,
+        "modular_parts": {
+          "back_shell": "shell:brothknell_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:brothknell_crest",
+          "tail_tip": "tail_brothknell_charm"
+        },
+        "body_mode": "object_chassis",
+        "face_archetype": "carved_ceramic_eyes",
+        "face_mount": {
+          "offset": [
+            0.0,
+            0.005,
+            0.162
+          ],
+          "scale": 1.0,
+          "rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "limb_kit": "ceramic_pot_feet",
+        "chassis_scale": 2.48,
+        "shell_hashes": {
+          "torso_sha256": "46410d72ac20359a056f2dd2cbed165a8cfe86c431ec9e231a6a8ad993d7fc70",
+          "crest_sha256": "1c06be0230478c63ec6f70f696c8ad4ee2317b81ae0f88be964485969a21c44b"
+        }
+      },
+      "origin_swatch_card": {
+        "contour_kind": "brothknell_silhouette",
+        "generic_origin_label": "bamboo chopstick glazed ceramic ramen bowl",
+        "material_tags": [
+          "ceramic_mineral",
+          "organic_fibrous"
+        ],
+        "swatch_hex_colors": [
+          "#2D568B",
+          "#EEE3D1",
+          "#D59B4E",
+          "#303C30"
+        ]
+      },
+      "personal_identity": {
+        "origin_quirk": "Kiln-speckled glaze freckles that shimmer warmly above rising steam",
+        "temperament": "vigilant",
+        "voice_pitch_semitones": 0.12,
+        "voice_timbre": "ceramic_chime"
+      },
+      "schema_version": "scanmon.blueprint.v1",
+      "shader_uniforms": {
+        "accent_rgb": [
+          0.8551,
+          0.5975,
+          0.2411
+        ],
+        "albedo_primary_rgb": [
+          0.1749,
+          0.3357,
+          0.5456
+        ],
+        "albedo_secondary_rgb": [
+          0.935,
+          0.8899,
+          0.8208
+        ],
+        "iridescence_weight": 0.0576,
+        "metallic": 0.028,
+        "patina_wear": 0.2,
+        "pattern_kind": "speckled",
+        "pattern_scale": 4.475,
+        "rim_strength": 0.336,
+        "roughness": 0.28,
+        "shader_variant": "ceramic_mineral",
+        "sheen_weight": 0.042,
+        "sss_weight": 0.12
+      },
+      "species_id": "species_brothknell",
+      "specimen_id": "01a259b9-7ef1-7fd7-8f1f-e27a92d3e56a",
+      "taxonomy": {
+        "chassis_form": "VESSEL",
+        "discovery_rarity_tier": "iconic",
+        "dominant_material": "ceramic_mineral",
+        "match_zone": "core_match",
+        "rig_archetype": "floating_construct",
+        "taxonomic_order": "order_vesselformes_ceramica",
+        "rarity_tier": "uncommon",
+        "rarity_score": 47,
+        "rarity_breakdown": {
+          "real_world_scarcity": 42,
+          "craftsmanship_complexity": 48,
+          "material_preciousness": 52,
+          "specimen_uniqueness": 48,
+          "rationale": "Heavy flame-enameled cast-iron Dutch oven with thermal mass."
+        },
+        "is_first_discovery": true,
+        "evolution_stage": 1
+      }
+    },
+    {
+      "abilities": [
+        {
+          "ability_id": "abl_platenclack_platenclack_typebar_strike",
+          "budget_audit": {
+            "computed_cost_pts": 113,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1600,
+                "parent_id": "n1",
+                "primitive": "TriggerReaction",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_PRIMED"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Typebar Strike",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 12,
+            "targeting": {
+              "arc_deg": 120,
+              "mode": "melee_arc",
+              "radius_mm": 1200,
+              "range_mm": 6400
+            },
+            "telegraph": {
+              "audio_cue": "A crisp metallic CLACK, followed by a softer echoing tick on the",
+              "min_telegraph_ticks": 9,
+              "visual_cue": "A single brass typebar snaps forward from the crest fan and stam"
+            },
+            "timing_ticks": {
+              "active": 6,
+              "cooldown": 50,
+              "recovery": 10,
+              "windup": 11
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "basic"
+        },
+        {
+          "ability_id": "abl_platenclack_platenclack_ink_ribbon_unspool",
+          "budget_audit": {
+            "computed_cost_pts": 120,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Fluid",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Fluid",
+                "displacement_mm": 400,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 3500,
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "surface_tag": "Wet",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 0,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 1200,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Ink Ribbon Unspool",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 24,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "cone_ground",
+              "radius_mm": 2600,
+              "range_mm": 4000
+            },
+            "telegraph": {
+              "audio_cue": "A rapid ratcheting spool-whir, followed by a wet splatter",
+              "min_telegraph_ticks": 14,
+              "visual_cue": "The twin ribbon spools on its shoulders whir open and fling a fa"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 150,
+              "recovery": 14,
+              "windup": 16
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_1"
+        },
+        {
+          "ability_id": "abl_platenclack_platenclack_carriage_return",
+          "budget_audit": {
+            "computed_cost_pts": 112,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 3600,
+                "duration_ticks": 12,
+                "id": "n1",
+                "magnitude_milli": 3100,
+                "parent_id": null,
+                "primitive": "DashMod",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1400,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Carriage Return",
+          "envelope": {
+            "bypass_channels": [
+              "Electric"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "dash_vector",
+              "radius_mm": 1400,
+              "range_mm": 3500
+            },
+            "telegraph": {
+              "audio_cue": "A long metallic ZIP, finished by a bright 'ding' of the margin b",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "The tail lever hooks back and the whole body slides laterally in"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        {
+          "ability_id": "abl_platenclack_platenclack_margin_bell_manuscript",
+          "budget_audit": {
+            "computed_cost_pts": 130,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Acoustic",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 5900,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1400,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 1800,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Margin Bell Manuscript",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 36,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 3400,
+              "range_mm": 3200
+            },
+            "telegraph": {
+              "audio_cue": "An accelerating rattle of keystrikes builds to a thunderous chor",
+              "min_telegraph_ticks": 22,
+              "visual_cue": "The paper sail rises tall while every typebar fans upward. A pro"
+            },
+            "timing_ticks": {
+              "active": 14,
+              "cooldown": 280,
+              "recovery": 19,
+              "windup": 24
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "signature"
+        }
+      ],
+      "combat_budget": {
+        "abilities_pts": 475,
+        "passive_id": "passive_carriage_cadence",
+        "passive_pts": 300,
+        "stats": {
+          "coherence_max": 135,
+          "poise_max": 126,
+          "speed_rating": 67,
+          "recovery_rating": 73,
+          "capacity_rating": 99
+        },
+        "stats_pts": 500,
+        "total_pts": 1275,
+        "rarity_tier": "epic",
+        "xp_curve_mult": 1.5,
+        "evolution_stage": 1,
+        "evolution_stat_mult": 1.0,
+        "evolution_applied": false,
+        "rarity_passive_id": "trait_carriage_cascade",
+        "rarity_passive_label": "Carriage Cascade",
+        "rarity_passive_desc": "Dual-Channel Synergy (Kinetic + Acoustic): Every 3rd mechanical strike fires a shockwave chime."
+      },
+      "display_name": "Platenclack",
+      "morphology": {
+        "blendshapes": {
+          "crest_prominence": 0.666,
+          "head_scale_ratio": 0.718,
+          "limb_length_ratio": 0.542,
+          "tail_volume": 0.814,
+          "torso_elongation": 0.2636,
+          "torso_roundness": 0.7695
+        },
+        "height_m": 1.029,
+        "modular_parts": {
+          "back_shell": "shell:platenclack_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:platenclack_crest",
+          "tail_tip": "tail_platenclack_charm"
+        },
+        "body_mode": "object_chassis",
+        "face_archetype": "glowing_slot_eyes",
+        "face_mount": {
+          "offset": [
+            0.0,
+            0.042,
+            0.148
+          ],
+          "scale": 0.98,
+          "rot_deg": [
+            -10.0,
+            0.0,
+            0.0
+          ]
+        },
+        "limb_kit": "stubby_mechanical_feet",
+        "chassis_scale": 2.48,
+        "shell_hashes": {
+          "torso_sha256": "8eb78b52639ab78c2d22dad2b86a58933efed85743e7e280a2912f00773bbeac",
+          "crest_sha256": "0f327003dfec5213d32fce4cc74276a02c7aa8bcf29100f3d309494900352c46"
+        }
+      },
+      "origin_swatch_card": {
+        "contour_kind": "platenclack_silhouette",
+        "generic_origin_label": "vintage brass matte black mechanical typewriter",
+        "material_tags": [
+          "metal_alloy"
+        ],
+        "swatch_hex_colors": [
+          "#323539",
+          "#EEE3D3",
+          "#CE9D51",
+          "#81878D"
+        ]
+      },
+      "personal_identity": {
+        "origin_quirk": "Burnished brass key-rings that click softly in rhythmic idle cadence",
+        "temperament": "vigilant",
+        "voice_pitch_semitones": -1.9,
+        "voice_timbre": "metallic_ping"
+      },
+      "schema_version": "scanmon.blueprint.v1",
+      "shader_uniforms": {
+        "accent_rgb": [
+          0.827,
+          0.6101,
+          0.2612
+        ],
+        "albedo_primary_rgb": [
+          0.1978,
+          0.2072,
+          0.2237
+        ],
+        "albedo_secondary_rgb": [
+          0.932,
+          0.8901,
+          0.8282
+        ],
+        "iridescence_weight": 0.738,
+        "metallic": 0.901,
+        "patina_wear": 0.2,
+        "pattern_kind": "banded",
+        "pattern_scale": 4.475,
+        "rim_strength": 0.342,
+        "roughness": 0.333,
+        "shader_variant": "metal_iridescent",
+        "sheen_weight": 0.051,
+        "sss_weight": 0.12
+      },
+      "species_id": "species_platenclack",
+      "specimen_id": "01a259ba-0383-71b9-bd0a-2d686d06574d",
+      "taxonomy": {
+        "chassis_form": "ARTICULON",
+        "discovery_rarity_tier": "iconic",
+        "dominant_material": "metal_alloy",
+        "match_zone": "core_match",
+        "rig_archetype": "quadruped",
+        "taxonomic_order": "order_scriptoria_articulata",
+        "rarity_tier": "epic",
+        "rarity_score": 79,
+        "rarity_breakdown": {
+          "real_world_scarcity": 78,
+          "craftsmanship_complexity": 84,
+          "material_preciousness": 74,
+          "specimen_uniqueness": 82,
+          "rationale": "Antique mechanical cast-iron typewriter with linkage escapement & bell."
+        },
+        "is_first_discovery": true,
+        "evolution_stage": 1
+      }
+    }
+  ],
+  "discovered_species": [
+    {
+      "blueprint": {
+        "abilities": [
+          {
+            "ability_id": "abl_percolark_percolark_spout_spurt",
+            "budget_audit": {
+              "computed_cost_pts": 118,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Thermal",
+              "Fluid"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Projectile",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Spout Spurt",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "line_projectile",
+                "radius_mm": 1200,
+                "range_mm": 8500
+              },
+              "telegraph": {
+                "audio_cue": "Sharp sputtering hiss ending in a wet spit-pop",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "Spout snout flares amber and fires a scalding dark-brew jet with"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_percolark_percolark_gurgle_spill",
+            "budget_audit": {
+              "computed_cost_pts": 120,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Fluid",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3400,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Superheated",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Gurgle Spill",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 5000
+              },
+              "telegraph": {
+                "audio_cue": "Rising throaty percolator gurgle then a sizzling splash",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "Lid flips open and a frothing brew wave splashes forward, leavin"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_percolark_percolark_gasket_seal",
+            "budget_audit": {
+              "computed_cost_pts": 107,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3600,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1000,
+                  "parent_id": "n1",
+                  "primitive": "Absorb",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Gasket Seal",
+            "envelope": {
+              "bypass_channels": [
+                "Electric"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "Hard screw-thread clunk followed by a muffled pressurized hum",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Lid slams shut and facets lock with a glowing silver rim ring wh"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_percolark_percolark_crown_eruption",
+            "budget_audit": {
+              "computed_cost_pts": 130,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Thermal",
+              "Fluid"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 5700,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": "Wet",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 900,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Crown Eruption",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "Escalating whistle and rattling lid crescendo bursting into a ro",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "Gold valve stud glows and a red pressure ring telegraphs on the "
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "combat_budget": {
+          "abilities_pts": 475,
+          "passive_id": "passive_pressure_build_gurgle",
+          "passive_pts": 150,
+          "stats": {
+            "coherence_max": 87,
+            "poise_max": 81,
+            "speed_rating": 54,
+            "recovery_rating": 66,
+            "capacity_rating": 87
+          },
+          "stats_pts": 375,
+          "total_pts": 1000,
+          "rarity_tier": "uncommon",
+          "evolution_stage": 1
+        },
+        "display_name": "Percolark",
+        "morphology": {
+          "blendshapes": {
+            "crest_prominence": 0.744,
+            "head_scale_ratio": 0.702,
+            "limb_length_ratio": 0.421,
+            "tail_volume": 0.658,
+            "torso_elongation": 0.5091,
+            "torso_roundness": 0.7951
+          },
+          "height_m": 0.993,
+          "modular_parts": {
+            "back_shell": "shell:percolark_torso",
+            "eye_style": "eyes_warm_bead",
+            "head_crest": "shell:percolark_crest",
+            "tail_tip": "tail_percolark_charm"
+          },
+          "shell_hashes": {
+            "torso_sha256": "2e47babb328aa02bf07865796ad7aa810a7b6b99ed4f3d88ee77ccd8c0d64b54",
+            "crest_sha256": "5bd6499b4241671c1d8c867ed5381d268f71886bf7c53cf2a8053f463b6d4fa3"
+          }
+        },
+        "origin_swatch_card": {
+          "contour_kind": "percolark_silhouette",
+          "generic_origin_label": "octagonal red silver italian moka espresso pot",
+          "material_tags": [
+            "metal_alloy",
+            "ceramic_mineral"
+          ],
+          "swatch_hex_colors": [
+            "#CF2C31",
+            "#CED2D5",
+            "#3D332C",
+            "#D7A95B"
+          ]
+        },
+        "personal_identity": {
+          "origin_quirk": "Brushed crimson-aluminum facets that hiss with warm steam on idle",
+          "temperament": "mischievous",
+          "voice_pitch_semitones": 0.49,
+          "voice_timbre": "metallic_ping"
+        },
+        "schema_version": "scanmon.blueprint.v1",
+        "shader_uniforms": {
+          "accent_rgb": [
+            0.2408,
+            0.1984,
+            0.1679
+          ],
+          "albedo_primary_rgb": [
+            0.8109,
+            0.1728,
+            0.1931
+          ],
+          "albedo_secondary_rgb": [
+            0.8064,
+            0.8243,
+            0.8359
+          ],
+          "iridescence_weight": 0.792,
+          "metallic": 0.946,
+          "patina_wear": 0.2,
+          "pattern_kind": "faceted",
+          "pattern_scale": 4.475,
+          "rim_strength": 0.378,
+          "roughness": 0.212,
+          "shader_variant": "metal_iridescent",
+          "sheen_weight": 0.036,
+          "sss_weight": 0.12
+        },
+        "species_id": "species_percolark",
+        "specimen_id": "01a259b9-05d3-7659-ab85-783a13d7c1d5",
+        "taxonomy": {
+          "chassis_form": "VESSEL",
+          "discovery_rarity_tier": "artisanal",
+          "dominant_material": "metal_alloy",
+          "match_zone": "core_match",
+          "rig_archetype": "biped_hopper",
+          "taxonomic_order": "order_vesselformes_octafacetidae",
+          "rarity_tier": "uncommon",
+          "evolution_stage": 1,
+          "rarity_breakdown": {
+            "real_world_scarcity": 48,
+            "craftsmanship_complexity": 60,
+            "material_preciousness": 54,
+            "specimen_uniqueness": 56,
+            "rationale": "Octagonal cast-aluminum stovetop espresso moka pot engineered for pressurized steam extraction."
+          }
+        }
+      },
+      "city_home": "seoul_hongdae",
+      "fixture_key": "genesis_moka_espresso_pot",
+      "hero_archetype": "moka_pot",
+      "m1_playable_rig": "biped_hopper",
+      "pioneer_metadata": {
+        "discovered_utc": "2026-12-09T07:33:47.601Z",
+        "discovery_count": 1,
+        "first_discoverer_player_id": "pioneer_minjun",
+        "genesis_cache_creation_tokens": 4935,
+        "genesis_cache_read_tokens": 0,
+        "genesis_cost_micro_usd": 88291,
+        "genesis_input_tokens": 1109,
+        "genesis_latency_ms": 31551,
+        "genesis_model_id": "claude-opus-5-5",
+        "genesis_output_tokens": 2959,
+        "parent_species_id": null
+      },
+      "preferred_rig_template": "biped_hopper",
+      "route_branch": "FIRST_DISCOVERY_GENESIS",
+      "shell_qa_summary": {
+        "crest_bytes": 17892,
+        "crest_sha256": "5bd6499b4241671c1d8c867ed5381d268f71886bf7c53cf2a8053f463b6d4fa3",
+        "crest_shell_id": "shell:percolark_crest",
+        "crest_tris": 304,
+        "qa_passed": true,
+        "torso_bytes": 42548,
+        "torso_sha256": "2e47babb328aa02bf07865796ad7aa810a7b6b99ed4f3d88ee77ccd8c0d64b54",
+        "torso_shell_id": "shell:percolark_torso",
+        "torso_tris": 732,
+        "total_tris": 1036
+      },
+      "species_template": {
+        "abilities_primary": [
+          {
+            "ability_id": "abl_percolark_percolark_spout_spurt",
+            "budget_audit": {
+              "computed_cost_pts": 118,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Thermal",
+              "Fluid"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Projectile",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Spout Spurt",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "line_projectile",
+                "radius_mm": 1200,
+                "range_mm": 8500
+              },
+              "telegraph": {
+                "audio_cue": "Sharp sputtering hiss ending in a wet spit-pop",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "Spout snout flares amber and fires a scalding dark-brew jet with"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_percolark_percolark_gurgle_spill",
+            "budget_audit": {
+              "computed_cost_pts": 120,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Fluid",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3400,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Superheated",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Gurgle Spill",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 5000
+              },
+              "telegraph": {
+                "audio_cue": "Rising throaty percolator gurgle then a sizzling splash",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "Lid flips open and a frothing brew wave splashes forward, leavin"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_percolark_percolark_gasket_seal",
+            "budget_audit": {
+              "computed_cost_pts": 107,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3600,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1000,
+                  "parent_id": "n1",
+                  "primitive": "Absorb",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Gasket Seal",
+            "envelope": {
+              "bypass_channels": [
+                "Electric"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "Hard screw-thread clunk followed by a muffled pressurized hum",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Lid slams shut and facets lock with a glowing silver rim ring wh"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_percolark_percolark_crown_eruption",
+            "budget_audit": {
+              "computed_cost_pts": 130,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Thermal",
+              "Fluid"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 5700,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": "Wet",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 900,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Crown Eruption",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "Escalating whistle and rattling lid crescendo bursting into a ro",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "Gold valve stud glows and a red pressure ring telegraphs on the "
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "base_height_m": 0.94,
+        "base_stats": {
+          "capacity_rating": 80,
+          "coherence_max": 80,
+          "poise_max": 75,
+          "recovery_rating": 65,
+          "speed_rating": 50
+        },
+        "centroid_axes": {
+          "acoustic_resonance": 0.68,
+          "conductivity": 0.88,
+          "elasticity": 0.22,
+          "inertia_mass": 0.66,
+          "optical_reflectivity": 0.76,
+          "rigidity": 0.88,
+          "thermal_responsiveness": 0.95
+        },
+        "chassis_form": "VESSEL",
+        "contour_kind": "percolark_silhouette",
+        "core_2_sidegrade": {
+          "ability_id": "abl_percolark_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 107,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3600,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1000,
+                "parent_id": "n1",
+                "primitive": "Absorb",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Gasket Seal Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Acoustic"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "Hard screw-thread clunk followed by a muffled pressurized hum",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Lid slams shut and facets lock with a glowing si_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        "counterplay_tips": [
+          "Gasket Seal leaves Percolark's highly conductive alloy shell vulnerable. Electric attacks bypass the barrier entirely, so save your shocks for when the lid slams shut and the rim ring glows.",
+          "Crown Eruption is heralded by a rising whistle, a glowing valve stud, and a 20-tick ground pressure ring. Dash out of the ring, avoiding the Superheated spill cone, then punish its 19-tick recovery while it vents. Fluid or cooling attacks d"
+        ],
+        "display_name": "Percolark",
+        "dominant_material": "metal_alloy",
+        "lore": {
+          "field_notes": "Field notes: Percolarks hop around warm hearths and gather heat through their faceted alloy bellies until internal pressure makes their lids rattle. The deeper the gurgle, the closer they are to erupting. Their polished rims flash in morning light. Trainers report they calm instantly when their looped tail is gently held, much as one lifts a pot off the flame.",
+          "tagline": "Eight faces, one boiling heart. When it gurgles, step back."
+        },
+        "modular_parts": {
+          "back_shell": "shell:percolark_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:percolark_crest",
+          "tail_tip": "tail_percolark_charm"
+        },
+        "object_archetype_key": "espresso_pot",
+        "object_to_anatomy_mapping": {
+          "head_crest": "The hinged octagonal upper collector and lid, crowned by its round knob finial, becomes a flip-top helmet. The lid pops open with a puff when the creature is excited.",
+          "limbs_locomotion": "The flared octagonal base ring splits into two squat faceted silver feet that hop with a heavy metallic clank. Two short stubby arms are shaped from the reinforced screw-thread grips.",
+          "material_contrast": "Brushed-grain red-lacquered aluminum facets contrast with mirror-polished silver rim bands. A matte charcoal bakelite-like handle and knob and a tiny brass-gold safety-valve stud on the flank complete the palette.",
+          "source_object_archetype": "espresso_pot (octagonal stovetop moka brewer)",
+          "tail_appendage": "The looped dark heat-resistant handle curls off the back as a rigid hooked tail used for balance and counter-swings. The pointed pour spout juts forward as a beak-like snout that vents steam.",
+          "torso_shell": "The faceted eight-sided lower water boiler becomes a stout glossy-red octagonal chest carapace. Its pinched waist seam forms the belt line where the creature twists to aim."
+        },
+        "parametric_shell_spec": {
+          "archetype_motif": "compositional_part_graph",
+          "body_mode": "object_chassis",
+          "face_archetype": "glowing_slot_eyes",
+          "face_mount": {
+            "offset": [
+              0.0,
+              0.055,
+              0.132
+            ],
+            "scale": 0.9,
+            "rot_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "limb_kit": "stubby_mechanical_feet",
+          "chassis_scale": 2.52,
+          "torso_width_scale": 0.96,
+          "torso_height_scale": 1.2,
+          "torso_depth_scale": 0.96,
+          "bevel_ratio": 0.12,
+          "crest_style": "rotary_shade_finial",
+          "primary_feature_detail": "Faceted octagonal Italian moka espresso pot with hourglass waist, side pouring spout & black handle",
+          "accent_feature_detail": "Hinged faceted aluminum lid topped with a dark bakelite steam finial knob",
+          "specular_zone": "metallic_rim",
+          "primary_color_rgb": [
+            0.82,
+            0.84,
+            0.88
+          ],
+          "secondary_color_rgb": [
+            0.14,
+            0.14,
+            0.16
+          ],
+          "accent_color_rgb": [
+            0.86,
+            0.44,
+            0.18
+          ],
+          "part_graph": {
+            "torso_parts": [
+              {
+                "part": "faceted_carapace",
+                "loc": [
+                  0.0,
+                  0.0,
+                  -0.075
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.95,
+                  0.95,
+                  0.78
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.94
+              },
+              {
+                "part": "decorative_band_trim",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.76,
+                  0.76,
+                  0.78
+                ],
+                "mirror_x": false,
+                "zone": "accent",
+                "specular": 0.92
+              },
+              {
+                "part": "tapered_pot",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.075
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.98,
+                  0.98,
+                  0.84
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.95
+              },
+              {
+                "part": "tapered_spout",
+                "loc": [
+                  -0.12,
+                  0.0,
+                  0.09
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  180.0
+                ],
+                "scale": [
+                  0.86,
+                  0.86,
+                  0.86
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.94
+              },
+              {
+                "part": "arched_handle",
+                "loc": [
+                  0.135,
+                  0.0,
+                  0.06
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.92,
+                  0.82,
+                  1.05
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.3
+              }
+            ],
+            "crest_parts": [
+              {
+                "part": "faceted_carapace",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.015
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.72,
+                  0.72,
+                  0.36
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.94
+              },
+              {
+                "part": "knurled_dial",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.062
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.65,
+                  0.65,
+                  0.78
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.35
+              }
+            ]
+          }
+        },
+        "passive_id": "passive_pressure_build_gurgle",
+        "provenance": {
+          "discovered_utc": "2026-12-09T07:33:47.601Z",
+          "discovery_count": 1,
+          "first_discoverer_player_id": "pioneer_minjun",
+          "genesis_cost_micro_usd": 88291,
+          "genesis_model_id": "claude-opus-5-5",
+          "is_canonical": false,
+          "origin_branch": "FIRST_DISCOVERY_GENESIS",
+          "parent_species_id": null
+        },
+        "rig_archetype": "biped_hopper",
+        "schema_version": "scanmon.species_template.v1",
+        "semantic_tokens": [
+          "espresso_pot",
+          "octagonal",
+          "italian",
+          "moka",
+          "espresso",
+          "pot"
+        ],
+        "shell_assets": {
+          "crest_shell_id": "shell:percolark_crest",
+          "crest_shell_relpath": "tools/creature-lab/outputs/shells/percolark_crest.glb",
+          "crest_shell_sha256": "5bd6499b4241671c1d8c867ed5381d268f71886bf7c53cf2a8053f463b6d4fa3",
+          "qa_passed": true,
+          "torso_shell_id": "shell:percolark_torso",
+          "torso_shell_relpath": "tools/creature-lab/outputs/shells/percolark_torso.glb",
+          "torso_shell_sha256": "2e47babb328aa02bf07865796ad7aa810a7b6b99ed4f3d88ee77ccd8c0d64b54"
+        },
+        "species_id": "species_percolark",
+        "taxonomic_order": "order_vesselformes_octafacetidae",
+        "topology_signature": [
+          "hollow_vessel",
+          "faceted_polyhedron",
+          "looped_handle"
+        ],
+        "rarity_tier": "uncommon",
+        "rarity_passive_id": null
+      }
+    },
+    {
+      "blueprint": {
+        "abilities": [
+          {
+            "ability_id": "abl_brothknell_brothknell_chopstick_jab",
+            "budget_audit": {
+              "computed_cost_pts": 116,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Chopstick Jab",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 9400
+              },
+              "telegraph": {
+                "audio_cue": "crisp wooden clack followed by a faint sizzle",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "twin bamboo batons flick forward in a quick pinch with a puff of"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_brothknell_brothknell_ladle_scald",
+            "budget_audit": {
+              "computed_cost_pts": 123,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Fluid",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Superheated",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Ladle Scald",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 4500
+              },
+              "telegraph": {
+                "audio_cue": "heavy liquid slosh and a rolling simmer hiss",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "the bowl tilts and sloshes a fan of golden broth that coats the "
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 155,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_brothknell_alt_shift",
+            "budget_audit": {
+              "computed_cost_pts": 109,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3600,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1000,
+                  "parent_id": "n1",
+                  "primitive": "Redirect",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Glazed Rim Ward Shift",
+            "envelope": {
+              "bypass_channels": [
+                "Thermal"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "a ringing ceramic ding that hums on each deflection",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Brothknell ducks and flips its bowl shell forwar_alt"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_brothknell_brothknell_kiln_simmer_geyser",
+            "budget_audit": {
+              "computed_cost_pts": 127,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Thermal",
+              "Fluid"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 6000,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": "Wet",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 800,
+                  "parent_id": "n1",
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Kiln Simmer Geyser",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 5000
+              },
+              "telegraph": {
+                "audio_cue": "a rising kettle-whistle crescendo, then a deep bowl-gong boom an",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "the bowl glows kiln-orange and bubbles over for a long telegraph"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "combat_budget": {
+          "abilities_pts": 475,
+          "passive_id": "passive_steam_retention_glaze",
+          "passive_pts": 150,
+          "stats": {
+            "coherence_max": 86,
+            "poise_max": 78,
+            "speed_rating": 46,
+            "recovery_rating": 77,
+            "capacity_rating": 88
+          },
+          "stats_pts": 375,
+          "total_pts": 1000,
+          "rarity_tier": "uncommon",
+          "evolution_stage": 1
+        },
+        "display_name": "Brothknell",
+        "morphology": {
+          "blendshapes": {
+            "crest_prominence": 0.653,
+            "head_scale_ratio": 0.726,
+            "limb_length_ratio": 0.399,
+            "tail_volume": 0.694,
+            "torso_elongation": 0.2455,
+            "torso_roundness": 0.7732
+          },
+          "height_m": 1.001,
+          "modular_parts": {
+            "back_shell": "shell:brothknell_torso",
+            "eye_style": "eyes_warm_bead",
+            "head_crest": "shell:brothknell_crest",
+            "tail_tip": "tail_brothknell_charm"
+          },
+          "shell_hashes": {
+            "torso_sha256": "46410d72ac20359a056f2dd2cbed165a8cfe86c431ec9e231a6a8ad993d7fc70",
+            "crest_sha256": "1c06be0230478c63ec6f70f696c8ad4ee2317b81ae0f88be964485969a21c44b"
+          }
+        },
+        "origin_swatch_card": {
+          "contour_kind": "brothknell_silhouette",
+          "generic_origin_label": "bamboo chopstick glazed ceramic ramen bowl",
+          "material_tags": [
+            "ceramic_mineral",
+            "organic_fibrous"
+          ],
+          "swatch_hex_colors": [
+            "#2D568B",
+            "#EEE3D1",
+            "#D59B4E",
+            "#303C30"
+          ]
+        },
+        "personal_identity": {
+          "origin_quirk": "Kiln-speckled glaze freckles that shimmer warmly above rising steam",
+          "temperament": "vigilant",
+          "voice_pitch_semitones": 0.12,
+          "voice_timbre": "ceramic_chime"
+        },
+        "schema_version": "scanmon.blueprint.v1",
+        "shader_uniforms": {
+          "accent_rgb": [
+            0.8551,
+            0.5975,
+            0.2411
+          ],
+          "albedo_primary_rgb": [
+            0.1749,
+            0.3357,
+            0.5456
+          ],
+          "albedo_secondary_rgb": [
+            0.935,
+            0.8899,
+            0.8208
+          ],
+          "iridescence_weight": 0.0576,
+          "metallic": 0.028,
+          "patina_wear": 0.2,
+          "pattern_kind": "speckled",
+          "pattern_scale": 4.475,
+          "rim_strength": 0.336,
+          "roughness": 0.28,
+          "shader_variant": "ceramic_mineral",
+          "sheen_weight": 0.042,
+          "sss_weight": 0.12
+        },
+        "species_id": "species_brothknell",
+        "specimen_id": "01a259b9-7ef1-7fd7-8f1f-e27a92d3e56a",
+        "taxonomy": {
+          "chassis_form": "VESSEL",
+          "discovery_rarity_tier": "iconic",
+          "dominant_material": "ceramic_mineral",
+          "match_zone": "core_match",
+          "rig_archetype": "floating_construct",
+          "taxonomic_order": "order_vesselformes_ceramica",
+          "rarity_tier": "uncommon",
+          "evolution_stage": 1,
+          "rarity_breakdown": {
+            "real_world_scarcity": 46,
+            "craftsmanship_complexity": 58,
+            "material_preciousness": 58,
+            "specimen_uniqueness": 55,
+            "rationale": "Heavy enameled stoneware ramen & soup vessel prized for slow thermal retention."
+          }
+        }
+      },
+      "city_home": "seoul_hongdae",
+      "fixture_key": "genesis_ceramic_ramen_bowl",
+      "hero_archetype": "ramen_bowl",
+      "m1_playable_rig": "floating_construct",
+      "pioneer_metadata": {
+        "discovered_utc": "2026-12-09T07:34:18.605Z",
+        "discovery_count": 1,
+        "first_discoverer_player_id": "pioneer_jisoo",
+        "genesis_cache_creation_tokens": 0,
+        "genesis_cache_read_tokens": 4935,
+        "genesis_cost_micro_usd": 66675,
+        "genesis_input_tokens": 1127,
+        "genesis_latency_ms": 29324,
+        "genesis_model_id": "claude-opus-5-5",
+        "genesis_output_tokens": 3059,
+        "parent_species_id": null
+      },
+      "preferred_rig_template": "floating_construct",
+      "route_branch": "FIRST_DISCOVERY_GENESIS",
+      "shell_qa_summary": {
+        "crest_bytes": 18032,
+        "crest_sha256": "1c06be0230478c63ec6f70f696c8ad4ee2317b81ae0f88be964485969a21c44b",
+        "crest_shell_id": "shell:brothknell_crest",
+        "crest_tris": 300,
+        "qa_passed": true,
+        "torso_bytes": 113668,
+        "torso_sha256": "46410d72ac20359a056f2dd2cbed165a8cfe86c431ec9e231a6a8ad993d7fc70",
+        "torso_shell_id": "shell:brothknell_torso",
+        "torso_tris": 2124,
+        "total_tris": 2424
+      },
+      "species_template": {
+        "abilities_primary": [
+          {
+            "ability_id": "abl_brothknell_brothknell_chopstick_jab",
+            "budget_audit": {
+              "computed_cost_pts": 116,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Chopstick Jab",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 9400
+              },
+              "telegraph": {
+                "audio_cue": "crisp wooden clack followed by a faint sizzle",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "twin bamboo batons flick forward in a quick pinch with a puff of"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_brothknell_brothknell_ladle_scald",
+            "budget_audit": {
+              "computed_cost_pts": 123,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Fluid",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Superheated",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Ladle Scald",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 4500
+              },
+              "telegraph": {
+                "audio_cue": "heavy liquid slosh and a rolling simmer hiss",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "the bowl tilts and sloshes a fan of golden broth that coats the "
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 155,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_brothknell_brothknell_glazed_rim_ward",
+            "budget_audit": {
+              "computed_cost_pts": 109,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3600,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1000,
+                  "parent_id": "n1",
+                  "primitive": "Redirect",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Glazed Rim Ward",
+            "envelope": {
+              "bypass_channels": [
+                "Acoustic"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "a ringing ceramic ding that hums on each deflection",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Brothknell ducks and flips its bowl shell forward as a gleaming "
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_brothknell_brothknell_kiln_simmer_geyser",
+            "budget_audit": {
+              "computed_cost_pts": 127,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Thermal",
+              "Fluid"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 6000,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": "Wet",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 800,
+                  "parent_id": "n1",
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Kiln Simmer Geyser",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 5000
+              },
+              "telegraph": {
+                "audio_cue": "a rising kettle-whistle crescendo, then a deep bowl-gong boom an",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "the bowl glows kiln-orange and bubbles over for a long telegraph"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "base_height_m": 0.94,
+        "base_stats": {
+          "capacity_rating": 80,
+          "coherence_max": 80,
+          "poise_max": 75,
+          "recovery_rating": 70,
+          "speed_rating": 45
+        },
+        "centroid_axes": {
+          "acoustic_resonance": 0.74,
+          "conductivity": 0.14,
+          "elasticity": 0.18,
+          "inertia_mass": 0.54,
+          "optical_reflectivity": 0.62,
+          "rigidity": 0.86,
+          "thermal_responsiveness": 0.92
+        },
+        "chassis_form": "VESSEL",
+        "contour_kind": "brothknell_silhouette",
+        "core_2_sidegrade": {
+          "ability_id": "abl_brothknell_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 109,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3600,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1000,
+                "parent_id": "n1",
+                "primitive": "Redirect",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Glazed Rim Ward Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "a ringing ceramic ding that hums on each deflection",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Brothknell ducks and flips its bowl shell forwar_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        "counterplay_tips": [
+          "Glazed Rim Ward can be bypassed with Acoustic attacks: ceramic resonance carries sound straight through the shield. Strike during its 15-tick recovery, when the bowl is still flipped and the Brothknell is stuck in place.",
+          "Kiln Simmer Geyser builds kiln-orange glow and a kettle whistle for over 20 ticks, so step out of the marked point early. Avoid fighting on Superheated ground from Ladle Scald, and use Fluid or LowFriction tools to cool and reposition, beca"
+        ],
+        "display_name": "Brothknell",
+        "dominant_material": "ceramic_mineral",
+        "lore": {
+          "field_notes": "Brothknell hop about in pairs near warm, steamy places, tapping their chopstick crests together to call one another with a hollow ring. Their kiln-speckled shells hold heat for hours, so a resting Brothknell is warm to the touch. Older specimens wear small rim chips with pride, and trainers swear the cream inner glaze gleams brighter after a hard-won battle.",
+          "tagline": "It never lets its broth go cold, and never lets a rival get comfortable."
+        },
+        "modular_parts": {
+          "back_shell": "shell:brothknell_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:brothknell_crest",
+          "tail_tip": "tail_brothknell_charm"
+        },
+        "object_archetype_key": "ramen_bowl",
+        "object_to_anatomy_mapping": {
+          "head_crest": "A pair of crossed bamboo chopsticks rises from the crown as a twin-spire crest, with the tapered tips pointing skyward like antennae.",
+          "limbs_locomotion": "The squat unglazed foot ring of the bowl becomes two stubby, ring-soled hopping feet that land with a soft ceramic clink. Short arms grip spare chopstick tips like batons.",
+          "material_contrast": "Glossy speckled kiln-fired ceramic with a chipped glaze rim contrasts with matte, fibrous amber bamboo grain on the chopstick crest and arm batons.",
+          "source_object_archetype": "glazed ceramic ramen bowl with a pair of bamboo chopsticks",
+          "tail_appendage": "A curling wisp of rising broth steam trails behind as a vapor tail, anchored by a small ceramic spoon-lip nub at the rear rim.",
+          "torso_shell": "The deep, wide-flared bowl forms a rounded belly carapace. Its cobalt-glazed outer wall wraps the back, and the cream inner glaze shows as a pale chest plate at the bowl's mouth."
+        },
+        "parametric_shell_spec": {
+          "archetype_motif": "compositional_part_graph",
+          "body_mode": "object_chassis",
+          "face_archetype": "carved_ceramic_eyes",
+          "face_mount": {
+            "offset": [
+              0.0,
+              0.005,
+              0.162
+            ],
+            "scale": 1.0,
+            "rot_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "limb_kit": "ceramic_pot_feet",
+          "chassis_scale": 2.48,
+          "torso_width_scale": 1.2,
+          "torso_height_scale": 0.94,
+          "torso_depth_scale": 1.14,
+          "bevel_ratio": 0.16,
+          "crest_style": "rotary_shade_finial",
+          "primary_feature_detail": "Heavy flame-enameled cast-iron Dutch oven stew pot with twin loop ear-handles & cast lid",
+          "accent_feature_detail": "Domed enameled Dutch oven lid crowned with a gleaming turned brass finial knob",
+          "specular_zone": "metallic_rim",
+          "primary_color_rgb": [
+            0.76,
+            0.24,
+            0.18
+          ],
+          "secondary_color_rgb": [
+            0.16,
+            0.16,
+            0.18
+          ],
+          "accent_color_rgb": [
+            0.9,
+            0.72,
+            0.28
+          ],
+          "part_graph": {
+            "torso_parts": [
+              {
+                "part": "tapered_pot",
+                "loc": [
+                  0.0,
+                  0.0,
+                  -0.02
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.34,
+                  1.24,
+                  0.96
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.78
+              },
+              {
+                "part": "decorative_band_trim",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.072
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.38,
+                  1.28,
+                  0.78
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.42
+              },
+              {
+                "part": "arched_handle",
+                "loc": [
+                  0.162,
+                  0.0,
+                  0.032
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.78,
+                  0.85,
+                  0.72
+                ],
+                "mirror_x": true,
+                "zone": "primary",
+                "specular": 0.72
+              },
+              {
+                "part": "convex_glass_dome",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.088
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.24,
+                  1.16,
+                  0.46
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.82
+              }
+            ],
+            "crest_parts": [
+              {
+                "part": "bezel_ring",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.012
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.86,
+                  0.86,
+                  0.48
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.78
+              },
+              {
+                "part": "knurled_dial",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.052
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.85,
+                  0.85,
+                  0.92
+                ],
+                "mirror_x": false,
+                "zone": "accent",
+                "specular": 0.96
+              }
+            ]
+          }
+        },
+        "passive_id": "passive_steam_retention_glaze",
+        "provenance": {
+          "discovered_utc": "2026-12-09T07:34:18.605Z",
+          "discovery_count": 1,
+          "first_discoverer_player_id": "pioneer_jisoo",
+          "genesis_cost_micro_usd": 66675,
+          "genesis_model_id": "claude-opus-5-5",
+          "is_canonical": false,
+          "origin_branch": "FIRST_DISCOVERY_GENESIS",
+          "parent_species_id": null
+        },
+        "rig_archetype": "floating_construct",
+        "schema_version": "scanmon.species_template.v1",
+        "semantic_tokens": [
+          "ramen_bowl",
+          "chopstick",
+          "ramen",
+          "bowl"
+        ],
+        "shell_assets": {
+          "crest_shell_id": "shell:brothknell_crest",
+          "crest_shell_relpath": "tools/creature-lab/outputs/shells/brothknell_crest.glb",
+          "crest_shell_sha256": "1c06be0230478c63ec6f70f696c8ad4ee2317b81ae0f88be964485969a21c44b",
+          "qa_passed": true,
+          "torso_shell_id": "shell:brothknell_torso",
+          "torso_shell_relpath": "tools/creature-lab/outputs/shells/brothknell_torso.glb",
+          "torso_shell_sha256": "46410d72ac20359a056f2dd2cbed165a8cfe86c431ec9e231a6a8ad993d7fc70"
+        },
+        "species_id": "species_brothknell",
+        "taxonomic_order": "order_vesselformes_ceramica",
+        "topology_signature": [
+          "hollow_vessel",
+          "elongated_filament",
+          "hollow_bell_dome"
+        ],
+        "rarity_tier": "uncommon",
+        "rarity_passive_id": null
+      }
+    },
+    {
+      "blueprint": {
+        "abilities": [
+          {
+            "ability_id": "abl_platenclack_platenclack_typebar_strike",
+            "budget_audit": {
+              "computed_cost_pts": 113,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Typebar Strike",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 6400
+              },
+              "telegraph": {
+                "audio_cue": "A crisp metallic CLACK, followed by a softer echoing tick on the",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "A single brass typebar snaps forward from the crest fan and stam"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_platenclack_platenclack_ink_ribbon_unspool",
+            "budget_audit": {
+              "computed_cost_pts": 120,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Fluid",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3500,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Wet",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Ink Ribbon Unspool",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 4000
+              },
+              "telegraph": {
+                "audio_cue": "A rapid ratcheting spool-whir, followed by a wet splatter",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "The twin ribbon spools on its shoulders whir open and fling a fa"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_platenclack_platenclack_carriage_return",
+            "budget_audit": {
+              "computed_cost_pts": 112,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 3600,
+                  "duration_ticks": 12,
+                  "id": "n1",
+                  "magnitude_milli": 3100,
+                  "parent_id": null,
+                  "primitive": "DashMod",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1400,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Carriage Return",
+            "envelope": {
+              "bypass_channels": [
+                "Electric"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "dash_vector",
+                "radius_mm": 1400,
+                "range_mm": 3500
+              },
+              "telegraph": {
+                "audio_cue": "A long metallic ZIP, finished by a bright 'ding' of the margin b",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "The tail lever hooks back and the whole body slides laterally in"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_platenclack_platenclack_margin_bell_manuscript",
+            "budget_audit": {
+              "computed_cost_pts": 130,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 5900,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1800,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Margin Bell Manuscript",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 3200
+              },
+              "telegraph": {
+                "audio_cue": "An accelerating rattle of keystrikes builds to a thunderous chor",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "The paper sail rises tall while every typebar fans upward. A pro"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "combat_budget": {
+          "abilities_pts": 475,
+          "passive_id": "passive_carriage_cadence",
+          "passive_pts": 300,
+          "stats": {
+            "coherence_max": 136,
+            "poise_max": 127,
+            "speed_rating": 68,
+            "recovery_rating": 74,
+            "capacity_rating": 100
+          },
+          "stats_pts": 505,
+          "total_pts": 1280,
+          "rarity_tier": "epic",
+          "evolution_stage": 1,
+          "rarity_passive_id": "rarity_carriage_cascade",
+          "rarity_passive_label": "Carriage Cascade",
+          "rarity_passive_desc": "Mechanical hammer volley amplifies multi-hit Kinetic & Acoustic combos by +10% with rhythmic carriage-return poise shatter."
+        },
+        "display_name": "Platenclack",
+        "morphology": {
+          "blendshapes": {
+            "crest_prominence": 0.666,
+            "head_scale_ratio": 0.718,
+            "limb_length_ratio": 0.542,
+            "tail_volume": 0.814,
+            "torso_elongation": 0.2636,
+            "torso_roundness": 0.7695
+          },
+          "height_m": 1.029,
+          "modular_parts": {
+            "back_shell": "shell:platenclack_torso",
+            "eye_style": "eyes_warm_bead",
+            "head_crest": "shell:platenclack_crest",
+            "tail_tip": "tail_platenclack_charm"
+          },
+          "shell_hashes": {
+            "torso_sha256": "8eb78b52639ab78c2d22dad2b86a58933efed85743e7e280a2912f00773bbeac",
+            "crest_sha256": "0f327003dfec5213d32fce4cc74276a02c7aa8bcf29100f3d309494900352c46"
+          }
+        },
+        "origin_swatch_card": {
+          "contour_kind": "platenclack_silhouette",
+          "generic_origin_label": "vintage brass matte black mechanical typewriter",
+          "material_tags": [
+            "metal_alloy"
+          ],
+          "swatch_hex_colors": [
+            "#323539",
+            "#EEE3D3",
+            "#CE9D51",
+            "#81878D"
+          ]
+        },
+        "personal_identity": {
+          "origin_quirk": "Burnished brass key-rings that click softly in rhythmic idle cadence",
+          "temperament": "vigilant",
+          "voice_pitch_semitones": -1.9,
+          "voice_timbre": "metallic_ping"
+        },
+        "schema_version": "scanmon.blueprint.v1",
+        "shader_uniforms": {
+          "accent_rgb": [
+            0.827,
+            0.6101,
+            0.2612
+          ],
+          "albedo_primary_rgb": [
+            0.1978,
+            0.2072,
+            0.2237
+          ],
+          "albedo_secondary_rgb": [
+            0.932,
+            0.8901,
+            0.8282
+          ],
+          "iridescence_weight": 0.738,
+          "metallic": 0.901,
+          "patina_wear": 0.2,
+          "pattern_kind": "banded",
+          "pattern_scale": 4.475,
+          "rim_strength": 0.342,
+          "roughness": 0.333,
+          "shader_variant": "metal_iridescent",
+          "sheen_weight": 0.051,
+          "sss_weight": 0.12
+        },
+        "species_id": "species_platenclack",
+        "specimen_id": "01a259ba-0383-71b9-bd0a-2d686d06574d",
+        "taxonomy": {
+          "chassis_form": "ARTICULON",
+          "discovery_rarity_tier": "iconic",
+          "dominant_material": "metal_alloy",
+          "match_zone": "core_match",
+          "rig_archetype": "quadruped",
+          "taxonomic_order": "order_scriptoria_articulata",
+          "rarity_tier": "epic",
+          "evolution_stage": 1,
+          "rarity_breakdown": {
+            "real_world_scarcity": 80,
+            "craftsmanship_complexity": 89,
+            "material_preciousness": 78,
+            "specimen_uniqueness": 85,
+            "rationale": "Antique cast-iron mechanical typewriter with dozens of linked striker bars and brass carriage bell."
+          }
+        }
+      },
+      "city_home": "seoul_hongdae",
+      "fixture_key": "genesis_vintage_mechanical_typewriter",
+      "hero_archetype": "typewriter",
+      "m1_playable_rig": "quadruped",
+      "pioneer_metadata": {
+        "discovered_utc": "2026-12-09T07:34:52.544Z",
+        "discovery_count": 1,
+        "first_discoverer_player_id": "pioneer_seojun",
+        "genesis_cache_creation_tokens": 0,
+        "genesis_cache_read_tokens": 4935,
+        "genesis_cost_micro_usd": 65739,
+        "genesis_input_tokens": 1128,
+        "genesis_latency_ms": 32175,
+        "genesis_model_id": "claude-opus-5-5",
+        "genesis_output_tokens": 3012,
+        "parent_species_id": null
+      },
+      "preferred_rig_template": "quadruped_damper",
+      "route_branch": "FIRST_DISCOVERY_GENESIS",
+      "shell_qa_summary": {
+        "crest_bytes": 31740,
+        "crest_sha256": "0f327003dfec5213d32fce4cc74276a02c7aa8bcf29100f3d309494900352c46",
+        "crest_shell_id": "shell:platenclack_crest",
+        "crest_tris": 564,
+        "qa_passed": true,
+        "torso_bytes": 121928,
+        "torso_sha256": "8eb78b52639ab78c2d22dad2b86a58933efed85743e7e280a2912f00773bbeac",
+        "torso_shell_id": "shell:platenclack_torso",
+        "torso_tris": 2180,
+        "total_tris": 2744
+      },
+      "species_template": {
+        "abilities_primary": [
+          {
+            "ability_id": "abl_platenclack_platenclack_typebar_strike",
+            "budget_audit": {
+              "computed_cost_pts": 113,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Typebar Strike",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 6400
+              },
+              "telegraph": {
+                "audio_cue": "A crisp metallic CLACK, followed by a softer echoing tick on the",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "A single brass typebar snaps forward from the crest fan and stam"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_platenclack_platenclack_ink_ribbon_unspool",
+            "budget_audit": {
+              "computed_cost_pts": 120,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Fluid",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3500,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Wet",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Ink Ribbon Unspool",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 4000
+              },
+              "telegraph": {
+                "audio_cue": "A rapid ratcheting spool-whir, followed by a wet splatter",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "The twin ribbon spools on its shoulders whir open and fling a fa"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_platenclack_platenclack_carriage_return",
+            "budget_audit": {
+              "computed_cost_pts": 112,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 3600,
+                  "duration_ticks": 12,
+                  "id": "n1",
+                  "magnitude_milli": 3100,
+                  "parent_id": null,
+                  "primitive": "DashMod",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1400,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Carriage Return",
+            "envelope": {
+              "bypass_channels": [
+                "Electric"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "dash_vector",
+                "radius_mm": 1400,
+                "range_mm": 3500
+              },
+              "telegraph": {
+                "audio_cue": "A long metallic ZIP, finished by a bright 'ding' of the margin b",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "The tail lever hooks back and the whole body slides laterally in"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_platenclack_platenclack_margin_bell_manuscript",
+            "budget_audit": {
+              "computed_cost_pts": 130,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 5900,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1800,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Margin Bell Manuscript",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 3200
+              },
+              "telegraph": {
+                "audio_cue": "An accelerating rattle of keystrikes builds to a thunderous chor",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "The paper sail rises tall while every typebar fans upward. A pro"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "base_height_m": 0.94,
+        "base_stats": {
+          "capacity_rating": 70,
+          "coherence_max": 95,
+          "poise_max": 90,
+          "recovery_rating": 50,
+          "speed_rating": 45
+        },
+        "centroid_axes": {
+          "acoustic_resonance": 0.94,
+          "conductivity": 0.78,
+          "elasticity": 0.44,
+          "inertia_mass": 0.86,
+          "optical_reflectivity": 0.64,
+          "rigidity": 0.92,
+          "thermal_responsiveness": 0.42
+        },
+        "chassis_form": "ARTICULON",
+        "contour_kind": "platenclack_silhouette",
+        "core_2_sidegrade": {
+          "ability_id": "abl_platenclack_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 112,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 3600,
+                "duration_ticks": 12,
+                "id": "n1",
+                "magnitude_milli": 3100,
+                "parent_id": null,
+                "primitive": "DashMod",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1400,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Carriage Return Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "dash_vector",
+              "radius_mm": 1400,
+              "range_mm": 3500
+            },
+            "telegraph": {
+              "audio_cue": "A long metallic ZIP, finished by a bright 'ding' of the margin b",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "The tail lever hooks back and the whole body sli_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        "counterplay_tips": [
+          "Watch for the margin bell's 'ding': Carriage Return ends in a fixed straight line with 15 recovery ticks. Electric attacks slip through its dash, and the creature's high conductivity means shocks punish it hardest right after it slides.",
+          "Margin Bell Manuscript projects a glowing page over its target zone for at least 20 ticks, so dash out of the scrolling text early. Avoid fighting on its Wet ink slick, where Fluid footing slows evasion. Thermal pressure can dry the slick, "
+        ],
+        "display_name": "Platenclack",
+        "dominant_material": "metal_alloy",
+        "lore": {
+          "field_notes": "Platenclack crawl through quiet archives and abandoned offices, tapping out rhythmic messages to one another with their key-top feet. Researchers believe the brass typebar crown records every vibration it hears. Older specimens grow green verdigris along their seams and type far slower, but they hit much harder. When threatened, a Platenclack hunkers down on its heavy black shell and answers with a volley of percussive strikes. It always ends with the bright ring of its margin bell.",
+          "tagline": "Every clack is a word, and every ding is a final sentence."
+        },
+        "modular_parts": {
+          "back_shell": "shell:platenclack_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:platenclack_crest",
+          "tail_tip": "tail_platenclack_charm"
+        },
+        "object_archetype_key": "typewriter",
+        "object_to_anatomy_mapping": {
+          "head_crest": "The fanned semicircle of typebars, with brass slugs at their tips, crowns the head as a radiating peg-crest that rattles when the creature is alert.",
+          "limbs_locomotion": "Four stubby legs end in round, cream-capped key-tops ringed with metal. Each footfall depresses the 'key' with an audible clack, giving a deliberate, heavy crawling gait.",
+          "material_contrast": "Matte black enamel shell meets brushed brass trim with verdigris-oxidized seams, while cream keycaps and the paper sail add a soft contrast. Glossy rubber platen bands wrap the shoulders.",
+          "source_object_archetype": "typewriter",
+          "tail_appendage": "The chrome carriage-return lever juts from the rear flank as a hooked tail that swings back with a sharp zip. A small margin bell hangs at its base.",
+          "torso_shell": "The heavy matte-black typewriter body forms a stout, low-slung carapace. A brass-trimmed segment basket arcs across the back like a ribcage, and the rolled cream paper sheet rises from the spine as a dorsal sail."
+        },
+        "parametric_shell_spec": {
+          "archetype_motif": "compositional_part_graph",
+          "body_mode": "object_chassis",
+          "face_archetype": "glowing_slot_eyes",
+          "face_mount": {
+            "offset": [
+              0.0,
+              0.042,
+              0.148
+            ],
+            "scale": 0.98,
+            "rot_deg": [
+              -10.0,
+              0.0,
+              0.0
+            ]
+          },
+          "limb_kit": "stubby_mechanical_feet",
+          "chassis_scale": 2.48,
+          "torso_width_scale": 1.24,
+          "torso_height_scale": 0.96,
+          "torso_depth_scale": 1.06,
+          "bevel_ratio": 0.16,
+          "crest_style": "bookmark_ribbon_crest",
+          "primary_feature_detail": "Antique glossy-black mechanical typewriter with terraced round keybank, roller platen & carriage return arm",
+          "accent_feature_detail": "Fresh ivory parchment paper sheet rising cleanly from the rubber platen roller",
+          "specular_zone": "metallic_rim",
+          "primary_color_rgb": [
+            0.14,
+            0.18,
+            0.22
+          ],
+          "secondary_color_rgb": [
+            0.92,
+            0.89,
+            0.82
+          ],
+          "accent_color_rgb": [
+            0.86,
+            0.66,
+            0.26
+          ],
+          "part_graph": {
+            "torso_parts": [
+              {
+                "part": "retro_dome_housing",
+                "loc": [
+                  0.0,
+                  -0.025,
+                  0.005
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.38,
+                  0.92,
+                  1.04
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.72
+              },
+              {
+                "part": "rounded_housing",
+                "loc": [
+                  0.0,
+                  0.068,
+                  -0.055
+                ],
+                "rot_deg": [
+                  22.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.28,
+                  0.62,
+                  0.45
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.56
+              },
+              {
+                "part": "button_cluster",
+                "loc": [
+                  -0.072,
+                  0.095,
+                  -0.032
+                ],
+                "rot_deg": [
+                  66.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.95,
+                  0.85,
+                  0.85
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.75
+              },
+              {
+                "part": "button_cluster",
+                "loc": [
+                  0.072,
+                  0.095,
+                  -0.032
+                ],
+                "rot_deg": [
+                  66.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.95,
+                  0.85,
+                  0.85
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.75
+              },
+              {
+                "part": "axle_truck",
+                "loc": [
+                  0.0,
+                  -0.025,
+                  0.102
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.46,
+                  0.92,
+                  0.92
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.48
+              },
+              {
+                "part": "knurled_dial",
+                "loc": [
+                  0.168,
+                  -0.025,
+                  0.102
+                ],
+                "rot_deg": [
+                  0.0,
+                  90.0,
+                  0.0
+                ],
+                "scale": [
+                  0.76,
+                  0.76,
+                  0.85
+                ],
+                "mirror_x": true,
+                "zone": "accent",
+                "specular": 0.95
+              },
+              {
+                "part": "toggled_lever",
+                "loc": [
+                  -0.152,
+                  0.035,
+                  0.112
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  -75.0
+                ],
+                "scale": [
+                  0.92,
+                  0.92,
+                  0.92
+                ],
+                "mirror_x": false,
+                "zone": "accent",
+                "specular": 0.95
+              }
+            ],
+            "crest_parts": [
+              {
+                "part": "bread_slice_crest",
+                "loc": [
+                  0.0,
+                  -0.015,
+                  0.055
+                ],
+                "rot_deg": [
+                  -10.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.45,
+                  0.45,
+                  1.15
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.18
+              },
+              {
+                "part": "decorative_band_trim",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.22,
+                  0.48,
+                  0.42
+                ],
+                "mirror_x": false,
+                "zone": "accent",
+                "specular": 0.92
+              }
+            ]
+          }
+        },
+        "passive_id": "passive_carriage_cadence",
+        "provenance": {
+          "discovered_utc": "2026-12-09T07:34:52.544Z",
+          "discovery_count": 1,
+          "first_discoverer_player_id": "pioneer_seojun",
+          "genesis_cost_micro_usd": 65739,
+          "genesis_model_id": "claude-opus-5-5",
+          "is_canonical": false,
+          "origin_branch": "FIRST_DISCOVERY_GENESIS",
+          "parent_species_id": null
+        },
+        "rig_archetype": "quadruped",
+        "schema_version": "scanmon.species_template.v1",
+        "semantic_tokens": [
+          "typewriter"
+        ],
+        "shell_assets": {
+          "crest_shell_id": "shell:platenclack_crest",
+          "crest_shell_relpath": "tools/creature-lab/outputs/shells/platenclack_crest.glb",
+          "crest_shell_sha256": "0f327003dfec5213d32fce4cc74276a02c7aa8bcf29100f3d309494900352c46",
+          "qa_passed": true,
+          "torso_shell_id": "shell:platenclack_torso",
+          "torso_shell_relpath": "tools/creature-lab/outputs/shells/platenclack_torso.glb",
+          "torso_shell_sha256": "8eb78b52639ab78c2d22dad2b86a58933efed85743e7e280a2912f00773bbeac"
+        },
+        "species_id": "species_platenclack",
+        "taxonomic_order": "order_scriptoria_articulata",
+        "topology_signature": [
+          "articulated_hinged",
+          "monolithic_block",
+          "hollow_bell_dome"
+        ],
+        "rarity_tier": "epic",
+        "rarity_passive_id": "trait_carriage_cascade"
+      }
+    }
+  ],
+  "generated_utc": "2026-12-09T07:34:53.345Z",
+  "live_opus_summary": {
+    "abilities_approved": 12,
+    "budget_cap_usd": 0.5,
+    "contact_sheet_relpath": "tools/creature-lab/outputs/shells/wave6_shells_contact_sheet.png",
+    "model_id": "claude-opus-5-5",
+    "species": [
+      {
+        "cache_creation_tokens": 4935,
+        "cache_read_tokens": 0,
+        "chassis_form": "VESSEL",
+        "city_home": "seoul_hongdae",
+        "cost_micro_usd": 88291,
+        "cost_usd": 0.088291,
+        "crest_bytes": 17892,
+        "crest_sha256": "7bb22ce6c8e1c0d36dd2f2b7df6439d0074f0cec2a37e627319634563b470f95",
+        "crest_shell_id": "shell:percolark_crest",
+        "crest_tris": 304,
+        "display_name": "Percolark",
+        "dominant_material": "metal_alloy",
+        "fixture_key": "genesis_moka_espresso_pot",
+        "hero_archetype": "moka_pot",
+        "input_tokens": 1109,
+        "latency_ms": 31551,
+        "model_id": "claude-opus-5-5",
+        "output_tokens": 2959,
+        "preferred_rig_template": "biped_hopper",
+        "rig_archetype": "biped_hopper",
+        "shell_qa_passed": true,
+        "species_id": "species_percolark",
+        "species_slug": "percolark",
+        "torso_bytes": 42548,
+        "torso_sha256": "e64f57c04826f4f6eb7d112261d919f7c2ad6934c0f14bc7e37afd91b2d81899",
+        "torso_shell_id": "shell:percolark_torso",
+        "torso_tris": 732,
+        "total_pts": 975,
+        "total_tris": 1036
+      },
+      {
+        "cache_creation_tokens": 0,
+        "cache_read_tokens": 4935,
+        "chassis_form": "VESSEL",
+        "city_home": "seoul_hongdae",
+        "cost_micro_usd": 66675,
+        "cost_usd": 0.066675,
+        "crest_bytes": 18032,
+        "crest_sha256": "2f7fe111526d8f72c47d2c733b3ab449e59b5a701e5066bde87ba624a1b4dde1",
+        "crest_shell_id": "shell:brothknell_crest",
+        "crest_tris": 300,
+        "display_name": "Brothknell",
+        "dominant_material": "ceramic_mineral",
+        "fixture_key": "genesis_ceramic_ramen_bowl",
+        "hero_archetype": "ramen_bowl",
+        "input_tokens": 1127,
+        "latency_ms": 29324,
+        "model_id": "claude-opus-5-5",
+        "output_tokens": 3059,
+        "preferred_rig_template": "floating_construct",
+        "rig_archetype": "floating_construct",
+        "shell_qa_passed": true,
+        "species_id": "species_brothknell",
+        "species_slug": "brothknell",
+        "torso_bytes": 113668,
+        "torso_sha256": "8e8ff0252ebc28f4fca60e024320e5e28f3ae45d27c6f65217d509af13493ed7",
+        "torso_shell_id": "shell:brothknell_torso",
+        "torso_tris": 2124,
+        "total_pts": 975,
+        "total_tris": 2424
+      },
+      {
+        "cache_creation_tokens": 0,
+        "cache_read_tokens": 4935,
+        "chassis_form": "ARTICULON",
+        "city_home": "seoul_hongdae",
+        "cost_micro_usd": 65739,
+        "cost_usd": 0.065739,
+        "crest_bytes": 31740,
+        "crest_sha256": "f0f04b631b6139e0185fe1c971abd63b31a6f5daedd3614acc2eaa83145c1186",
+        "crest_shell_id": "shell:platenclack_crest",
+        "crest_tris": 564,
+        "display_name": "Platenclack",
+        "dominant_material": "metal_alloy",
+        "fixture_key": "genesis_vintage_mechanical_typewriter",
+        "hero_archetype": "typewriter",
+        "input_tokens": 1128,
+        "latency_ms": 32175,
+        "model_id": "claude-opus-5-5",
+        "output_tokens": 3012,
+        "preferred_rig_template": "quadruped_damper",
+        "rig_archetype": "quadruped",
+        "shell_qa_passed": true,
+        "species_id": "species_platenclack",
+        "species_slug": "platenclack",
+        "torso_bytes": 121928,
+        "torso_sha256": "a5648d9938aa6c4fdd7ba4bbbe861f577f92bb1eca96886e3fa11f5fd862f476",
+        "torso_shell_id": "shell:platenclack_torso",
+        "torso_tris": 2180,
+        "total_pts": 975,
+        "total_tris": 2744
+      }
+    ],
+    "species_minted": 3,
+    "total_cost_micro_usd": 220705,
+    "total_cost_usd": 0.220705,
+    "total_latency_ms": 93050
+  },
+  "schema_version": "scanmon.discovered_species_fixture.v1",
+  "species_count": 3,
+  "wave": "wave6_d_live_opus_genesis"
+}

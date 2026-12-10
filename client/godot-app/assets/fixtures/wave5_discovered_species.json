@@ -1,0 +1,4468 @@
+{
+  "adr": "ADR-008",
+  "blueprints": [
+    {
+      "abilities": [
+        {
+          "ability_id": "abl_tockwind_tockwind_second_hand_snap",
+          "budget_audit": {
+            "computed_cost_pts": 114,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1600,
+                "parent_id": "n1",
+                "primitive": "TriggerReaction",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_PRIMED"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Second-Hand Snap",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 12,
+            "targeting": {
+              "arc_deg": 120,
+              "mode": "melee_arc",
+              "radius_mm": 1200,
+              "range_mm": 7400
+            },
+            "telegraph": {
+              "audio_cue": "Sharp single 'tick' followed by a brass ping if the follow-up tr",
+              "min_telegraph_ticks": 9,
+              "visual_cue": "Blued-steel hand-arm sweeps a crisp clockwise arc, leaving a fai"
+            },
+            "timing_ticks": {
+              "active": 6,
+              "cooldown": 50,
+              "recovery": 10,
+              "windup": 11
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "basic"
+        },
+        {
+          "ability_id": "abl_tockwind_tockwind_crystal_glare_dial",
+          "budget_audit": {
+            "computed_cost_pts": 131,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Optical"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Optical",
+                "displacement_mm": 400,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 3700,
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "surface_tag": "Reflective",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Optical",
+                "displacement_mm": 0,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 1200,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Crystal Glare Dial",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 24,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 2600,
+              "range_mm": 6000
+            },
+            "telegraph": {
+              "audio_cue": "Soft rising glass shimmer with a slow ratchet click as the proje",
+              "min_telegraph_ticks": 14,
+              "visual_cue": "Hunter lid flips open and the domed crystal projects a glowing c"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 150,
+              "recovery": 14,
+              "windup": 16
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_1"
+        },
+        {
+          "ability_id": "abl_tockwind_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 112,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3900,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1000,
+                "parent_id": "n1",
+                "primitive": "Redirect",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Hunter-Case Clamp Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "Heavy hinge 'clack' on close; struck shell rings with a long bra",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Tockwind tucks in and snaps its hinged brass lid_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        {
+          "ability_id": "abl_tockwind_tockwind_escapement_stopclock",
+          "budget_audit": {
+            "computed_cost_pts": 118,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Acoustic",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 5800,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 900,
+                "parent_id": "n1",
+                "primitive": "StateShift",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Escapement Stopclock",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 36,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 3400,
+              "range_mm": 5000
+            },
+            "telegraph": {
+              "audio_cue": "Accelerating winding ratchet, then a deep twelve-stroke repeater",
+              "min_telegraph_ticks": 22,
+              "visual_cue": "Bow crown spins furiously for a full 20-tick telegraph while a g"
+            },
+            "timing_ticks": {
+              "active": 14,
+              "cooldown": 280,
+              "recovery": 19,
+              "windup": 24
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "signature"
+        }
+      ],
+      "combat_budget": {
+        "abilities_pts": 475,
+        "passive_id": "passive_escapement_cadence",
+        "passive_pts": 300,
+        "stats": {
+          "coherence_max": 100,
+          "poise_max": 100,
+          "speed_rating": 83,
+          "recovery_rating": 113,
+          "capacity_rating": 104
+        },
+        "stats_pts": 500,
+        "total_pts": 1275,
+        "rarity_tier": "epic",
+        "xp_curve_mult": 1.5,
+        "evolution_stage": 1,
+        "evolution_stat_mult": 1.0,
+        "evolution_applied": false,
+        "rarity_passive_id": "trait_chrono_escapement",
+        "rarity_passive_label": "Chrono Escapement",
+        "rarity_passive_desc": "Dual-Channel Synergy (Optical + Electric): Perfect Dodges trigger 1.35x Chrono Surge haste."
+      },
+      "display_name": "Tockwind",
+      "morphology": {
+        "blendshapes": {
+          "crest_prominence": 0.783,
+          "head_scale_ratio": 0.718,
+          "limb_length_ratio": 0.608,
+          "tail_volume": 0.79,
+          "torso_elongation": 0.3545,
+          "torso_roundness": 0.809
+        },
+        "height_m": 0.928,
+        "modular_parts": {
+          "back_shell": "shell:tockwind_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:tockwind_crest",
+          "tail_tip": "tail_tockwind_charm"
+        },
+        "body_mode": "object_chassis",
+        "face_archetype": "watch_dial_eyes",
+        "face_mount": {
+          "offset": [
+            0.0,
+            0.005,
+            0.105
+          ],
+          "scale": 1.04,
+          "rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "limb_kit": "floating_orbit_parts",
+        "chassis_scale": 2.55,
+        "shell_hashes": {
+          "torso_sha256": "6fd41df5860fd792908db7d28345bf151dcf081d0093cea8108fd0bd8266020a",
+          "crest_sha256": "3bdc683a0e30bbe402f1f9d6b59921236612b598bab1dfed455bc57dcf1a16fb"
+        }
+      },
+      "origin_swatch_card": {
+        "contour_kind": "tockwind_silhouette",
+        "generic_origin_label": "vintage brass mechanical pocket watch with dial ",
+        "material_tags": [
+          "metal_alloy"
+        ],
+        "swatch_hex_colors": [
+          "#C89850",
+          "#EBE1D3",
+          "#344F86",
+          "#795737"
+        ]
+      },
+      "personal_identity": {
+        "origin_quirk": "Brushed metallic sheen that hums softly on idle",
+        "temperament": "mischievous",
+        "voice_pitch_semitones": 2.45,
+        "voice_timbre": "metallic_ping"
+      },
+      "schema_version": "scanmon.blueprint.v1",
+      "shader_uniforms": {
+        "accent_rgb": [
+          0.1887,
+          0.3056,
+          0.5496
+        ],
+        "albedo_primary_rgb": [
+          0.7841,
+          0.5961,
+          0.3154
+        ],
+        "albedo_secondary_rgb": [
+          0.9215,
+          0.8829,
+          0.8283
+        ],
+        "iridescence_weight": 0.819,
+        "metallic": 0.937,
+        "patina_wear": 0.22,
+        "pattern_kind": "banded",
+        "pattern_scale": 4.475,
+        "rim_strength": 0.396,
+        "roughness": 0.225,
+        "shader_variant": "metal_iridescent",
+        "sheen_weight": 0.039,
+        "sss_weight": 0.12
+      },
+      "species_id": "species_tockwind",
+      "specimen_id": "01a25994-bd2c-7d15-bddf-897c91932055",
+      "taxonomy": {
+        "chassis_form": "ARTICULON",
+        "discovery_rarity_tier": "iconic",
+        "dominant_material": "metal_alloy",
+        "match_zone": "core_match",
+        "rig_archetype": "biped_hopper",
+        "taxonomic_order": "order_horologidae_escapement_hoppers",
+        "rarity_tier": "epic",
+        "rarity_score": 82,
+        "rarity_breakdown": {
+          "real_world_scarcity": 80,
+          "craftsmanship_complexity": 88,
+          "material_preciousness": 80,
+          "specimen_uniqueness": 82,
+          "rationale": "Engraved brass skeleton pocket watch with intricate balance-wheel horology."
+        },
+        "is_first_discovery": true,
+        "evolution_stage": 1
+      }
+    },
+    {
+      "abilities": [
+        {
+          "ability_id": "abl_strumhollow_strumhollow_pluck_snap",
+          "budget_audit": {
+            "computed_cost_pts": 121,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Acoustic",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "Projectile",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1600,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_PRIMED"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Pluck Snap",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 12,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "line_projectile",
+              "radius_mm": 1200,
+              "range_mm": 11500
+            },
+            "telegraph": {
+              "audio_cue": "A bright, twangy single-note pluck with a short wooden knock on ",
+              "min_telegraph_ticks": 9,
+              "visual_cue": "A single string-whisker flicks forward, launching a visible ripp"
+            },
+            "timing_ticks": {
+              "active": 6,
+              "cooldown": 50,
+              "recovery": 10,
+              "windup": 11
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "basic"
+        },
+        {
+          "ability_id": "abl_strumhollow_strumhollow_soundhole_drone",
+          "budget_audit": {
+            "computed_cost_pts": 120,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Acoustic",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 400,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 3900,
+                "parent_id": null,
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1300,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Soundhole Drone",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 24,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 2600,
+              "range_mm": 6000
+            },
+            "telegraph": {
+              "audio_cue": "A low sustained open-string drone that swells and beats against ",
+              "min_telegraph_ticks": 14,
+              "visual_cue": "Concentric rosette-patterned rings bloom on the ground where the"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 150,
+              "recovery": 14,
+              "windup": 16
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_1"
+        },
+        {
+          "ability_id": "abl_strumhollow_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 113,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3900,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1300,
+                "parent_id": "n1",
+                "primitive": "Absorb",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "X-Brace Guard Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "A dull hollow thunk that turns to a resonant hum as impacts are ",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Glowing X-shaped bracing struts flash across the_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        {
+          "ability_id": "abl_strumhollow_strumhollow_open_chord_crescendo",
+          "budget_audit": {
+            "computed_cost_pts": 121,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Acoustic",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 6200,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1500,
+                "parent_id": "n1",
+                "primitive": "StateShift",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Open Chord Crescendo",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 36,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "cone_ground",
+              "radius_mm": 3400,
+              "range_mm": 5500
+            },
+            "telegraph": {
+              "audio_cue": "Rising peg-creak tuning squeals followed by a huge full strummed",
+              "min_telegraph_ticks": 22,
+              "visual_cue": "All six tuning pegs crank in sequence (22-tick telegraph) as the"
+            },
+            "timing_ticks": {
+              "active": 14,
+              "cooldown": 280,
+              "recovery": 19,
+              "windup": 24
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "signature"
+        }
+      ],
+      "combat_budget": {
+        "abilities_pts": 475,
+        "passive_id": "passive_sympathetic_sustain",
+        "passive_pts": 220,
+        "stats": {
+          "coherence_max": 77,
+          "poise_max": 77,
+          "speed_rating": 83,
+          "recovery_rating": 88,
+          "capacity_rating": 95
+        },
+        "stats_pts": 420,
+        "total_pts": 1115,
+        "rarity_tier": "rare",
+        "xp_curve_mult": 1.25,
+        "evolution_stage": 1,
+        "evolution_stat_mult": 1.0,
+        "evolution_applied": false,
+        "rarity_passive_id": "trait_harmonic_resonance",
+        "rarity_passive_label": "Harmonic Resonance",
+        "rarity_passive_desc": "Resonant soundbox chords echo across plazas, boosting Acoustic reaction radius +18%."
+      },
+      "display_name": "Strumhollow",
+      "morphology": {
+        "blendshapes": {
+          "crest_prominence": 0.536,
+          "head_scale_ratio": 0.71,
+          "limb_length_ratio": 0.652,
+          "tail_volume": 0.826,
+          "torso_elongation": 0.5682,
+          "torso_roundness": 0.7685
+        },
+        "height_m": 1.101,
+        "modular_parts": {
+          "back_shell": "shell:strumhollow_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:strumhollow_crest",
+          "tail_tip": "tail_strumhollow_charm"
+        },
+        "body_mode": "object_chassis",
+        "face_archetype": "acoustic_fhole_eyes",
+        "face_mount": {
+          "offset": [
+            0.0,
+            0.012,
+            0.096
+          ],
+          "scale": 1.0,
+          "rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "limb_kit": "floating_orbit_parts",
+        "chassis_scale": 2.6,
+        "shell_hashes": {
+          "torso_sha256": "13e4b16f346abc803766c8b3103249d46a0e50f5e45f6b7b4eb98db26dd04b0a",
+          "crest_sha256": "a93a3b1d4ca7f1ab06eca4d0c2638bbfbe0be6be6cdcd223b230aaaed10d53d2"
+        }
+      },
+      "origin_swatch_card": {
+        "contour_kind": "strumhollow_silhouette",
+        "generic_origin_label": "acoustic wooden spruce guitar with hollow soundb",
+        "material_tags": [
+          "organic_fibrous"
+        ],
+        "swatch_hex_colors": [
+          "#CA8F50",
+          "#73442E",
+          "#DAAF70",
+          "#EADBC6"
+        ]
+      },
+      "personal_identity": {
+        "origin_quirk": "Bookmatched Sitka spruce soundboard with a hand-inlaid rosette whose wood grain hums warmly on idle",
+        "temperament": "curious",
+        "voice_pitch_semitones": -3.61,
+        "voice_timbre": "wood_marimba"
+      },
+      "schema_version": "scanmon.blueprint.v1",
+      "shader_uniforms": {
+        "accent_rgb": [
+          0.8713,
+          0.6806,
+          0.3991
+        ],
+        "albedo_primary_rgb": [
+          0.7938,
+          0.5603,
+          0.3133
+        ],
+        "albedo_secondary_rgb": [
+          0.4525,
+          0.2668,
+          0.1797
+        ],
+        "iridescence_weight": 0.0368,
+        "metallic": 0.0264,
+        "patina_wear": 0.22,
+        "pattern_kind": "ribbed",
+        "pattern_scale": 4.475,
+        "rim_strength": 0.282,
+        "roughness": 0.72,
+        "shader_variant": "organic_fibrous",
+        "sheen_weight": 0.74,
+        "sss_weight": 0.65
+      },
+      "species_id": "species_strumhollow",
+      "specimen_id": "01a25995-374e-72c7-b4a8-3c0c5764782d",
+      "taxonomy": {
+        "chassis_form": "RESONATOR",
+        "discovery_rarity_tier": "iconic",
+        "dominant_material": "organic_fibrous",
+        "match_zone": "core_match",
+        "rig_archetype": "biped_hopper",
+        "taxonomic_order": "order_chordata_resonantia_order_fretbracids",
+        "rarity_tier": "rare",
+        "rarity_score": 66,
+        "rarity_breakdown": {
+          "real_world_scarcity": 62,
+          "craftsmanship_complexity": 72,
+          "material_preciousness": 64,
+          "specimen_uniqueness": 68,
+          "rationale": "Luthier-crafted spruce acoustic guitar with resonant soundbox."
+        },
+        "is_first_discovery": true,
+        "evolution_stage": 1
+      }
+    },
+    {
+      "abilities": [
+        {
+          "ability_id": "abl_sonacush_sonacush_driver_thump",
+          "budget_audit": {
+            "computed_cost_pts": 118,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Acoustic",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "Projectile",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1600,
+                "parent_id": "n1",
+                "primitive": "TriggerReaction",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_PRIMED"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Driver Thump",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 12,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "line_projectile",
+              "radius_mm": 1200,
+              "range_mm": 8500
+            },
+            "telegraph": {
+              "audio_cue": "A deep, punchy sub-bass thump followed by a short speaker-cone f",
+              "min_telegraph_ticks": 9,
+              "visual_cue": "The front earcup grille flexes outward and a visible ring-shaped"
+            },
+            "timing_ticks": {
+              "active": 6,
+              "cooldown": 50,
+              "recovery": 10,
+              "windup": 11
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "basic"
+        },
+        {
+          "ability_id": "abl_sonacush_sonacush_coiled_cord_static",
+          "budget_audit": {
+            "computed_cost_pts": 130,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Electric",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Electric",
+                "displacement_mm": 400,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 3600,
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "surface_tag": "Electrified",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 0,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 1200,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Coiled Cord Static",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 24,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 2600,
+              "range_mm": 6000
+            },
+            "telegraph": {
+              "audio_cue": "A rising audio-feedback whine with crackling line-noise pops.",
+              "min_telegraph_ticks": 14,
+              "visual_cue": "The coiled cable tail whips out and the plug-tip spikes the grou"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 150,
+              "recovery": 14,
+              "windup": 16
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_1"
+        },
+        {
+          "ability_id": "abl_sonacush_sonacush_cushion_seal",
+          "budget_audit": {
+            "computed_cost_pts": 110,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Acoustic",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "Absorb",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1300,
+                "parent_id": "n1",
+                "primitive": "Redirect",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Cushion Seal",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "Ambient sound abruptly muffles to a soft pressurized hush, then ",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Both earcups clamp shut around the body as the padded cushions s"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        {
+          "ability_id": "abl_sonacush_sonacush_twin_driver_crescendo",
+          "budget_audit": {
+            "computed_cost_pts": 117,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Acoustic",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 5800,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1400,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 900,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Twin-Driver Crescendo",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 36,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "cone_ground",
+              "radius_mm": 3400,
+              "range_mm": 7000
+            },
+            "telegraph": {
+              "audio_cue": "A swelling stereo volume ramp that crests into a booming dual-ch",
+              "min_telegraph_ticks": 22,
+              "visual_cue": "The headband arch flexes wide and both cups rotate forward on th"
+            },
+            "timing_ticks": {
+              "active": 14,
+              "cooldown": 280,
+              "recovery": 19,
+              "windup": 24
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "signature"
+        }
+      ],
+      "combat_budget": {
+        "abilities_pts": 475,
+        "passive_id": "passive_twin_driver_monitoring",
+        "passive_pts": 150,
+        "stats": {
+          "coherence_max": 61,
+          "poise_max": 59,
+          "speed_rating": 67,
+          "recovery_rating": 77,
+          "capacity_rating": 86
+        },
+        "stats_pts": 350,
+        "total_pts": 975,
+        "rarity_tier": "uncommon",
+        "xp_curve_mult": 1.0,
+        "evolution_stage": 1,
+        "evolution_stat_mult": 1.0,
+        "evolution_applied": false,
+        "rarity_passive_id": null,
+        "rarity_passive_label": null,
+        "rarity_passive_desc": null
+      },
+      "display_name": "Sonacush",
+      "morphology": {
+        "blendshapes": {
+          "crest_prominence": 0.666,
+          "head_scale_ratio": 0.734,
+          "limb_length_ratio": 0.674,
+          "tail_volume": 0.814,
+          "torso_elongation": 0.3727,
+          "torso_roundness": 0.7386
+        },
+        "height_m": 0.999,
+        "modular_parts": {
+          "back_shell": "shell:sonacush_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:sonacush_crest",
+          "tail_tip": "tail_sonacush_charm"
+        },
+        "body_mode": "object_chassis",
+        "face_archetype": "led_pixel_visor",
+        "face_mount": {
+          "offset": [
+            0.0,
+            0.02,
+            0.128
+          ],
+          "scale": 0.96,
+          "rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "limb_kit": "floating_orbit_parts",
+        "chassis_scale": 2.48,
+        "shell_hashes": {
+          "torso_sha256": "5dababd26e3fa6505c702d867ba22fd6cdb38d1da8ffb0e1693e3338aa16003e",
+          "crest_sha256": "c0ef0c4082f5397e501e1d7027fd5edb8640a1a8b2f0a0b35df7a0b385c6310c"
+        }
+      },
+      "origin_swatch_card": {
+        "contour_kind": "sonacush_silhouette",
+        "generic_origin_label": "studio over-ear headphones with cushioned earcup",
+        "material_tags": [
+          "composite_hybrid",
+          "metal_alloy"
+        ],
+        "swatch_hex_colors": [
+          "#3C4157",
+          "#B9B5B2",
+          "#EA5B68",
+          "#313036"
+        ]
+      },
+      "personal_identity": {
+        "origin_quirk": "Brushed metallic sheen that hums softly on idle",
+        "temperament": "serene",
+        "voice_pitch_semitones": -0.2,
+        "voice_timbre": "wood_marimba"
+      },
+      "schema_version": "scanmon.blueprint.v1",
+      "shader_uniforms": {
+        "accent_rgb": [
+          0.9506,
+          0.3148,
+          0.3869
+        ],
+        "albedo_primary_rgb": [
+          0.237,
+          0.2551,
+          0.343
+        ],
+        "albedo_secondary_rgb": [
+          0.7273,
+          0.7104,
+          0.6991
+        ],
+        "iridescence_weight": 0.738,
+        "metallic": 0.919,
+        "patina_wear": 0.22,
+        "pattern_kind": "banded",
+        "pattern_scale": 4.475,
+        "rim_strength": 0.342,
+        "roughness": 0.333,
+        "shader_variant": "metal_iridescent",
+        "sheen_weight": 0.051,
+        "sss_weight": 0.12
+      },
+      "species_id": "species_sonacush",
+      "specimen_id": "01a25995-b1d2-7169-ad74-c34a853b3098",
+      "taxonomy": {
+        "chassis_form": "RESONATOR",
+        "discovery_rarity_tier": "artisanal",
+        "dominant_material": "composite_hybrid",
+        "match_zone": "core_match",
+        "rig_archetype": "floating_construct",
+        "taxonomic_order": "order_resonatoria_bicanidae_twin_cup_driver_construc",
+        "rarity_tier": "uncommon",
+        "rarity_score": 48,
+        "rarity_breakdown": {
+          "real_world_scarcity": 42,
+          "craftsmanship_complexity": 56,
+          "material_preciousness": 46,
+          "specimen_uniqueness": 48,
+          "rationale": "Multi-material studio monitoring headphones with acoustic transducers."
+        },
+        "is_first_discovery": true,
+        "evolution_stage": 1
+      }
+    }
+  ],
+  "discovered_species": [
+    {
+      "blueprint": {
+        "abilities": [
+          {
+            "ability_id": "abl_tockwind_tockwind_second_hand_snap",
+            "budget_audit": {
+              "computed_cost_pts": 114,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Second-Hand Snap",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 7400
+              },
+              "telegraph": {
+                "audio_cue": "Sharp single 'tick' followed by a brass ping if the follow-up tr",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "Blued-steel hand-arm sweeps a crisp clockwise arc, leaving a fai"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_tockwind_tockwind_crystal_glare_dial",
+            "budget_audit": {
+              "computed_cost_pts": 131,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Optical"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3700,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Reflective",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Crystal Glare Dial",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 2600,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "Soft rising glass shimmer with a slow ratchet click as the proje",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "Hunter lid flips open and the domed crystal projects a glowing c"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_tockwind_alt_shift",
+            "budget_audit": {
+              "computed_cost_pts": 112,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3900,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1000,
+                  "parent_id": "n1",
+                  "primitive": "Redirect",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Hunter-Case Clamp Shift",
+            "envelope": {
+              "bypass_channels": [
+                "Thermal"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "Heavy hinge 'clack' on close; struck shell rings with a long bra",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Tockwind tucks in and snaps its hinged brass lid_alt"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_tockwind_tockwind_escapement_stopclock",
+            "budget_audit": {
+              "computed_cost_pts": 118,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 5800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 900,
+                  "parent_id": "n1",
+                  "primitive": "StateShift",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Escapement Stopclock",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 5000
+              },
+              "telegraph": {
+                "audio_cue": "Accelerating winding ratchet, then a deep twelve-stroke repeater",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "Bow crown spins furiously for a full 20-tick telegraph while a g"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "combat_budget": {
+          "abilities_pts": 475,
+          "passive_id": "passive_escapement_cadence",
+          "passive_pts": 300,
+          "stats": {
+            "coherence_max": 104,
+            "poise_max": 103,
+            "speed_rating": 85,
+            "recovery_rating": 116,
+            "capacity_rating": 107
+          },
+          "stats_pts": 515,
+          "total_pts": 1290,
+          "rarity_tier": "epic",
+          "evolution_stage": 1,
+          "rarity_passive_id": "rarity_chrono_escapement",
+          "rarity_passive_label": "Chrono Escapement",
+          "rarity_passive_desc": "Precision brass escapement boosts Optical/Kinetic timing bursts by +12% and extends dodge counter windows."
+        },
+        "display_name": "Tockwind",
+        "morphology": {
+          "blendshapes": {
+            "crest_prominence": 0.783,
+            "head_scale_ratio": 0.718,
+            "limb_length_ratio": 0.608,
+            "tail_volume": 0.79,
+            "torso_elongation": 0.3545,
+            "torso_roundness": 0.809
+          },
+          "height_m": 0.928,
+          "modular_parts": {
+            "back_shell": "shell:tockwind_torso",
+            "eye_style": "eyes_warm_bead",
+            "head_crest": "shell:tockwind_crest",
+            "tail_tip": "tail_tockwind_charm"
+          },
+          "shell_hashes": {
+            "torso_sha256": "6fd41df5860fd792908db7d28345bf151dcf081d0093cea8108fd0bd8266020a",
+            "crest_sha256": "3bdc683a0e30bbe402f1f9d6b59921236612b598bab1dfed455bc57dcf1a16fb"
+          }
+        },
+        "origin_swatch_card": {
+          "contour_kind": "tockwind_silhouette",
+          "generic_origin_label": "vintage brass mechanical pocket watch with dial ",
+          "material_tags": [
+            "metal_alloy"
+          ],
+          "swatch_hex_colors": [
+            "#C89850",
+            "#EBE1D3",
+            "#344F86",
+            "#795737"
+          ]
+        },
+        "personal_identity": {
+          "origin_quirk": "Brushed metallic sheen that hums softly on idle",
+          "temperament": "mischievous",
+          "voice_pitch_semitones": 2.45,
+          "voice_timbre": "metallic_ping"
+        },
+        "schema_version": "scanmon.blueprint.v1",
+        "shader_uniforms": {
+          "accent_rgb": [
+            0.1887,
+            0.3056,
+            0.5496
+          ],
+          "albedo_primary_rgb": [
+            0.7841,
+            0.5961,
+            0.3154
+          ],
+          "albedo_secondary_rgb": [
+            0.9215,
+            0.8829,
+            0.8283
+          ],
+          "iridescence_weight": 0.819,
+          "metallic": 0.937,
+          "patina_wear": 0.22,
+          "pattern_kind": "banded",
+          "pattern_scale": 4.475,
+          "rim_strength": 0.396,
+          "roughness": 0.225,
+          "shader_variant": "metal_iridescent",
+          "sheen_weight": 0.039,
+          "sss_weight": 0.12
+        },
+        "species_id": "species_tockwind",
+        "specimen_id": "01a25994-bd2c-7d15-bddf-897c91932055",
+        "taxonomy": {
+          "chassis_form": "ARTICULON",
+          "discovery_rarity_tier": "iconic",
+          "dominant_material": "metal_alloy",
+          "match_zone": "core_match",
+          "rig_archetype": "biped_hopper",
+          "taxonomic_order": "order_horologidae_escapement_hoppers",
+          "rarity_tier": "epic",
+          "evolution_stage": 1,
+          "rarity_breakdown": {
+            "real_world_scarcity": 84,
+            "craftsmanship_complexity": 92,
+            "material_preciousness": 86,
+            "specimen_uniqueness": 88,
+            "rationale": "Engraved brass skeleton pocket watch with jeweled balance wheel and precision horology."
+          }
+        }
+      },
+      "city_home": "london_soho",
+      "fixture_key": "genesis_brass_pocket_watch",
+      "hero_archetype": "pocket_watch",
+      "m1_playable_rig": "biped_hopper",
+      "pioneer_metadata": {
+        "discovered_utc": "2026-12-09T06:54:09.704Z",
+        "discovery_count": 1,
+        "first_discoverer_player_id": "pioneer_arthur",
+        "genesis_cache_creation_tokens": 4935,
+        "genesis_cache_read_tokens": 0,
+        "genesis_cost_micro_usd": 94047,
+        "genesis_input_tokens": 1093,
+        "genesis_latency_ms": 30872,
+        "genesis_model_id": "claude-opus-5-5",
+        "genesis_output_tokens": 3250,
+        "parent_species_id": null
+      },
+      "route_branch": "FIRST_DISCOVERY_GENESIS",
+      "shell_qa_summary": {
+        "crest_bytes": 42356,
+        "crest_sha256": "3bdc683a0e30bbe402f1f9d6b59921236612b598bab1dfed455bc57dcf1a16fb",
+        "crest_shell_id": "shell:tockwind_crest",
+        "crest_tris": 820,
+        "qa_passed": true,
+        "torso_bytes": 137772,
+        "torso_sha256": "6fd41df5860fd792908db7d28345bf151dcf081d0093cea8108fd0bd8266020a",
+        "torso_shell_id": "shell:tockwind_torso",
+        "torso_tris": 2948
+      },
+      "species_template": {
+        "abilities_primary": [
+          {
+            "ability_id": "abl_tockwind_tockwind_second_hand_snap",
+            "budget_audit": {
+              "computed_cost_pts": 114,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Second-Hand Snap",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 7400
+              },
+              "telegraph": {
+                "audio_cue": "Sharp single 'tick' followed by a brass ping if the follow-up tr",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "Blued-steel hand-arm sweeps a crisp clockwise arc, leaving a fai"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_tockwind_tockwind_crystal_glare_dial",
+            "budget_audit": {
+              "computed_cost_pts": 131,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Optical"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3700,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Reflective",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Crystal Glare Dial",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 2600,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "Soft rising glass shimmer with a slow ratchet click as the proje",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "Hunter lid flips open and the domed crystal projects a glowing c"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_tockwind_tockwind_hunter_case_clamp",
+            "budget_audit": {
+              "computed_cost_pts": 112,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3900,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1000,
+                  "parent_id": "n1",
+                  "primitive": "Redirect",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Hunter-Case Clamp",
+            "envelope": {
+              "bypass_channels": [
+                "Acoustic"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "Heavy hinge 'clack' on close; struck shell rings with a long bra",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Tockwind tucks in and snaps its hinged brass lid shut over the d"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_tockwind_tockwind_escapement_stopclock",
+            "budget_audit": {
+              "computed_cost_pts": 118,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 5800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 900,
+                  "parent_id": "n1",
+                  "primitive": "StateShift",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Escapement Stopclock",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 5000
+              },
+              "telegraph": {
+                "audio_cue": "Accelerating winding ratchet, then a deep twelve-stroke repeater",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "Bow crown spins furiously for a full 20-tick telegraph while a g"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "base_height_m": 0.94,
+        "base_stats": {
+          "capacity_rating": 72,
+          "coherence_max": 72,
+          "poise_max": 70,
+          "recovery_rating": 78,
+          "speed_rating": 58
+        },
+        "centroid_axes": {
+          "acoustic_resonance": 0.9,
+          "conductivity": 0.86,
+          "elasticity": 0.56,
+          "inertia_mass": 0.64,
+          "optical_reflectivity": 0.82,
+          "rigidity": 0.88,
+          "thermal_responsiveness": 0.78
+        },
+        "chassis_form": "ARTICULON",
+        "contour_kind": "tockwind_silhouette",
+        "core_2_sidegrade": {
+          "ability_id": "abl_tockwind_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 112,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3900,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1000,
+                "parent_id": "n1",
+                "primitive": "Redirect",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Hunter-Case Clamp Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "Heavy hinge 'clack' on close; struck shell rings with a long bra",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Tockwind tucks in and snaps its hinged brass lid_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        "counterplay_tips": [
+          "Hunter-Case Clamp turns away Kinetic hits but its hollow brass dome resonates: strike it with Acoustic attacks to bypass the barrier, then punish the 15-tick recovery as the lid reopens.",
+          "Escapement Stopclock is telegraphed by the spinning bow crown and a ghost dial for 20+ ticks: dash out of the ring before the hands meet, and avoid lingering on its Reflective Crystal Glare zones, where Optical follow-ups are amplified."
+        ],
+        "display_name": "Tockwind",
+        "dominant_material": "metal_alloy",
+        "lore": {
+          "field_notes": "Tockwinds hop in perfect one-second cadence, their fob-chain tails swinging as counterweights. Wild colonies gather in quiet attics and wind each other's crowns at dawn. A Tockwind left unwound grows sluggish and dim, but one freshly wound can strike a repeater chime so pure that nearby creatures briefly forget to move. Older specimens wear green verdigris along their hinges like badges of long service.",
+          "tagline": "Every tick is a promise; every tock, a reckoning."
+        },
+        "modular_parts": {
+          "back_shell": "shell:tockwind_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:tockwind_crest",
+          "tail_tip": "tail_tockwind_charm"
+        },
+        "object_archetype_key": "wristwatch",
+        "object_to_anatomy_mapping": {
+          "head_crest": "Knurled winding-stem crown topped by the looped bow ring, which spins like a finial when it winds up and acts as a carrying-loop halo",
+          "limbs_locomotion": "Two stubby balance-wheel legs whose hairspring ankles coil and release, giving a precise tick-tock hop cadence; the forearms are slim blued-steel hour and minute hands used as pointer-blades",
+          "material_contrast": "Warm brushed-grain brass shell with verdigris-oxidized seams against a cool ivory enamel dial, blued-steel hands, and a polished domed glass crystal that throws sharp glints",
+          "source_object_archetype": "vintage brass mechanical pocket watch with hinged hunter lid, enamel dial, gear ",
+          "tail_appendage": "A short segmented fob-chain tail ending in a tiny T-bar clasp that swings like a pendulum to counterbalance each hop",
+          "torso_shell": "Domed brass case-back carapace with a hinged hunter-case lid that swings open across the chest like a clam shell, revealing an ivory enamel dial-face belly with a glass crystal over it"
+        },
+        "parametric_shell_spec": {
+          "archetype_motif": "compositional_part_graph",
+          "body_mode": "object_chassis",
+          "face_archetype": "watch_dial_eyes",
+          "face_mount": {
+            "offset": [
+              0.0,
+              0.005,
+              0.105
+            ],
+            "scale": 1.04,
+            "rot_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "limb_kit": "floating_orbit_parts",
+          "chassis_scale": 2.55,
+          "torso_width_scale": 1.04,
+          "torso_height_scale": 1.04,
+          "torso_depth_scale": 0.76,
+          "bevel_ratio": 0.18,
+          "crest_style": "rotary_shade_finial",
+          "primary_feature_detail": "Turned golden brass heritage pocket watch case with enameled front dial bezel",
+          "accent_feature_detail": "Fluted brass winding crown stem and open pocket-watch bow ring",
+          "specular_zone": "metallic_rim",
+          "primary_color_rgb": [
+            0.85,
+            0.66,
+            0.28
+          ],
+          "secondary_color_rgb": [
+            0.95,
+            0.92,
+            0.84
+          ],
+          "accent_color_rgb": [
+            0.16,
+            0.34,
+            0.68
+          ],
+          "part_graph": {
+            "torso_parts": [
+              {
+                "part": "bezel_ring",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "rot_deg": [
+                  90.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.35,
+                  1.35,
+                  1.35
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.96
+              },
+              {
+                "part": "convex_glass_dome",
+                "loc": [
+                  0.0,
+                  -0.02,
+                  0.0
+                ],
+                "rot_deg": [
+                  90.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.26,
+                  1.26,
+                  0.85
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.92
+              },
+              {
+                "part": "convex_glass_dome",
+                "loc": [
+                  0.0,
+                  0.032,
+                  0.0
+                ],
+                "rot_deg": [
+                  -90.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.14,
+                  1.14,
+                  0.42
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.68
+              },
+              {
+                "part": "knurled_dial",
+                "loc": [
+                  0.138,
+                  0.0,
+                  0.072
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  -32.0
+                ],
+                "scale": [
+                  0.58,
+                  0.58,
+                  0.62
+                ],
+                "mirror_x": true,
+                "zone": "accent",
+                "specular": 0.94
+              }
+            ],
+            "crest_parts": [
+              {
+                "part": "knurled_dial",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.02
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.85,
+                  0.85,
+                  0.85
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.95
+              },
+              {
+                "part": "tail_bow_loop",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.088
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.18,
+                  0.95,
+                  1.15
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.96
+              }
+            ]
+          }
+        },
+        "passive_id": "passive_escapement_cadence",
+        "provenance": {
+          "discovered_utc": "2026-12-09T06:54:09.704Z",
+          "discovery_count": 1,
+          "first_discoverer_player_id": "pioneer_arthur",
+          "genesis_cost_micro_usd": 94047,
+          "genesis_model_id": "claude-opus-5-5",
+          "is_canonical": false,
+          "origin_branch": "FIRST_DISCOVERY_GENESIS",
+          "parent_species_id": null
+        },
+        "rig_archetype": "biped_hopper",
+        "schema_version": "scanmon.species_template.v1",
+        "semantic_tokens": [
+          "watch",
+          "wristwatch",
+          "timepiece",
+          "chronograph",
+          "bezel",
+          "horology",
+          "pocket",
+          "bow",
+          "crown"
+        ],
+        "shell_assets": {
+          "crest_shell_id": "shell:tockwind_crest",
+          "crest_shell_relpath": "tools/creature-lab/outputs/shells/tockwind_crest.glb",
+          "crest_shell_sha256": "3bdc683a0e30bbe402f1f9d6b59921236612b598bab1dfed455bc57dcf1a16fb",
+          "qa_passed": true,
+          "torso_shell_id": "shell:tockwind_torso",
+          "torso_shell_relpath": "tools/creature-lab/outputs/shells/tockwind_torso.glb",
+          "torso_shell_sha256": "6fd41df5860fd792908db7d28345bf151dcf081d0093cea8108fd0bd8266020a"
+        },
+        "species_id": "species_tockwind",
+        "taxonomic_order": "order_horologidae_escapement_hoppers",
+        "topology_signature": [
+          "articulated_hinged",
+          "hollow_bell_dome",
+          "looped_handle"
+        ],
+        "rarity_tier": "epic",
+        "rarity_passive_id": "trait_chrono_escapement"
+      }
+    },
+    {
+      "blueprint": {
+        "abilities": [
+          {
+            "ability_id": "abl_strumhollow_strumhollow_pluck_snap",
+            "budget_audit": {
+              "computed_cost_pts": 121,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Projectile",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Pluck Snap",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "line_projectile",
+                "radius_mm": 1200,
+                "range_mm": 11500
+              },
+              "telegraph": {
+                "audio_cue": "A bright, twangy single-note pluck with a short wooden knock on ",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "A single string-whisker flicks forward, launching a visible ripp"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_strumhollow_strumhollow_soundhole_drone",
+            "budget_audit": {
+              "computed_cost_pts": 120,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3900,
+                  "parent_id": null,
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1300,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Soundhole Drone",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 2600,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "A low sustained open-string drone that swells and beats against ",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "Concentric rosette-patterned rings bloom on the ground where the"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_strumhollow_alt_shift",
+            "budget_audit": {
+              "computed_cost_pts": 113,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3900,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1300,
+                  "parent_id": "n1",
+                  "primitive": "Absorb",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "X-Brace Guard Shift",
+            "envelope": {
+              "bypass_channels": [
+                "Thermal"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "A dull hollow thunk that turns to a resonant hum as impacts are ",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Glowing X-shaped bracing struts flash across the_alt"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_strumhollow_strumhollow_open_chord_crescendo",
+            "budget_audit": {
+              "computed_cost_pts": 121,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 6200,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1500,
+                  "parent_id": "n1",
+                  "primitive": "StateShift",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Open Chord Crescendo",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 3400,
+                "range_mm": 5500
+              },
+              "telegraph": {
+                "audio_cue": "Rising peg-creak tuning squeals followed by a huge full strummed",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "All six tuning pegs crank in sequence (22-tick telegraph) as the"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "combat_budget": {
+          "abilities_pts": 475,
+          "passive_id": "passive_sympathetic_sustain",
+          "passive_pts": 220,
+          "stats": {
+            "coherence_max": 82,
+            "poise_max": 80,
+            "speed_rating": 87,
+            "recovery_rating": 92,
+            "capacity_rating": 99
+          },
+          "stats_pts": 440,
+          "total_pts": 1135,
+          "rarity_tier": "rare",
+          "evolution_stage": 1,
+          "rarity_passive_id": "rarity_harmonic_resonance",
+          "rarity_passive_label": "Harmonic Resonance",
+          "rarity_passive_desc": "Resonant dreadnought cavity empowers Acoustic shockwaves and staggered combo chains by +8%."
+        },
+        "display_name": "Strumhollow",
+        "morphology": {
+          "blendshapes": {
+            "crest_prominence": 0.536,
+            "head_scale_ratio": 0.71,
+            "limb_length_ratio": 0.652,
+            "tail_volume": 0.826,
+            "torso_elongation": 0.5682,
+            "torso_roundness": 0.7685
+          },
+          "height_m": 1.101,
+          "modular_parts": {
+            "back_shell": "shell:strumhollow_torso",
+            "eye_style": "eyes_warm_bead",
+            "head_crest": "shell:strumhollow_crest",
+            "tail_tip": "tail_strumhollow_charm"
+          },
+          "shell_hashes": {
+            "torso_sha256": "13e4b16f346abc803766c8b3103249d46a0e50f5e45f6b7b4eb98db26dd04b0a",
+            "crest_sha256": "a93a3b1d4ca7f1ab06eca4d0c2638bbfbe0be6be6cdcd223b230aaaed10d53d2"
+          }
+        },
+        "origin_swatch_card": {
+          "contour_kind": "strumhollow_silhouette",
+          "generic_origin_label": "acoustic wooden spruce guitar with hollow soundb",
+          "material_tags": [
+            "organic_fibrous"
+          ],
+          "swatch_hex_colors": [
+            "#CA8F50",
+            "#73442E",
+            "#DAAF70",
+            "#EADBC6"
+          ]
+        },
+        "personal_identity": {
+          "origin_quirk": "Bookmatched Sitka spruce soundboard with a hand-inlaid rosette whose wood grain hums warmly on idle",
+          "temperament": "curious",
+          "voice_pitch_semitones": -3.61,
+          "voice_timbre": "wood_marimba"
+        },
+        "schema_version": "scanmon.blueprint.v1",
+        "shader_uniforms": {
+          "accent_rgb": [
+            0.8713,
+            0.6806,
+            0.3991
+          ],
+          "albedo_primary_rgb": [
+            0.7938,
+            0.5603,
+            0.3133
+          ],
+          "albedo_secondary_rgb": [
+            0.4525,
+            0.2668,
+            0.1797
+          ],
+          "iridescence_weight": 0.0368,
+          "metallic": 0.0264,
+          "patina_wear": 0.22,
+          "pattern_kind": "ribbed",
+          "pattern_scale": 4.475,
+          "rim_strength": 0.282,
+          "roughness": 0.72,
+          "shader_variant": "organic_fibrous",
+          "sheen_weight": 0.74,
+          "sss_weight": 0.65
+        },
+        "species_id": "species_strumhollow",
+        "specimen_id": "01a25995-374e-72c7-b4a8-3c0c5764782d",
+        "taxonomy": {
+          "chassis_form": "RESONATOR",
+          "discovery_rarity_tier": "iconic",
+          "dominant_material": "organic_fibrous",
+          "match_zone": "core_match",
+          "rig_archetype": "biped_hopper",
+          "taxonomic_order": "order_chordata_resonantia_order_fretbracids",
+          "rarity_tier": "rare",
+          "evolution_stage": 1,
+          "rarity_breakdown": {
+            "real_world_scarcity": 64,
+            "craftsmanship_complexity": 78,
+            "material_preciousness": 72,
+            "specimen_uniqueness": 74,
+            "rationale": "Solid-top acoustic guitar crafted from seasoned tonewoods with inlaid sound-hole rosette."
+          }
+        }
+      },
+      "city_home": "london_soho",
+      "fixture_key": "genesis_acoustic_wooden_guitar",
+      "hero_archetype": "acoustic_guitar",
+      "m1_playable_rig": "biped_hopper",
+      "pioneer_metadata": {
+        "discovered_utc": "2026-12-09T06:54:40.971Z",
+        "discovery_count": 1,
+        "first_discoverer_player_id": "pioneer_priya",
+        "genesis_cache_creation_tokens": 0,
+        "genesis_cache_read_tokens": 4935,
+        "genesis_cost_micro_usd": 59591,
+        "genesis_input_tokens": 1101,
+        "genesis_latency_ms": 29376,
+        "genesis_model_id": "claude-opus-5-5",
+        "genesis_output_tokens": 2710,
+        "parent_species_id": null
+      },
+      "route_branch": "FIRST_DISCOVERY_GENESIS",
+      "shell_qa_summary": {
+        "crest_bytes": 38892,
+        "crest_sha256": "a93a3b1d4ca7f1ab06eca4d0c2638bbfbe0be6be6cdcd223b230aaaed10d53d2",
+        "crest_shell_id": "shell:strumhollow_crest",
+        "crest_tris": 736,
+        "qa_passed": true,
+        "torso_bytes": 107464,
+        "torso_sha256": "13e4b16f346abc803766c8b3103249d46a0e50f5e45f6b7b4eb98db26dd04b0a",
+        "torso_shell_id": "shell:strumhollow_torso",
+        "torso_tris": 2456
+      },
+      "species_template": {
+        "abilities_primary": [
+          {
+            "ability_id": "abl_strumhollow_strumhollow_pluck_snap",
+            "budget_audit": {
+              "computed_cost_pts": 121,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Projectile",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Pluck Snap",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "line_projectile",
+                "radius_mm": 1200,
+                "range_mm": 11500
+              },
+              "telegraph": {
+                "audio_cue": "A bright, twangy single-note pluck with a short wooden knock on ",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "A single string-whisker flicks forward, launching a visible ripp"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_strumhollow_strumhollow_soundhole_drone",
+            "budget_audit": {
+              "computed_cost_pts": 120,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3900,
+                  "parent_id": null,
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1300,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Soundhole Drone",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 2600,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "A low sustained open-string drone that swells and beats against ",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "Concentric rosette-patterned rings bloom on the ground where the"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_strumhollow_strumhollow_x_brace_guard",
+            "budget_audit": {
+              "computed_cost_pts": 113,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3900,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1300,
+                  "parent_id": "n1",
+                  "primitive": "Absorb",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "X-Brace Guard",
+            "envelope": {
+              "bypass_channels": [
+                "Fluid"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "A dull hollow thunk that turns to a resonant hum as impacts are ",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Glowing X-shaped bracing struts flash across the soundbox front "
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_strumhollow_strumhollow_open_chord_crescendo",
+            "budget_audit": {
+              "computed_cost_pts": 121,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 6200,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1500,
+                  "parent_id": "n1",
+                  "primitive": "StateShift",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Open Chord Crescendo",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 3400,
+                "range_mm": 5500
+              },
+              "telegraph": {
+                "audio_cue": "Rising peg-creak tuning squeals followed by a huge full strummed",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "All six tuning pegs crank in sequence (22-tick telegraph) as the"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "base_height_m": 0.94,
+        "base_stats": {
+          "capacity_rating": 80,
+          "coherence_max": 65,
+          "poise_max": 62,
+          "recovery_rating": 75,
+          "speed_rating": 68
+        },
+        "centroid_axes": {
+          "acoustic_resonance": 0.96,
+          "conductivity": 0.22,
+          "elasticity": 0.64,
+          "inertia_mass": 0.46,
+          "optical_reflectivity": 0.44,
+          "rigidity": 0.72,
+          "thermal_responsiveness": 0.36
+        },
+        "chassis_form": "RESONATOR",
+        "contour_kind": "strumhollow_silhouette",
+        "core_2_sidegrade": {
+          "ability_id": "abl_strumhollow_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 113,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3900,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1300,
+                "parent_id": "n1",
+                "primitive": "Absorb",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "X-Brace Guard Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "A dull hollow thunk that turns to a resonant hum as impacts are ",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Glowing X-shaped bracing struts flash across the_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        "counterplay_tips": [
+          "Fluid attacks slip straight through X-Brace Guard \u2014 soak the wooden shell with a Wet surface or water burst to bypass the barrier and dampen its resonance during the 15-tick recovery.",
+          "Open Chord Crescendo announces itself with a 22-tick peg-cranking telegraph and only hits a forward cone; sidestep behind the fretboard tail or use Kinetic gap-closers to punish the long 19-tick recovery, and stay out of Soundhole Drone rin"
+        ],
+        "display_name": "Strumhollow",
+        "dominant_material": "organic_fibrous",
+        "lore": {
+          "field_notes": "Field notes: Strumhollows nest near campfires and porches, tuning their crest pegs at dusk until their six string-whiskers ring in harmony with each other. Their passive Sympathetic Sustain lets nearby acoustic hits keep their soundbox humming, slowly restoring stamina while they avoid damage. Humidity is their old enemy: damp air swells their spruce shells and dulls their voice, so they shy from rain and bask in dry sunlight to keep their top bright.",
+          "tagline": "Every hollow it hops into becomes a concert hall."
+        },
+        "modular_parts": {
+          "back_shell": "shell:strumhollow_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:strumhollow_crest",
+          "tail_tip": "tail_strumhollow_charm"
+        },
+        "object_archetype_key": "acoustic_guitar",
+        "object_to_anatomy_mapping": {
+          "head_crest": "The headstock becomes a slotted crown with six tuning-peg nubs fanned in two rows, each peg twitching to retune when the creature focuses.",
+          "limbs_locomotion": "Short sturdy legs carved like the curved side ribs and lower bout, ending in bridge-pin toe nubs; it hops upright and lands with a resonant body thump.",
+          "material_contrast": "Warm honey spruce top and dark rosewood-brown back/sides contrast against bright bronze-wound string whiskers, nickel fret wires, and a pale bone nut and saddle.",
+          "source_object_archetype": "acoustic_guitar",
+          "tail_appendage": "The long fretted neck extends behind as a stiff balancing tail, inlaid with dot markers, with six bronze string-whiskers running from tail tip to the bridge on its belly.",
+          "torso_shell": "The hollow spruce-topped soundbox becomes a figure-eight belly carapace with a round soundhole 'heart' ringed by a rosette inlay, X-bracing ribs faintly ridged across the back."
+        },
+        "parametric_shell_spec": {
+          "archetype_motif": "compositional_part_graph",
+          "body_mode": "object_chassis",
+          "face_archetype": "acoustic_fhole_eyes",
+          "face_mount": {
+            "offset": [
+              0.0,
+              0.012,
+              0.096
+            ],
+            "scale": 1.0,
+            "rot_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "limb_kit": "floating_orbit_parts",
+          "chassis_scale": 2.6,
+          "torso_width_scale": 1.04,
+          "torso_height_scale": 1.22,
+          "torso_depth_scale": 0.82,
+          "bevel_ratio": 0.16,
+          "crest_style": "tuning_peg_crown",
+          "primary_feature_detail": "Warm cedar acoustic guitar dreadnought soundbox with inlaid rosette, bridge & six gleaming bronze strings",
+          "accent_feature_detail": "Slotted headstock crown with gleaming brass tuning pegs",
+          "specular_zone": "polished_trim",
+          "primary_color_rgb": [
+            0.8,
+            0.52,
+            0.26
+          ],
+          "secondary_color_rgb": [
+            0.24,
+            0.14,
+            0.09
+          ],
+          "accent_color_rgb": [
+            0.94,
+            0.78,
+            0.36
+          ],
+          "part_graph": {
+            "torso_parts": [
+              {
+                "part": "hourglass_soundbox",
+                "loc": [
+                  0.0,
+                  0.0,
+                  -0.015
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.18,
+                  0.92,
+                  1.18
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.56
+              },
+              {
+                "part": "bezel_ring",
+                "loc": [
+                  0.0,
+                  0.062,
+                  0.015
+                ],
+                "rot_deg": [
+                  90.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.68,
+                  0.68,
+                  0.52
+                ],
+                "mirror_x": false,
+                "zone": "accent",
+                "specular": 0.72
+              },
+              {
+                "part": "fretted_neck",
+                "loc": [
+                  0.0,
+                  0.046,
+                  0.135
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.62,
+                  0.56,
+                  0.85
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.34
+              },
+              {
+                "part": "tensioned_strings",
+                "loc": [
+                  0.0,
+                  0.064,
+                  0.045
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.72,
+                  0.55,
+                  0.96
+                ],
+                "mirror_x": false,
+                "zone": "accent",
+                "specular": 0.95
+              },
+              {
+                "part": "decorative_band_trim",
+                "loc": [
+                  0.0,
+                  0.058,
+                  -0.072
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.62,
+                  0.32,
+                  0.5
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.38
+              }
+            ],
+            "crest_parts": [
+              {
+                "part": "rounded_housing",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.042
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.52,
+                  0.32,
+                  0.78
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.42
+              },
+              {
+                "part": "knurled_dial",
+                "loc": [
+                  0.058,
+                  0.0,
+                  0.025
+                ],
+                "rot_deg": [
+                  0.0,
+                  90.0,
+                  0.0
+                ],
+                "scale": [
+                  0.56,
+                  0.56,
+                  0.56
+                ],
+                "mirror_x": true,
+                "zone": "accent",
+                "specular": 0.92
+              },
+              {
+                "part": "knurled_dial",
+                "loc": [
+                  0.058,
+                  0.0,
+                  0.062
+                ],
+                "rot_deg": [
+                  0.0,
+                  90.0,
+                  0.0
+                ],
+                "scale": [
+                  0.56,
+                  0.56,
+                  0.56
+                ],
+                "mirror_x": true,
+                "zone": "accent",
+                "specular": 0.92
+              }
+            ]
+          }
+        },
+        "passive_id": "passive_sympathetic_sustain",
+        "provenance": {
+          "discovered_utc": "2026-12-09T06:54:40.971Z",
+          "discovery_count": 1,
+          "first_discoverer_player_id": "pioneer_priya",
+          "genesis_cost_micro_usd": 59591,
+          "genesis_model_id": "claude-opus-5-5",
+          "is_canonical": false,
+          "origin_branch": "FIRST_DISCOVERY_GENESIS",
+          "parent_species_id": null
+        },
+        "rig_archetype": "biped_hopper",
+        "schema_version": "scanmon.species_template.v1",
+        "semantic_tokens": [
+          "guitar",
+          "acoustic",
+          "stringed",
+          "soundbox",
+          "fretboard",
+          "chord",
+          "instrument",
+          "strum",
+          "string"
+        ],
+        "shell_assets": {
+          "crest_shell_id": "shell:strumhollow_crest",
+          "crest_shell_relpath": "tools/creature-lab/outputs/shells/strumhollow_crest.glb",
+          "crest_shell_sha256": "a93a3b1d4ca7f1ab06eca4d0c2638bbfbe0be6be6cdcd223b230aaaed10d53d2",
+          "qa_passed": true,
+          "torso_shell_id": "shell:strumhollow_torso",
+          "torso_shell_relpath": "tools/creature-lab/outputs/shells/strumhollow_torso.glb",
+          "torso_shell_sha256": "13e4b16f346abc803766c8b3103249d46a0e50f5e45f6b7b4eb98db26dd04b0a"
+        },
+        "species_id": "species_strumhollow",
+        "taxonomic_order": "order_chordata_resonantia_order_fretbracids",
+        "topology_signature": [
+          "hollow_vessel",
+          "stringed",
+          "elongated_filament"
+        ],
+        "rarity_tier": "rare",
+        "rarity_passive_id": "trait_harmonic_resonance"
+      }
+    },
+    {
+      "blueprint": {
+        "abilities": [
+          {
+            "ability_id": "abl_sonacush_sonacush_driver_thump",
+            "budget_audit": {
+              "computed_cost_pts": 118,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Projectile",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Driver Thump",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "line_projectile",
+                "radius_mm": 1200,
+                "range_mm": 8500
+              },
+              "telegraph": {
+                "audio_cue": "A deep, punchy sub-bass thump followed by a short speaker-cone f",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "The front earcup grille flexes outward and a visible ring-shaped"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_sonacush_sonacush_coiled_cord_static",
+            "budget_audit": {
+              "computed_cost_pts": 130,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Electric",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3600,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Electrified",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Coiled Cord Static",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 2600,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "A rising audio-feedback whine with crackling line-noise pops.",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "The coiled cable tail whips out and the plug-tip spikes the grou"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_sonacush_sonacush_cushion_seal",
+            "budget_audit": {
+              "computed_cost_pts": 110,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Absorb",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1300,
+                  "parent_id": "n1",
+                  "primitive": "Redirect",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Cushion Seal",
+            "envelope": {
+              "bypass_channels": [
+                "Thermal"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "Ambient sound abruptly muffles to a soft pressurized hush, then ",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Both earcups clamp shut around the body as the padded cushions s"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_sonacush_sonacush_twin_driver_crescendo",
+            "budget_audit": {
+              "computed_cost_pts": 117,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 5800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 900,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Twin-Driver Crescendo",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 3400,
+                "range_mm": 7000
+              },
+              "telegraph": {
+                "audio_cue": "A swelling stereo volume ramp that crests into a booming dual-ch",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "The headband arch flexes wide and both cups rotate forward on th"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "combat_budget": {
+          "abilities_pts": 475,
+          "passive_id": "passive_twin_driver_monitoring",
+          "passive_pts": 150,
+          "stats": {
+            "coherence_max": 65,
+            "poise_max": 62,
+            "speed_rating": 71,
+            "recovery_rating": 81,
+            "capacity_rating": 91
+          },
+          "stats_pts": 370,
+          "total_pts": 995,
+          "rarity_tier": "uncommon",
+          "evolution_stage": 1
+        },
+        "display_name": "Sonacush",
+        "morphology": {
+          "blendshapes": {
+            "crest_prominence": 0.666,
+            "head_scale_ratio": 0.734,
+            "limb_length_ratio": 0.674,
+            "tail_volume": 0.814,
+            "torso_elongation": 0.3727,
+            "torso_roundness": 0.7386
+          },
+          "height_m": 0.999,
+          "modular_parts": {
+            "back_shell": "shell:sonacush_torso",
+            "eye_style": "eyes_warm_bead",
+            "head_crest": "shell:sonacush_crest",
+            "tail_tip": "tail_sonacush_charm"
+          },
+          "shell_hashes": {
+            "torso_sha256": "5dababd26e3fa6505c702d867ba22fd6cdb38d1da8ffb0e1693e3338aa16003e",
+            "crest_sha256": "c0ef0c4082f5397e501e1d7027fd5edb8640a1a8b2f0a0b35df7a0b385c6310c"
+          }
+        },
+        "origin_swatch_card": {
+          "contour_kind": "sonacush_silhouette",
+          "generic_origin_label": "studio over-ear headphones with cushioned earcup",
+          "material_tags": [
+            "composite_hybrid",
+            "metal_alloy"
+          ],
+          "swatch_hex_colors": [
+            "#3C4157",
+            "#B9B5B2",
+            "#EA5B68",
+            "#313036"
+          ]
+        },
+        "personal_identity": {
+          "origin_quirk": "Brushed metallic sheen that hums softly on idle",
+          "temperament": "serene",
+          "voice_pitch_semitones": -0.2,
+          "voice_timbre": "wood_marimba"
+        },
+        "schema_version": "scanmon.blueprint.v1",
+        "shader_uniforms": {
+          "accent_rgb": [
+            0.9506,
+            0.3148,
+            0.3869
+          ],
+          "albedo_primary_rgb": [
+            0.237,
+            0.2551,
+            0.343
+          ],
+          "albedo_secondary_rgb": [
+            0.7273,
+            0.7104,
+            0.6991
+          ],
+          "iridescence_weight": 0.738,
+          "metallic": 0.919,
+          "patina_wear": 0.22,
+          "pattern_kind": "banded",
+          "pattern_scale": 4.475,
+          "rim_strength": 0.342,
+          "roughness": 0.333,
+          "shader_variant": "metal_iridescent",
+          "sheen_weight": 0.051,
+          "sss_weight": 0.12
+        },
+        "species_id": "species_sonacush",
+        "specimen_id": "01a25995-b1d2-7169-ad74-c34a853b3098",
+        "taxonomy": {
+          "chassis_form": "RESONATOR",
+          "discovery_rarity_tier": "artisanal",
+          "dominant_material": "composite_hybrid",
+          "match_zone": "core_match",
+          "rig_archetype": "floating_construct",
+          "taxonomic_order": "order_resonatoria_bicanidae_twin_cup_driver_construc",
+          "rarity_tier": "uncommon",
+          "evolution_stage": 1,
+          "rarity_breakdown": {
+            "real_world_scarcity": 46,
+            "craftsmanship_complexity": 62,
+            "material_preciousness": 52,
+            "specimen_uniqueness": 54,
+            "rationale": "Studio monitor headphone rig with acoustic baffle domes and coiled copper audio lead."
+          }
+        }
+      },
+      "city_home": "tokyo_shibuya",
+      "fixture_key": "genesis_studio_over_ear_headphones",
+      "hero_archetype": "studio_headphones",
+      "m1_playable_rig": "floating_construct",
+      "pioneer_metadata": {
+        "discovered_utc": "2026-12-09T06:55:12.332Z",
+        "discovery_count": 1,
+        "first_discoverer_player_id": "pioneer_kenji",
+        "genesis_cache_creation_tokens": 0,
+        "genesis_cache_read_tokens": 4935,
+        "genesis_cost_micro_usd": 65191,
+        "genesis_input_tokens": 1106,
+        "genesis_latency_ms": 28630,
+        "genesis_model_id": "claude-opus-5-5",
+        "genesis_output_tokens": 2989,
+        "parent_species_id": null
+      },
+      "route_branch": "FIRST_DISCOVERY_GENESIS",
+      "shell_qa_summary": {
+        "crest_bytes": 29352,
+        "crest_sha256": "c0ef0c4082f5397e501e1d7027fd5edb8640a1a8b2f0a0b35df7a0b385c6310c",
+        "crest_shell_id": "shell:sonacush_crest",
+        "crest_tris": 500,
+        "qa_passed": true,
+        "torso_bytes": 168404,
+        "torso_sha256": "5dababd26e3fa6505c702d867ba22fd6cdb38d1da8ffb0e1693e3338aa16003e",
+        "torso_shell_id": "shell:sonacush_torso",
+        "torso_tris": 3500
+      },
+      "species_template": {
+        "abilities_primary": [
+          {
+            "ability_id": "abl_sonacush_sonacush_driver_thump",
+            "budget_audit": {
+              "computed_cost_pts": 118,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Projectile",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Driver Thump",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "line_projectile",
+                "radius_mm": 1200,
+                "range_mm": 8500
+              },
+              "telegraph": {
+                "audio_cue": "A deep, punchy sub-bass thump followed by a short speaker-cone f",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "The front earcup grille flexes outward and a visible ring-shaped"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_sonacush_sonacush_coiled_cord_static",
+            "budget_audit": {
+              "computed_cost_pts": 130,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Electric",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3600,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Electrified",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Coiled Cord Static",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 2600,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "A rising audio-feedback whine with crackling line-noise pops.",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "The coiled cable tail whips out and the plug-tip spikes the grou"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_sonacush_sonacush_cushion_seal",
+            "budget_audit": {
+              "computed_cost_pts": 110,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Absorb",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1300,
+                  "parent_id": "n1",
+                  "primitive": "Redirect",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Cushion Seal",
+            "envelope": {
+              "bypass_channels": [
+                "Thermal"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "Ambient sound abruptly muffles to a soft pressurized hush, then ",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Both earcups clamp shut around the body as the padded cushions s"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_sonacush_sonacush_twin_driver_crescendo",
+            "budget_audit": {
+              "computed_cost_pts": 117,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Acoustic",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 5800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 900,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Twin-Driver Crescendo",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 3400,
+                "range_mm": 7000
+              },
+              "telegraph": {
+                "audio_cue": "A swelling stereo volume ramp that crests into a booming dual-ch",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "The headband arch flexes wide and both cups rotate forward on th"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "base_height_m": 0.94,
+        "base_stats": {
+          "capacity_rating": 85,
+          "coherence_max": 62,
+          "poise_max": 58,
+          "recovery_rating": 75,
+          "speed_rating": 70
+        },
+        "centroid_axes": {
+          "acoustic_resonance": 0.94,
+          "conductivity": 0.82,
+          "elasticity": 0.68,
+          "inertia_mass": 0.44,
+          "optical_reflectivity": 0.64,
+          "rigidity": 0.72,
+          "thermal_responsiveness": 0.54
+        },
+        "chassis_form": "RESONATOR",
+        "contour_kind": "sonacush_silhouette",
+        "core_2_sidegrade": {
+          "ability_id": "abl_sonacush_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 110,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Acoustic",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "Absorb",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1300,
+                "parent_id": "n1",
+                "primitive": "Redirect",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Cushion Seal Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Fluid"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "Ambient sound abruptly muffles to a soft pressurized hush, then ",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Both earcups clamp shut around the body as the p_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        "counterplay_tips": [
+          "Cushion Seal soaks up Acoustic and Kinetic hits but does not insulate against heat. Press it with Thermal attacks while the cups are clamped, then punish the 15-tick recovery as the cushions decompress.",
+          "Twin-Driver Crescendo telegraphs for 20+ ticks as its grille rings light up crimson in sequence. Sidestep out of the forward cone, or pre-place an Optical or Kinetic barrier. Avoid fighting on its Electrified static spiral, where stepping o"
+        ],
+        "display_name": "Sonacush",
+        "dominant_material": "composite_hybrid",
+        "lore": {
+          "field_notes": "Sonacush drift near quiet workspaces and late-night rehearsal rooms, hovering on a hum produced by their twin driver coils. Their cushioned earcups seal tightly to shut out noise when they are threatened, and their springy coiled-cord tails crackle with static whenever they stretch. Pioneers report that a Sonacush tilts its yokes toward unfamiliar sounds, then thumps a low bass pulse back in greeting.",
+          "tagline": "It hears everything, and when it finally answers, the whole room feels the bass."
+        },
+        "modular_parts": {
+          "back_shell": "shell:sonacush_torso",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "shell:sonacush_crest",
+          "tail_tip": "tail_sonacush_charm"
+        },
+        "object_archetype_key": "headphones",
+        "object_to_anatomy_mapping": {
+          "head_crest": "The padded, adjustable headband arches over the skull as a headband_arch crest. Its sliding metal extender rails form twin notched antler-struts that click outward when it is alert.",
+          "limbs_locomotion": "Two swiveling yoke forks hang below the body as gimbal fins. They pivot and tilt to steer while the earcups hum out a cushioning acoustic hover-field.",
+          "material_contrast": "Soft cushioned protein-leather ear pads in dark slate contrast with cool brushed-alloy yokes and rails. A crimson accent band is wrapped around each cup rim.",
+          "source_object_archetype": "studio over-ear headphones with cushioned earcups, padded headband, and dual dri",
+          "tail_appendage": "The helical coiled cable trails behind as a springy curled tail. It ends in a metal plug-tip stinger that sparks when it stretches and snaps back.",
+          "torso_shell": "The two hollow bell-dome earcups fuse into a paired carapace on Socket_Back_Shell. Each cup's driver grille shows as a banded vent ring, and the brushed metal cup backs are the creature's armored flanks."
+        },
+        "parametric_shell_spec": {
+          "archetype_motif": "compositional_part_graph",
+          "body_mode": "object_chassis",
+          "face_archetype": "led_pixel_visor",
+          "face_mount": {
+            "offset": [
+              0.0,
+              0.02,
+              0.128
+            ],
+            "scale": 0.96,
+            "rot_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "limb_kit": "floating_orbit_parts",
+          "chassis_scale": 2.48,
+          "torso_width_scale": 1.24,
+          "torso_height_scale": 1.02,
+          "torso_depth_scale": 0.92,
+          "bevel_ratio": 0.2,
+          "crest_style": "headband_arch",
+          "primary_feature_detail": "Studio monitoring over-ear headphones with acoustic mesh housings, plush leather earpads & spring headband",
+          "accent_feature_detail": "Stitched studio spring-steel headband arch with anodized L/R swivel hinges",
+          "specular_zone": "metallic_rim",
+          "primary_color_rgb": [
+            0.16,
+            0.19,
+            0.24
+          ],
+          "secondary_color_rgb": [
+            0.84,
+            0.86,
+            0.9
+          ],
+          "accent_color_rgb": [
+            0.92,
+            0.42,
+            0.22
+          ],
+          "part_graph": {
+            "torso_parts": [
+              {
+                "part": "rounded_housing",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.05,
+                  0.82,
+                  0.88
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.36
+              },
+              {
+                "part": "bezel_ring",
+                "loc": [
+                  0.145,
+                  0.0,
+                  -0.01
+                ],
+                "rot_deg": [
+                  0.0,
+                  90.0,
+                  0.0
+                ],
+                "scale": [
+                  1.08,
+                  1.08,
+                  1.02
+                ],
+                "mirror_x": true,
+                "zone": "secondary",
+                "specular": 0.92
+              },
+              {
+                "part": "convex_glass_dome",
+                "loc": [
+                  0.155,
+                  0.0,
+                  -0.01
+                ],
+                "rot_deg": [
+                  0.0,
+                  90.0,
+                  0.0
+                ],
+                "scale": [
+                  0.92,
+                  0.92,
+                  0.82
+                ],
+                "mirror_x": true,
+                "zone": "primary",
+                "specular": 0.28
+              },
+              {
+                "part": "louver_vent_grille",
+                "loc": [
+                  0.168,
+                  0.0,
+                  -0.01
+                ],
+                "rot_deg": [
+                  0.0,
+                  90.0,
+                  0.0
+                ],
+                "scale": [
+                  0.68,
+                  0.68,
+                  0.68
+                ],
+                "mirror_x": true,
+                "zone": "accent",
+                "specular": 0.88
+              },
+              {
+                "part": "headband_arch",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.075
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.22,
+                  0.88,
+                  1.05
+                ],
+                "mirror_x": false,
+                "zone": "primary",
+                "specular": 0.34
+              }
+            ],
+            "crest_parts": [
+              {
+                "part": "headband_arch",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.025
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.95,
+                  0.72,
+                  0.78
+                ],
+                "mirror_x": false,
+                "zone": "accent",
+                "specular": 0.76
+              },
+              {
+                "part": "decorative_band_trim",
+                "loc": [
+                  0.0,
+                  0.0,
+                  0.055
+                ],
+                "rot_deg": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  0.68,
+                  0.45,
+                  0.45
+                ],
+                "mirror_x": false,
+                "zone": "secondary",
+                "specular": 0.92
+              }
+            ]
+          }
+        },
+        "passive_id": "passive_twin_driver_monitoring",
+        "provenance": {
+          "discovered_utc": "2026-12-09T06:55:12.332Z",
+          "discovery_count": 1,
+          "first_discoverer_player_id": "pioneer_kenji",
+          "genesis_cost_micro_usd": 65191,
+          "genesis_model_id": "claude-opus-5-5",
+          "is_canonical": false,
+          "origin_branch": "FIRST_DISCOVERY_GENESIS",
+          "parent_species_id": null
+        },
+        "rig_archetype": "floating_construct",
+        "schema_version": "scanmon.species_template.v1",
+        "semantic_tokens": [
+          "headphones",
+          "earcup",
+          "headband",
+          "audio",
+          "headset",
+          "earphone",
+          "acoustic",
+          "over",
+          "ear",
+          "headphone",
+          "cushioned",
+          "dual",
+          "driver",
+          "coil"
+        ],
+        "shell_assets": {
+          "crest_shell_id": "shell:sonacush_crest",
+          "crest_shell_relpath": "tools/creature-lab/outputs/shells/sonacush_crest.glb",
+          "crest_shell_sha256": "c0ef0c4082f5397e501e1d7027fd5edb8640a1a8b2f0a0b35df7a0b385c6310c",
+          "qa_passed": true,
+          "torso_shell_id": "shell:sonacush_torso",
+          "torso_shell_relpath": "tools/creature-lab/outputs/shells/sonacush_torso.glb",
+          "torso_shell_sha256": "5dababd26e3fa6505c702d867ba22fd6cdb38d1da8ffb0e1693e3338aa16003e"
+        },
+        "species_id": "species_sonacush",
+        "taxonomic_order": "order_resonatoria_bicanidae_twin_cup_driver_construc",
+        "topology_signature": [
+          "helical_coiled",
+          "soft_cushioned",
+          "hollow_bell_dome"
+        ],
+        "rarity_tier": "uncommon",
+        "rarity_passive_id": null
+      }
+    }
+  ],
+  "generated_utc": "2026-12-09T06:55:13.261Z",
+  "live_opus_summary": {
+    "budget_cap_usd": 0.5,
+    "contact_sheet_relpath": "tools/creature-lab/outputs/shells/wave5_shells_contact_sheet.png",
+    "model_id": "claude-opus-5-5",
+    "species": [
+      {
+        "cache_creation_tokens": 4935,
+        "cache_read_tokens": 0,
+        "chassis_form": "ARTICULON",
+        "city_home": "london_soho",
+        "cost_micro_usd": 94047,
+        "cost_usd": 0.094047,
+        "crest_bytes": 42356,
+        "crest_sha256": "ff0fadd88bf19801b827112c8e69014cadf11d29f7761c8ade8f527b98755213",
+        "crest_shell_id": "shell:tockwind_crest",
+        "crest_tris": 820,
+        "display_name": "Tockwind",
+        "dominant_material": "metal_alloy",
+        "fixture_key": "genesis_brass_pocket_watch",
+        "hero_archetype": "pocket_watch",
+        "input_tokens": 1093,
+        "latency_ms": 30872,
+        "model_id": "claude-opus-5-5",
+        "output_tokens": 3250,
+        "rig_archetype": "biped_hopper",
+        "shell_qa_passed": true,
+        "species_id": "species_tockwind",
+        "species_slug": "tockwind",
+        "torso_bytes": 137772,
+        "torso_sha256": "88f2e64fa1ed18a19d822c212a72fc2d3d87b1538b89b4f2d967bb21101c72b2",
+        "torso_shell_id": "shell:tockwind_torso",
+        "torso_tris": 2948,
+        "total_pts": 975
+      },
+      {
+        "cache_creation_tokens": 0,
+        "cache_read_tokens": 4935,
+        "chassis_form": "RESONATOR",
+        "city_home": "london_soho",
+        "cost_micro_usd": 59591,
+        "cost_usd": 0.059591,
+        "crest_bytes": 38892,
+        "crest_sha256": "b731bcd6cc6737cc2f97a333b6b728e8b7b190421db95a8c89d0db5ef0a40776",
+        "crest_shell_id": "shell:strumhollow_crest",
+        "crest_tris": 736,
+        "display_name": "Strumhollow",
+        "dominant_material": "organic_fibrous",
+        "fixture_key": "genesis_acoustic_wooden_guitar",
+        "hero_archetype": "acoustic_guitar",
+        "input_tokens": 1101,
+        "latency_ms": 29376,
+        "model_id": "claude-opus-5-5",
+        "output_tokens": 2710,
+        "rig_archetype": "biped_hopper",
+        "shell_qa_passed": true,
+        "species_id": "species_strumhollow",
+        "species_slug": "strumhollow",
+        "torso_bytes": 107464,
+        "torso_sha256": "d25a924f67a195dcef6c64008d9ee2fb6ecbc892d718c6a6f6145afc0702387a",
+        "torso_shell_id": "shell:strumhollow_torso",
+        "torso_tris": 2456,
+        "total_pts": 975
+      },
+      {
+        "cache_creation_tokens": 0,
+        "cache_read_tokens": 4935,
+        "chassis_form": "RESONATOR",
+        "city_home": "tokyo_shibuya",
+        "cost_micro_usd": 65191,
+        "cost_usd": 0.065191,
+        "crest_bytes": 29352,
+        "crest_sha256": "5d644b02c5a2622c534b363d9972d2e4dd56acd818611f78d5e54746e3021afe",
+        "crest_shell_id": "shell:sonacush_crest",
+        "crest_tris": 500,
+        "display_name": "Sonacush",
+        "dominant_material": "composite_hybrid",
+        "fixture_key": "genesis_studio_over_ear_headphones",
+        "hero_archetype": "studio_headphones",
+        "input_tokens": 1106,
+        "latency_ms": 28630,
+        "model_id": "claude-opus-5-5",
+        "output_tokens": 2989,
+        "rig_archetype": "floating_construct",
+        "shell_qa_passed": true,
+        "species_id": "species_sonacush",
+        "species_slug": "sonacush",
+        "torso_bytes": 168404,
+        "torso_sha256": "ca5a2cb41baa0c6857f9196ab61c68b1aeb29107711d7ad4ad23f5de57174255",
+        "torso_shell_id": "shell:sonacush_torso",
+        "torso_tris": 3500,
+        "total_pts": 975
+      }
+    ],
+    "species_minted": 3,
+    "total_cost_micro_usd": 218829,
+    "total_cost_usd": 0.218829,
+    "total_latency_ms": 88878
+  },
+  "schema_version": "scanmon.discovered_species_fixture.v1",
+  "species_count": 3,
+  "wave": "wave5_3_live_opus_genesis"
+}
