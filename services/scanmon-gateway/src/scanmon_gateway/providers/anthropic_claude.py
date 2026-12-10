@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import random
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -76,62 +77,96 @@ CACHE_WRITE_MICRO_USD_PER_MTOK = 125_000
 
 @dataclass(frozen=True, slots=True)
 class ClaudeModelPricing:
-    """Exact Anthropic Claude 5.x rate card in integer micro-USD per 1,000,000 tokens."""
+    """One model's published prices in integer micro-USD per 1,000,000 tokens.
+
+    `long_prompt_over` and `long_prompt_multiplier`: a request whose prompt (new, cached and
+    cache-written tokens together) is longer than this pays every price times the multiplier.
+    """
 
     input_micro_usd_per_mtok: int
     output_micro_usd_per_mtok: int
     cache_read_micro_usd_per_mtok: int
     cache_write_micro_usd_per_mtok: int
+    long_prompt_over: int | None = None
+    long_prompt_multiplier: int = 1
 
 
-# Official Anthropic Claude 5.x pricing (verified Dec 2026 via platform.claude.com):
-#   claude-haiku-5-5 (<=100K): $0.10 in / $0.50 out / $0.01 cache read (0.1x)  / $0.125 5m write (1.25x)
-#   claude-sonnet-5-5:         $2.00 in / $10.00 out / $0.10 cache read (0.05x) / $2.50 5m write (1.25x)
-#   claude-opus-5-5:           $4.00 in / $20.00 out / $0.20 cache read (0.05x) / $5.00 5m write (1.25x)
-#   claude-fable-5-2:          $8.00 in / $40.00 out / $0.20 cache read (0.025x)/ $10.00 5m write (1.25x)
+def _usd(
+    input_usd: float,
+    output_usd: float,
+    cache_read_usd: float,
+    cache_write_5m_usd: float,
+    *,
+    long_prompt_over: int | None = None,
+    long_prompt_multiplier: int = 1,
+) -> ClaudeModelPricing:
+    return ClaudeModelPricing(
+        input_micro_usd_per_mtok=round(input_usd * 1_000_000),
+        output_micro_usd_per_mtok=round(output_usd * 1_000_000),
+        cache_read_micro_usd_per_mtok=round(cache_read_usd * 1_000_000),
+        cache_write_micro_usd_per_mtok=round(cache_write_5m_usd * 1_000_000),
+        long_prompt_over=long_prompt_over,
+        long_prompt_multiplier=long_prompt_multiplier,
+    )
+
+
+# Dollars per million tokens: input, output, cache read, 5 minute cache write. Copied from
+# https://platform.claude.com/docs/en/about-claude/pricing, one row per model id
+# the server can be set to. A 1 hour cache write is twice the input price on every row.
+# Prices change: when a model is added or repriced, change this table from that page.
 CLAUDE_MODEL_PRICING: dict[str, ClaudeModelPricing] = {
-    "claude-haiku-5-5": ClaudeModelPricing(
-        input_micro_usd_per_mtok=100_000,
-        output_micro_usd_per_mtok=500_000,
-        cache_read_micro_usd_per_mtok=10_000,
-        cache_write_micro_usd_per_mtok=125_000,
+    "claude-fable-5-2": _usd(8, 40, 0.20, 10),
+    "claude-mythos-5-2": _usd(8, 40, 0.20, 10),
+    "claude-fable-5-1": _usd(10, 50, 0.25, 12.50),
+    "claude-mythos-5-1": _usd(10, 50, 0.25, 12.50),
+    "claude-fable-5": _usd(10, 50, 1, 12.50),
+    "claude-mythos-5": _usd(10, 50, 1, 12.50),
+    "claude-opus-5-5": _usd(4, 20, 0.20, 5),
+    "claude-opus-5": _usd(5, 25, 0.50, 6.25),
+    "claude-opus-4-8": _usd(5, 25, 0.50, 6.25),
+    "claude-opus-4-7": _usd(5, 25, 0.50, 6.25),
+    "claude-opus-4-6": _usd(5, 25, 0.50, 6.25),
+    "claude-opus-4-5": _usd(5, 25, 0.50, 6.25),
+    "claude-sonnet-5-5": _usd(2, 10, 0.10, 2.50),
+    "claude-sonnet-5": _usd(2, 10, 0.20, 2.50),
+    "claude-sonnet-4-6": _usd(3, 15, 0.30, 3.75),
+    # Haiku 5.5 is priced by prompt length: over 100,000 tokens every price is five times as high.
+    "claude-haiku-5-5": _usd(
+        0.10, 0.50, 0.01, 0.125, long_prompt_over=100_000, long_prompt_multiplier=5
     ),
-    "claude-sonnet-5-5": ClaudeModelPricing(
-        input_micro_usd_per_mtok=2_000_000,
-        output_micro_usd_per_mtok=10_000_000,
-        cache_read_micro_usd_per_mtok=100_000,
-        cache_write_micro_usd_per_mtok=2_500_000,
-    ),
-    "claude-opus-5-5": ClaudeModelPricing(
-        input_micro_usd_per_mtok=4_000_000,
-        output_micro_usd_per_mtok=20_000_000,
-        cache_read_micro_usd_per_mtok=200_000,
-        cache_write_micro_usd_per_mtok=5_000_000,
-    ),
-    "claude-fable-5-2": ClaudeModelPricing(
-        input_micro_usd_per_mtok=8_000_000,
-        output_micro_usd_per_mtok=40_000_000,
-        cache_read_micro_usd_per_mtok=200_000,
-        cache_write_micro_usd_per_mtok=10_000_000,
-    ),
+    "claude-haiku-4-5": _usd(1, 5, 0.10, 1.25),
 }
+
+# A model id that is not in the table is charged the dearest price on that page in every
+# column (a retired Opus row: $15 in, $75 out, $1.50 cache read, $18.75 cache write), so the
+# day's budget can only stop early for it, never late. The server names such an id when it
+# starts.
+UNKNOWN_MODEL_PRICING = _usd(15, 75, 1.50, 18.75)
+
+_DATED_SNAPSHOT = re.compile(r"^(?P<model>.+)-\d{8}$")
+
+
+def _priced_model_id(model_id: str) -> str | None:
+    """The table's key for this id: the id itself, or the model a dated snapshot is of."""
+    normalized = (model_id or "").strip().lower()
+    if normalized in CLAUDE_MODEL_PRICING:
+        return normalized
+    dated = _DATED_SNAPSHOT.match(normalized)
+    if dated is not None and dated["model"] in CLAUDE_MODEL_PRICING:
+        return dated["model"]
+    return None
+
+
+def is_priced_model(model_id: str) -> bool:
+    """Whether the price table holds this model id (or the model it is a dated snapshot of)."""
+    return _priced_model_id(model_id) is not None
 
 
 def get_claude_model_pricing(model_id: str) -> ClaudeModelPricing:
-    """Resolve model pricing by exact ID or versioned prefix, defaulting to claude-haiku-5-5."""
-    normalized = (model_id or DEFAULT_CLAUDE_MODEL).strip().lower()
-    if normalized in CLAUDE_MODEL_PRICING:
-        return CLAUDE_MODEL_PRICING[normalized]
-    for prefix, pricing in CLAUDE_MODEL_PRICING.items():
-        if normalized.startswith(prefix):
-            return pricing
-    if "fable" in normalized or "mythos" in normalized:
-        return CLAUDE_MODEL_PRICING["claude-fable-5-2"]
-    if "opus" in normalized:
-        return CLAUDE_MODEL_PRICING["claude-opus-5-5"]
-    if "sonnet" in normalized:
-        return CLAUDE_MODEL_PRICING["claude-sonnet-5-5"]
-    return CLAUDE_MODEL_PRICING["claude-haiku-5-5"]
+    """The published prices of a model id, or the dearest prices on the page for an id the
+    table does not hold. Never a guess from part of the name, never a cheap default."""
+    key = _priced_model_id(model_id)
+    return CLAUDE_MODEL_PRICING[key] if key is not None else UNKNOWN_MODEL_PRICING
 
 
 # Intentionally >= 600 tokens so Anthropic Claude 5.5 ephemeral prompt caching (512-token minimum)
@@ -237,6 +272,9 @@ def compute_anthropic_cost_micro_usd(
         + cache_read_tokens * pricing.cache_read_micro_usd_per_mtok
         + cache_creation_tokens * cache_write_rate
     )
+    prompt_tokens = input_tokens + cache_read_tokens + cache_creation_tokens
+    if pricing.long_prompt_over is not None and prompt_tokens > pricing.long_prompt_over:
+        numerator *= pricing.long_prompt_multiplier
     if numerator <= 0:
         return 0
     return (numerator + 999_999) // 1_000_000

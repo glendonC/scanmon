@@ -259,19 +259,21 @@ def test_image_precheck_strips_exif_blocks_bombs_and_enforces_size():
 
 
 def test_model_aware_anthropic_pricing_table():
-    # Haiku 5.5: $0.10 in / $0.50 out / $0.01 cache read / $0.125 5m write
+    # Haiku 5.5: $0.10 in / $0.50 out / $0.01 cache read / $0.125 5m write per million, for
+    # a prompt of up to 100,000 tokens (a longer prompt pays five times as much, so the rates
+    # are checked on 100,000 tokens: a tenth of the price of a million).
     assert compute_anthropic_cost_micro_usd(
-        input_tokens=1_000_000, output_tokens=0, model_id="claude-haiku-5-5"
-    ) == 100_000
+        input_tokens=100_000, output_tokens=0, model_id="claude-haiku-5-5"
+    ) == 10_000
     assert compute_anthropic_cost_micro_usd(
         input_tokens=0, output_tokens=1_000_000, model_id="claude-haiku-5-5"
     ) == 500_000
     assert compute_anthropic_cost_micro_usd(
-        input_tokens=0, output_tokens=0, cache_read_tokens=1_000_000, model_id="claude-haiku-5-5"
-    ) == 10_000
+        input_tokens=0, output_tokens=0, cache_read_tokens=100_000, model_id="claude-haiku-5-5"
+    ) == 1_000
     assert compute_anthropic_cost_micro_usd(
-        input_tokens=0, output_tokens=0, cache_creation_tokens=1_000_000, model_id="claude-haiku-5-5"
-    ) == 125_000
+        input_tokens=0, output_tokens=0, cache_creation_tokens=100_000, model_id="claude-haiku-5-5"
+    ) == 12_500
 
     # Sonnet 5.5: $2.00 in / $10.00 out / $0.10 cache read (0.05x) / $2.50 5m write
     assert compute_anthropic_cost_micro_usd(
@@ -690,12 +692,13 @@ def test_one_hour_prompt_cache_is_requested_and_priced_at_twice_the_input_rate()
     assert hour["thinking"] == {"type": "disabled"}
 
     pricing = get_claude_model_pricing("claude-haiku-5-5")
+    # 100,000 tokens, a tenth of a million: a longer Haiku prompt pays five times as much.
     five_min = compute_anthropic_cost_micro_usd(
-        input_tokens=0, output_tokens=0, cache_creation_tokens=1_000_000, model_id="claude-haiku-5-5"
+        input_tokens=0, output_tokens=0, cache_creation_tokens=100_000, model_id="claude-haiku-5-5"
     )
     one_hour = compute_anthropic_cost_micro_usd(
-        input_tokens=0, output_tokens=0, cache_creation_tokens=1_000_000,
+        input_tokens=0, output_tokens=0, cache_creation_tokens=100_000,
         model_id="claude-haiku-5-5", cache_ttl_1h=True,
     )  # fmt: skip
-    assert five_min == pricing.cache_write_micro_usd_per_mtok
-    assert one_hour == 2 * pricing.input_micro_usd_per_mtok > five_min
+    assert 10 * five_min == pricing.cache_write_micro_usd_per_mtok
+    assert 10 * one_hour == 2 * pricing.input_micro_usd_per_mtok > 10 * five_min

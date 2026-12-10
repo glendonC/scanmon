@@ -62,7 +62,10 @@ from scanmon_gateway.domain.world_content import (
     get_world_quests,
     propose_evolution_sidegrade,
 )
-from scanmon_gateway.providers.anthropic_claude import AnthropicClaudeVisionProvider
+from scanmon_gateway.providers.anthropic_claude import (
+    AnthropicClaudeVisionProvider,
+    is_priced_model,
+)
 from scanmon_gateway.providers.opus_genesis import (
     OpusGenesisProvider,
     OpusGenesisSynthesizer,
@@ -423,6 +426,17 @@ def create_app(
             cache_ttl_1h=cfg.genesis_cache_ttl == "1h",
             attempt_deadline_seconds=cfg.genesis_attempt_timeout_s,
         )
+
+    # A model the price table does not hold is charged the dearest published price. Said once,
+    # here, so a mistyped or brand-new model id is seen before it is paid for.
+    for role, used in (("vision", vision_provider), ("species design", active_genesis_provider)):
+        if used is not None and not used.is_mock and not is_priced_model(str(used.model_id)):
+            logging.getLogger("uvicorn.error").warning(
+                "the %s model %r has no known price: its calls are charged to the day's "
+                "budget at the dearest published rate",
+                role,
+                used.model_id,
+            )
 
     # True whenever a real provider is set up, whatever URL its calls go to: a stand-in, a
     # proxy and the real API cannot be told apart from here, and a client that is told "not
