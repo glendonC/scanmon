@@ -18,10 +18,33 @@ const SCAN_DIRS: Array[String] = [
 ]
 ## Files whose marker is mandatory. Unit ds-03 fills this with every res://ui/*.gd plus the HUD files.
 const MANDATORY_MARKER_FILES: Array[String] = ["res://ui/design_system.gd"]
-## Only these files may hold a "# ds-legacy: begin" .. "# ds-legacy: end" block (deleted in ds-03).
-const LEGACY_BLOCK_FILES: Array[String] = [
-	"res://ui/design_system.gd", "res://ui/ui_theme_kit.gd", "res://ui/scanmon_pill_button.gd",
+## The legacy code is deleted: no file may hold a "# ds-legacy: begin" .. "# ds-legacy: end" block.
+const LEGACY_BLOCK_FILES: Array[String] = []
+## Retired names that must not exist any more, in ScanmonDS and in ScanmonUIKit.
+const RETIRED_DS_NAMES: Array[String] = [
+	"RADIUS_SHARP", "RADIUS_CARD", "RADIUS_BADGE", "INK_PRIMARY", "INK_SECONDARY", "INK_MUTED", "INK_ON_LIGHT",
+	"BG_CANVAS", "BG_ELEVATED", "BG_GLASS", "BG_GLASS_SUBTLE", "SURFACE", "SURFACE_HI", "INPUT_BG", "HAIRLINE_SOFT",
+	"SEM_GOOD", "SEM_WARN", "MODE_CITY", "MODE_COURT", "MODE_RAID", "MODE_PVP", "MODE_QUEST",
+	"LIGHT_GLASS", "LIGHT_GLASS_HI", "LIGHT_INK", "LIGHT_INK_SUB", "LIGHT_HAIRLINE", "LIGHT_HAIRLINE_HI",
 ]
+const RETIRED_DS_METHODS: Array[String] = [
+	"get_mode_color", "make_panel_style", "draw_fading_strip", "draw_catalyst_chamfer", "draw_diamond",
+	"draw_catalyst_diamond", "draw_mode_crest", "make_mode_badge", "make_keycap_badge",
+]
+const RETIRED_KIT_NAMES: Array[String] = [
+	"V4_ACCENT", "V4_GLASS", "V4_INK_MUTED", "V4_RADIUS_SM", "V4_RADIUS_MD", "V4_RADIUS_LG", "V3_EMBER",
+	"V3_OBSIDIAN", "OPTICAL_COBALT", "PAPER_BG", "V6_MODE_CITY", "V6_MODE_RAID", "PILL_DARK",
+]
+const RETIRED_KIT_METHODS: Array[String] = [
+	"make_box", "make_pill_tag", "make_mono_label", "make_body_label", "make_two_tone_title", "make_v4_panel",
+	"make_mitered_box", "draw_v4_plate", "draw_chamfered_plate", "draw_skewed_plate", "draw_anodized_medallion",
+	"draw_radial_cooldown_arc", "draw_optical_utility_icon", "make_faded_scroll", "make_hairline",
+]
+## ScanmonUIKit names kept for callers outside the UI system files, with the ScanmonDS token each must equal.
+const KEPT_KIT_TOKENS: Dictionary = {
+	"SIGNAL_TERRACOTTA": "SIGNAL", "COHERENCE_JADE": "SEM_ALLY", "POISE_AMBER": "SEM_BREAK",
+	"SHATTER_CRIMSON": "SEM_DANGER", "V5_ALLY_JADE": "SEM_ALLY", "V5_ALLY_IVORY": "INK",
+}
 
 ## Only these files may hold a "# ds-content: begin" .. "# ds-content: end" region: creature pigment,
 ## material palettes, channel icons and silhouettes. Color literals and round shapes are legal inside.
@@ -163,7 +186,7 @@ func _process(_delta: float) -> bool:
 			_test_contrast()
 			_test_signal()
 			_test_zones_and_lod()
-			_test_legacy_shims()
+			_test_legacy_removed()
 			_test_touch_and_code()
 			_test_alert_actions()
 			_build_components()
@@ -204,9 +227,6 @@ func _finish() -> void:
 # =============================================================================
 func _test_tokens() -> void:
 	_assert(_tok("RADIUS") is int and int(_tok("RADIUS")) == 2, "RADIUS is the single radius token and equals 2")
-	for legacy_radius in ["RADIUS_SHARP", "RADIUS_CARD", "RADIUS_BADGE"]:
-		if _consts.has(legacy_radius):
-			_assert(int(_tok(legacy_radius)) == 2, "legacy %s is re-pointed to the single radius" % legacy_radius)
 	_assert(_tok("GRID") is int and int(_tok("GRID")) == 8, "GRID is 8")
 	_assert(_tok("HALF") is int and int(_tok("HALF")) == 4, "HALF step is 4")
 	for sp in ["SPACE_XS", "SPACE_SM", "SPACE_MD", "SPACE_LG", "SPACE_XL", "SPACE_XXL", "SPACE_XXXL", "MARGIN"]:
@@ -352,9 +372,6 @@ func _test_signal() -> void:
 		if k.begins_with("SEM_") and not k.ends_with("_TEXT") and k != "SEM_GOOD" and k != "SEM_WARN":
 			sem_count += 1
 	_assert(sem_count >= 3 and sem_count <= 4, "semantic set holds 3 or 4 colors (found %d)" % sem_count)
-	for mode_name in ["MODE_CITY", "MODE_COURT", "MODE_RAID", "MODE_PVP", "MODE_QUEST"]:
-		if _tok(mode_name) is Color:
-			_assert(not (_tok(mode_name) as Color).is_equal_approx(sig), "legacy %s no longer equals SIGNAL" % mode_name)
 
 
 func _test_zones_and_lod() -> void:
@@ -389,56 +406,31 @@ func _test_zones_and_lod() -> void:
 
 
 # =============================================================================
-# 1b. Legacy names in ScanmonUIKit and the pill button already produce the unified geometry
+# 1b. The legacy layer is gone: retired names do not exist, the pill button file is deleted, and the
+#     few ScanmonUIKit names kept for outside callers equal their ScanmonDS token
 # =============================================================================
-func _test_legacy_shims() -> void:
+func _test_legacy_removed() -> void:
+	for retired in RETIRED_DS_NAMES:
+		_assert(not _consts.has(retired), "ScanmonDS.%s is deleted" % retired)
+	for retired_fn in RETIRED_DS_METHODS:
+		_assert(not _has_static(retired_fn), "ScanmonDS.%s() is deleted" % retired_fn)
 	var kit := load("res://ui/ui_theme_kit.gd") as GDScript
 	_assert(kit != null, "ui_theme_kit.gd loads")
 	if kit == null:
 		return
-	var radius: int = int(_tok("RADIUS"))
-	var floor_px: int = int(_tok("TYPE_FLOOR")) if _consts.has("TYPE_FLOOR") else 12
 	var kc: Dictionary = kit.get_script_constant_map()
-	for rad_name in ["V4_RADIUS_SM", "V4_RADIUS_MD", "V4_RADIUS_LG"]:
-		_assert(kc.has(rad_name) and int(kc[rad_name]) == radius, "UIKit.%s resolves to the single radius" % rad_name)
-	_assert(kc.has("V4_ACCENT") and kc["V4_ACCENT"] == _tok("SIGNAL"), "UIKit.V4_ACCENT resolves to SIGNAL")
-	_assert(kc.has("V4_GLASS") and kc["V4_GLASS"] == _tok("PLATE"), "UIKit.V4_GLASS resolves to PLATE")
-	_assert(kc.has("V4_INK_MUTED") and kc["V4_INK_MUTED"] == _tok("INK_3"), "UIKit.V4_INK_MUTED resolves to INK_3")
-	var box: Variant = kit.call("make_box", _tok("PLATE"), _tok("HAIRLINE"), 3, 999, 12, 8, 14)
-	_assert(box is StyleBoxFlat, "UIKit.make_box still returns a StyleBoxFlat")
-	if box is StyleBoxFlat:
-		var sb := box as StyleBoxFlat
-		_assert(sb.corner_radius_top_left == radius and sb.corner_radius_bottom_right == radius, "UIKit.make_box clamps a 999 px pill radius to the single radius")
-		_assert(sb.shadow_size == 0, "UIKit.make_box draws no shadow")
-		_assert(sb.border_width_left == 1, "UIKit.make_box draws a 1 px border at most")
-	var mono: Variant = kit.call("make_mono_label", "HP", 7)
-	_assert(mono is Label and (mono as Label).get_theme_font_size("font_size") >= floor_px, "UIKit.make_mono_label raises a 7 px request to the type floor")
-	if mono is Node:
-		(mono as Node).free()
-	var body: Variant = kit.call("make_body_label", "Body", 9)
-	_assert(body is Label and (body as Label).get_theme_font_size("font_size") >= floor_px, "UIKit.make_body_label raises a 9 px request to the type floor")
-	if body is Node:
-		(body as Node).free()
-	var tag: Variant = kit.call("make_pill_tag", "TAG", _tok("PLATE_HI"), _tok("INK"))
-	_assert(tag is PanelContainer, "UIKit.make_pill_tag still returns a PanelContainer")
-	if tag is PanelContainer:
-		var tsb := (tag as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
-		_assert(tsb != null and tsb.corner_radius_top_left == radius, "UIKit.make_pill_tag is a square chip, not a pill")
-		(tag as Node).free()
-	var pill_script := load("res://ui/scanmon_pill_button.gd") as GDScript
-	_assert(pill_script != null, "scanmon_pill_button.gd loads")
-	if pill_script != null:
-		var pill: Control = pill_script.new()
-		pill.call("configure", "Hatch", "diamond", 0, _tok("SIGNAL"), true)
-		var inner: Node = pill.get_child(0) if pill.get_child_count() > 0 else null
-		_assert(inner != null and inner.get_script() == _ds.get_script_constant_map().get("DSButton"), "the pill button shim wraps one DSButton")
-		_assert(pill.custom_minimum_size.y >= float(_tok("BTN_H_SM")), "the pill button shim takes a unified button height")
-		var hits: Array[int] = [0]
-		pill.connect("pressed", func() -> void: hits[0] += 1)
-		if inner != null:
-			inner.emit_signal("pressed")
-		_assert(hits[0] == 1, "the pill button shim forwards pressed")
-		pill.free()
+	for retired_kit in RETIRED_KIT_NAMES:
+		_assert(not kc.has(retired_kit), "UIKit.%s is deleted" % retired_kit)
+	var kit_methods: Dictionary = {}
+	for m in kit.get_script_method_list():
+		kit_methods[String(m.get("name", ""))] = true
+	for retired_kit_fn in RETIRED_KIT_METHODS:
+		_assert(not kit_methods.has(retired_kit_fn), "UIKit.%s() is deleted" % retired_kit_fn)
+	for kept in KEPT_KIT_TOKENS.keys():
+		_assert(kc.has(kept) and kc[kept] == _tok(String(KEPT_KIT_TOKENS[kept])), "UIKit.%s (kept for outside callers) equals ScanmonDS.%s" % [kept, KEPT_KIT_TOKENS[kept]])
+	for kept_fn in ["ensure_fonts", "font_display_light", "font_medium", "font_mono", "font_mono_med"]:
+		_assert(kit_methods.has(kept_fn), "UIKit.%s() is kept for outside callers" % kept_fn)
+	_assert(not FileAccess.file_exists("res://ui/scanmon_pill_button.gd"), "scanmon_pill_button.gd is deleted")
 
 
 # =============================================================================

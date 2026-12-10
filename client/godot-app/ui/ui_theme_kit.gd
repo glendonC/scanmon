@@ -8,8 +8,7 @@ extends RefCounted
 ##  1. Data helpers: species enrichment, blueprint descriptors, ability reaction text, discovery badges.
 ##  2. Content art (inside the ds-content region): material palettes, channel colors and icons,
 ##     creature silhouettes. Content may use pigment and round shapes; chrome may not.
-##  3. A ds-legacy block of retired names that still compile and now draw the unified geometry.
-## It is deleted.
+##  3. A short list of names kept for callers outside the UI system files; each resolves to ScanmonDS.
 
 const DSRef = preload("res://ui/design_system.gd")
 
@@ -1195,98 +1194,16 @@ static func draw_species_silhouette(
 
 
 # =============================================================================
-# Legacy names (delete in ds-03). Each one maps to the ScanmonDS name in the table in
-# ScanmonDS design tokens. Shapes are already unified: one radius, 1 px
-# hairlines, no shadows, no circles, no skew, no radial cooldown, and no text under the floor.
+# Names kept for callers outside the UI system files (combat, world, net, the HUD font warm-up and
+# the bench). Each one resolves to a ScanmonDS token or font. Delete a name when its last caller
+# reads ScanmonDS directly.
 # =============================================================================
-# ds-legacy: begin
-const GEIST_VAR_PATH: String = "res://assets/fonts/Geist-Variable.ttf"
-const GEIST_MONO_PATH: String = "res://assets/fonts/GeistMono-Variable.ttf"
-const FadedScrollContainer = DSRef.FadedScroll
-
-# Light paper theme. Values are kept: pointing them at ink plates would put dark ink on dark plates
-# in callers that still pair them with light material palettes.
-const PAPER_BG: Color = Color("#FAF8F5")
-const PAPER_ELEVATED: Color = Color("#FFFFFF")
-const PAPER_INSET: Color = Color("#F2EFEA")
-const PAPER_FROSTED: Color = Color(0.980, 0.973, 0.961, 0.93)
-const HAIRLINE: Color = Color("#E4E1DA")
-const HAIRLINE_SOFT: Color = Color("#ECEAE4")
-const INK_PRIMARY: Color = Color("#182026")
-const INK_SECONDARY: Color = Color("#4B5964")
-const INK_MUTED: Color = Color("#8A9BA5")
-const INK_TERTIARY: Color = Color("#A8B4BC")
-
-# Every dark chrome token of v2 to v6 now resolves to a unified token.
-const PILL_DARK: Color = DSRef.PLATE_HI
-const PILL_DARK_HOVER: Color = DSRef.PLATE_HI
-const OPTICAL_BG: Color = DSRef.INK_ON_SIGNAL
-const OPTICAL_SURFACE: Color = DSRef.PLATE_HI
-const HUD_GLASS_BG: Color = DSRef.PLATE
-const HUD_GLASS_ELEVATED: Color = DSRef.PLATE_HI
-const HUD_GLASS_BORDER: Color = DSRef.HAIRLINE
-const HUD_GLASS_BORDER_BRIGHT: Color = DSRef.HAIRLINE_HI
-const WHITE_PRIMARY: Color = DSRef.INK
-const WHITE_MUTED: Color = DSRef.INK_2
-const WHITE_HAIRLINE: Color = DSRef.HAIRLINE_HI
-const PAPER_PARCHMENT: Color = DSRef.INK
-const INK_OBSIDIAN: Color = DSRef.PLATE
-const INK_CHARCOAL: Color = DSRef.PLATE
-const HAIRLINE_IVORY: Color = DSRef.HAIRLINE_HI
 const SIGNAL_TERRACOTTA: Color = DSRef.SIGNAL
-const OPTICAL_COBALT: Color = DSRef.SIGNAL
 const COHERENCE_JADE: Color = DSRef.SEM_ALLY
 const POISE_AMBER: Color = DSRef.SEM_BREAK
 const SHATTER_CRIMSON: Color = DSRef.SEM_DANGER
-const V3_OBSIDIAN: Color = DSRef.INK_ON_SIGNAL
-const V3_SURFACE: Color = DSRef.PLATE_HI
-const V3_SURFACE_HI: Color = DSRef.PLATE_HI
-const V3_GLASS: Color = DSRef.PLATE
-const V3_GLASS_HI: Color = DSRef.PLATE_HI
-const V3_IVORY: Color = DSRef.INK
-const V3_IVORY_SOFT: Color = DSRef.INK_2
-const V3_IVORY_DIM: Color = DSRef.INK_2
-const V3_MUTED: Color = DSRef.INK_3
-const V3_HAIRLINE: Color = DSRef.HAIRLINE
-const V3_HAIRLINE_HI: Color = DSRef.HAIRLINE_HI
-const V3_EMBER: Color = DSRef.SIGNAL
-const V3_GOLD: Color = DSRef.SEM_BREAK
-const V3_MINT: Color = DSRef.SEM_ALLY
-const V3_COBALT: Color = DSRef.SIGNAL
-const V4_RADIUS_SM: int = DSRef.RADIUS
-const V4_RADIUS_MD: int = DSRef.RADIUS
-const V4_RADIUS_LG: int = DSRef.RADIUS
-const V4_SPACE_XS: int = DSRef.SPACE_XS
-const V4_SPACE_SM: int = DSRef.SPACE_SM
-const V4_SPACE_MD: int = DSRef.SPACE_MD
-const V4_SPACE_LG: int = DSRef.SPACE_LG
-const V4_SPACE_XL: int = DSRef.SPACE_XL
-const V4_BG_DEEP: Color = DSRef.PANEL
-const V4_BG_SOLID: Color = DSRef.INK_ON_SIGNAL
-const V4_GLASS: Color = DSRef.PLATE
-const V4_GLASS_SUBTLE: Color = DSRef.PLATE
-const V4_SURFACE: Color = DSRef.PLATE_HI
-const V4_SURFACE_HI: Color = DSRef.PLATE_HI
-const V4_INK_PRIMARY: Color = DSRef.INK
-const V4_INK_SECONDARY: Color = DSRef.INK_2
-const V4_INK_MUTED: Color = DSRef.INK_3
-const V4_HAIRLINE: Color = DSRef.HAIRLINE
-const V4_HAIRLINE_HI: Color = DSRef.HAIRLINE_HI
-const V4_ACCENT: Color = DSRef.SIGNAL
-const V4_SEM_GOOD: Color = DSRef.SEM_ALLY
-const V4_SEM_WARN: Color = DSRef.SEM_BREAK
-const V4_SEM_DANGER: Color = DSRef.SEM_DANGER
 const V5_ALLY_JADE: Color = DSRef.SEM_ALLY
 const V5_ALLY_IVORY: Color = DSRef.INK
-const V5_ENEMY_CORAL: Color = DSRef.SEM_DANGER
-const V5_WILD_AMBER: Color = DSRef.SEM_BREAK
-const V6_MODE_CITY: Color = DSRef.INK_2
-const V6_MODE_COURT: Color = DSRef.SEM_BREAK
-const V6_MODE_RAID: Color = DSRef.SEM_DANGER
-const V6_MODE_PVP: Color = DSRef.INK_2
-const V6_MODE_QUEST: Color = DSRef.SEM_ALLY
-const V5_SCROLL_FADE_PX: float = 24.0
-const V5_GRID_UNIT: int = DSRef.HALF
 
 
 static func ensure_fonts() -> bool:
@@ -1295,14 +1212,6 @@ static func ensure_fonts() -> bool:
 
 static func font_display_light() -> Font:
 	return DSRef.font_face(DSRef.Face.DISPLAY_LIGHT)
-
-
-static func font_light() -> Font:
-	return DSRef.font_face(DSRef.Face.LIGHT)
-
-
-static func font_regular() -> Font:
-	return DSRef.font_face(DSRef.Face.REGULAR)
 
 
 static func font_medium() -> Font:
@@ -1315,231 +1224,3 @@ static func font_mono() -> Font:
 
 static func font_mono_med() -> Font:
 	return DSRef.font_face(DSRef.Face.MONO_MEDIUM)
-
-
-static func make_box(
-	bg: Color,
-	border: Color = DSRef.CLEAR,
-	border_w: int = 0,
-	radius: int = DSRef.RADIUS,
-	pad_h: int = 14,
-	pad_v: int = 10,
-	_shadow_size: int = 0,
-	_shadow_col: Color = DSRef.CLEAR
-) -> StyleBoxFlat:
-	## Use DS.style_plate. One radius, a 1 px border at most, never a shadow.
-	var sb: StyleBoxFlat = DSRef.style_plate(bg, border if border_w > 0 else DSRef.CLEAR, pad_h, pad_v)
-	if radius <= 0:
-		sb.set_corner_radius_all(DSRef.SQUARE)
-	return sb
-
-
-static func make_hairline(horizontal: bool = true, color: Color = HAIRLINE) -> ColorRect:
-	return DSRef.make_hairline(horizontal, color)
-
-
-static func make_two_tone_title(
-	primary_text: String,
-	muted_text: String,
-	font_size: int = 30,
-	on_dark: bool = false
-) -> RichTextLabel:
-	var rtl := RichTextLabel.new()
-	rtl.bbcode_enabled = true
-	rtl.fit_content = true
-	rtl.scroll_active = false
-	rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rtl.add_theme_font_override("normal_font", font_display_light() if font_size >= 22 else font_light())
-	rtl.add_theme_font_size_override("normal_font_size", maxi(font_size, DSRef.TYPE_FLOOR))
-	rtl.add_theme_color_override("default_color", WHITE_PRIMARY if on_dark else INK_PRIMARY)
-	set_two_tone_text(rtl, primary_text, muted_text, on_dark)
-	return rtl
-
-
-static func set_two_tone_text(
-	rtl: RichTextLabel,
-	primary_text: String,
-	muted_text: String,
-	on_dark: bool = false
-) -> void:
-	var c_prim: Color = WHITE_PRIMARY if on_dark else INK_PRIMARY
-	var c_mute: Color = WHITE_MUTED if on_dark else INK_MUTED
-	set_two_tone_text_colored(rtl, primary_text, muted_text, c_prim, c_mute)
-
-
-static func set_two_tone_text_colored(
-	rtl: RichTextLabel,
-	primary_text: String,
-	muted_text: String,
-	primary_col: Color,
-	muted_col: Color
-) -> void:
-	var p_hex: String = "#" + primary_col.to_html(true)
-	var m_hex: String = "#" + muted_col.to_html(true)
-	if muted_text.is_empty():
-		rtl.text = "[color=%s]%s[/color]" % [p_hex, primary_text]
-	else:
-		rtl.text = "[color=%s]%s[/color] [color=%s]%s[/color]" % [p_hex, primary_text, m_hex, muted_text]
-
-
-static func make_mono_label(
-	text_val: String,
-	font_size: int = DSRef.TYPE_FLOOR,
-	color: Color = INK_MUTED,
-	medium: bool = false
-) -> Label:
-	## Use DS.make_label(text, DS.Type.CAPTION or DS.Type.NUM). Sizes under the type floor are raised to it.
-	var lbl := Label.new()
-	lbl.text = text_val
-	lbl.add_theme_font_override("font", font_mono_med() if medium else font_mono())
-	lbl.add_theme_font_size_override("font_size", maxi(font_size, DSRef.TYPE_FLOOR))
-	lbl.add_theme_color_override("font_color", color)
-	return lbl
-
-
-static func make_body_label(
-	text_val: String,
-	font_size: int = DSRef.TYPE_FLOOR_HUD,
-	color: Color = INK_SECONDARY,
-	weight: String = "regular"
-) -> Label:
-	## Use DS.make_label(text, DS.Type.BODY or DS.Type.LABEL). Sizes under the type floor are raised to it.
-	var lbl := Label.new()
-	lbl.text = text_val
-	match weight:
-		"light":
-			lbl.add_theme_font_override("font", font_light())
-		"medium":
-			lbl.add_theme_font_override("font", font_medium())
-		_:
-			lbl.add_theme_font_override("font", font_regular())
-	lbl.add_theme_font_size_override("font_size", maxi(font_size, DSRef.TYPE_FLOOR))
-	lbl.add_theme_color_override("font_color", color)
-	return lbl
-
-
-static func make_pill_tag(
-	text_val: String,
-	bg: Color,
-	fg: Color,
-	border: Color = DSRef.CLEAR,
-	font_size: int = DSRef.TYPE_FLOOR
-) -> PanelContainer:
-	## Use DS.make_stat_chip or DS.make_keycap. Drawn as a square chip, never a pill.
-	var pc := PanelContainer.new()
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pc.add_theme_stylebox_override("panel", make_box(bg, border, 1 if border.a > 0.01 else 0, DSRef.RADIUS, 8, 3))
-	pc.add_child(make_mono_label(text_val, font_size, fg, true))
-	return pc
-
-
-static func make_v4_panel(
-	bg: Color = V4_GLASS,
-	border: Color = V4_HAIRLINE,
-	radius: int = V4_RADIUS_MD,
-	pad_h: int = 12,
-	pad_v: int = 8,
-	_shadow_size: int = 0
-) -> StyleBoxFlat:
-	return make_box(bg, border, 1 if border.a > 0.01 else 0, radius, pad_h, pad_v)
-
-
-static func make_mitered_box(
-	bg: Color,
-	border: Color = V4_HAIRLINE,
-	border_w: int = 1,
-	radius: int = V4_RADIUS_MD,
-	pad_h: int = 12,
-	pad_v: int = 8,
-	_shadow_size: int = 0,
-	_shadow_col: Color = DSRef.CLEAR
-) -> StyleBoxFlat:
-	return make_box(bg, border, border_w, radius, pad_h, pad_v)
-
-
-static func draw_v4_plate(
-	ci: CanvasItem,
-	rect: Rect2,
-	radius_px: int,
-	fill: Color,
-	border: Color = DSRef.CLEAR,
-	border_w: float = 1.0,
-	_shadow_alpha: float = 0.0
-) -> void:
-	## Use DS.draw_plate. No per-call allocation, one radius, no shadow.
-	DSRef.draw_plate(ci, rect, fill, border, mini(radius_px, DSRef.RADIUS), border_w)
-
-
-static func draw_chamfered_plate(
-	ci: CanvasItem,
-	rect: Rect2,
-	_chamfer_px: float,
-	fill: Color,
-	border: Color,
-	border_w: float = 1.0,
-	_top_sheen: Color = DSRef.CLEAR
-) -> void:
-	DSRef.draw_plate(ci, rect, fill, border, DSRef.RADIUS, border_w)
-
-
-static func draw_anodized_medallion(
-	ci: CanvasItem,
-	center: Vector2,
-	radius: float,
-	fill: Color,
-	outer_rim: Color,
-	_inner_rim: Color = DSRef.CLEAR,
-	_ring_w: float = 1.0
-) -> void:
-	## Use DS.draw_icon_tile. The medallion is now a square tile with the same bounds.
-	if ci == null or radius < 4.0:
-		return
-	DSRef.draw_plate(ci, Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0), fill, outer_rim)
-
-
-static func draw_skewed_plate(
-	ci: CanvasItem,
-	rect: Rect2,
-	_skew_px: float,
-	fill: Color,
-	border: Color,
-	border_w: float = 1.0
-) -> void:
-	DSRef.draw_plate(ci, rect, fill, border, DSRef.RADIUS, border_w)
-
-
-static func draw_radial_cooldown_arc(
-	ci: CanvasItem,
-	center: Vector2,
-	radius: float,
-	ratio: float,
-	col: Color,
-	_width: float = 3.0
-) -> void:
-	## Use DS.draw_cooldown_sweep. Cooldowns are linear: a 3 px bar along the bottom of the old bounds.
-	if ci == null or radius < 2.0 or ratio <= 0.002:
-		return
-	DSRef.draw_bar(ci, Rect2(center.x - radius, center.y + radius - 3.0, radius * 2.0, 3.0), ratio, col)
-
-
-static func draw_optical_utility_icon(
-	ci: CanvasItem,
-	icon_kind: String,
-	center: Vector2,
-	radius: float,
-	col: Color
-) -> void:
-	## Use DS.draw_glyph(ci, kind, rect, color). Same kinds, drawn from straight strokes and squares.
-	if ci == null or radius < 2.0:
-		return
-	var half: float = radius / 0.62
-	DSRef.draw_glyph(ci, icon_kind.strip_edges().to_lower(), Rect2(center - Vector2(half, half), Vector2(half, half) * 2.0), col)
-
-
-static func make_faded_scroll(
-	p_fade_color: Color = V4_BG_SOLID,
-	p_fade_px: float = V5_SCROLL_FADE_PX
-) -> FadedScrollContainer:
-	return DSRef.make_faded_scroll(p_fade_color, p_fade_px)
-# ds-legacy: end
