@@ -182,6 +182,7 @@ echo "=========================================="
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_scan_experience.gd
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_player_identity.gd
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_scan_reveal_impact.gd
+/opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_scan_capture_states.gd
 
 echo ""
 echo "=========================================="

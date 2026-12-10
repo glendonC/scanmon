@@ -11,6 +11,13 @@ extends Control
 ##
 ## One press scans: the primary button takes the photo and it is sent at once. Setting
 ## `review_hold_s` above zero holds the frozen frame that long with a Retake button first.
+##
+## The camera stage takes the photo on its own as well. ScanCaptureSignal measures what the
+## camera shows (something new in the middle of the frame, held steady, with enough light) and
+## ScanCaptureView draws it: searching, found, the lock ring filling, captured. When the ring
+## completes the photo is taken exactly as a press would take it. ScanCaptureHandoff then
+## carries the frozen photo to where the next stage shows it. The shutter button works from the
+## first frame and never waits for the lock.
 
 const UIKit = preload("res://ui/ui_theme_kit.gd")
 const DS = preload("res://ui/design_system.gd")
@@ -18,11 +25,22 @@ const CompanionWidgetCls = preload("res://ui/optical_companion_widget.gd")
 const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
 const RigDriver = preload("res://creatures/creature_rig_driver.gd")
 const CameraCls = preload("res://platform/laptop_camera.gd")
+const SignalCls = preload("res://platform/scan_capture_signal.gd")
+const CaptureViewCls = preload("res://ui/scan_capture_view.gd")
+const HandoffCls = preload("res://ui/scan_capture_handoff.gd")
 
 signal capture_subject_requested(preset_id: String, use_live_gateway: bool)
 signal photo_file_scan_requested(image_path: String)
 signal camera_photo_scan_requested(image: Image)
 signal shutter_fired
+## The camera stage moved to another CaptureState.
+signal capture_state_changed(state: int)
+## A moment worth a sound: "found" (an object is shown), "lock_step" (the ring passed another
+## quarter, pitch rises with it), "lost" (the ring drained), "locked" (the ring completed and
+## the photo is being taken on its own). The screen plays nothing itself.
+signal capture_cue(cue: String, pitch: float)
+## The frozen photo has come to rest where the next stage shows it.
+signal handoff_finished
 signal back_to_inspect_pressed
 signal jump_to_play_pressed
 
@@ -41,9 +59,13 @@ const REVIEW_HOLD_S: float = 0.0
 
 ## What the stage shows.
 enum Mode { SAMPLE, CAMERA, REVIEW, PHOTO }
+## The five states of the camera stage, and IDLE for everything else.
+enum CaptureState { IDLE, SEARCHING, FOUND, LOCKING, CAPTURED, HANDOFF }
 
 ## The camera switches itself on when the screen opens. Screenshot tools set this to false.
 static var camera_autostart: bool = true
+## The photo is taken on its own when the lock completes. Off leaves only the shutter button.
+static var auto_capture: bool = true
 
 const SUBJECT_PRESETS: Array[Dictionary] = [
 	{
@@ -211,6 +233,8 @@ class StageOverlay extends Control:
 	var notice_body: String = ""
 	## A line passing over the picture while the server studies it: 0 top, 1 bottom, under 0 off.
 	var scan_pass: float = -1.0
+	## The camera stage draws the picture itself (ScanCaptureView): only the note is drawn here.
+	var picture_hidden: bool = false
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -256,7 +280,9 @@ class StageOverlay extends Control:
 		if size.x < 120.0 or size.y < 160.0:
 			return
 		var crop := get_crop_rect()
-		if picture_kind != 0:
+		if picture_kind != 0 and picture_hidden:
+			_draw_notice()
+		elif picture_kind != 0:
 			if picture_texture != null:
 				# A negative width mirrors the picture: the live camera reads like a mirror.
 				var w: float = -crop.size.x if picture_mirrored else crop.size.x
@@ -270,16 +296,7 @@ class StageOverlay extends Control:
 				draw_rect(Rect2(crop.position.x, py, crop.size.x, 2.0), DS.SIGNAL, true)
 			if flash_alpha > 0.001:
 				draw_rect(crop, DS.alpha(DS.INK, flash_alpha), true)
-			if not notice_title.is_empty():
-				var nr := get_notice_rect()
-				var pad: float = float(DS.SPACE_LG)
-				DS.draw_plate(self, nr, DS.PANEL)
-				DS.draw_text(self, Rect2(nr.position.x + pad, nr.position.y + pad, nr.size.x - pad * 2.0, 24.0), notice_title, DS.Type.HEADING, DS.INK)
-				if not notice_body.is_empty():
-					var font: Font = DS.type_font(DS.Type.BODY)
-					var fsz: int = DS.type_size(DS.Type.BODY)
-					var base := Vector2(nr.position.x + pad, nr.position.y + pad + 24.0 + float(DS.SPACE_SM) + font.get_ascent(fsz))
-					draw_multiline_string(font, base, notice_body, HORIZONTAL_ALIGNMENT_LEFT, nr.size.x - pad * 2.0, fsz, -1, DS.INK_2)
+			_draw_notice()
 		else:
 			# Sample creature: 1 px neutral corner brackets; signal only while a file hovers.
 			var col: Color = DS.SIGNAL if drag_hover else DS.HAIRLINE_HI
@@ -314,6 +331,20 @@ class StageOverlay extends Control:
 			for i in range(mini(4, swatch_colors.size())):
 				var px: float = cap_rect.end.x - float(DS.SPACE_MD) - band + float(DS.SPACE_SM) + 4.0 + float(i) * 14.0
 				DS.draw_pip(self, Vector2(px, cap_rect.get_center().y), 8.0, swatch_colors[i])
+
+
+	func _draw_notice() -> void:
+		if notice_title.is_empty():
+			return
+		var nr := get_notice_rect()
+		var pad: float = float(DS.SPACE_LG)
+		DS.draw_plate(self, nr, DS.PANEL)
+		DS.draw_text(self, Rect2(nr.position.x + pad, nr.position.y + pad, nr.size.x - pad * 2.0, 24.0), notice_title, DS.Type.HEADING, DS.INK)
+		if not notice_body.is_empty():
+			var font: Font = DS.type_font(DS.Type.BODY)
+			var fsz: int = DS.type_size(DS.Type.BODY)
+			var base := Vector2(nr.position.x + pad, nr.position.y + pad + 24.0 + float(DS.SPACE_SM) + font.get_ascent(fsz))
+			draw_multiline_string(font, base, notice_body, HORIZONTAL_ALIGNMENT_LEFT, nr.size.x - pad * 2.0, fsz, -1, DS.INK_2)
 
 
 class SwatchStrip extends Control:
@@ -391,6 +422,25 @@ var _shot_image: Image = null
 var _shot_tex: ImageTexture = null
 var _review_tween: Tween = null
 var _flash_tween: Tween = null
+
+var _capture_view: CaptureViewCls = null
+var _capture_signal: SignalCls = SignalCls.new()
+var _capture_state: int = CaptureState.IDLE
+var _handoff: HandoffCls = null
+var _handoff_target: Callable = Callable()
+var _handoff_done: bool = false
+## True once the frozen photo has left the camera rect (the hand-off layer carries it).
+var _photo_released: bool = false
+var _had_lock: bool = false
+var _handoff_peer: Control = null
+var _shot_subject: Rect2 = Rect2(0.0, 0.0, 1.0, 1.0)
+var _probe_wait_s: float = 0.0
+var _probe_age_s: float = 0.0
+var _probe_serial: int = 0
+var _lock_step: int = 0
+var _was_present: bool = false
+## True when the last photo was taken by the lock, false for a press.
+var _last_shot_was_auto: bool = false
 var _review_rail: ProgressRail = null
 
 var _file_dialog: FileDialog = null
@@ -450,7 +500,7 @@ func _exit_tree() -> void:
 func _sync_scan_active_state() -> void:
 	var active: bool = is_visible_in_tree() if is_inside_tree() else visible
 	var show_3d: bool = active and _mode == Mode.SAMPLE
-	set_process(show_3d)
+	set_process(show_3d or (active and (_mode == Mode.CAMERA or _mode == Mode.REVIEW)))
 	# Behind a camera picture or a photo the stage stays as an empty backdrop, drawn once.
 	if _sub_container != null and is_instance_valid(_sub_container):
 		_sub_container.mouse_default_cursor_shape = Control.CURSOR_DRAG if _mode == Mode.SAMPLE else Control.CURSOR_ARROW
@@ -475,6 +525,8 @@ func _sync_scan_active_state() -> void:
 
 func _on_screen_shown() -> void:
 	set_busy(false)
+	if _handoff != null and _handoff.is_active():
+		_handoff.cancel()
 	if _mode == Mode.REVIEW:
 		_shot_image = null
 		_shot_tex = null
@@ -494,7 +546,16 @@ func _on_screen_hidden() -> void:
 
 
 func _process(delta: float) -> void:
-	if not visible or _mode != Mode.SAMPLE:
+	if not visible:
+		return
+	if _mode == Mode.CAMERA:
+		capture_tick(delta)
+		return
+	if _mode == Mode.REVIEW:
+		if _capture_view != null and _capture_view.visible:
+			_capture_view.step(delta)
+		return
+	if _mode != Mode.SAMPLE:
 		return
 	# Idle: a slow sway around the three-quarter view, so the subject never turns its back.
 	if not _orbit_dragging and _turntable_pivot != null:
@@ -585,8 +646,75 @@ func get_subject_rect() -> Rect2:
 	## The crop square that frames the subject, in this control's coordinates.
 	if _overlay == null or _stage_region == null:
 		return Rect2()
+	if _capture_view != null and (_mode == Mode.CAMERA or (_mode == Mode.REVIEW and not _photo_released)):
+		var live: Rect2 = _capture_view.get_live_rect()
+		return Rect2(live.position + _stage_region.position, live.size)
 	var crop: Rect2 = _overlay.get_crop_rect()
 	return Rect2(crop.position + _stage_region.position, crop.size)
+
+
+func get_capture_state() -> int:
+	return _capture_state
+
+
+func get_capture_signal() -> SignalCls:
+	return _capture_signal
+
+
+func get_capture_view() -> CaptureViewCls:
+	return _capture_view
+
+
+func get_handoff() -> HandoffCls:
+	## The layer that carries the frozen photo to the next stage, created on first use.
+	if _handoff == null or not is_instance_valid(_handoff):
+		_handoff = HandoffCls.new()
+		_handoff.name = "ScanCaptureHandoff"
+		add_child(_handoff)
+		_handoff.finished.connect(_on_handoff_finished)
+	return _handoff
+
+
+func is_handoff_active() -> bool:
+	return _handoff != null and is_instance_valid(_handoff) and _handoff.is_active()
+
+
+func was_last_shot_auto() -> bool:
+	return _last_shot_was_auto
+
+
+func set_handoff_target(provider: Callable) -> void:
+	## Where the frozen photo comes to rest. `provider` returns a Dictionary with "rect" (in
+	## screen coordinates) and "mirrored" (whether that stage shows the photo mirrored). With no
+	## provider the photo goes to the "PhotoOverlay" of the screen beside this one, and to this
+	## screen's own framing square when there is none.
+	_handoff_target = provider
+
+
+func get_handoff_target() -> Dictionary:
+	if _handoff_target.is_valid():
+		var custom: Variant = _handoff_target.call()
+		if typeof(custom) == TYPE_DICTIONARY and (custom as Dictionary).has("rect"):
+			return custom
+	if _handoff_peer == null or not is_instance_valid(_handoff_peer):
+		_handoff_peer = null
+		var host: Node = get_parent()
+		if host != null:
+			for sib in host.get_children():
+				if sib == self or not (sib is Control):
+					continue
+				var found: Node = sib.find_child("PhotoOverlay", true, false)
+				if found is StageOverlay:
+					_handoff_peer = found as Control
+					break
+	if _handoff_peer != null and _handoff_peer.is_visible_in_tree():
+		var peer := _handoff_peer as StageOverlay
+		var pc: Rect2 = peer.get_crop_rect()
+		return {"rect": Rect2(peer.get_global_position() + pc.position, pc.size), "mirrored": peer.picture_mirrored}
+	if _overlay != null:
+		var crop: Rect2 = _overlay.get_crop_rect()
+		return {"rect": Rect2(_overlay.get_global_position() + crop.position, crop.size), "mirrored": true}
+	return {}
 
 
 func enter_camera_mode(feed_index: int = -1) -> void:
@@ -599,13 +727,90 @@ func enter_camera_mode(feed_index: int = -1) -> void:
 		_drop_imported_photo()
 	_mode = Mode.CAMERA
 	get_camera().start(feed_index)
+	_reset_capture()
 	_refresh_mode_ui()
 	_sync_scan_active_state()
 
 
-func take_photo() -> bool:
+func capture_tick(dt: float) -> void:
+	## One frame of the camera stage: read the probe when a new one is in, move the lock, draw,
+	## and take the photo when the lock completes. `_process` calls it; tests call it with a
+	## fixed step.
+	if _mode != Mode.CAMERA or _camera == null or _capture_view == null:
+		return
+	_camera.tick(dt)
+	if not _camera.is_live():
+		_capture_view.show_starting()
+		_capture_view.step(dt)
+		return
+	_probe_wait_s += dt
+	_probe_age_s += dt
+	if _probe_wait_s >= SignalCls.SAMPLE_INTERVAL_S:
+		_probe_wait_s = 0.0
+		_camera.request_probe()
+	var serial: int = _camera.get_probe_serial()
+	if serial != _probe_serial:
+		_probe_serial = serial
+		_capture_signal.push_sample(_camera.get_probe_bytes(), _camera.get_probe_stride(), _probe_age_s)
+		_probe_age_s = 0.0
+	_capture_signal.advance(dt)
+	_capture_view.show_signal(_capture_signal)
+	_capture_view.step(dt)
+	_follow_signal()
+	if _capture_signal.lock_complete and auto_capture and not _busy:
+		capture_cue.emit("locked", 1.0)
+		take_photo(true)
+
+
+func _reset_capture() -> void:
+	_capture_signal.reset()
+	_handoff_done = false
+	_photo_released = false
+	_had_lock = false
+	_probe_wait_s = SignalCls.SAMPLE_INTERVAL_S
+	_probe_age_s = 0.0
+	_probe_serial = _camera.get_probe_serial() if _camera != null else 0
+	_lock_step = 0
+	_was_present = false
+	_shot_subject = Rect2(0.0, 0.0, 1.0, 1.0)
+	if _capture_view != null:
+		_capture_view.reset_motion()
+		_capture_view.show_starting()
+	_set_capture_state(CaptureState.SEARCHING)
+
+
+func _set_capture_state(next: int) -> void:
+	if next == _capture_state:
+		return
+	_capture_state = next
+	capture_state_changed.emit(next)
+
+
+func _follow_signal() -> void:
+	## Names the state from the signal and raises the cues that go with it.
+	match _capture_signal.state:
+		SignalCls.State.FOUND:
+			_set_capture_state(CaptureState.FOUND)
+		SignalCls.State.LOCKING:
+			_set_capture_state(CaptureState.LOCKING)
+		_:
+			_set_capture_state(CaptureState.SEARCHING)
+	if _capture_signal.present and not _was_present:
+		capture_cue.emit("found", 1.0)
+	_was_present = _capture_signal.present
+	var lock_step: int = int(_capture_signal.lock_progress * 4.0)
+	if lock_step > _lock_step and lock_step < 4:
+		capture_cue.emit("lock_step", 1.0 + 0.12 * float(lock_step))
+		_had_lock = true
+	elif _had_lock and _capture_signal.lock_progress <= 0.0:
+		capture_cue.emit("lost", 1.0)
+		_had_lock = false
+	_lock_step = lock_step
+
+
+func take_photo(by_lock: bool = false) -> bool:
 	## Freezes the current camera frame and sends it. With a review hold set, it is sent after
-	## that many seconds unless the player retakes.
+	## that many seconds unless the player retakes. `by_lock` is true when the lock took it.
 	if _mode != Mode.CAMERA or _camera == null or not _camera.is_live():
 		return false
 	var img: Image = _camera.capture_image()
@@ -615,8 +820,16 @@ func take_photo() -> bool:
 	_shot_image = img
 	_shot_tex = ImageTexture.create_from_image(img)
 	_imported_swatches = _sample_image_swatches(img)
+	_shot_subject = _capture_signal.subject if _capture_signal.present else Rect2(0.0, 0.0, 1.0, 1.0)
+	_last_shot_was_auto = by_lock
+	_handoff_done = false
+	_photo_released = false
 	_mode = Mode.REVIEW
 	_camera.stop()
+	_set_capture_state(CaptureState.CAPTURED)
+	if _capture_view != null:
+		_capture_view.picture = _shot_tex
+		_capture_view.show_captured(_shot_subject)
 	shutter_fired.emit()
 	_play_shutter_flash()
 	_refresh_mode_ui()
@@ -639,7 +852,31 @@ func hatch_staged_photo() -> void:
 	_cancel_review_hold()
 	set_busy(true)
 	set_status_message("Sending your photo.")
+	_begin_handoff()
 	camera_photo_scan_requested.emit(_shot_image)
+
+
+func _begin_handoff() -> void:
+	## The frozen photo leaves the camera rect for the place the next stage shows it. Set up
+	## before the photo is sent (it costs nothing), so it is on screen in the first frame drawn
+	## after the send.
+	_photo_released = true
+	if _capture_view == null or _shot_tex == null or not is_inside_tree():
+		_handoff_done = true
+		_refresh_mode_ui()
+		return
+	var live: Rect2 = _capture_view.get_live_rect()
+	var from := Rect2(_capture_view.get_global_position() + live.position, live.size)
+	_set_capture_state(CaptureState.HANDOFF)
+	get_handoff().begin(_shot_tex, from, _shot_subject, get_handoff_target, review_hold_s <= 0.0)
+	_refresh_mode_ui()
+
+
+func _on_handoff_finished() -> void:
+	_handoff_done = true
+	_set_capture_state(CaptureState.IDLE)
+	_refresh_mode_ui()
+	handoff_finished.emit()
 
 
 func select_preset(idx: int) -> void:
@@ -765,12 +1002,16 @@ func _refresh_mode_ui() -> void:
 			_overlay.picture_texture = _camera.get_preview_texture() if cam_live else null
 			_overlay.picture_mirrored = true
 			_overlay.swatch_colors = []
-			_overlay.tag_text = "CAMERA · HOLD YOUR OBJECT IN THE SQUARE"
-			_overlay.caption_text = _camera.get_active_feed_name() if cam_live else ""
+			# The camera stage draws the picture, its state and its prompt (ScanCaptureView).
+			_overlay.tag_text = ""
+			_overlay.caption_text = ""
 			match cam_state:
 				CameraCls.State.LIVE:
 					_btn_primary.set_caption("Take photo")
-					set_status_message("Hold your object inside the square, then take the photo.")
+					if auto_capture:
+						set_status_message("Hold up an object. I take the photo once it is still.")
+					else:
+						set_status_message("Hold up an object, then take the photo.")
 				CameraCls.State.NO_CAMERA:
 					notice_title = "No camera found"
 					notice_body = CameraCls.MSG_NO_CAMERA
@@ -790,9 +1031,12 @@ func _refresh_mode_ui() -> void:
 			_overlay.picture_kind = 2
 			_overlay.picture_texture = _shot_tex
 			_overlay.picture_mirrored = true
-			_overlay.swatch_colors = _imported_swatches.duplicate()
-			_overlay.tag_text = "YOUR PHOTO"
-			_overlay.caption_text = "Hatching this photo"
+			_overlay.swatch_colors.clear()
+			if _handoff_done:
+				_overlay.swatch_colors.assign(_imported_swatches)
+			# Until the photo has been handed on, the camera stage still shows it, frozen.
+			_overlay.tag_text = "YOUR PHOTO" if _handoff_done else ""
+			_overlay.caption_text = "Hatching this photo" if _handoff_done else ""
 			_btn_primary.set_caption("Hatch this photo")
 			if not _busy:
 				set_status_message("Nice shot. I will hatch it in a moment, or you can retake it.")
@@ -819,6 +1063,17 @@ func _refresh_mode_ui() -> void:
 			else:
 				_btn_primary.set_caption("Hatch this sample")
 				set_status_message("This is a sample creature. Hatch it to play without a camera.")
+	var staged: bool = _mode == Mode.CAMERA or (_mode == Mode.REVIEW and not _photo_released)
+	_overlay.picture_hidden = staged
+	if _capture_view != null:
+		_capture_view.visible = staged
+		if _mode == Mode.CAMERA:
+			_capture_view.picture = _camera.get_preview_texture() if cam_live else null
+			if not cam_live:
+				_capture_view.show_starting()
+		_capture_view.queue_redraw()
+	if not staged and _mode != Mode.REVIEW:
+		_set_capture_state(CaptureState.IDLE)
 	_overlay.notice_title = notice_title
 	_overlay.notice_body = notice_body
 	_overlay.queue_redraw()
@@ -896,12 +1151,12 @@ func _cancel_review_hold() -> void:
 
 
 func _play_shutter_flash() -> void:
-	if _overlay == null or not is_inside_tree():
+	if _capture_view == null or not is_inside_tree():
 		return
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
 	_flash_tween = create_tween()
-	_flash_tween.tween_method(_overlay.set_flash, 0.6, 0.0, DS.T_SLOW)
+	_flash_tween.tween_method(_capture_view.set_flash, HandoffCls.FLASH_PEAK, 0.0, HandoffCls.FLASH_S)
 
 
 # =============================================================================
@@ -940,6 +1195,12 @@ func _build_layout() -> void:
 	_stage_region.offset_top = FLOW_TOP
 	_stage_region.offset_right = -(PANEL_W + FLOW_MARGIN)
 	add_child(_stage_region)
+
+	_capture_view = CaptureViewCls.new()
+	_capture_view.name = "ScanCaptureView"
+	_capture_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_capture_view.visible = false
+	_stage_region.add_child(_capture_view)
 
 	_overlay = StageOverlay.new()
 	_overlay.name = "StageOverlay"
