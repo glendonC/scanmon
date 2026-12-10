@@ -488,15 +488,66 @@ static func describe_ability_reaction_chain(ab: Dictionary) -> Array[Dictionary]
 		{"label": "ARC READY", "channel": "Electric"},
 	]
 
+## A species credited to one of these was made by the system, not found by a player.
+const SYSTEM_DISCOVERER_ID: String = "system_canonical"
+const SEEDED_DISCOVERER_PREFIX: String = "seed_"
+## Text that is a player id, not a name a player chose. It is never shown.
+const PLAYER_ID_PREFIXES: Array[String] = ["ply_", "plr_", "seed_"]
+const PLAYER_ID_NAMES: Array[String] = ["system_canonical", "player_local_dev"]
+
+
+static func is_system_discoverer(discoverer_id: String) -> bool:
+	## True when a species was made by the system and not found by a player: the bundled canon,
+	## a kind seeded before an event (`seed_<key>`), or no discoverer recorded. Every place that
+	## shows a discoverer, or decides something from one, asks here.
+	var id: String = discoverer_id.strip_edges().to_lower()
+	return id.is_empty() or id == SYSTEM_DISCOVERER_ID or id.begins_with(SEEDED_DISCOVERER_PREFIX)
+
+
+static func _discovery_text(bp: Dictionary, meta: Dictionary, key: String) -> String:
+	## One text field of a creature's discovery record: explicit meta first, then the blueprint,
+	## then the discovery records nested in it.
+	for src in [meta, bp, bp.get("discovery", null), bp.get("discovery_metadata", null)]:
+		if typeof(src) == TYPE_DICTIONARY and typeof((src as Dictionary).get(key, null)) == TYPE_STRING:
+			return String((src as Dictionary)[key]).strip_edges()
+	return ""
+
+
+static func discoverer_id_of(bp: Dictionary, meta: Dictionary = {}) -> String:
+	## The id credited with a species. For deciding only: an id is never shown to a player.
+	return _discovery_text(bp, meta, "first_discoverer_player_id")
+
+
+static func discoverer_display_name(bp: Dictionary, meta: Dictionary = {}) -> String:
+	## The name to show for the player who first found a species, or "" when there is none to
+	## show. Never an id: the record must carry a name, the species must not be the system's, and
+	## the name must not be an id itself (a room falls back to the start of the id as a name).
+	var id: String = discoverer_id_of(bp, meta).to_lower()
+	var shown: String = _discovery_text(bp, meta, "first_discoverer_name")
+	if shown.is_empty() or (not id.is_empty() and is_system_discoverer(id)):
+		return ""
+	var low: String = shown.to_lower()
+	if PLAYER_ID_NAMES.has(low) or (shown.length() >= 4 and id.begins_with(low)):
+		return ""
+	for prefix in PLAYER_ID_PREFIXES:
+		if low.begins_with(prefix):
+			return ""
+	return shown
+
+
 static func detect_discovery_badge(bp: Dictionary, meta: Dictionary = {}) -> Dictionary:
 	# Compounding Species Pioneer & Material Form Variant detection (supports top-level, nested taxonomy/discovery, or explicit meta)
+	# `pioneer` in the answer is a display name or "": no player id leaves this function.
 	var tax: Dictionary = bp.get("taxonomy", {})
 	var disc: Dictionary = bp.get("discovery", {})
 	var disc_meta: Dictionary = bp.get("discovery_metadata", {})
 
 	var enc_mode: String = String(meta.get("encounter_mode", bp.get("encounter_mode", disc.get("encounter_mode", disc_meta.get("encounter_mode", ""))))).to_upper()
 	var is_first: bool = bool(meta.get("is_first_discovery", bp.get("is_first_discovery", disc.get("is_first_discovery", disc_meta.get("is_first_discovery", false)))))
-	var pioneer_id: String = String(meta.get("first_discoverer_player_id", bp.get("first_discoverer_player_id", disc.get("first_discoverer_player_id", disc_meta.get("first_discoverer_player_id", ""))))).strip_edges()
+	var pioneer_id: String = discoverer_id_of(bp, meta)
+	var pioneer_name: String = discoverer_display_name(bp, meta)
+	# A species credited to the system is nobody's first discovery, whatever else its record says.
+	var credited_to_system: bool = not pioneer_id.is_empty() and is_system_discoverer(pioneer_id)
 	var match_zone: String = String(meta.get("match_zone", tax.get("match_zone", bp.get("match_zone", "")))).to_lower()
 	var disp_name: String = String(bp.get("display_name", ""))
 
@@ -505,15 +556,15 @@ static func detect_discovery_badge(bp: Dictionary, meta: Dictionary = {}) -> Dic
 			"kind": "variant",
 			"badge": "MATERIAL FORM VARIANT",
 			"short_badge": "FORM VARIANT",
-			"pioneer": pioneer_id,
+			"pioneer": pioneer_name,
 		}
 
-	if enc_mode == "FIRST_DISCOVERY_GENESIS" or is_first or (not pioneer_id.is_empty() and pioneer_id != "system_canonical"):
+	if not credited_to_system and (enc_mode == "FIRST_DISCOVERY_GENESIS" or is_first or not pioneer_id.is_empty()):
 		return {
 			"kind": "pioneer",
 			"badge": "FIRST DISCOVERY · NEW SPECIES RECORDED",
 			"short_badge": "FIRST DISCOVERY",
-			"pioneer": pioneer_id if not pioneer_id.is_empty() else "NYC SCOUT",
+			"pioneer": pioneer_name,
 		}
 
 	var has_mat_prefix: bool = false
@@ -530,7 +581,7 @@ static func detect_discovery_badge(bp: Dictionary, meta: Dictionary = {}) -> Dic
 			"kind": "variant",
 			"badge": "MATERIAL FORM VARIANT",
 			"short_badge": "FORM VARIANT",
-			"pioneer": pioneer_id,
+			"pioneer": pioneer_name,
 		}
 
 	return {
