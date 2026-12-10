@@ -1,0 +1,280 @@
+{
+  "schema_version": "scanmon.world_compile_report.v1",
+  "license_mode": "NYC_OPEN_DATA_ONLY",
+  "osm_mixing": false,
+  "city_id": "nyc_manhattan_lower",
+  "city_manifest_file": "city_manifest.v1.json",
+  "city_manifest_sha256": "6fda1e53d3dfca36b7791c7132ee9114703d045cd9cd0b97dc3eee34be494289",
+  "provenance_fetched_utc": "2026-12-09T02:00:42Z",
+  "raw_source_counts": {
+    "buildings": 840,
+    "hydrants": 188,
+    "parks": 12,
+    "trees": 889
+  },
+  "chunks": [
+    {
+      "chunk_id": "nyc_wash_sq_0_0",
+      "district": "washington_square_village",
+      "origin_wgs84": {
+        "lat": 40.730823,
+        "lon": -73.997332
+      },
+      "building_count": 39,
+      "building_raw_vertices": 283,
+      "building_simplified_vertices": 225,
+      "building_vertex_reduction_pct": 20.49,
+      "building_archetypes": {
+        "landmark_override": 1,
+        "limestone_civic": 8,
+        "modern_midrise": 6,
+        "village_brownstone": 24
+      },
+      "building_subchunk_occupancy": {
+        "0_2": 4,
+        "0_3": 5,
+        "1_0": 2,
+        "1_3": 1,
+        "2_0": 1,
+        "2_3": 1,
+        "3_0": 16,
+        "3_1": 4,
+        "3_3": 5
+      },
+      "park_count": 1,
+      "real_dep_hydrant_count": 16,
+      "real_street_tree_count": 61,
+      "authored_override_prop_count": 23,
+      "total_prop_count": 100,
+      "prop_kinds": {
+        "arch_landmark": 1,
+        "bronze_bell_pylon": 4,
+        "cast_iron_lamp": 8,
+        "dep_hydrant": 16,
+        "park_bench": 4,
+        "stone_planter": 6,
+        "street_tree": 61
+      },
+      "walkable_zone_count": 168,
+      "walkable_zones_by_kind": {
+        "crosswalk": 33,
+        "park_plaza": 45,
+        "sidewalk": 90
+      },
+      "walkable_area_m2_by_kind": {
+        "park_plaza": 34960.0,
+        "sidewalk": 5088.0,
+        "crosswalk": 3328.0
+      },
+      "compile_ms": 54.16,
+      "output_file": "nyc_wash_sq_0_0.world_chunk.v1.json",
+      "json_bytes": 76651,
+      "gzip_bytes": 7292,
+      "output_sha256": "c748f09b1472ad1d5577ff8e1ee5d5ca56e9c8bb208ce9068803d307e5ae699c"
+    },
+    {
+      "chunk_id": "nyc_soho_north_0_1",
+      "district": "northern_soho",
+      "origin_wgs84": {
+        "lat": 40.72852,
+        "lon": -73.997332
+      },
+      "building_count": 40,
+      "building_raw_vertices": 528,
+      "building_simplified_vertices": 359,
+      "building_vertex_reduction_pct": 32.01,
+      "building_archetypes": {
+        "limestone_civic": 2,
+        "modern_midrise": 15,
+        "soho_cast_iron": 21,
+        "village_brownstone": 2
+      },
+      "building_subchunk_occupancy": {
+        "0_0": 11,
+        "0_1": 10,
+        "0_2": 1,
+        "0_3": 1,
+        "1_0": 1,
+        "1_1": 1,
+        "1_2": 1,
+        "1_3": 1,
+        "2_0": 1,
+        "2_2": 1,
+        "2_3": 1,
+        "3_0": 4,
+        "3_1": 2,
+        "3_2": 1,
+        "3_3": 3
+      },
+      "park_count": 2,
+      "real_dep_hydrant_count": 18,
+      "real_street_tree_count": 67,
+      "authored_override_prop_count": 10,
+      "total_prop_count": 95,
+      "prop_kinds": {
+        "cast_iron_lamp": 6,
+        "dep_hydrant": 18,
+        "stone_planter": 4,
+        "street_tree": 67
+      },
+      "walkable_zone_count": 214,
+      "walkable_zones_by_kind": {
+        "crosswalk": 65,
+        "park_plaza": 21,
+        "sidewalk": 128
+      },
+      "walkable_area_m2_by_kind": {
+        "park_plaza": 2768.0,
+        "sidewalk": 7680.0,
+        "crosswalk": 12080.0
+      },
+      "compile_ms": 106.75,
+      "output_file": "nyc_soho_north_0_1.world_chunk.v1.json",
+      "json_bytes": 90492,
+      "gzip_bytes": 9081,
+      "output_sha256": "03cc8c2f4c2f8bd082cae82a25f2e2d039c5c1e463f361f39820bf1be2cb3be7"
+    },
+    {
+      "chunk_id": "nyc_west_village_-1_0",
+      "district": "west_village_bleecker",
+      "origin_wgs84": {
+        "lat": 40.730823,
+        "lon": -74.00037
+      },
+      "building_count": 142,
+      "building_raw_vertices": 1417,
+      "building_simplified_vertices": 1059,
+      "building_vertex_reduction_pct": 25.26,
+      "building_archetypes": {
+        "limestone_civic": 6,
+        "modern_midrise": 6,
+        "village_brownstone": 130
+      },
+      "building_subchunk_occupancy": {
+        "0_0": 15,
+        "0_1": 11,
+        "0_2": 2,
+        "0_3": 12,
+        "1_0": 5,
+        "1_1": 11,
+        "1_2": 10,
+        "1_3": 17,
+        "2_0": 11,
+        "2_1": 7,
+        "2_2": 5,
+        "2_3": 16,
+        "3_0": 6,
+        "3_2": 3,
+        "3_3": 11
+      },
+      "park_count": 5,
+      "real_dep_hydrant_count": 22,
+      "real_street_tree_count": 114,
+      "authored_override_prop_count": 16,
+      "total_prop_count": 152,
+      "prop_kinds": {
+        "cast_iron_lamp": 8,
+        "dep_hydrant": 22,
+        "park_bench": 4,
+        "stone_planter": 4,
+        "street_tree": 114
+      },
+      "walkable_zone_count": 178,
+      "walkable_zones_by_kind": {
+        "crosswalk": 27,
+        "park_plaza": 24,
+        "sidewalk": 127
+      },
+      "walkable_area_m2_by_kind": {
+        "park_plaza": 5088.0,
+        "sidewalk": 8688.0,
+        "crosswalk": 4384.0
+      },
+      "compile_ms": 88.77,
+      "output_file": "nyc_west_village_-1_0.world_chunk.v1.json",
+      "json_bytes": 168999,
+      "gzip_bytes": 16995,
+      "output_sha256": "cb39e74a958537374f37c61ebbb431a6bf39818ac3b2fd069a34ce7aaadad4a9"
+    },
+    {
+      "chunk_id": "nyc_astor_place_1_0",
+      "district": "astor_place_cooper",
+      "origin_wgs84": {
+        "lat": 40.730823,
+        "lon": -73.9943
+      },
+      "building_count": 61,
+      "building_raw_vertices": 661,
+      "building_simplified_vertices": 478,
+      "building_vertex_reduction_pct": 27.69,
+      "building_archetypes": {
+        "limestone_civic": 29,
+        "modern_midrise": 6,
+        "soho_cast_iron": 1,
+        "village_brownstone": 25
+      },
+      "building_subchunk_occupancy": {
+        "0_0": 15,
+        "0_1": 11,
+        "0_2": 3,
+        "0_3": 3,
+        "1_0": 1,
+        "1_1": 3,
+        "1_2": 2,
+        "1_3": 9,
+        "2_0": 1,
+        "2_1": 2,
+        "2_2": 2,
+        "2_3": 1,
+        "3_0": 2,
+        "3_1": 2,
+        "3_2": 1,
+        "3_3": 3
+      },
+      "park_count": 1,
+      "real_dep_hydrant_count": 19,
+      "real_street_tree_count": 91,
+      "authored_override_prop_count": 17,
+      "total_prop_count": 127,
+      "prop_kinds": {
+        "bronze_bell_pylon": 1,
+        "cast_iron_lamp": 8,
+        "dep_hydrant": 19,
+        "park_bench": 4,
+        "stone_planter": 4,
+        "street_tree": 91
+      },
+      "walkable_zone_count": 176,
+      "walkable_zones_by_kind": {
+        "crosswalk": 35,
+        "park_plaza": 1,
+        "sidewalk": 140
+      },
+      "walkable_area_m2_by_kind": {
+        "park_plaza": 48.0,
+        "sidewalk": 9152.0,
+        "crosswalk": 4240.0
+      },
+      "compile_ms": 91.74,
+      "output_file": "nyc_astor_place_1_0.world_chunk.v1.json",
+      "json_bytes": 104489,
+      "gzip_bytes": 10297,
+      "output_sha256": "b0c2c87c7efbe4a5a7cadf92344b64640981d484352092073ef032e2e6a2d2ae"
+    }
+  ],
+  "totals": {
+    "chunk_count": 4,
+    "building_count": 282,
+    "building_raw_vertices": 2889,
+    "building_simplified_vertices": 2121,
+    "park_count": 9,
+    "real_dep_hydrant_count": 75,
+    "real_street_tree_count": 333,
+    "authored_override_prop_count": 66,
+    "total_prop_count": 474,
+    "walkable_zone_count": 736,
+    "json_bytes": 440631,
+    "gzip_bytes": 43665,
+    "total_wall_ms": 369.28
+  }
+}

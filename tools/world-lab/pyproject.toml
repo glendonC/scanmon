@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "scanmon-world-lab"
+version = "0.1.0"
+description = "Pure NYC Open Data Geospatial City IR Compiler for Scanmon (Zero OSM Mixing)"
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = [
+    "httpx>=0.28.0",
+    "jsonschema>=4.23.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[project.scripts]
+world-lab-fetch = "world_lab.fetch_nyc:main"
+world-lab-compile = "world_lab.compile_chunk:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/world_lab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

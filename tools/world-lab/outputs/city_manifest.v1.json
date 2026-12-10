@@ -1,0 +1,127 @@
+{
+  "schema_version": "scanmon.city_manifest.v1",
+  "city_id": "nyc_manhattan_lower",
+  "city_name": "Lower Manhattan, New York City",
+  "license_mode": "NYC_OPEN_DATA_ONLY",
+  "osm_mixing": false,
+  "chunk_size_m": 256,
+  "grid_bounds_m": {
+    "width_m": 1024,
+    "depth_m": 512,
+    "min_grid_xy": [
+      -1,
+      0
+    ],
+    "max_grid_xy": [
+      1,
+      1
+    ]
+  },
+  "default_focus_chunk_id": "nyc_wash_sq_0_0",
+  "chunks": [
+    {
+      "chunk_id": "nyc_wash_sq_0_0",
+      "district": "washington_square_village",
+      "district_name": "Washington Square Park",
+      "grid_xy": [
+        0,
+        0
+      ],
+      "world_offset_xz": [
+        0.0,
+        0.0
+      ],
+      "spawn_xz": [
+        8.5,
+        -9.0
+      ],
+      "theme_accent_hex": "#E47C5B",
+      "file_path": "res://assets/world/nyc_wash_sq_0_0.world_chunk.v1.json",
+      "output_file": "nyc_wash_sq_0_0.world_chunk.v1.json",
+      "sha256": "c748f09b1472ad1d5577ff8e1ee5d5ca56e9c8bb208ce9068803d307e5ae699c",
+      "building_count": 39,
+      "hydrant_count": 16,
+      "tree_count": 61,
+      "park_count": 1,
+      "walkable_zone_count": 168
+    },
+    {
+      "chunk_id": "nyc_soho_north_0_1",
+      "district": "northern_soho",
+      "district_name": "Northern SoHo",
+      "grid_xy": [
+        0,
+        1
+      ],
+      "world_offset_xz": [
+        0.0,
+        256.0
+      ],
+      "spawn_xz": [
+        14.0,
+        224.0
+      ],
+      "theme_accent_hex": "#52C9E8",
+      "file_path": "res://assets/world/nyc_soho_north_0_1.world_chunk.v1.json",
+      "output_file": "nyc_soho_north_0_1.world_chunk.v1.json",
+      "sha256": "03cc8c2f4c2f8bd082cae82a25f2e2d039c5c1e463f361f39820bf1be2cb3be7",
+      "building_count": 40,
+      "hydrant_count": 18,
+      "tree_count": 67,
+      "park_count": 2,
+      "walkable_zone_count": 214
+    },
+    {
+      "chunk_id": "nyc_west_village_-1_0",
+      "district": "west_village_bleecker",
+      "district_name": "West Village / Bleecker St",
+      "grid_xy": [
+        -1,
+        0
+      ],
+      "world_offset_xz": [
+        -256.0,
+        0.0
+      ],
+      "spawn_xz": [
+        -270.0,
+        20.0
+      ],
+      "theme_accent_hex": "#D97F54",
+      "file_path": "res://assets/world/nyc_west_village_-1_0.world_chunk.v1.json",
+      "output_file": "nyc_west_village_-1_0.world_chunk.v1.json",
+      "sha256": "cb39e74a958537374f37c61ebbb431a6bf39818ac3b2fd069a34ce7aaadad4a9",
+      "building_count": 142,
+      "hydrant_count": 22,
+      "tree_count": 114,
+      "park_count": 5,
+      "walkable_zone_count": 178
+    },
+    {
+      "chunk_id": "nyc_astor_place_1_0",
+      "district": "astor_place_cooper",
+      "district_name": "Astor Place / Cooper Sq",
+      "grid_xy": [
+        1,
+        0
+      ],
+      "world_offset_xz": [
+        256.0,
+        0.0
+      ],
+      "spawn_xz": [
+        246.0,
+        2.0
+      ],
+      "theme_accent_hex": "#E2B96F",
+      "file_path": "res://assets/world/nyc_astor_place_1_0.world_chunk.v1.json",
+      "output_file": "nyc_astor_place_1_0.world_chunk.v1.json",
+      "sha256": "b0c2c87c7efbe4a5a7cadf92344b64640981d484352092073ef032e2e6a2d2ae",
+      "building_count": 61,
+      "hydrant_count": 19,
+      "tree_count": 91,
+      "park_count": 1,
+      "walkable_zone_count": 176
+    }
+  ]
+}
