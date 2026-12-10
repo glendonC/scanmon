@@ -374,10 +374,10 @@ async def test_shell_worker_reports_body_start_and_end(tmp_path):
         on_event=events.append,
     )
     jobs = await worker.drain()
-    # The species was never saved, so the build cannot be recorded: the failure is reported.
-    assert events[0] == "body_start"
-    assert events[-1] in {"body_done", "body_failed"}
-    assert jobs[0].status in {"ready", "failed"}
+    # The body is built and reported even for a species that was never saved: recording it
+    # finds no row to update, which is not an error.
+    assert events == ["body_start", "body_done"]
+    assert jobs[0].status == "ready"
 
 
 @pytest.mark.asyncio
