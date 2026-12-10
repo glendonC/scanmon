@@ -57,6 +57,10 @@ const SHOT_IDS: Array[String] = [
 	"sheet_impact_rare",
 	"sheet_reveal_epic",
 	"sheet_new_species",
+	"analysis_lift",
+	"analysis_standout",
+	"sheet_analysis",
+	"sheet_handoff",
 ]
 
 ## Contact sheets: one picture holding a row of moments of the reveal, so motion can be judged.
@@ -233,6 +237,14 @@ func _dispatch(sid: String) -> bool:
 			return await _shot_analysis(false)
 		"analysis_facts":
 			return await _shot_analysis(true)
+		"analysis_lift":
+			return await _shot_analysis_moment(4, 0.20, false)
+		"analysis_standout":
+			return await _shot_analysis_moment(11, -1.0, true)
+		"sheet_analysis":
+			return await _shot_analysis_sheet()
+		"sheet_handoff":
+			return await _shot_handoff_sheet()
 		"reveal_silhouette":
 			return await _shot_reveal(0, 0, 1.0, "rare", false)
 		"reveal_rarity":
@@ -421,6 +433,113 @@ func _shot_analysis(with_facts: bool) -> bool:
 	for _i in range(11):
 		em.call("_on_fact_tick")
 	await _settle(0.4)
+	return true
+
+
+func _analysis_at(facts: int, lift_s: float, standout: bool) -> void:
+	## Puts the analysis at one moment: `facts` rows shown, the colours `lift_s` seconds into
+	## leaving the photo (under 0: landed), and the standout fact shown or not.
+	var em := _emergence()
+	em.call("begin_scan", _sent_photo())
+	_main.call("set_ui_screen", "EMERGENCE", false)
+	em.call("apply_scan_progress", {"status": "running", "stages": _stage_log(["received", "looking", "seen", "matching", "building_body"])})
+	if facts <= 0:
+		return
+	em.call("apply_scan_seen", _seen_sample())
+	var tw: Variant = em.get("_layout_tween")
+	if tw is Tween and (tw as Tween).is_valid():
+		(tw as Tween).custom_step(1.0)
+	await _wait_frames(2)
+	for _i in range(facts):
+		em.call("_on_fact_tick")
+	var fx: Control = em.call("get_photo_fx")
+	if fx != null:
+		fx.call("settle")
+		if lift_s >= 0.0:
+			fx.call("_set_lift", lift_s)
+	var list := em.find_child("ScanFactList", true, false)
+	if list != null:
+		var lt: Variant = list.get("_land_tween")
+		if lt is Tween and (lt as Tween).is_valid():
+			(lt as Tween).kill()
+		list.call("_set_land_k", 1.0)
+	(em.get_node("StandoutTimer") as Timer).stop()
+	if standout:
+		em.call("_show_standout")
+		var st: Variant = em.get("_standout_tween")
+		if st is Tween and (st as Tween).is_valid():
+			(st as Tween).custom_step(1.0)
+
+
+func _shot_analysis_moment(facts: int, lift_s: float, standout: bool) -> bool:
+	_stop_feeding()
+	await _analysis_at(facts, lift_s, standout)
+	await _settle(0.4)
+	return true
+
+
+func _grab_cell(sheet: Image, index: int, cell: Vector2i) -> bool:
+	await _wait_frames(3)
+	_draw_now()
+	var frame := root.get_texture().get_image()
+	if frame == null or frame.is_empty():
+		_notes.append("frame %d could not be read" % index)
+		return false
+	frame.convert(Image.FORMAT_RGBA8)
+	frame.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS)
+	sheet.blit_rect(frame, Rect2i(Vector2i.ZERO, cell), Vector2i((index % SHEET_COLS) * cell.x, int(index / float(SHEET_COLS)) * cell.y))
+	return true
+
+
+func _shot_analysis_sheet() -> bool:
+	## The analysis as a row of moments: the pass, facts landing, the colours leaving the photo,
+	## the standout fact.
+	_stop_feeding()
+	var em := _emergence()
+	var cell := Vector2i(int(root.size.x / 2.0), int(root.size.y / 2.0))
+	var sheet := Image.create(cell.x * SHEET_COLS, cell.y * 2, false, Image.FORMAT_RGBA8)
+	# [facts shown, seconds into the lift (under 0: landed), standout shown]
+	var moments: Array = [[0, -1.0, false], [1, -1.0, false], [3, -1.0, false], [4, 0.08, false], [4, 0.22, false], [4, 0.40, false], [8, -1.0, false], [11, -1.0, true]]
+	for i in range(moments.size()):
+		var m: Array = moments[i]
+		await _analysis_at(int(m[0]), float(m[1]), bool(m[2]))
+		if int(m[0]) == 0:
+			em.call("_stop_scan_pass")
+			em.call("_set_scan_pass", 0.62)
+		if not await _grab_cell(sheet, i, cell):
+			return false
+	_sheet = sheet
+	_notes.append("%d moments of the analysis" % moments.size())
+	return true
+
+
+func _shot_handoff_sheet() -> bool:
+	## The photo flowing into the reveal: the last frame of the analysis, then the first second
+	## of the reveal of a common creature, which is the shortest build-up there is.
+	_stop_feeding()
+	var em := _emergence()
+	var bps: Array = _main.get("golden_blueprints")
+	if bps.is_empty():
+		_notes.append("no sample creature")
+		return false
+	var bp: Dictionary = (bps[0] as Dictionary).duplicate(true)
+	var tax: Dictionary = bp.get("taxonomy", {})
+	tax["rarity_tier"] = "common"
+	bp["taxonomy"] = tax
+	var cell := Vector2i(int(root.size.x / 2.0), int(root.size.y / 2.0))
+	var sheet := Image.create(cell.x * SHEET_COLS, cell.y * 2, false, Image.FORMAT_RGBA8)
+	await _analysis_at(11, -1.0, true)
+	if not await _grab_cell(sheet, 0, cell):
+		return false
+	var times: Array = [0.06, 0.14, 0.22, 0.30, 0.38, 0.55, 0.75]
+	for i in range(times.size()):
+		em.call("set_preview_state", bp, float(times[i]) / float(em.call("get_reveal_duration")) if i > 0 else 0.0)
+		if i == 0:
+			em.call("set_preview_state", bp, float(times[0]) / float(em.call("get_reveal_duration")))
+		if not await _grab_cell(sheet, i + 1, cell):
+			return false
+	_sheet = sheet
+	_notes.append("the hand-off at 0.06 0.14 0.22 0.30 0.38 0.55 0.75 s into a common reveal")
 	return true
 
 

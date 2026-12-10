@@ -979,6 +979,11 @@ func _wire_signals() -> void:
 		if audio_engine != null:
 			audio_engine.play_ui_sfx("ui_tap")
 	)
+	# The reading ends on its most surprising fact: one firmer click, a step above the taps.
+	emergence_screen.standout_revealed.connect(func(_info: Dictionary):
+		if audio_engine != null:
+			audio_engine.play_reveal_sfx("reveal_deal", 1.26)
+	)
 
 
 # =============================================================================
@@ -2138,7 +2143,7 @@ func _on_capture_completed(jpeg: PackedByteArray, scale_cm: float, has_depth: bo
 	var img := Image.new()
 	if img.load_jpg_from_buffer(jpeg) == OK:
 		photo_tex = ImageTexture.create_from_image(img)
-	emergence_screen.begin_scan(photo_tex)
+	emergence_screen.begin_scan(photo_tex, img if photo_tex != null else null)
 	set_ui_screen(SCREEN_EMERGENCE, true)
 	platform_bridge.scan_via_local_gateway(jpeg, scale_cm, has_depth)
 

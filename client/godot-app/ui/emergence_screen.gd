@@ -22,6 +22,7 @@ const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
 const RigDriver = preload("res://creatures/creature_rig_driver.gd")
 const ProgressionStoreCls = preload("res://sim_core/progression_store.gd")
 const RevealStageCls = preload("res://ui/scan_reveal_stage.gd")
+const PhotoFxCls = preload("res://ui/scan_reveal_photo_fx.gd")
 
 signal reveal_specimen_pressed(blueprint: Dictionary)
 signal rescan_pressed
@@ -29,6 +30,8 @@ signal rescan_pressed
 signal retry_scan_pressed
 ## One more fact about the photo has just appeared (for the tick sound).
 signal fact_revealed(index: int)
+## The reading ends on the fact that stands out most. `info` is `standout_fact`'s answer.
+signal standout_revealed(info: Dictionary)
 ## The reveal has reached a beat: "silhouette", "rarity", "entrance", "voice", "name", "discovery",
 ## "stats", "moves", "done", and "stat" or "move" for each one dealt onto the card. `info` carries
 ## what a sound needs: tier, index, first_discovery, and for "done" skipped and voiced.
@@ -85,6 +88,22 @@ const FACT_INTERVAL_S: float = 0.16
 const FACT_FLUSH_S: float = 0.06
 const ANALYSIS_HOLD_S: float = 0.35
 const SCAN_PASS_S: float = 1.6
+## The standout fact lands this long after the last fact, inside the hold that was already there.
+const STANDOUT_LEAD_S: float = 0.12
+## The photo flows into the reveal over the first part of the reveal's first beat: it travels to
+## where the creature stands and shrinks into it. It overlaps the beat, so it adds no time.
+const HANDOFF_S: float = 0.40
+const HANDOFF_SCALE: float = 0.26
+## What to say about a trait that is far from ordinary: [when it is high, when it is low].
+const STANDOUT_WORDS: Dictionary = {
+	"rigidity": ["Very stiff", "Very soft"],
+	"elasticity": ["Very bouncy", "Almost no bounce"],
+	"inertia_mass": ["Very heavy", "Very light"],
+	"conductivity": ["Carries electricity well", "Barely carries electricity"],
+	"thermal_responsiveness": ["Reacts strongly to heat", "Barely reacts to heat"],
+	"optical_reflectivity": ["Very shiny", "Almost no shine"],
+	"acoustic_resonance": ["Rings loudly when hit", "Barely rings when hit"],
+}
 
 ## Plain names for what the server calls material families and physical axes.
 const MATERIAL_WORDS: Dictionary = {
@@ -161,6 +180,16 @@ class FactList extends Control:
 	var label_w: float = 152.0
 	var rows: Array[Dictionary] = []
 	var shown: int = 0
+	## Seconds a row takes to land when it appears: a short flash and a slide. 0 (the default)
+	## means rows simply appear, which the reveal's card needs so any moment of it can be held.
+	var land_s: float = 0.0
+	var land_row: int = -1
+	var land_k: float = 1.0
+	## How many chips of a swatch row are drawn. The rest are still on their way from the photo.
+	var swatches_landed: int = 99
+	## The row that stands out most, marked with a bar. -1 for none.
+	var marked: int = -1
+	var _land_tween: Tween = null
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -168,7 +197,39 @@ class FactList extends Control:
 	func set_rows(next: Array[Dictionary]) -> void:
 		rows = next
 		shown = 0
+		marked = -1
+		land_row = -1
+		land_k = 1.0
 		custom_minimum_size = Vector2(0.0, ROW_H * float(maxi(1, rows.size())))
+		queue_redraw()
+
+	func set_marked(index: int) -> void:
+		if index != marked:
+			marked = index
+			queue_redraw()
+
+	func set_swatches_landed(n: int) -> void:
+		if n != swatches_landed:
+			swatches_landed = n
+			queue_redraw()
+
+	func get_swatch_center(row_index: int, chip: int) -> Vector2:
+		## The middle of one chip of a swatch row, in this control's own pixels.
+		return Vector2(label_w + 4.0 + float(chip) * 14.0, ROW_H * float(row_index) + ROW_H * 0.5)
+
+	func _land(index: int) -> void:
+		land_row = index
+		if _land_tween != null and _land_tween.is_valid():
+			_land_tween.kill()
+		if not is_inside_tree() or not is_visible_in_tree():
+			land_k = 1.0
+			return
+		land_k = 0.0
+		_land_tween = create_tween()
+		_land_tween.tween_method(_set_land_k, 0.0, 1.0, land_s)
+
+	func _set_land_k(v: float) -> void:
+		land_k = v
 		queue_redraw()
 
 	func update_rows(next: Array[Dictionary]) -> void:
@@ -181,16 +242,26 @@ class FactList extends Control:
 	func set_shown(n: int) -> void:
 		var k: int = clampi(n, 0, rows.size())
 		if k != shown:
+			var grew: bool = k > shown
 			shown = k
+			if grew and land_s > 0.0:
+				_land(k - 1)
 			queue_redraw()
 
 	func _draw() -> void:
 		for i in range(mini(shown, rows.size())):
 			var row: Dictionary = rows[i]
 			var y: float = ROW_H * float(i)
-			DS.draw_text(self, Rect2(0.0, y, label_w - float(DS.SPACE_SM), ROW_H), String(row.get("label", "")), DS.Type.LABEL, DS.INK_2)
-			var vx: float = label_w
-			var vw: float = size.x - label_w
+			var slide: float = 0.0
+			if i == land_row and land_k < 1.0:
+				# The row lands: one flash across it, and its value slides in from the right.
+				draw_rect(Rect2(-8.0, y + 2.0, size.x + 16.0, ROW_H - 4.0), DS.alpha(DS.INK, 0.18 * (1.0 - land_k)), true)
+				slide = roundf(12.0 * (1.0 - land_k) * (1.0 - land_k))
+			if i == marked:
+				draw_rect(Rect2(-10.0, y + 6.0, 2.0, ROW_H - 12.0), DS.INK, true)
+			DS.draw_text(self, Rect2(0.0, y, label_w - float(DS.SPACE_SM), ROW_H), String(row.get("label", "")), DS.Type.LABEL, DS.INK if i == marked else DS.INK_2)
+			var vx: float = label_w + slide
+			var vw: float = size.x - label_w - slide
 			match String(row.get("kind", "text")):
 				"move":
 					# A move: its name, then one 8 px square for each kind of energy it uses.
@@ -202,8 +273,8 @@ class FactList extends Control:
 						DS.draw_pip(self, Vector2(size.x - pips_w + 6.0 + float(c) * 14.0, y + ROW_H * 0.5), 8.0, kinds[c])
 				"swatches":
 					var cols: Array = row.get("colors", [])
-					for c in range(mini(4, cols.size())):
-						DS.draw_pip(self, Vector2(vx + 4.0 + float(c) * 14.0, y + ROW_H * 0.5), 8.0, cols[c])
+					for c in range(mini(mini(4, cols.size()), swatches_landed)):
+						DS.draw_pip(self, get_swatch_center(i, c), 8.0, cols[c])
 				"bar":
 					var num_w: float = 36.0
 					DS.draw_bar(self, Rect2(vx, y + (ROW_H - 4.0) * 0.5, vw - num_w - float(DS.SPACE_SM), 4.0), float(row.get("ratio", 0.0)), DS.INK)
@@ -235,6 +306,15 @@ var _pass_tween: Tween = null
 var _layout_tween: Tween = null
 var _pending_bp: Dictionary = {}
 var _pending_meta: Dictionary = {}
+var _photo_fx: PhotoFxCls = null
+var _photo_image: Image = null
+var _standout: Dictionary = {}
+var _standout_box: Control = null
+var _standout_title: Label = null
+var _standout_value: Label = null
+var _standout_timer: Timer = null
+var _standout_tween: Tween = null
+var _handoff: bool = false
 
 var _blueprint: Dictionary = {}
 var _discovery_meta: Dictionary = {}
@@ -346,8 +426,12 @@ func _sync_active_state() -> void:
 # =============================================================================
 # Public API: waiting for the server
 # =============================================================================
-func begin_scan(photo: Texture2D) -> void:
-	## The photo has just been sent. Shows it and starts the list of server stages.
+func begin_scan(photo: Texture2D, photo_image: Image = null) -> void:
+	## The photo has just been sent. Shows it and starts the list of server stages. `photo_image`
+	## is the same picture as an image, when the caller has it, so colours can be found in it
+	## without reading the texture back.
+	_handoff = false
+	_photo_image = photo_image
 	_phase = Phase.WAITING
 	_auto_running = false
 	set_process(false)
@@ -362,6 +446,9 @@ func begin_scan(photo: Texture2D) -> void:
 	if is_visible_in_tree():
 		_ensure_stage_fx()
 	if _stage_fx != null:
+		# A stage left over from the last reveal forgets that creature's colours.
+		var no_colors: Array[Color] = []
+		_stage_fx.set_look(no_colors, DS.INK_2, 0, false)
 		_stage_fx.set_idle(0.0)
 	_apply_camera_fx()
 	if _photo_overlay != null:
@@ -467,6 +554,50 @@ func get_facts_shown() -> int:
 	return _facts_shown
 
 
+func get_standout() -> Dictionary:
+	## The fact the reading ended on, or {} while it has not been shown.
+	return _standout.duplicate()
+
+
+func get_photo_fx() -> PhotoFxCls:
+	return _photo_fx
+
+
+func is_handing_off() -> bool:
+	## True while the photo is still on its way into the reveal.
+	return _phase == Phase.REVEAL and _handoff and _reveal_t < HANDOFF_S
+
+
+static func standout_fact(rows: Array[Dictionary]) -> Dictionary:
+	## The most surprising fact of a reading: the trait whose value is furthest from the middle.
+	## {} when the reading has no trait yet. A value within 20 of either end is said in words,
+	## anything nearer the middle is given as the plain number.
+	var best: int = -1
+	var best_d: float = -1.0
+	for i in range(rows.size()):
+		if String(rows[i].get("kind", "")) != "bar":
+			continue
+		var d: float = absf(float(rows[i].get("ratio", 0.5)) - 0.5)
+		if d > best_d + 0.0001:
+			best = i
+			best_d = d
+	if best < 0:
+		return {}
+	var row: Dictionary = rows[best]
+	var ratio: float = float(row.get("ratio", 0.5))
+	var number: String = "%d of 100" % int(round(ratio * 100.0))
+	var words: Array = STANDOUT_WORDS.get(String(row.get("id", "")), [])
+	var said: bool = words.size() == 2 and best_d >= 0.3
+	return {
+		"index": best,
+		"id": String(row.get("id", "")),
+		"label": String(row.get("label", "")),
+		"ratio": ratio,
+		"title": String(words[0] if ratio > 0.5 else words[1]) if said else "%s: %s" % [String(row.get("label", "")), number],
+		"value": number if said else "",
+	}
+
+
 static func facts_from_seen(seen: Dictionary) -> Array[Dictionary]:
 	## The server's reading of the photo as rows for the fact list, in the order they appear.
 	var rows: Array[Dictionary] = []
@@ -543,6 +674,8 @@ func show_scan_failure(message: String) -> void:
 		_fact_timer.stop()
 	if _hold_timer != null:
 		_hold_timer.stop()
+	if _standout_timer != null:
+		_standout_timer.stop()
 	if _wait_timer != null:
 		_wait_timer.stop()
 	if _wait_rows.is_empty():
@@ -750,8 +883,18 @@ static func move_rows_for(bp: Dictionary) -> Array[Dictionary]:
 # Internals: the reveal
 # =============================================================================
 func _enter_reveal(bp: Dictionary, discovery_meta: Dictionary) -> void:
+	# Coming from the photo, the photo flows into the reveal instead of being cut away. Holding
+	# the same reveal at another moment (a preview) keeps that, anything else drops it.
+	var from_photo: bool = _phase == Phase.WAITING and _photo_overlay != null and _photo_overlay.picture_texture != null and is_inside_tree() and is_visible_in_tree()
+	var same_reveal: bool = _phase == Phase.REVEAL and _handoff and bp == _blueprint
+	_handoff = from_photo or same_reveal
 	_phase = Phase.REVEAL
-	_clear_analysis()
+	_clear_analysis(_handoff)
+	if from_photo:
+		# The clock starts now: a moment left over from an earlier reveal must not end the hand-off.
+		_reveal_t = 0.0
+		_photo_overlay.tag_text = ""
+		_photo_overlay.queue_redraw()
 	if _wait_timer != null:
 		_wait_timer.stop()
 	_blueprint = bp
@@ -1115,6 +1258,8 @@ func _apply_reveal() -> void:
 	# The picture's own clock: it holds at the impact (the hit-stop) and then catches up.
 	var tv: float = RevealStageCls.visual_time(t, _beat_start[Beat.VOICE], get_hitstop_s())
 
+	_apply_handoff()
+
 	# The stage: the wall of light, the floor and its rarity marks, the column, the squares.
 	if _stage_fx != null:
 		_stage_fx.set_time(t)
@@ -1321,42 +1466,110 @@ func _start_scan_pass() -> void:
 	_stop_scan_pass()
 	if _photo_overlay == null or not is_inside_tree():
 		return
-	_photo_overlay.set_scan_pass(0.0)
+	_set_scan_pass(0.0)
 	_pass_tween = create_tween().set_loops()
-	_pass_tween.tween_method(_photo_overlay.set_scan_pass, 0.0, 1.0, SCAN_PASS_S)
-	_pass_tween.tween_method(_photo_overlay.set_scan_pass, 1.0, 0.0, SCAN_PASS_S)
+	_pass_tween.tween_method(_set_scan_pass, 0.0, 1.0, SCAN_PASS_S)
+	_pass_tween.tween_method(_set_scan_pass, 1.0, 0.0, SCAN_PASS_S)
+
+
+func _set_scan_pass(v: float) -> void:
+	## The line on the photo, and the band of light that trails it.
+	if _photo_overlay != null:
+		_photo_overlay.set_scan_pass(v)
+	if _photo_fx != null:
+		_photo_fx.set_band(v)
 
 
 func _stop_scan_pass() -> void:
 	if _pass_tween != null and _pass_tween.is_valid():
 		_pass_tween.kill()
 	_pass_tween = null
-	if _photo_overlay != null:
-		_photo_overlay.set_scan_pass(-1.0)
+	_set_scan_pass(-1.0)
 
 
 func is_scan_pass_running() -> bool:
 	return _pass_tween != null and _pass_tween.is_valid()
 
 
-func _clear_analysis() -> void:
+func _clear_analysis(keep_on_screen: bool = false) -> void:
+	## Forgets the reading. With `keep_on_screen` what is drawn stays as it is for the hand-off
+	## into the reveal, which clears it when it is over.
 	_stop_scan_pass()
 	_pending_bp = {}
 	_pending_meta = {}
 	_facts = []
 	_facts_shown = 0
+	_standout = {}
 	if _fact_timer != null:
 		_fact_timer.stop()
 	if _hold_timer != null:
 		_hold_timer.stop()
+	if _standout_timer != null:
+		_standout_timer.stop()
 	if _layout_tween != null and _layout_tween.is_valid():
 		_layout_tween.kill()
+	if _standout_tween != null and _standout_tween.is_valid():
+		_standout_tween.kill()
+	if _photo_fx != null:
+		_photo_fx.settle()
+	if not keep_on_screen:
+		_reset_analysis_view()
+
+
+func _reset_analysis_view() -> void:
+	## Puts the photo, the fact plate and the wait panel back as a new scan expects them.
 	if _fact_list != null:
 		_fact_list.set_rows(_facts)
+		_fact_list.set_swatches_landed(0)
 	if _facts_plate != null:
 		_facts_plate.visible = false
+		_facts_plate.modulate.a = 1.0
+	if _standout_box != null:
+		_standout_box.modulate.a = 0.0
+		_standout_title.text = ""
+		_standout_value.text = ""
+	if _photo_fx != null:
+		_photo_fx.clear()
+		_photo_fx.visible = true
 	if _photo_overlay != null:
 		_photo_overlay.offset_right = 0.0
+		_photo_overlay.scale = Vector2.ONE
+		_photo_overlay.pivot_offset = Vector2.ZERO
+		_photo_overlay.modulate.a = 1.0
+	if _wait_panel != null:
+		_wait_panel.modulate.a = 1.0
+
+
+func _apply_handoff() -> void:
+	## The photo flows into the reveal: over the first HANDOFF_S of the first beat it travels to
+	## where the creature stands and shrinks into it, while the plates beside it fade. It follows
+	## the reveal's clock like everything else in the reveal.
+	if not _handoff or _photo_overlay == null or _photo_region == null:
+		return
+	var k: float = clampf(_reveal_t / HANDOFF_S, 0.0, 1.0)
+	if k >= 1.0:
+		_handoff = false
+		_reset_analysis_view()
+		_photo_region.visible = false
+		if _wait_panel != null:
+			_wait_panel.visible = false
+		return
+	_photo_region.visible = true
+	var aside: float = 1.0 - smoothstep(0.0, 0.5, k)
+	if _wait_panel != null:
+		_wait_panel.visible = true
+		_wait_panel.modulate.a = aside
+	if _facts_plate != null:
+		_facts_plate.modulate.a = aside
+	if _photo_fx != null:
+		_photo_fx.visible = false
+	var crop: Rect2 = _photo_overlay.get_crop_rect()
+	var center: Vector2 = crop.get_center()
+	var target: Vector2 = get_subject_rect().get_center() - _photo_region.position - _photo_overlay.position
+	# Scaling about this one fixed point carries the photo's middle onto the creature's place.
+	_photo_overlay.pivot_offset = (target - center * HANDOFF_SCALE) / (1.0 - HANDOFF_SCALE)
+	_photo_overlay.scale = Vector2.ONE * lerpf(1.0, HANDOFF_SCALE, k * k * (3.0 - 2.0 * k))
+	_photo_overlay.modulate.a = 1.0 - smoothstep(0.45, 1.0, k)
 
 
 func _merge_facts(rows: Array[Dictionary]) -> void:
@@ -1375,6 +1588,12 @@ func _merge_facts(rows: Array[Dictionary]) -> void:
 	if _fact_list != null:
 		_fact_list.update_rows(_facts)
 		_fact_list.set_shown(_facts_shown)
+	# A row already on screen that the server has since corrected keeps the photo in step.
+	for i in range(mini(_facts_shown, _facts.size())):
+		if String(_facts[i].get("label", "")) == "Object":
+			_tag_photo(String(_facts[i].get("value", "")))
+		elif String(_facts[i].get("kind", "")) == "swatches" and _photo_fx != null and not _photo_fx.is_lifting():
+			_lift_colors(i, true)
 	if _facts_shown < _facts.size() and _fact_timer != null and _fact_timer.is_stopped():
 		_fact_timer.start(FACT_FLUSH_S if not _pending_bp.is_empty() else FACT_INTERVAL_S)
 
@@ -1387,6 +1606,7 @@ func _set_facts(rows: Array[Dictionary], keep_scan_pass: bool = false) -> void:
 	_facts_shown = 0
 	if _fact_list != null:
 		_fact_list.set_rows(_facts)
+		_fact_list.set_swatches_landed(0)
 	if _facts_plate == null or _photo_overlay == null:
 		return
 	_facts_plate.visible = true
@@ -1412,12 +1632,82 @@ func _on_fact_tick() -> void:
 		_facts_shown += 1
 		if _fact_list != null:
 			_fact_list.set_shown(_facts_shown)
+		_fact_landed(_facts_shown - 1)
 		fact_revealed.emit(_facts_shown - 1)
 	if _facts_shown >= _facts.size():
 		if _fact_timer != null:
 			_fact_timer.stop()
+		if _standout_timer != null and _standout_timer.is_stopped() and is_inside_tree():
+			_standout_timer.start(STANDOUT_LEAD_S)
 		if not _pending_bp.is_empty() and _hold_timer != null and _hold_timer.is_stopped():
 			_hold_timer.start(ANALYSIS_HOLD_S)
+
+
+func _fact_landed(index: int) -> void:
+	## What a fact does to the photo as it lands: the object's name becomes the photo's tag, and
+	## the colours are lifted out of the places in the photo where they were found.
+	if index < 0 or index >= _facts.size():
+		return
+	if String(_facts[index].get("label", "")) == "Object":
+		_tag_photo(String(_facts[index].get("value", "")))
+	elif String(_facts[index].get("kind", "")) == "swatches":
+		_lift_colors(index, false)
+
+
+func _tag_photo(object_name: String) -> void:
+	if _photo_overlay == null or _photo_region == null or object_name.is_empty():
+		return
+	var room: float = _photo_region.size.x - (FACTS_W + float(DS.SPACE_XL) * 2.0) - float(DS.SPACE_XL) * 2.0 - float(DS.SPACE_MD) * 2.0
+	var text: String = DS.fit_text(object_name.to_upper(), DS.Type.CAPTION, maxf(96.0, room))
+	if text != _photo_overlay.tag_text:
+		_photo_overlay.tag_text = text
+		_photo_overlay.queue_redraw()
+
+
+func _lift_colors(index: int, at_once: bool) -> void:
+	## Finds each of the server's colours in the photo and sends it to row `index` of the list.
+	if _fact_list == null:
+		return
+	var cols: Array[Color] = []
+	for c in (_facts[index].get("colors", []) as Array):
+		if cols.size() < 4 and c is Color:
+			cols.append(c)
+	if _photo_image == null and _photo_overlay != null and _photo_overlay.picture_texture != null:
+		_photo_image = _photo_overlay.picture_texture.get_image()
+	var uvs: Array[Vector2] = PhotoFxCls.locate_colors(_photo_image, cols)
+	if _photo_fx == null or uvs.size() != cols.size() or cols.is_empty():
+		_fact_list.set_swatches_landed(99)
+		return
+	_photo_fx.lift(cols, uvs, index)
+	if at_once:
+		_photo_fx.settle()
+
+
+func _show_standout() -> void:
+	## The reading ends on its most surprising fact: its row is marked and it is said in words
+	## under the list, landing like the creature's name will.
+	if _phase != Phase.WAITING or _facts_shown < _facts.size() or _standout_box == null:
+		return
+	var found: Dictionary = standout_fact(_facts)
+	if found.is_empty() or (String(found["title"]) == String(_standout.get("title", "")) and int(found["index"]) == int(_standout.get("index", -1))):
+		return
+	_standout = found
+	_standout_title.text = String(found["title"])
+	_standout_value.text = String(found["value"])
+	if _fact_list != null:
+		_fact_list.set_marked(int(found["index"]))
+	if _standout_tween != null and _standout_tween.is_valid():
+		_standout_tween.kill()
+	if is_inside_tree() and is_visible_in_tree():
+		_standout_box.modulate.a = 0.0
+		_standout_title.pivot_offset = Vector2(0.0, _standout_title.size.y * 0.5)
+		_standout_title.scale = Vector2.ONE * 1.3
+		_standout_tween = create_tween().set_parallel(true)
+		_standout_tween.tween_property(_standout_box, "modulate:a", 1.0, DS.T_FAST)
+		_standout_tween.tween_property(_standout_title, "scale", Vector2.ONE, NAME_STAMP_S).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	else:
+		_standout_box.modulate.a = 1.0
+	standout_revealed.emit(found)
 
 
 func _begin_pending_reveal() -> void:
@@ -1461,7 +1751,37 @@ func _build_wait_ui() -> void:
 	fcol.add_child(DS.make_label("WHAT THE SERVER SAW IN YOUR PHOTO", DS.Type.CAPTION, DS.INK_3))
 	_fact_list = FactList.new()
 	_fact_list.name = "ScanFactList"
+	_fact_list.land_s = NAME_STAMP_S
 	fcol.add_child(_fact_list)
+	# The fact the reading ends on. Its room is kept from the start so the plate never jumps.
+	_standout_box = DS.make_col(DS.SPACE_XS)
+	_standout_box.name = "StandoutBox"
+	_standout_box.modulate.a = 0.0
+	fcol.add_child(_standout_box)
+	_standout_box.add_child(DS.make_hairline())
+	_standout_box.add_child(DS.make_label("WHAT STANDS OUT", DS.Type.CAPTION, DS.INK_3))
+	var srow := DS.make_row(DS.SPACE_SM)
+	_standout_box.add_child(srow)
+	_standout_title = DS.make_label("", DS.Type.HEADING, DS.INK)
+	_standout_title.name = "StandoutTitle"
+	_standout_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_standout_title.clip_text = true
+	srow.add_child(_standout_title)
+	_standout_value = DS.make_label("", DS.Type.NUM, DS.INK_2)
+	_standout_value.name = "StandoutValue"
+	srow.add_child(_standout_value)
+	# What happens on the photo itself: drawn over the photo and over the plate beside it.
+	_photo_fx = PhotoFxCls.new()
+	_photo_fx.name = "PhotoFx"
+	_photo_fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_photo_fx.photo = _photo_overlay
+	_photo_fx.list = _fact_list
+	_photo_region.add_child(_photo_fx)
+	_standout_timer = Timer.new()
+	_standout_timer.name = "StandoutTimer"
+	_standout_timer.one_shot = true
+	_standout_timer.timeout.connect(_show_standout)
+	add_child(_standout_timer)
 	_fact_timer = Timer.new()
 	_fact_timer.name = "FactTimer"
 	_fact_timer.one_shot = false

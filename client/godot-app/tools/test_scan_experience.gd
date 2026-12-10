@@ -726,6 +726,8 @@ func _test_analysis_sequence(res: Vector2) -> void:
 	_assert_plain_words(tag, em)
 	hold.stop()
 	hold.timeout.emit()
+	# The photo and its plate flow into the reveal over its first HANDOFF_S, then they are gone.
+	em._process(EmergeCls.HANDOFF_S + 0.01)
 	_assert(em.get_phase() == EmergeCls.Phase.REVEAL and not em.has_pending_reveal() and not plate.is_visible_in_tree(), "%s: the reveal starts by itself after the hold" % tag)
 	_assert(em.get("_driver") != null and is_zero_approx(overlay.offset_right), "%s: the creature is on the stage and the photo layout is reset" % tag)
 

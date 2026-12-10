@@ -11,6 +11,8 @@ extends SceneTree
 const DS = preload("res://ui/design_system.gd")
 const EmergeCls = preload("res://ui/emergence_screen.gd")
 const StageCls = preload("res://ui/scan_reveal_stage.gd")
+const PhotoFxCls = preload("res://ui/scan_reveal_photo_fx.gd")
+const ScanCls = preload("res://ui/scan_screen.gd")
 const AudioCls = preload("res://audio/scanmon_audio_engine.gd")
 const StoreCls = preload("res://sim_core/progression_store.gd")
 
@@ -54,6 +56,11 @@ func _run() -> void:
 		await _test_impact(res)
 	for res in RESOLUTIONS:
 		await _test_cues_and_stamps(res)
+	_test_photo_reading()
+	for res in RESOLUTIONS:
+		await _test_analysis_on_photo(res)
+	for res in RESOLUTIONS:
+		await _test_handoff(res)
 
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	print("-----------------------------------------------------------------")
@@ -516,6 +523,256 @@ func _test_cues_and_stamps(res: Vector2) -> void:
 	_assert(is_equal_approx(em.get_name_stamp_scale(), 1.0) and is_equal_approx(name_lbl.modulate.a, 1.0), "%s: the creature's name stays put while the new species line lands" % tag)
 	_hold_at(em, mythic, B.STATS, 0.5, meta)
 	_assert(absf(stage.get_camera_gain() - 1.0) < 0.01 and is_zero_approx(stage.get_camera_pitch()) and _f(stage, "motes", "u_rain") < 0.01, "%s: the camera is back before the stats are dealt" % tag)
+
+	_free_host(sv, host)
+	await _settle(2)
+	_assert(_orphans() == before, "%s: nothing is left behind (%d orphans before, %d after)" % [tag, before, _orphans()])
+
+
+# =============================================================================
+# 6. The analysis: what is read off the photo, as plain functions
+# =============================================================================
+func _banded_image(w: int, h: int) -> Image:
+	## Left third red, middle third green, right third blue.
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var third: int = int(w / 3.0)
+	img.fill_rect(Rect2i(0, 0, third, h), Color(1.0, 0.0, 0.0))
+	img.fill_rect(Rect2i(third, 0, third, h), Color(0.0, 1.0, 0.0))
+	img.fill_rect(Rect2i(third * 2, 0, w - third * 2, h), Color(0.0, 0.0, 1.0))
+	return img
+
+
+func _seen_fixture() -> Dictionary:
+	return {
+		"object_label": "glazed terracotta ceramic mug",
+		"longest_axis_cm": 11.6,
+		"materials": [{"family": "ceramic_mineral", "share": 0.82}, {"family": "glass_crystalline", "share": 0.11}],
+		"palette": [{"hex": "#0000FF"}, {"hex": "#FF0000"}, {"hex": "#00FF00"}],
+		"traits": [
+			{"id": "rigidity", "value": 0.88}, {"id": "elasticity", "value": 0.07},
+			{"id": "inertia_mass", "value": 0.42}, {"id": "conductivity", "value": 0.05},
+			{"id": "thermal_responsiveness", "value": 0.71}, {"id": "optical_reflectivity", "value": 0.36},
+			{"id": "acoustic_resonance", "value": 0.64},
+		],
+	}
+
+
+func _test_photo_reading() -> void:
+	print("\n[6] reading the photo")
+	var img := _banded_image(300, 200)
+	var want: Array[Color] = [Color(0.0, 0.0, 1.0), Color(1.0, 0.0, 0.0), Color(0.0, 1.0, 0.0)]
+	var at: Array[Vector2] = PhotoFxCls.locate_colors(img, want)
+	_assert(at.size() == 3 and at[0].x > 0.67 and at[1].x < 0.33 and at[2].x > 0.34 and at[2].x < 0.66, "each colour is found where it is in the photo (%s)" % str(at))
+	var inside: bool = true
+	for p in at:
+		inside = inside and p.x > 0.04 and p.x < 0.96 and p.y > 0.04 and p.y < 0.96
+	_assert(inside, "a colour is never marked on the photo's very edge")
+	var twice: Array[Color] = [Color(1.0, 0.0, 0.0), Color(1.0, 0.0, 0.0)]
+	var two: Array[Vector2] = PhotoFxCls.locate_colors(img, twice)
+	_assert(two.size() == 2 and two[0].distance_to(two[1]) > 3.0 / float(PhotoFxCls.GRID) and two[1].x < 0.33, "two marks of one colour do not sit on top of each other (%s)" % str(two))
+	_assert(img.get_width() == 300 and img.get_height() == 200, "the photo itself is left as it was")
+	var none: Array[Color] = []
+	_assert(PhotoFxCls.locate_colors(null, want).is_empty() and PhotoFxCls.locate_colors(Image.new(), want).is_empty() and PhotoFxCls.locate_colors(img, none).is_empty(), "no photo or no colour gives no mark")
+	_assert(PhotoFxCls.lift_k(-1.0, 0) < 0.0 and is_zero_approx(PhotoFxCls.lift_k(0.0, 0)) and PhotoFxCls.lift_k(0.01, 1) < 0.0 and is_equal_approx(PhotoFxCls.lift_k(PhotoFxCls.LIFT_S, 0), 1.0) and is_equal_approx(PhotoFxCls.lift_k(PhotoFxCls.lift_total_s(3), 2), 1.0), "the colours leave one after another and have all landed after %.2f s" % PhotoFxCls.lift_total_s(3))
+	_assert(PhotoFxCls.lift_total_s(4) <= 0.65 and is_zero_approx(PhotoFxCls.lift_total_s(0)), "four colours take at most 0.65 s to cross (%.2f)" % PhotoFxCls.lift_total_s(4))
+
+	# The reading ends on the trait furthest from ordinary.
+	var rows: Array[Dictionary] = EmergeCls.facts_from_seen(_seen_fixture())
+	var found: Dictionary = EmergeCls.standout_fact(rows)
+	_assert(String(found.get("id", "")) == "conductivity" and String(found.get("title", "")) == "Barely carries electricity" and String(found.get("value", "")) == "5 of 100" and String(rows[int(found["index"])]["label"]) == "Conducts electricity", "the standout fact is the trait furthest from the middle, said in words (%s)" % str(found))
+	var high: Array[Dictionary] = EmergeCls.facts_from_seen({"traits": [{"id": "rigidity", "value": 0.93}, {"id": "elasticity", "value": 0.2}]})
+	_assert(String(EmergeCls.standout_fact(high).get("title", "")) == "Very stiff" and String(EmergeCls.standout_fact(high).get("value", "")) == "93 of 100", "a high value is said in words too")
+	var mild: Array[Dictionary] = EmergeCls.facts_from_seen({"traits": [{"id": "rigidity", "value": 0.5}, {"id": "inertia_mass", "value": 0.68}]})
+	_assert(String(EmergeCls.standout_fact(mild).get("title", "")) == "Weight: 68 of 100" and String(EmergeCls.standout_fact(mild).get("value", "x")) == "", "a value nearer the middle is given as its plain number, not dressed up")
+	var bare: Array[Dictionary] = EmergeCls.facts_from_seen({"object_label": "mug"})
+	_assert(EmergeCls.standout_fact(bare).is_empty(), "a reading with no trait has no standout fact")
+	for id in EmergeCls.TRAIT_WORDS.keys():
+		_assert(EmergeCls.STANDOUT_WORDS.has(id) and (EmergeCls.STANDOUT_WORDS[id] as Array).size() == 2, "the trait %s has words for both ends" % String(id))
+	_assert(EmergeCls.STANDOUT_LEAD_S < EmergeCls.ANALYSIS_HOLD_S and is_equal_approx(EmergeCls.ANALYSIS_HOLD_S, 0.35) and is_equal_approx(EmergeCls.FACT_INTERVAL_S, 0.16), "the standout lands inside the hold that was already there: nothing is added")
+	_assert(EmergeCls.HANDOFF_S <= EmergeCls.BEAT_LEN_FAST_S[0], "the photo is gone before even the shortest first beat ends (%.2f of %.2f s)" % [EmergeCls.HANDOFF_S, EmergeCls.BEAT_LEN_FAST_S[0]])
+
+
+# =============================================================================
+# 7. The analysis on screen: the photo is tagged, its colours are lifted out, the standout lands
+# =============================================================================
+func _test_analysis_on_photo(res: Vector2) -> void:
+	var tag := "analysis %dx%d" % [int(res.x), int(res.y)]
+	print("\n[7] ", tag)
+	var before := _orphans()
+	var sv := _make_viewport(res)
+	var host := _make_host(sv, res)
+	var em := EmergeCls.new()
+	host.add_child(em)
+	await _settle(3)
+	var img := _banded_image(784, 784)
+	var photo := ImageTexture.create_from_image(img)
+	var standouts: Array[Dictionary] = []
+	em.standout_revealed.connect(func(info: Dictionary): standouts.append(info))
+	em.begin_scan(photo, img)
+	await _settle(2)
+	var overlay := _find_named(em, "PhotoOverlay") as ScanCls.StageOverlay
+	var fx: Control = em.get_photo_fx()
+	var list := _find_named(em, "ScanFactList") as EmergeCls.FactList
+	var plate := _find_named(em, "ScanFactsPlate") as Control
+	var box := _find_named(em, "StandoutBox") as Control
+	var title := _find_named(em, "StandoutTitle") as Label
+	var timer := em.get_node("StandoutTimer") as Timer
+	_assert(fx != null and fx.band >= 0.0 and is_equal_approx(fx.band, overlay.scan_pass) and overlay.tag_text == "YOUR PHOTO", "%s: a band of light follows the scan line while the server looks" % tag)
+	_assert(not fx.is_processing() and fx.mouse_filter == Control.MOUSE_FILTER_IGNORE and fx.colors.is_empty(), "%s: nothing is marked on the photo before the server has read it" % tag)
+
+	em.apply_scan_seen(_seen_fixture())
+	em._layout_tween.custom_step(1.0)
+	await _settle(2)
+	_assert(fx.band < 0.0 and list.swatches_landed == 0 and box.modulate.a < 0.01, "%s: the reading opens with no colour and no standout shown" % tag)
+	em._on_fact_tick()
+	_assert(overlay.tag_text == "GLAZED TERRACOTTA CERAMIC MUG" and list.land_row == 0 and list.land_k < 1.0, "%s: the first fact lands with a flash and names the photo (%s)" % [tag, overlay.tag_text])
+	em._on_fact_tick()
+	em._on_fact_tick()
+	_assert(fx.colors.is_empty() and list.swatches_landed == 0, "%s: the colours wait for their own row" % tag)
+	em._on_fact_tick()
+	_assert(fx.colors.size() == 3 and fx.uvs.size() == 3 and fx.is_lifting() and fx.row == 3 and list.swatches_landed == 0, "%s: at the colours row the colours start to leave the photo" % tag)
+	var crop := Rect2(overlay.get_global_position() + overlay.get_crop_rect().position, overlay.get_crop_rect().size)
+	var on_photo: bool = true
+	var in_plate: bool = true
+	for i in range(3):
+		on_photo = on_photo and crop.grow(-4.0).has_point(fx.get_global_position() + fx.get_mark_point(i))
+		in_plate = in_plate and plate.get_global_rect().has_point(fx.get_global_position() + fx.get_target_point(i))
+	_assert(on_photo and in_plate, "%s: each colour goes from inside the photo to inside the fact plate" % tag)
+	_assert(fx.uvs[0].x > 0.67 and fx.uvs[1].x < 0.33 and fx.uvs[2].x > 0.34 and fx.uvs[2].x < 0.66, "%s: each mark is where that colour really is in the photo (%s)" % [tag, str(fx.uvs)])
+	fx._set_lift(PhotoFxCls.LIFT_S + 0.01)
+	_assert(fx.landed_count() == 1 and list.swatches_landed == 1, "%s: a chip appears in the row only when its colour has landed (%d)" % [tag, list.swatches_landed])
+	fx.settle()
+	_assert(fx.landed_count() == 3 and list.swatches_landed == 3 and not fx.is_lifting(), "%s: then all three are in the row" % tag)
+
+	# A later, corrected reading keeps the photo in step without replaying anything.
+	em.apply_scan_seen({"object_label": "terracotta mug", "palette": [{"hex": "#00FF00"}, {"hex": "#FF0000"}], "partial": true})
+	_assert(overlay.tag_text == "TERRACOTTA MUG" and fx.colors.size() == 2 and fx.uvs[0].x > 0.34 and fx.uvs[0].x < 0.66 and not fx.is_lifting() and list.swatches_landed == 2, "%s: a corrected reading moves the tag and the marks at once" % tag)
+
+	for i in range(7):
+		em._on_fact_tick()
+	_assert(em.get_facts_shown() == 11 and not timer.is_stopped() and timer.wait_time <= EmergeCls.STANDOUT_LEAD_S + 0.001 and em.get_standout().is_empty(), "%s: after the last fact the standout is %.2f s away" % [tag, EmergeCls.STANDOUT_LEAD_S])
+	timer.stop()
+	timer.timeout.emit()
+	var found: Dictionary = em.get_standout()
+	_assert(standouts.size() == 1 and String(found.get("title", "")) == "Barely carries electricity" and title.text == "Barely carries electricity" and list.marked == int(found["index"]) and String(list.rows[list.marked]["label"]) == "Conducts electricity", "%s: the reading ends on its most surprising fact, and marks its row (%s)" % [tag, title.text])
+	if em.get("_standout_tween") != null:
+		(em.get("_standout_tween") as Tween).custom_step(1.0)
+	await _settle(2)
+	_assert(is_equal_approx(box.modulate.a, 1.0) and box.is_visible_in_tree() and plate.get_global_rect().encloses(box.get_global_rect()) and Rect2(Vector2.ZERO, res).encloses(plate.get_global_rect()), "%s: the standout sits inside the fact plate, on screen (%s)" % [tag, str(plate.get_global_rect())])
+	_assert(not plate.get_global_rect().intersects(crop) and not plate.get_global_rect().intersects((_find_named(em, "ScanWaitPanel") as Control).get_global_rect()), "%s: the taller plate still covers neither the photo nor the stage panel" % tag)
+	timer.timeout.emit()
+	_assert(standouts.size() == 1, "%s: the same standout is not announced twice" % tag)
+
+	# A failure keeps what was read; a new scan starts clean.
+	em.show_scan_failure("The server hit an error while making this creature. Try again.")
+	_assert(timer.is_stopped() and title.text == "Barely carries electricity", "%s: a failure keeps the reading on screen" % tag)
+	em.begin_scan(photo, img)
+	_assert(fx.colors.is_empty() and box.modulate.a < 0.01 and title.text == "" and list.marked == -1 and overlay.tag_text == "YOUR PHOTO" and em.get_standout().is_empty(), "%s: a new scan starts with a clean photo" % tag)
+
+	# A photo given only as a texture is read back once, and still works.
+	em.begin_scan(photo)
+	em.apply_scan_seen(_seen_fixture())
+	for i in range(4):
+		em._on_fact_tick()
+	_assert(fx.colors.size() == 3 or list.swatches_landed == 99, "%s: without the image the colours are still shown (%d marked, %d landed)" % [tag, fx.colors.size(), list.swatches_landed])
+
+	_free_host(sv, host)
+	await _settle(2)
+	_assert(_orphans() == before, "%s: nothing is left behind (%d orphans before, %d after)" % [tag, before, _orphans()])
+
+
+# =============================================================================
+# 8. The hand-off: the photo flows into the reveal, with no cut and no added time
+# =============================================================================
+func _test_handoff(res: Vector2) -> void:
+	var tag := "hand-off %dx%d" % [int(res.x), int(res.y)]
+	print("\n[8] ", tag)
+	var before := _orphans()
+	var sv := _make_viewport(res)
+	var host := _make_host(sv, res)
+	var em := EmergeCls.new()
+	host.add_child(em)
+	await _settle(3)
+	var img := _banded_image(784, 784)
+	var photo := ImageTexture.create_from_image(img)
+	var bp: Dictionary = _with_tier(_blueprints[0], "common")
+	var beats: Array[String] = []
+	var at: Array[float] = []
+	em.reveal_beat.connect(func(id: String, _info: Dictionary):
+		if id != "stat" and id != "move":
+			beats.append(id)
+			at.append(em.get_reveal_time())
+	)
+	em.begin_scan(photo, img)
+	em.apply_scan_seen(_seen_fixture())
+	em._layout_tween.custom_step(1.0)
+	await _settle(2)
+	for i in range(11):
+		em._on_fact_tick()
+	em.present_scan_result(bp, {})
+	var overlay := _find_named(em, "PhotoOverlay") as ScanCls.StageOverlay
+	var region := _find_named(em, "PhotoRegion") as Control
+	var plate := _find_named(em, "ScanFactsPlate") as Control
+	var panel := _find_named(em, "ScanWaitPanel") as Control
+	var list := _find_named(em, "ScanFactList") as EmergeCls.FactList
+	var skip := _find_named(em, "SkipRevealButton") as DS.DSButton
+	var hold := em.get_node("AnalysisHoldTimer") as Timer
+	_assert(not hold.is_stopped() and is_equal_approx(hold.wait_time, EmergeCls.ANALYSIS_HOLD_S), "%s: the hold before the reveal is still %.2f s" % [tag, EmergeCls.ANALYSIS_HOLD_S])
+	var start_center: Vector2 = overlay.get_global_transform() * overlay.get_crop_rect().get_center()
+	hold.stop()
+	hold.timeout.emit()
+
+	# The first frame of the reveal looks like the last frame of the analysis.
+	_assert(em.get_phase() == EmergeCls.Phase.REVEAL and em.is_handing_off() and is_zero_approx(em.get_reveal_time()), "%s: the reveal has started and the photo is still there" % tag)
+	_assert(region.is_visible_in_tree() and plate.is_visible_in_tree() and panel.is_visible_in_tree() and overlay.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(overlay.modulate.a, 1.0) and is_equal_approx(plate.modulate.a, 1.0) and list.rows.size() == 11 and list.shown == 11, "%s: nothing is cut away on the reveal's first frame" % tag)
+	_assert(em.get_facts().is_empty() and not em.has_pending_reveal() and em.get("_driver") != null and skip.is_visible_in_tree(), "%s: the creature is already on the stage behind it, and Skip is offered" % tag)
+
+	# Part of the way: the photo is smaller and nearer the creature, the plates are fading.
+	em._process(EmergeCls.HANDOFF_S * 0.5)
+	var goal: Vector2 = em.get_global_position() + em.get_subject_rect().get_center()
+	var mid_center: Vector2 = overlay.get_global_transform() * overlay.get_crop_rect().get_center()
+	_assert(em.is_handing_off() and overlay.scale.x < 0.9 and overlay.scale.x > EmergeCls.HANDOFF_SCALE and mid_center.distance_to(goal) < start_center.distance_to(goal) * 0.7 and plate.modulate.a < 0.1 and panel.modulate.a < 0.1, "%s: half way the photo is on its way to the creature (%.0f px of %.0f left)" % [tag, mid_center.distance_to(goal), start_center.distance_to(goal)])
+	em._process(EmergeCls.HANDOFF_S * 0.45)
+	var end_center: Vector2 = overlay.get_global_transform() * overlay.get_crop_rect().get_center()
+	_assert(em.is_handing_off() and end_center.distance_to(goal) < maxf(8.0, start_center.distance_to(goal) * 0.05) and overlay.modulate.a < 0.1 and overlay.scale.x < EmergeCls.HANDOFF_SCALE + 0.05, "%s: it ends on the creature, small and faded out (%.0f px away)" % [tag, end_center.distance_to(goal)])
+
+	# Over: everything is put back for the next scan, and the reveal's own timing is untouched.
+	em._process(EmergeCls.HANDOFF_S * 0.1)
+	_assert(not em.is_handing_off() and not region.is_visible_in_tree() and not panel.is_visible_in_tree() and not plate.visible and overlay.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(overlay.modulate.a, 1.0) and is_zero_approx(overlay.offset_right) and is_equal_approx(panel.modulate.a, 1.0) and is_equal_approx(plate.modulate.a, 1.0) and list.rows.is_empty(), "%s: after %.2f s the photo is gone and everything is reset" % [tag, EmergeCls.HANDOFF_S])
+	_play(em)
+	_assert(beats == ["silhouette", "rarity", "entrance", "voice", "name", "stats", "moves", "done"] and at[1] >= 0.6 - 0.0001 and at[1] < 0.66, "%s: the beats still start when they did (rarity at %.2f s)" % [tag, at[1] if at.size() > 1 else -1.0])
+	_assert(is_equal_approx(em.get_reveal_time(), 5.5) and is_equal_approx(em.get_creature_visible_at(), 2.1), "%s: a common creature is still solid at 2.1 s and revealed in 5.5 s" % tag)
+
+	# Skipping during the hand-off ends it at once.
+	em.begin_scan(photo, img)
+	em.apply_scan_seen(_seen_fixture())
+	em.present_scan_result(bp, {})
+	em.skip_analysis()
+	em._process(0.1)
+	_assert(em.is_handing_off() and region.is_visible_in_tree(), "%s: Show my creature goes through the same hand-off" % tag)
+	em.skip_reveal()
+	_assert(not em.is_handing_off() and not region.is_visible_in_tree() and overlay.scale.is_equal_approx(Vector2.ONE) and em.is_meet_enabled(), "%s: skipping the reveal ends the hand-off at once" % tag)
+
+	# A new scan during a hand-off starts from a clean photo.
+	em.begin_scan(photo, img)
+	em.present_scan_result(bp, {})
+	em.skip_analysis()
+	em._process(0.15)
+	em.begin_scan(photo, img)
+	_assert(em.get_phase() == EmergeCls.Phase.WAITING and not em.is_handing_off() and overlay.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(overlay.modulate.a, 1.0) and region.is_visible_in_tree() and is_equal_approx(panel.modulate.a, 1.0), "%s: a new scan during a hand-off starts clean" % tag)
+
+	# A reveal that does not come from a photo has no hand-off.
+	em.start_emergence(bp, true)
+	_assert(em.get_phase() == EmergeCls.Phase.REVEAL and em.is_handing_off(), "%s: any reveal started from the photo hands off" % tag)
+	em.set_preview_state(bp, 0.2 / em.get_reveal_duration())
+	_assert(em.is_handing_off() and overlay.scale.x < 1.0, "%s: holding that reveal at another moment keeps the hand-off" % tag)
+	em.set_preview_state(_with_tier(_blueprints[0], "epic"), 0.0)
+	_assert(not em.is_handing_off() and not region.is_visible_in_tree() and overlay.scale.is_equal_approx(Vector2.ONE), "%s: another creature's reveal drops it" % tag)
+	var plain := EmergeCls.new()
+	host.add_child(plain)
+	await _settle(2)
+	plain.start_emergence(bp, true)
+	_assert(not plain.is_handing_off() and not (_find_named(plain, "PhotoRegion") as Control).is_visible_in_tree(), "%s: a reveal with no photo before it has no hand-off" % tag)
 
 	_free_host(sv, host)
 	await _settle(2)

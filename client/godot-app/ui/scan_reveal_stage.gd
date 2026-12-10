@@ -344,7 +344,8 @@ func set_idle(build_up: float) -> void:
 	_motes_mat.set_shader_parameter("u_rain", 0.0)
 	_motes_mat.set_shader_parameter("u_drift", 0.45)
 	_motes_mat.set_shader_parameter("u_tier_k", 0.0)
-	_motes_mat.set_shader_parameter("u_gain", 1.2)
+	# Faint while nothing is being revealed: behind the photo they are air, not objects.
+	_motes_mat.set_shader_parameter("u_gain", lerpf(0.42, 1.2, k))
 	if _key != null:
 		_key.light_energy = KEY_ENERGY
 
