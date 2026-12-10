@@ -46,6 +46,10 @@ class GatewaySettings:
     # spec, instead of after the whole reply. Off until the game can take a body that is ready
     # before the creature has been revealed.
     early_body_build: bool = False
+    # On: `POST /v1/scans` also takes a typed reading of an object in place of the photo
+    # reading (`seed_reading`), which is how species are made from a list of kinds before an
+    # event. Off for an event: a typed reading skips the photo's safety check.
+    seeding: bool = False
     # Limits by the clock. One design attempt was measured at 42 s and a whole new-species scan
     # at about 45 s; a stream that stalls but keeps sending keep-alives would otherwise never end.
     genesis_attempt_timeout_s: float = 90.0
@@ -114,6 +118,8 @@ class GatewaySettings:
             genesis_thinking=os.getenv("SCANMON_GENESIS_THINKING", "").strip().lower(),
             genesis_cache_ttl=os.getenv("SCANMON_GENESIS_CACHE_TTL", "5m").strip().lower(),
             early_body_build=os.getenv("SCANMON_EARLY_BODY", "off").strip().lower()
+            in {"1", "on", "true", "yes"},
+            seeding=os.getenv("SCANMON_SEEDING", "off").strip().lower()
             in {"1", "on", "true", "yes"},
             genesis_attempt_timeout_s=float(os.getenv("SCANMON_GENESIS_ATTEMPT_TIMEOUT_S", "90")),
             genesis_min_attempt_s=float(os.getenv("SCANMON_GENESIS_MIN_ATTEMPT_S", "45")),

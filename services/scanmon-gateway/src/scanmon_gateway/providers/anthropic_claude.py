@@ -673,6 +673,54 @@ def _hydrate_compact_wire_to_ir_dict(
     }
 
 
+# What a reading that was typed, not read off a photo by a model, names as its reader.
+SEED_READING_MODEL_ID = "seed_reading"
+
+
+def reading_schema() -> dict[str, Any]:
+    """The format of a photo reading, which is also the format `ir_from_reading` takes."""
+    return _build_compact_wire_schema()
+
+
+def ir_from_reading(
+    reading: Any,
+    *,
+    scan_id: str,
+    precheck: ImagePrecheckResult,
+    scale_cm_hint: float | None = None,
+) -> PhysicalIR:
+    """A typed reading of an object as the reading a photo of it would give. No model is called.
+
+    The reading is in the photo reading's own reply format (`_build_compact_wire_schema`) and
+    goes through the same steps a reply does, so a species seeded from it is filed exactly
+    where a scan of that kind of object arrives. Raises ValueError for a reading that cannot
+    be used.
+    """
+    if not isinstance(reading, dict):
+        raise ValueError("a reading is a JSON object")
+    if len(str(reading.get("object_category_generic", "")).strip()) < 2:
+        raise ValueError("a reading names its object in object_category_generic")
+    shares = reading.get("material_family_dist")
+    if not isinstance(shares, dict) or max(normalized_material_dist(shares).values()) <= 0:
+        raise ValueError("a reading gives the share of at least one material family")
+    if (
+        reading.get("safety_verdict", "safe") != "safe"
+        or reading.get("ip_risk_level", "none") != "none"
+    ):
+        raise ValueError("a reading is of a safe object with no protected design")
+    return PhysicalIR.model_validate(
+        _hydrate_compact_wire_to_ir_dict(
+            reading,
+            scan_id=scan_id,
+            model_id=SEED_READING_MODEL_ID,
+            precheck=precheck,
+            scale_cm_hint=scale_cm_hint,
+            sensor_depth_available=False,
+            origin_h3_cell=None,
+        )
+    )
+
+
 def _is_spend_limit_error(body_text: str, body_json: dict[str, Any] | None) -> bool:
     if "enforced_spend_limit_reached" in body_text:
         return True

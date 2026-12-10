@@ -254,16 +254,29 @@ async def scan_once(
     poll_s: float = 0.1,
     timeout_s: float = 240.0,
     body_wait_s: float = 120.0,
+    form: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Post one photo as a polled scan and wait for the creature, then for its body."""
+    """Post one photo as a polled scan and wait for the creature, then for its body.
+
+    `form` sends the picture as a form upload with these extra fields beside it.
+    """
     headers = {
-        "Content-Type": "image/jpeg",
         "X-Player-Id": player_id,
         "X-Scan-Job": "true",
         **auth_headers(token),
     }
     t0 = time.perf_counter()
-    started = await client.post("/v1/scans", content=photo, headers=headers)
+    if form is None:
+        started = await client.post(
+            "/v1/scans", content=photo, headers={"Content-Type": "image/jpeg", **headers}
+        )
+    else:
+        started = await client.post(
+            "/v1/scans",
+            files={"file": ("picture.jpg", photo, "image/jpeg")},
+            data=form,
+            headers=headers,
+        )
     if started.status_code != 202:
         return {
             "label": label,

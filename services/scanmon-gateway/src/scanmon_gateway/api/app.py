@@ -63,7 +63,9 @@ from scanmon_gateway.domain.world_content import (
     propose_evolution_sidegrade,
 )
 from scanmon_gateway.providers.anthropic_claude import (
+    SEED_READING_MODEL_ID,
     AnthropicClaudeVisionProvider,
+    ir_from_reading,
     is_priced_model,
 )
 from scanmon_gateway.providers.opus_genesis import (
@@ -440,6 +442,13 @@ def create_app(
                 used.model_id,
             )
 
+    if cfg.seeding:
+        logging.getLogger("uvicorn.error").warning(
+            "seeding is on: a scan may carry a typed reading in place of the photo reading, "
+            "which skips the photo's safety check. Start the server without SCANMON_SEEDING "
+            "for an event."
+        )
+
     # True whenever a real provider is set up, whatever URL its calls go to: a stand-in, a
     # proxy and the real API cannot be told apart from here, and a client that is told "not
     # billed" spends without asking.
@@ -592,6 +601,8 @@ def create_app(
             },
             # True when a scan can reach the real Messages API, so a scan can cost money.
             "model_calls_billed": model_calls_billed,
+            # True when a scan may carry a typed reading (species made from a list of kinds).
+            "seeding": cfg.seeding,
         }
 
     def _resolve_verified_shell_bytes(sha256_hex: str) -> bytes | None:
@@ -1060,8 +1071,13 @@ def create_app(
         on_species_preview: Callable[[dict[str, Any] | None], None] | None = None,
         on_species_body: Callable[[dict[str, Any]], None] | None = None,
         on_stream_restart: Callable[[str], None] | None = None,
+        seed_reading: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Run one scan from a checked image to the reply. Raises HTTPException on every refusal.
+
+        `seed_reading` is a typed reading of the object, used in place of the photo reading
+        (seeding from a list of kinds). Its picture is a drawing, so it is never matched
+        against photos seen before; everything after the reading is the path every scan takes.
 
         `on_mark(name, at_ms=None)` hears the moments inside the slow steps of a first discovery.
         `on_species_preview` hears what is final about the species before the creature is ready;
@@ -1094,7 +1110,7 @@ def create_app(
             dominant_lab_bucket=precheck.dominant_lab_bucket,
             scale_band=scale_band,
         )
-        if re_hit is not None:
+        if re_hit is not None and seed_reading is None:
             _stage("recognised")
             updated = repository.record_re_encounter(
                 scan_id=scan_id,
@@ -1135,6 +1151,8 @@ def create_app(
             dominant_lab_bucket=precheck.dominant_lab_bucket,
             scale_band=scale_band,
         )
+        if seed_reading is not None:
+            cached = None
         cache_hit = False
         known_kind: str | None = None
         reserved_player_slot = False
@@ -1227,6 +1245,29 @@ def create_app(
                     cost_micro_usd=0,
                     latency_ms=0,
                     request_id=f"cache_from_{cached.source_scan_id}",
+                )
+            elif seed_reading is not None:
+                try:
+                    ir = ir_from_reading(
+                        seed_reading,
+                        scan_id=scan_id,
+                        precheck=precheck,
+                        scale_cm_hint=scale_cm_hint,
+                    )
+                except (ValueError, TypeError) as exc:
+                    raise HTTPException(
+                        status_code=422, detail=f"Invalid seed reading: {exc}"
+                    ) from exc
+                meta = ProviderMeta(
+                    provider_name="seed_reading",
+                    model_id=SEED_READING_MODEL_ID,
+                    is_mock=vision_provider.is_mock,
+                    input_tokens=0,
+                    output_tokens=0,
+                    cache_read_tokens=0,
+                    cache_creation_tokens=0,
+                    cost_micro_usd=0,
+                    latency_ms=0,
                 )
             else:
                 extra_kwargs: dict[str, Any] = {}
@@ -1606,8 +1647,25 @@ def create_app(
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail="Invalid x-scale-cm-hint") from exc
 
+        seed_reading: dict[str, Any] | None = None
         if content_type.startswith("multipart/form-data"):
             form = await request.form()
+            raw_reading = form.get("seed_reading")
+            if raw_reading is not None:
+                if not cfg.seeding:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=(
+                            "This server takes no seed readings. Start it with "
+                            "SCANMON_SEEDING=on to make species from a list of kinds."
+                        ),
+                    )
+                try:
+                    seed_reading = json.loads(str(raw_reading))
+                except ValueError as exc:
+                    raise HTTPException(
+                        status_code=422, detail="Invalid seed reading: not JSON"
+                    ) from exc
             upload = form.get("file")
             if upload is None or not hasattr(upload, "read"):
                 raise HTTPException(status_code=422, detail="Multipart upload requires 'file' field")
@@ -1659,6 +1717,20 @@ def create_app(
             "raw_async_hdr": request.headers.get("x-async-shell"),
             "target_room_code": request.headers.get("x-room-code") or None,
         }
+        if seed_reading is not None:
+            # Refused now, with the reason, and not as a scan that fails later.
+            try:
+                ir_from_reading(
+                    seed_reading,
+                    scan_id=f"scn_{generate_uuidv7()}",
+                    precheck=precheck,
+                    scale_cm_hint=scale_cm_hint,
+                )
+            except (ValueError, TypeError) as exc:
+                raise HTTPException(
+                    status_code=422, detail=f"Invalid seed reading: {exc}"
+                ) from exc
+            scan_kwargs["seed_reading"] = seed_reading
         wants_job = request.headers.get("x-scan-job", "false").strip().lower() in {"1", "true", "yes"}
         if wants_job:
             # The reply comes at once; the client polls GET /v1/scans/jobs/{job_id} for stages.
