@@ -403,3 +403,32 @@ async def test_a_design_call_that_fails_after_its_name_was_shared_shows_no_name(
     assert done["status"] == "failed"
     assert done["species_preview"] is None and done["seen"] is None
     assert "species_preview_withdrawn" in done["timing"]
+
+
+# ---------------------------------------------------------------------------
+# What the server writes to its log about a preview
+# ---------------------------------------------------------------------------
+
+
+def test_a_preview_that_disagrees_with_the_result_is_logged_without_what_was_read(caplog):
+    job = ScanJobStore().create("p1")
+    job.set_species_preview(
+        {
+            "first_discovery": True,
+            "object_kind": "glazed_stoneware_coffee_mug",
+            "species_id": "species_kilnmug",
+            "display_name": "Kilnmug",
+            "body_family": None,
+        }
+    )
+    with caplog.at_level("ERROR", logger="scanmon_gateway.scan_jobs"):
+        job.finish({"first_discovery": False, "blueprint": {"species_id": "species_voltcoil"}})
+    assert job.to_public()["species_preview"] is None
+    (record,) = caplog.records
+    line = record.getMessage()
+    # The job and which facts disagreed: enough to find it. Not the model's label of the
+    # photo, and not the names.
+    assert job.job_id in line
+    assert "species_id" in line and "first_discovery" in line
+    for value in ("coffee", "kilnmug", "Kilnmug", "voltcoil"):
+        assert value not in line

@@ -347,11 +347,20 @@ class ScanJob:
                 preview.get("first_discovery")
             )
             if wrong_species or wrong_kind:
+                # Which facts disagreed, never their values: a preview holds the model's words
+                # for what is in the photo.
+                disagreed = [
+                    name
+                    for name, wrong in (
+                        ("species_id", wrong_species),
+                        ("first_discovery", wrong_kind),
+                    )
+                    if wrong
+                ]
                 logging.getLogger("scanmon_gateway.scan_jobs").error(
-                    "scan job %s: species preview %s disagrees with the result %s",
+                    "scan job %s: the species preview disagrees with the result on %s",
                     self.job_id,
-                    preview,
-                    final_id,
+                    ", ".join(disagreed),
                 )
                 self.species_preview = None
                 self.preview_withdrawn = True
