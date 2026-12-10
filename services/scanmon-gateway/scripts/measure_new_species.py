@@ -128,6 +128,20 @@ def remote_refusal(url: str, allow_remote: bool) -> str | None:
     )
 
 
+def server_client(url: str) -> httpx.AsyncClient:
+    """The one way these tools talk to a server: straight to `url`, nowhere else.
+
+    Proxy settings in the environment are ignored (a proxy would be handed the room token and
+    the photos, and could answer "not billed" in the server's place), and a redirect to
+    another address is not followed.
+    """
+    return httpx.AsyncClient(base_url=url, timeout=30.0, trust_env=False, follow_redirects=False)
+
+
+def unreachable(url: str, exc: Exception) -> str:
+    return f"Cannot reach the server at {url}: {exc}. Nothing was sent."
+
+
 def paid_gate(
     health: dict[str, Any], *, calls: int, usd_each: float, paid: bool, what: str
 ) -> tuple[bool, str]:
@@ -406,8 +420,12 @@ async def main_async(argv: list[str]) -> int:
         print(refusal)
         return EXIT_CANNOT_RUN
 
-    async with httpx.AsyncClient(base_url=args.url, timeout=30.0) as client:
-        health = await fetch_health(client)
+    async with server_client(args.url) as client:
+        try:
+            health = await fetch_health(client)
+        except httpx.TransportError as exc:
+            print(unreachable(args.url, exc))
+            return EXIT_CANNOT_RUN
         ok, plan = paid_gate(
             health,
             calls=len(photos),

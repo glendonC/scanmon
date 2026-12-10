@@ -138,3 +138,61 @@ async def test_allow_remote_lets_both_clients_reach_another_machine(
     code = await seed.main_async(["--photos", str(tmp_path), "--url", remote, "--allow-remote"])
     assert code == measure.EXIT_NEEDS_PAID
     assert asked == [f"{remote}/health", f"{remote}/health"]
+
+
+# ---------------------------------------------------------------------------
+# A proxy named in the environment is not used: the token and photos go to --url only
+# ---------------------------------------------------------------------------
+
+import asyncio  # noqa: E402
+
+
+async def _listening_proxy(got: list[str]):
+    """A local server that would act as an HTTP proxy, recording every request line."""
+
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            head = await reader.readuntil(b"\r\n\r\n")
+        except asyncio.IncompleteReadError:
+            return
+        got.append(head.decode("latin1").split("\r\n")[0])
+        body = b'{"model_calls_billed": false, "species_design": {"enabled": true}}'
+        writer.write(
+            b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: "
+            + str(len(body)).encode()
+            + b"\r\n\r\n"
+            + body
+        )
+        await writer.drain()
+        writer.close()
+
+    return await asyncio.start_server(handle, "127.0.0.1", 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["measure", "seed"])
+async def test_a_proxy_from_the_environment_never_sees_the_token_or_a_photo(
+    tool, tmp_path, monkeypatch
+) -> None:
+    got: list[str] = []
+    proxy = await _listening_proxy(got)
+    port = proxy.sockets[0].getsockname()[1]
+    for name in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.setenv(name, f"http://127.0.0.1:{port}")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+    # Nothing listens on port 9 of this machine: only a proxy could answer for it.
+    dead = "http://127.0.0.1:9"
+    try:
+        if tool == "measure":
+            call = measure.main_async(["--url", dead, "--drawn", "1", "--token", "room-token"])
+        else:
+            write_photos(tmp_path, ["phone.jpg"])
+            call = seed.main_async(["--photos", str(tmp_path), "--url", dead, "--token", "room-token"])
+        code = await call
+    finally:
+        proxy.close()
+        await proxy.wait_closed()
+    # Before: the proxy got /health, said "not billed", then got the photo and the token.
+    assert got == []
+    assert code == measure.EXIT_CANNOT_RUN

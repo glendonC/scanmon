@@ -269,8 +269,12 @@ async def main_async(argv: list[str]) -> int:
         print(refusal)
         return measure.EXIT_CANNOT_RUN
 
-    async with httpx.AsyncClient(base_url=args.url, timeout=30.0) as client:
-        health = await measure.fetch_health(client)
+    async with measure.server_client(args.url) as client:
+        try:
+            health = await measure.fetch_health(client)
+        except httpx.TransportError as exc:
+            print(measure.unreachable(args.url, exc))
+            return measure.EXIT_CANNOT_RUN
         ok, gate = measure.paid_gate(
             health,
             calls=len(with_seed),
