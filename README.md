@@ -1,6 +1,6 @@
 # SCANMON
 
-**Scan anything into playable creatures.**
+**Scan anything into a Pokémon.**
 
 Point your laptop or phone camera at anything on your desk (a ceramic mug, a skateboard, a pair of headphones, a desk lamp) and hatch it into a playable 3D creature whose shape, material, stats, and moves come straight from the object itself.
 
