@@ -61,6 +61,7 @@ from scanmon_gateway.providers.anthropic_claude import (
     compute_anthropic_cost_micro_usd,
     _shared_client,
     complete_top_level_fields,
+    usage_count,
 )
 from scanmon_gateway.providers.base import (
     DEFAULT_ANTHROPIC_MESSAGES_URL,
@@ -1548,10 +1549,10 @@ class OpusGenesisSynthesizer:
                 f"Opus Genesis output failed proposal validation: {exc}"
             ) from exc
 
-        in_tok = int(usage.get("input_tokens", 0))
-        out_tok = int(usage.get("output_tokens", 0))
-        cache_read = int(usage.get("cache_read_input_tokens", 0))
-        cache_write = int(usage.get("cache_creation_input_tokens", 0))
+        in_tok = usage_count(usage, "input_tokens")
+        out_tok = usage_count(usage, "output_tokens")
+        cache_read = usage_count(usage, "cache_read_input_tokens")
+        cache_write = usage_count(usage, "cache_creation_input_tokens")
         # Priced by the model that answered and the speed the reply says it ran at.
         cost_micro = compute_anthropic_cost_micro_usd(
             input_tokens=in_tok,

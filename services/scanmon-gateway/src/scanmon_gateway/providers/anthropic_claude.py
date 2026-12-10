@@ -985,7 +985,7 @@ async def _send_messages_request(
                 timing["first_byte_ms"] = int(round((time.perf_counter() - t0) * 1000))
             if kind == "message_start":
                 message = dict(event.get("message") or {})
-                usage.update(message.get("usage") or {})
+                usage.update(_reported(message.get("usage")))
             elif kind == "content_block_delta":
                 delta = event.get("delta") or {}
                 if delta.get("type") == "text_delta":
@@ -995,7 +995,8 @@ async def _send_messages_request(
                     on_text("".join(text_parts))
             elif kind == "message_delta":
                 message.update(event.get("delta") or {})
-                usage.update(event.get("usage") or {})
+                # Cumulative counts. A null says nothing new and must not wipe an earlier count.
+                usage.update(_reported(event.get("usage")))
             elif kind == "message_stop":
                 finished = True
             elif kind == "error":
@@ -1005,6 +1006,21 @@ async def _send_messages_request(
         message["usage"] = usage
         message["content"] = [{"type": "text", "text": "".join(text_parts)}]
         return _MessagesReply(200, resp.headers, "", message)
+
+
+def _reported(usage: Any) -> dict[str, Any]:
+    """The usage fields an event really reports: nulls dropped."""
+    if not isinstance(usage, dict):
+        return {}
+    return {key: value for key, value in usage.items() if value is not None}
+
+
+def usage_count(usage: dict[str, Any], key: str) -> int:
+    """A token count from a reply's usage; missing, null or malformed counts as 0."""
+    try:
+        return max(0, int(usage.get(key) or 0))
+    except (TypeError, ValueError):
+        return 0
 
 
 _SHARED_CLIENTS: dict[int, httpx.AsyncClient] = {}
@@ -1203,6 +1219,9 @@ class AnthropicClaudeVisionProvider:
             client=None if self._transport is not None else _shared_client(self._timeout_seconds),
             on_text=_on_text,
             timing=timing,
+            # Said on the request itself: the shared pool's default belongs to whichever call
+            # made the pool first.
+            request_timeout_seconds=self._timeout_seconds,
         )
         usage_now = body_json.get("usage", {}) or {}
         self.last_timing = {**timing, "total_ms": latency_ms}
@@ -1262,10 +1281,10 @@ class AnthropicClaudeVisionProvider:
             raise ProviderSchemaError(f"Anthropic output failed PhysicalIR validation: {exc}") from exc
 
         usage = body_json.get("usage", {}) or {}
-        in_tok = int(usage.get("input_tokens", 0))
-        out_tok = int(usage.get("output_tokens", 0))
-        cache_read = int(usage.get("cache_read_input_tokens", 0))
-        cache_write = int(usage.get("cache_creation_input_tokens", 0))
+        in_tok = usage_count(usage, "input_tokens")
+        out_tok = usage_count(usage, "output_tokens")
+        cache_read = usage_count(usage, "cache_read_input_tokens")
+        cache_write = usage_count(usage, "cache_creation_input_tokens")
         cost_micro = compute_anthropic_cost_micro_usd(
             input_tokens=in_tok,
             output_tokens=out_tok,
@@ -1529,10 +1548,10 @@ class AnthropicSpeciesEnricher:
             raise ProviderSchemaError("Enrichment invariant violated: CreatureBlueprint was mutated")
 
         usage = body_json.get("usage", {}) or {}
-        in_tok = int(usage.get("input_tokens", 0))
-        out_tok = int(usage.get("output_tokens", 0))
-        cache_read = int(usage.get("cache_read_input_tokens", 0))
-        cache_write = int(usage.get("cache_creation_input_tokens", 0))
+        in_tok = usage_count(usage, "input_tokens")
+        out_tok = usage_count(usage, "output_tokens")
+        cache_read = usage_count(usage, "cache_read_input_tokens")
+        cache_write = usage_count(usage, "cache_creation_input_tokens")
         cost_micro = compute_anthropic_cost_micro_usd(
             input_tokens=in_tok,
             output_tokens=out_tok,

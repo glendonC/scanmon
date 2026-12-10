@@ -318,3 +318,112 @@ async def test_refusals_before_any_answer_cost_nothing_and_keep_their_own_retrie
     result = await design_once(synth)
     assert len(seen) == 4
     assert result.proposal.display_name == "Strumhollow"
+
+
+# ---------------------------------------------------------------------------
+# Usage numbers as the stream reports them
+# ---------------------------------------------------------------------------
+
+
+def with_closing_usage(usage: dict | None, *, stop_reason: str = "end_turn") -> list[dict]:
+    """A whole design reply whose closing `message_delta` carries this usage."""
+    events = design_stream_events(WHOLE_REPLY)
+    closing = next(e for e in events if e["type"] == "message_delta")
+    closing["delta"] = {"stop_reason": stop_reason}
+    if usage is None:
+        closing.pop("usage", None)
+    else:
+        closing["usage"] = usage
+    return events
+
+
+@pytest.mark.asyncio
+async def test_a_null_in_the_closing_usage_does_not_wipe_what_the_start_reported():
+    seen: list[dict] = []
+    synth = designer(
+        seen,
+        [
+            with_closing_usage(
+                {
+                    "input_tokens": None,
+                    "cache_read_input_tokens": None,
+                    "cache_creation_input_tokens": None,
+                    "output_tokens": 5100,
+                }
+            )
+        ],
+    )
+    result = await design_once(synth)
+    # Before: TypeError from int(None), after a call that was already paid for.
+    assert len(seen) == 1
+    assert (result.meta.input_tokens, result.meta.cache_read_tokens) == (640, 2800)
+    assert result.meta.output_tokens == 5100
+    assert result.meta.cost_micro_usd > 0
+
+
+@pytest.mark.asyncio
+async def test_closing_usage_is_cumulative_and_replaces_the_start_count():
+    synth = designer(
+        [],
+        [
+            with_closing_usage(
+                {
+                    "input_tokens": 640,
+                    "cache_read_input_tokens": 0,
+                    "cache_creation_input_tokens": 2800,
+                    "output_tokens": 5100,
+                }
+            )
+        ],
+    )
+    result = await design_once(synth)
+    # Not 1 + 5100: the closing count is the whole reply. A cache write is charged as one.
+    assert result.meta.output_tokens == 5100
+    assert (result.meta.cache_read_tokens, result.meta.cache_creation_tokens) == (0, 2800)
+    read_instead = designer([], [design_stream_events(WHOLE_REPLY)])
+    cheaper = await design_once(read_instead)
+    assert result.meta.cost_micro_usd > cheaper.meta.cost_micro_usd
+
+
+@pytest.mark.asyncio
+async def test_a_reply_with_no_closing_usage_and_null_counts_is_still_priced():
+    events = with_closing_usage(None)
+    events[0]["message"]["usage"] = {"input_tokens": 640, "output_tokens": None}
+    result = await design_once(designer([], [events]))
+    assert (result.meta.input_tokens, result.meta.output_tokens) == (640, 0)
+
+
+# ---------------------------------------------------------------------------
+# Each call keeps its own time limit on the shared connection pool
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_the_vision_call_keeps_its_own_timeout_on_a_pool_another_call_made(monkeypatch):
+    from scanmon_gateway.providers import anthropic_claude
+    from scanmon_gateway.providers.base import run_image_precheck
+    from tests.test_providers import STREAM_WIRE, _sse, _stream_events
+
+    limits: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        limits.append(dict(request.extensions["timeout"]))
+        return httpx.Response(
+            200,
+            content=_sse(_stream_events(json.dumps(STREAM_WIRE))),
+            headers={"content-type": "text/event-stream"},
+        )
+
+    # The pool as a design call would have made it first: a 90 s limit.
+    pool = httpx.AsyncClient(timeout=90.0, transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(anthropic_claude, "_shared_client", lambda _timeout: pool)
+    vision = anthropic_claude.AnthropicClaudeVisionProvider(
+        api_key="sk-ant-test-key", timeout_seconds=25.0
+    )
+    precheck = run_image_precheck(make_test_webp())
+    try:
+        await vision.extract_ir(precheck.exif_stripped_bytes, "scn_pool_001", precheck)
+    finally:
+        await pool.aclose()
+    assert [limit["read"] for limit in limits] == [25.0]
+    assert limits[0]["connect"] == 10.0
