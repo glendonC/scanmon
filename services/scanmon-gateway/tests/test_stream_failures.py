@@ -255,3 +255,66 @@ def test_both_time_limits_are_settings_with_defaults_above_the_measured_times(mo
     monkeypatch.setenv("SCANMON_SCAN_JOB_TIMEOUT_S", "120")
     tuned = GatewaySettings.from_env()
     assert (tuned.genesis_attempt_timeout_s, tuned.scan_job_timeout_s) == (60.0, 120.0)
+
+
+# ---------------------------------------------------------------------------
+# How many times a call that was already answered may be paid for
+# ---------------------------------------------------------------------------
+
+
+class CutAfterStart(httpx.AsyncByteStream):
+    """A reply that starts and is then cut: by the server closing, or by a read timing out."""
+
+    def __init__(self, head: list[dict], *, read_timeout: bool) -> None:
+        self._head = head
+        self._read_timeout = read_timeout
+
+    async def __aiter__(self):
+        yield sse(self._head)
+        if self._read_timeout:
+            raise httpx.ReadTimeout("no bytes for too long")
+
+
+def always_cut_transport(seen: list[dict], *, read_timeout: bool = False):
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            stream=CutAfterStart(
+                design_stream_events(WHOLE_REPLY, finish=False)[:6], read_timeout=read_timeout
+            ),
+            headers={"content-type": "text/event-stream"},
+        )
+
+    return httpx.MockTransport(handler)
+
+
+async def _no_sleep(_seconds: float) -> None:
+    return None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("read_timeout", [False, True])
+async def test_a_design_whose_every_stream_is_cut_is_paid_for_twice_at_most(read_timeout):
+    seen: list[dict] = []
+    synth = OpusGenesisSynthesizer(
+        api_key="sk-ant-test-key",
+        transport=always_cut_transport(seen, read_timeout=read_timeout),
+        sleep_fn=_no_sleep,
+    )
+    with pytest.raises(ProviderTransientError):
+        await design_once(synth)
+    # Each of these began to answer, so each is billed: two, not the four of before.
+    assert len(seen) == 2
+
+
+@pytest.mark.asyncio
+async def test_refusals_before_any_answer_cost_nothing_and_keep_their_own_retries():
+    seen: list[dict] = []
+    overloaded = (529, {"type": "error", "error": {"type": "overloaded_error", "message": "x"}})
+    synth = designer(
+        seen, [overloaded, overloaded, overloaded, design_stream_events(WHOLE_REPLY)]
+    )
+    result = await design_once(synth)
+    assert len(seen) == 4
+    assert result.proposal.display_name == "Strumhollow"

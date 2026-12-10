@@ -77,6 +77,9 @@ ANTHROPIC_API_VERSION = "2023-06-01"
 DEFAULT_OPUS_MODEL = "claude-opus-5-5"
 # max_tokens caps thinking plus the visible reply, so this leaves room for both.
 OPUS_GENESIS_MAX_TOKENS = 16000
+# A design attempt the API began to answer is billed (about $0.12) and takes about 40 s, so a
+# design is paid for twice at most. Refusals before any answer keep the wider `max_retries`.
+GENESIS_MAX_ANSWERED_ATTEMPTS = 2
 GENESIS_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # Models that take `speed: "fast"` on the Messages API (fast mode docs, Dec 2026).
 FAST_MODE_MODELS = ("claude-opus-5-5", "claude-fable-5-2", "claude-mythos-5-2")
@@ -1501,6 +1504,7 @@ class OpusGenesisSynthesizer:
             timing=timing,
             request_timeout_seconds=self._attempt_deadline_seconds,
             attempt_deadline_seconds=self._attempt_deadline_seconds,
+            max_answered_attempts=GENESIS_MAX_ANSWERED_ATTEMPTS,
         )
         usage = body_json.get("usage", {}) or {}
         timing["total_ms"] = latency_ms

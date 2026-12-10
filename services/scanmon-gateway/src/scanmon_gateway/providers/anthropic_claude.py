@@ -670,6 +670,7 @@ async def _post_anthropic_messages(
     timing: dict[str, int] | None = None,
     request_timeout_seconds: float | None = None,
     attempt_deadline_seconds: float | None = None,
+    max_answered_attempts: int | None = None,
 ) -> tuple[dict[str, Any], str | None, int]:
     """Shared hardened POST helper for Anthropic Messages API with effort-fallback and retry discipline.
 
@@ -681,6 +682,8 @@ async def _post_anthropic_messages(
     was chosen by whichever call made it. It limits the gap between two reads, and a stream
     that keeps sending keep-alives never trips it, so `attempt_deadline_seconds` limits each
     attempt by the clock: an attempt that runs past it is treated as a stream that broke.
+    `max_answered_attempts` caps the attempts the API began to answer. Each of those is billed,
+    unlike one refused before it started, so they get a tighter cap than `max_retries`.
     """
     headers = {
         "x-api-key": api_key,
@@ -697,7 +700,9 @@ async def _post_anthropic_messages(
     if client is None:
         client = httpx.AsyncClient(timeout=timeout_seconds, transport=transport)
     try:
+        answered_attempts = 0
         for attempt in range(max_retries + 1):
+            attempt_state: dict[str, Any] = {}
             try:
                 async with asyncio.timeout(attempt_deadline_seconds):
                     resp = await _send_messages_request(
@@ -709,28 +714,27 @@ async def _post_anthropic_messages(
                         t0,
                         timing,
                         request_timeout_seconds,
+                        attempt_state,
                     )
-            except TimeoutError as exc:
+            except (TimeoutError, _StreamInterrupted, httpx.HTTPError) as exc:
                 last_error = exc
-                if attempt < max_retries:
-                    await sleep_fn((0.4 * (2**attempt)) + rng.uniform(0.05, 0.25))
+                if attempt_state.get("answered"):
+                    answered_attempts += 1
+                paid_enough = (
+                    max_answered_attempts is not None
+                    and answered_attempts >= max_answered_attempts
+                )
+                if attempt < max_retries and not paid_enough:
+                    base = 0.5 if isinstance(exc, httpx.HTTPError) else 0.4
+                    await sleep_fn((base * (2**attempt)) + rng.uniform(0.05, 0.25))
                     continue
-                raise ProviderTransientError(
-                    f"Anthropic call ran past its {attempt_deadline_seconds} s limit"
-                ) from exc
-            except _StreamInterrupted as exc:
-                last_error = exc
-                if attempt < max_retries:
-                    await sleep_fn((0.4 * (2**attempt)) + rng.uniform(0.05, 0.25))
-                    continue
-                raise ProviderTransientError(f"Anthropic stream failed: {exc}") from exc
-            except httpx.HTTPError as exc:
-                last_error = exc
-                if attempt < max_retries:
-                    backoff = (0.5 * (2**attempt)) + rng.uniform(0.05, 0.25)
-                    await sleep_fn(backoff)
-                    continue
-                raise ProviderTransientError(f"Anthropic network error: {exc}") from exc
+                if isinstance(exc, TimeoutError):
+                    what = f"Anthropic call ran past its {attempt_deadline_seconds} s limit"
+                elif isinstance(exc, _StreamInterrupted):
+                    what = f"Anthropic stream failed: {exc}"
+                else:
+                    what = f"Anthropic network error: {exc}"
+                raise ProviderTransientError(what) from exc
 
             body_text = resp.text
             body_json = resp.body
@@ -917,8 +921,13 @@ async def _send_messages_request(
     t0: float,
     timing: dict[str, int] | None,
     request_timeout_seconds: float | None = None,
+    attempt_state: dict[str, Any] | None = None,
 ) -> _MessagesReply:
-    """One attempt. A streamed 200 is folded back into the shape of a plain Messages reply."""
+    """One attempt. A streamed 200 is folded back into the shape of a plain Messages reply.
+
+    `attempt_state["answered"]` is set once the API has begun a streamed answer: from then on
+    the attempt is billed, however it ends.
+    """
     # The limit is on the gap between reads; connecting gets ten seconds at most.
     extra: dict[str, Any] = (
         {}
@@ -958,6 +967,8 @@ async def _send_messages_request(
                     on_text(whole)
             return _MessagesReply(resp.status_code, resp.headers, raw, parsed)
 
+        if attempt_state is not None:
+            attempt_state["answered"] = True
         message: dict[str, Any] = {}
         usage: dict[str, Any] = {}
         text_parts: list[str] = []
