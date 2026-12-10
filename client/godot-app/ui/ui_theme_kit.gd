@@ -117,107 +117,40 @@ const V6_MODE_QUEST: Color = Color("#39D99B")
 const V5_SCROLL_FADE_PX: float = 30.0
 const V5_GRID_UNIT: int = 4
 
-# --- Cached Variable Fonts & Bestiary Enrichments ---
-static var _fonts_ready: bool = false
-static var _base_geist: FontFile = null
-static var _base_mono: FontFile = null
-static var _font_display_light: FontVariation = null
-static var _font_light: FontVariation = null
-static var _font_regular: FontVariation = null
-static var _font_medium: FontVariation = null
-static var _font_mono: FontVariation = null
-static var _font_mono_med: FontVariation = null
+# --- Fonts live in ScanmonDS (res://ui/design_system.gd); these names stay as thin delegates ---
+const DSRef = preload("res://ui/design_system.gd")
+const FadedScrollContainer = DSRef.FadedScroll
 
 static var _enrichments_loaded: bool = false
 static var _enrichments_by_species: Dictionary = {}
 
 
 static func ensure_fonts() -> bool:
-	if _fonts_ready and _base_geist != null and _base_mono != null:
-		return true
-
-	var geist_bytes := FileAccess.get_file_as_bytes(GEIST_VAR_PATH)
-	var mono_bytes := FileAccess.get_file_as_bytes(GEIST_MONO_PATH)
-	if geist_bytes.is_empty() or mono_bytes.is_empty():
-		push_error("ScanmonUIKit: Missing bundled Geist variable font files in res://assets/fonts/")
-		return false
-
-	_base_geist = FontFile.new()
-	_base_geist.data = geist_bytes
-	_base_geist.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-	_base_geist.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
-
-	_base_mono = FontFile.new()
-	_base_mono.data = mono_bytes
-	_base_mono.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-	_base_mono.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
-
-	var ts := TextServerManager.get_primary_interface()
-	var tag_wght: int = ts.name_to_tag("wght") if ts != null else 2003265652
-	var tag_tnum: int = ts.name_to_tag("tnum") if ts != null else 1953396077
-
-	_font_display_light = FontVariation.new()
-	_font_display_light.base_font = _base_geist
-	_font_display_light.variation_opentype = {tag_wght: 300}
-	_font_display_light.spacing_glyph = -1
-
-	_font_light = FontVariation.new()
-	_font_light.base_font = _base_geist
-	_font_light.variation_opentype = {tag_wght: 300}
-
-	_font_regular = FontVariation.new()
-	_font_regular.base_font = _base_geist
-	_font_regular.variation_opentype = {tag_wght: 400}
-
-	_font_medium = FontVariation.new()
-	_font_medium.base_font = _base_geist
-	_font_medium.variation_opentype = {tag_wght: 500}
-	_font_medium.spacing_glyph = 1
-
-	_font_mono = FontVariation.new()
-	_font_mono.base_font = _base_mono
-	_font_mono.variation_opentype = {tag_wght: 400}
-	_font_mono.opentype_features = {tag_tnum: 1}
-	_font_mono.spacing_glyph = 1
-
-	_font_mono_med = FontVariation.new()
-	_font_mono_med.base_font = _base_mono
-	_font_mono_med.variation_opentype = {tag_wght: 500}
-	_font_mono_med.opentype_features = {tag_tnum: 1}
-	_font_mono_med.spacing_glyph = 1
-
-	_fonts_ready = true
-	return true
+	return DSRef.ensure_fonts()
 
 
 static func font_display_light() -> Font:
-	ensure_fonts()
-	return _font_display_light
+	return DSRef.font_face(DSRef.Face.DISPLAY_LIGHT)
 
 
 static func font_light() -> Font:
-	ensure_fonts()
-	return _font_light
+	return DSRef.font_face(DSRef.Face.LIGHT)
 
 
 static func font_regular() -> Font:
-	ensure_fonts()
-	return _font_regular
+	return DSRef.font_face(DSRef.Face.REGULAR)
 
 
 static func font_medium() -> Font:
-	ensure_fonts()
-	return _font_medium
+	return DSRef.font_face(DSRef.Face.MEDIUM)
 
 
 static func font_mono() -> Font:
-	ensure_fonts()
-	return _font_mono
+	return DSRef.font_face(DSRef.Face.MONO)
 
 
 static func font_mono_med() -> Font:
-	ensure_fonts()
-	return _font_mono_med
+	return DSRef.font_face(DSRef.Face.MONO_MEDIUM)
 
 
 static func get_material_palette(dominant_material: String) -> Dictionary:
@@ -648,7 +581,7 @@ static func humanize_slug(slug: String) -> String:
 
 
 static func get_clean_anatomy_callout(species_id: String, bp: Dictionary, slot_key: String) -> Dictionary:
-	## Returns clean, human-readable `{title, sub}` for Studio 3D Anatomy callouts -
+	## Returns clean, human-readable `{title, sub}` for Studio 3D Anatomy callouts:
 	## strictly zero leaked internal slugs (`SHELL:KILNMUG CREST`) or dev floats (`RATIO 0.85`).
 	var sid := species_id.strip_edges().to_lower()
 	if not sid.is_empty() and not sid.begins_with("species_"):
@@ -1838,183 +1771,9 @@ static func load_discovered_species() -> Array[Dictionary]:
 	return out
 
 
-# =============================================================================
-# v5 Reusable Smooth Alpha-Fade Scroll Mask (`FadedScrollContainer`)
-# Smooth top/bottom alpha-fade curtains weighted by actual scroll overflow.
-# Zero mid-pixel hard clipping, sleek 5px hairline scrollbar, 0 idle redraws!
-# =============================================================================
-class _ScrollFadeCurtain extends Control:
-	var fade_color: Color = Color("#0D1016")
-	var fade_height_px: float = 30.0
-	var top_strength: float = 0.0
-	var bottom_strength: float = 0.0
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		set_anchors_preset(Control.PRESET_FULL_RECT)
-
-	func _draw() -> void:
-		if size.x < 8.0 or size.y < 16.0:
-			return
-		var fh: float = minf(fade_height_px, size.y * 0.34)
-		const STEPS: int = 10
-		if top_strength > 0.01:
-			var strip_h: float = fh / float(STEPS)
-			for i in range(STEPS):
-				var t0: float = float(i) / float(STEPS)
-				var a: float = pow(1.0 - t0, 1.9) * top_strength * fade_color.a
-				draw_rect(Rect2(0.0, float(i) * strip_h, size.x, strip_h + 0.6), Color(fade_color.r, fade_color.g, fade_color.b, a), true)
-		if bottom_strength > 0.01:
-			var strip_h: float = fh / float(STEPS)
-			var y_start: float = size.y - fh
-			for i in range(STEPS):
-				var t1: float = float(i + 1) / float(STEPS)
-				var a: float = pow(t1, 1.9) * bottom_strength * fade_color.a
-				draw_rect(Rect2(0.0, y_start + float(i) * strip_h, size.x, strip_h + 0.6), Color(fade_color.r, fade_color.g, fade_color.b, a), true)
-
-
-class FadedScrollContainer extends MarginContainer:
-	var scroll: ScrollContainer = null
-	var _curtain: _ScrollFadeCurtain = null
-	var fade_color: Color = Color("#0D1016")
-	var fade_height_px: float = 30.0
-
-	var scroll_vertical: int:
-		get:
-			return scroll.scroll_vertical if scroll != null else 0
-		set(value):
-			if scroll != null:
-				scroll.scroll_vertical = value
-				_update_fade()
-
-	var horizontal_scroll_mode: ScrollContainer.ScrollMode:
-		get:
-			return scroll.horizontal_scroll_mode if scroll != null else ScrollContainer.SCROLL_MODE_DISABLED
-		set(value):
-			if scroll != null:
-				scroll.horizontal_scroll_mode = value
-
-	var vertical_scroll_mode: ScrollContainer.ScrollMode:
-		get:
-			return scroll.vertical_scroll_mode if scroll != null else ScrollContainer.SCROLL_MODE_AUTO
-		set(value):
-			if scroll != null:
-				scroll.vertical_scroll_mode = value
-
-	var follow_focus: bool:
-		get:
-			return scroll.follow_focus if scroll != null else false
-		set(value):
-			if scroll != null:
-				scroll.follow_focus = value
-
-	func _init(p_fade_color: Color = Color("#0D1016"), p_fade_px: float = 30.0) -> void:
-		fade_color = p_fade_color
-		fade_height_px = p_fade_px
-		add_theme_constant_override("margin_left", 0)
-		add_theme_constant_override("margin_right", 0)
-		add_theme_constant_override("margin_top", 0)
-		add_theme_constant_override("margin_bottom", 0)
-		clip_contents = true
-
-		scroll = ScrollContainer.new()
-		scroll.name = "InnerScroll"
-		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		_style_scrollbar(scroll)
-		super.add_child(scroll)
-
-		_curtain = _ScrollFadeCurtain.new()
-		_curtain.name = "ScrollFadeCurtain"
-		_curtain.fade_color = fade_color
-		_curtain.fade_height_px = fade_height_px
-		_curtain.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_curtain.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		super.add_child(_curtain)
-
-	static func _style_scrollbar(sc: ScrollContainer) -> void:
-		var vbar := sc.get_v_scroll_bar()
-		if vbar == null:
-			return
-		vbar.custom_minimum_size = Vector2(5.0, 0.0)
-		var track := StyleBoxEmpty.new()
-		var grab := StyleBoxFlat.new()
-		grab.bg_color = Color(0.957, 0.949, 0.925, 0.22)
-		grab.set_corner_radius_all(2)
-		var grab_hi := grab.duplicate() as StyleBoxFlat
-		grab_hi.bg_color = Color(0.957, 0.949, 0.925, 0.48)
-		vbar.add_theme_stylebox_override("scroll", track)
-		vbar.add_theme_stylebox_override("grabber", grab)
-		vbar.add_theme_stylebox_override("grabber_highlight", grab_hi)
-		vbar.add_theme_stylebox_override("grabber_pressed", grab_hi)
-
-	func _ready() -> void:
-		var vbar := scroll.get_v_scroll_bar()
-		if vbar != null:
-			if not vbar.value_changed.is_connected(_on_vbar_changed):
-				vbar.value_changed.connect(_on_vbar_changed)
-			if not vbar.changed.is_connected(_update_fade):
-				vbar.changed.connect(_update_fade)
-		if not resized.is_connected(_update_fade):
-			resized.connect(_update_fade)
-		call_deferred("_update_fade")
-
-	func set_fade_color(col: Color) -> void:
-		fade_color = col
-		if _curtain != null:
-			_curtain.fade_color = col
-			_curtain.queue_redraw()
-
-	func set_fade_height(px: float) -> void:
-		fade_height_px = maxf(8.0, px)
-		if _curtain != null:
-			_curtain.fade_height_px = fade_height_px
-			_curtain.queue_redraw()
-
-	func add_content(node: Control) -> void:
-		if scroll != null:
-			scroll.add_child(node)
-			call_deferred("_update_fade")
-
-	func get_scroll_container() -> ScrollContainer:
-		return scroll
-
-	func get_v_scroll_bar() -> VScrollBar:
-		return scroll.get_v_scroll_bar() if scroll != null else null
-
-	func get_h_scroll_bar() -> HScrollBar:
-		return scroll.get_h_scroll_bar() if scroll != null else null
-
-	func _on_vbar_changed(_val: float) -> void:
-		_update_fade()
-
-	func _update_fade() -> void:
-		if scroll == null or _curtain == null:
-			return
-		var vbar := scroll.get_v_scroll_bar()
-		if vbar == null:
-			return
-		var max_scroll: float = maxf(0.0, vbar.max_value - vbar.page)
-		if max_scroll <= 1.0:
-			if _curtain.top_strength != 0.0 or _curtain.bottom_strength != 0.0:
-				_curtain.top_strength = 0.0
-				_curtain.bottom_strength = 0.0
-				_curtain.queue_redraw()
-			return
-		var cur_v: float = clampf(vbar.value, 0.0, max_scroll)
-		var new_top: float = clampf(cur_v / 26.0, 0.0, 1.0)
-		var new_bot: float = clampf((max_scroll - cur_v) / 26.0, 0.0, 1.0)
-		if absf(new_top - _curtain.top_strength) > 0.01 or absf(new_bot - _curtain.bottom_strength) > 0.01:
-			_curtain.top_strength = new_top
-			_curtain.bottom_strength = new_bot
-			_curtain.queue_redraw()
-
-
 static func make_faded_scroll(
 	p_fade_color: Color = V4_BG_SOLID,
 	p_fade_px: float = V5_SCROLL_FADE_PX
 ) -> FadedScrollContainer:
-	return FadedScrollContainer.new(p_fade_color, p_fade_px)
+	return DSRef.make_faded_scroll(p_fade_color, p_fade_px)
 
