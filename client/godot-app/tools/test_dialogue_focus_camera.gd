@@ -78,6 +78,7 @@ func _run_all() -> void:
 	await _test_dialogue_plate_unified()
 	await _test_lumi_one_language()
 	await _test_navigator_overlay()
+	await _test_raid_framing()
 
 	# MainController owns Engine.time_scale (slow-mo resets), so the live flow runs in real time.
 	Engine.time_scale = prev_time_scale
@@ -226,7 +227,7 @@ func _assert_dof_off(cam: Camera3D, label: String) -> void:
 # -----------------------------------------------------------------------------
 
 func _test_rig_topology_and_tracking() -> void:
-	print("\n[1/6] Rig topology, spring-tip tracking, zoom, orbit and occlusion...")
+	print("\n[1/7] Rig topology, spring-tip tracking, zoom, orbit and occlusion...")
 	var world := Node3D.new()
 	world.name = "FocusRigWorld"
 	root.add_child(world)
@@ -299,7 +300,7 @@ func _test_rig_topology_and_tracking() -> void:
 # -----------------------------------------------------------------------------
 
 func _test_focus_hold_framing_and_dof() -> void:
-	print("\n[2/6] Focus blend, close-up hold across physics frames, framing and DOF...")
+	print("\n[2/7] Focus blend, close-up hold across physics frames, framing and DOF...")
 	var world := Node3D.new()
 	world.name = "FocusHoldWorld"
 	root.add_child(world)
@@ -434,7 +435,7 @@ func _label_fits(lbl: Label, role: int) -> bool:
 
 
 func _test_dialogue_plate_unified() -> void:
-	print("\n[3/6] Dialogue plate: one row component, no portrait, nothing behind the plate, clean copy...")
+	print("\n[3/7] Dialogue plate: one row component, no portrait, nothing behind the plate, clean copy...")
 	var long_dash: String = String.chr(0x2014)
 	var profiles: Dictionary = PersonaCatalogCls.get_all_dialogue_profiles()
 	_assert(profiles.size() >= 4, "Persona catalog exposes dialogue profiles (%d)" % profiles.size())
@@ -552,6 +553,85 @@ func _test_dialogue_plate_unified() -> void:
 # 4. Live flow: [F] on Maya in Washington Square through MainController
 # -----------------------------------------------------------------------------
 
+class FakeBoss extends RefCounted:
+	var active: bool = false
+	var pos: Vector3 = Vector3.ZERO
+	var height_m: float = 12.0
+	func is_boss_active() -> bool:
+		return active
+	func get_boss_world_position() -> Vector3:
+		return pos
+	func get_boss_height_m() -> float:
+		return height_m
+
+
+func _test_raid_framing() -> void:
+	print("\n[6/7] Raid framing: the boss's head stays below the boss header, the player stays in frame...")
+	var world := Node3D.new()
+	world.name = "RaidFramingWorld"
+	root.add_child(world)
+	_make_floor(world)
+	var pc := PlayerCtrlCls.new()
+	pc.name = "RaidFramingPlayer"
+	world.add_child(pc)
+	pc.global_position = Vector3(0.0, 0.05, 0.0)
+	pc.set_controls_active(true)
+	var cam := pc.get_camera()
+	var tip := _spring_tip(pc)
+	await _physics_frames(30)
+	var boss := FakeBoss.new()
+	pc.set_raid_framing_subject(boss)
+	await _physics_frames(30)
+	var idle: Dictionary = pc.get_raid_framing_state()
+	_assert(not bool(idle["active"]) and is_zero_approx(float(idle["tilt_rad"])) and is_zero_approx(float(idle["fov_add"])) and _xform_delta(cam.global_transform, tip.global_transform) < 0.0005, "with no boss up the camera is the chase camera, untouched")
+
+	var sizes: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
+	var root_size_before: Vector2i = root.size
+	var fwd: Vector3 = -cam.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	# The capture suite's fight: a 12 m boss 18 m ahead. Default pitch first, then the look-up
+	# pitch a player takes to see the boss, then a boss 9 m ahead.
+	var cases: Array = [["default pitch, 18 m", 18.1, 0.0], ["looking up, 18 m", 18.1, 0.27], ["default pitch, 9 m", 9.0, -0.27]]
+	for vp in sizes:
+		root.size = Vector2i(vp)
+		await _physics_frames(4)
+		var limit: float = ((DS.hud_zone_rects(vp)["top_center"] as Rect2).end.y + 16.0) / vp.y
+		_assert(root.get_visible_rect().size.is_equal_approx(vp), "the viewport is %dx%d for this pass" % [int(vp.x), int(vp.y)])
+		for c in cases:
+			boss.pos = pc.global_position + fwd * float(c[1])
+			boss.pos.y = 0.0
+			boss.active = true
+			if not is_zero_approx(float(c[2])):
+				pc.apply_manual_camera_orbit(0.0, float(c[2]))
+			await _physics_frames(110)
+			var head_world: Vector3 = boss.pos + Vector3(0.0, boss.height_m, 0.0)
+			var st: Dictionary = pc.get_raid_framing_state()
+			var head_scr: Vector3 = _project(cam, head_world, vp)
+			var feet_scr: Vector3 = _project(cam, pc.global_position, vp)
+			var crown_scr: Vector3 = _project(cam, pc.global_position + Vector3(0.0, 1.7, 0.0), vp)
+			var tag: String = "%s at %dx%d" % [String(c[0]), int(vp.x), int(vp.y)]
+			_assert(head_scr.z > 0.0 and head_scr.y >= limit and head_scr.y < 0.6, "%s: the boss's head projects below the header plus 16 px (%.0f px, limit %.0f px)" % [tag, head_scr.y * vp.y, limit * vp.y])
+			_assert(feet_scr.z > 0.0 and feet_scr.y <= 0.97 and crown_scr.y > limit and feet_scr.x > 0.1 and feet_scr.x < 0.9, "%s: the player stays in frame (feet at %.0f%%, head at %.0f%%)" % [tag, feet_scr.y * 100.0, crown_scr.y * 100.0])
+			_assert(bool(st["active"]) and float(st["tilt_rad"]) > 0.0 and float(st["head_limit_frac"]) >= limit and cam.fov <= PlayerCtrlCls.RAID_FOV_MAX + 0.5, "%s: the camera looks up %.1f degrees with a %.1f degree lens" % [tag, rad_to_deg(float(st["tilt_rad"])), cam.fov])
+
+		# A boss at the player's shoulder cannot be framed: the player still never leaves the frame.
+		boss.pos = pc.global_position + fwd * 3.0
+		boss.pos.y = 0.0
+		await _physics_frames(110)
+		var feet_close: Vector3 = _project(cam, pc.global_position, vp)
+		_assert(feet_close.z > 0.0 and feet_close.y <= 0.97, "boss 3 m ahead at %dx%d: the player keeps the frame (feet at %.0f%%)" % [int(vp.x), int(vp.y), feet_close.y * 100.0])
+	root.size = root_size_before
+
+	boss.active = false
+	await _physics_frames(150)
+	var after: Dictionary = pc.get_raid_framing_state()
+	_assert(not bool(after["active"]) and is_zero_approx(float(after["tilt_rad"])) and is_zero_approx(float(after["fov_add"])) and is_zero_approx(float(after["arm_add_m"])) and _xform_delta(cam.global_transform, tip.global_transform) < 0.0005 and absf(cam.fov - PlayerCtrlCls.CAMERA_BASE_FOV) < 0.2, "when the boss falls the camera returns to the chase camera and the base lens")
+	pc.set_raid_framing_subject(null)
+	root.remove_child(world)
+	world.free()
+
+
 class FakeHudOwner extends Node:
 	## Stands in for MainController: records the C4 call.
 	var calls: Array = []
@@ -561,7 +641,7 @@ class FakeHudOwner extends Node:
 
 
 func _test_lumi_one_language() -> void:
-	print("\n[4/6] Lumi: one color in 2D and 3D, one prompt plate, zone rects inside the budget...")
+	print("\n[4/7] Lumi: one color in 2D and 3D, one prompt plate, zone rects inside the budget...")
 	var one_color: bool = true
 	for mood in LumiWidgetCls.MOOD_PALETTES.keys():
 		var pal: Dictionary = LumiWidgetCls.MOOD_PALETTES[mood]
@@ -663,7 +743,7 @@ func _nav_context() -> Dictionary:
 
 
 func _test_navigator_overlay() -> void:
-	print("\n[5/6] Navigator: four plates on the open world, every key written, HUD hidden through C4...")
+	print("\n[5/7] Navigator: four plates on the open world, every key written, HUD hidden through C4...")
 	var long_dash: String = String.chr(0x2014)
 	for vp in RESOLUTIONS:
 		var tag: String = "%dx%d" % [int(vp.x), int(vp.y)]
@@ -864,7 +944,7 @@ func _assert_trainer_tags(trainers: Node, observer: Vector3) -> void:
 
 
 func _test_live_maya_dialogue_flow() -> void:
-	print("\n[6/6] Live MainController flow: [F] on Maya in Washington Square...")
+	print("\n[7/7] Live MainController flow: [F] on Maya in Washington Square...")
 	var packed := ResourceLoader.load("res://scenes/main.tscn") as PackedScene
 	_assert(packed != null, "main.tscn loads cleanly")
 	if packed == null:

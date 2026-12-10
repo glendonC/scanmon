@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## heroic dual-framing Lock-On & FOV kicks, executes real `ability_dag.v1` JSON via Tier A
 ## integer `AbilityDAGExecutor`, and dispatches physical channel stimuli into ReactionGraph.
 
+const DS = preload("res://ui/design_system.gd")
 const RigDriver = preload("res://creatures/creature_rig_driver.gd")
 const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
 const DAGExecutor = preload("res://sim_core/ability_dag_executor.gd")
@@ -54,6 +55,16 @@ const CAMERA_PERFECT_DODGE_FOV: float = 58.0
 
 # Dialogue interaction focus: portrait close-up shot and depth-of-field tuning
 const FOCUS_PORTRAIT_FOV: float = 38.5
+# Raid framing: while a boss encounter runs, the camera looks up (and widens if it must) until the
+# boss's head sits below the boss header, and never so far that the player leaves the frame.
+const RAID_HEAD_CLEAR_PX: float = 16.0
+const RAID_HEAD_PAD_PX: float = 10.0
+const RAID_FEET_MAX_FRAC: float = 0.93
+const RAID_FOV_MAX: float = 72.0
+const RAID_BLEND_RATE: float = 6.0
+const RAID_POLL_TICKS: int = 15
+const RAID_PULL_BACK_FROM_M: float = 16.0
+const RAID_PULL_BACK_M: float = 4.0
 const FOCUS_SHOT_DISTANCE_M: float = 2.45
 const FOCUS_SHOT_MIN_DISTANCE_M: float = 1.7
 const FOCUS_LOOK_HEIGHT_RATIO: float = 0.72
@@ -204,6 +215,16 @@ var _cam_rig_fov: float = CAMERA_BASE_FOV
 # Dialogue interaction focus: blend from the spring tip to a portrait close-up with depth of field.
 var _focus_active: bool = false
 var _focus_blend: float = 0.0
+var _raid_subject: Object = null
+var _raid_subject_given: bool = false
+var _raid_active: bool = false
+var _raid_height_m: float = 0.0
+var _raid_tick: int = 0
+var _raid_tilt: float = 0.0
+var _raid_fov_add: float = 0.0
+var _raid_len_add: float = 0.0
+var _raid_vp: Vector2 = Vector2.ZERO
+var _raid_head_frac: float = 0.16
 var _focus_subject_pos: Vector3 = Vector3.ZERO
 var _focus_subject_height_m: float = 1.45
 var _focus_target_fov: float = FOCUS_PORTRAIT_FOV
@@ -765,15 +786,113 @@ func _step_interaction_focus(delta: float) -> void:
 			_disable_focus_dof()
 
 
+func set_raid_framing_subject(subject: Object) -> void:
+	## The boss encounter to frame: anything with `is_boss_active()`, `get_boss_world_position()` and
+	## `get_boss_height_m()`. Without a call, the host's `coop_boss` is used. Null returns to that.
+	_raid_subject = subject
+	_raid_subject_given = subject != null
+	_raid_tick = -1
+
+
+func get_raid_framing_state() -> Dictionary:
+	return {
+		"active": _raid_active,
+		"tilt_rad": _raid_tilt,
+		"fov_add": _raid_fov_add,
+		"arm_add_m": _raid_len_add,
+		"head_limit_frac": _raid_head_frac,
+	}
+
+
+func _poll_raid_subject() -> void:
+	if _raid_subject != null and not is_instance_valid(_raid_subject):
+		_raid_subject = null
+		_raid_subject_given = false
+	if _raid_subject == null and not _raid_subject_given:
+		var host: Node = get_parent()
+		if host != null and "coop_boss" in host:
+			var boss: Variant = host.get("coop_boss")
+			if boss is Object and is_instance_valid(boss) and (boss as Object).has_method("is_boss_active"):
+				_raid_subject = boss
+	_raid_active = _raid_subject != null and bool(_raid_subject.call("is_boss_active"))
+	if not _raid_active:
+		return
+	_raid_height_m = float(_raid_subject.call("get_boss_height_m"))
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	if not vp.is_equal_approx(_raid_vp) and vp.y > 1.0:
+		_raid_vp = vp
+		var header: Rect2 = DS.hud_zone_rects(vp)["top_center"]
+		_raid_head_frac = (header.end.y + RAID_HEAD_CLEAR_PX + RAID_HEAD_PAD_PX) / vp.y
+
+
+func _step_raid_framing(rest: Transform3D) -> void:
+	## Runs once per physics tick. Costs one counter while no boss is up.
+	_raid_tick += 1
+	if _raid_tick % RAID_POLL_TICKS == 0:
+		_poll_raid_subject()
+	if not _raid_active and _raid_tilt <= 0.0 and _raid_fov_add <= 0.0 and _raid_len_add <= 0.0:
+		return
+	var want_tilt: float = 0.0
+	var want_fov_add: float = 0.0
+	var want_len_add: float = 0.0
+	if _raid_active and not _inspect_mode and is_instance_valid(_raid_subject):
+		var boss_pos: Vector3 = _raid_subject.call("get_boss_world_position")
+		var inv: Transform3D = rest.affine_inverse()
+		var head: Vector3 = inv * (boss_pos + Vector3(0.0, _raid_height_m, 0.0))
+		var feet: Vector3 = inv * global_position
+		var base_t: float = tan(deg_to_rad(_cam_rig_fov) * 0.5)
+		# Only a boss that is in front of the camera and on screen sideways moves the camera.
+		if head.z < -1.0 and feet.z < -0.2 and absf(head.x / -head.z) < base_t * (_raid_vp.x / maxf(_raid_vp.y, 1.0)) * 1.15:
+			var n_top: float = 1.0 - 2.0 * _raid_head_frac
+			var n_bot: float = 2.0 * RAID_FEET_MAX_FRAC - 1.0
+			var elev: float = atan2(head.y, -head.z)
+			var dep: float = atan2(-feet.y, -feet.z)
+			# Close to the boss the arm lets out, so the lens does not have to do all the work.
+			var flat: Vector3 = boss_pos - global_position
+			flat.y = 0.0
+			want_len_add = RAID_PULL_BACK_M * clampf((RAID_PULL_BACK_FROM_M - flat.length()) / (RAID_PULL_BACK_FROM_M * 0.5), 0.0, 1.0)
+			if elev > atan(n_top * base_t):
+				# The span from the player's feet to the boss's head has to fit between the header
+				# and the bottom of the frame: widen the lens only as far as that needs.
+				var t: float = base_t
+				if atan(n_top * t) + atan(n_bot * t) < elev + dep:
+					var lo: float = base_t
+					var hi: float = tan(deg_to_rad(RAID_FOV_MAX) * 0.5)
+					for _i in 10:
+						var mid: float = (lo + hi) * 0.5
+						if atan(n_top * mid) + atan(n_bot * mid) < elev + dep:
+							lo = mid
+						else:
+							hi = mid
+					t = hi
+				want_fov_add = maxf(0.0, rad_to_deg(atan(t)) * 2.0 - _cam_rig_fov)
+				# The player wins a tie: the camera never looks up past the point where they leave.
+				want_tilt = clampf(elev - atan(n_top * t), 0.0, maxf(0.0, atan(n_bot * t) - dep))
+	var k: float = 1.0 - exp(-RAID_BLEND_RATE * get_physics_process_delta_time())
+	_raid_tilt = lerpf(_raid_tilt, want_tilt, k)
+	_raid_fov_add = lerpf(_raid_fov_add, want_fov_add, k)
+	_raid_len_add = lerpf(_raid_len_add, want_len_add, k)
+	if want_len_add <= 0.0 and _raid_len_add < 0.005:
+		_raid_len_add = 0.0
+	if want_tilt <= 0.0 and _raid_tilt < 0.0005:
+		_raid_tilt = 0.0
+	if want_fov_add <= 0.0 and _raid_fov_add < 0.01:
+		_raid_fov_add = 0.0
+
+
 func _sync_camera_to_rig() -> void:
 	## Single writer of the camera transform, FOV and near plane. Runs once per physics tick right after
 	## SpringArm3D's internal pass (via CameraSpringTip), so the camera always shows the settled tip.
 	if _camera == null or _cam_tip == null or not _camera.is_inside_tree():
 		return
 	var rest: Transform3D = _cam_tip.global_transform
+	_step_raid_framing(rest)
+	var rig_fov: float = _cam_rig_fov + _raid_fov_add
+	if _raid_tilt > 0.0:
+		rest.basis = rest.basis * Basis(Vector3.RIGHT, _raid_tilt)
 	if _focus_blend <= 0.0:
 		_camera.global_transform = rest
-		_set_camera_lens(_cam_rig_fov, CAMERA_NEAR_M)
+		_set_camera_lens(rig_fov, CAMERA_NEAR_M)
 		return
 	var ease_t: float = _focus_blend * _focus_blend * (3.0 - 2.0 * _focus_blend)
 	var cam_pos: Vector3 = rest.origin.lerp(_focus_cam_world_pos, ease_t) + _focus_arc_offset * sin(PI * ease_t)
@@ -783,7 +902,7 @@ func _sync_camera_to_rig() -> void:
 		var safe_up: Vector3 = Vector3.FORWARD if absf(to_look.normalized().dot(Vector3.UP)) > 0.96 else Vector3.UP
 		look_basis = Basis.looking_at(to_look, safe_up)
 	_camera.global_transform = Transform3D(rest.basis.orthonormalized().slerp(look_basis, ease_t), cam_pos)
-	_set_camera_lens(lerpf(_cam_rig_fov, _focus_target_fov, ease_t), lerpf(CAMERA_NEAR_M, _focus_near_m, ease_t))
+	_set_camera_lens(lerpf(rig_fov, _focus_target_fov, ease_t), lerpf(CAMERA_NEAR_M, _focus_near_m, ease_t))
 	if _camera_attrs != null and not is_equal_approx(ease_t, _focus_dof_applied_t):
 		# Property writes hit the RenderingServer, so they stop once the pull has settled.
 		_focus_dof_applied_t = ease_t
@@ -1938,7 +2057,7 @@ func _update_camera(delta: float) -> void:
 
 	_sample_continuous_camera_orbit(delta)
 
-	var target_len: float = 2.6 if _inspect_mode else clampf(_cam_zoom_distance, CAM_ZOOM_MIN_M, CAM_ZOOM_MAX_M)
+	var target_len: float = 2.6 if _inspect_mode else clampf(_cam_zoom_distance + _raid_len_add, CAM_ZOOM_MIN_M, CAM_ZOOM_MAX_M)
 	var target_pitch: float = -0.18 if _inspect_mode else _cam_pitch
 	var pivot_bias: Vector3 = Vector3.ZERO
 
