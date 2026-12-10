@@ -200,7 +200,7 @@ async def test_a_design_attempt_that_stalls_is_stopped_by_its_own_time_limit():
 async def test_a_scan_job_that_runs_past_its_limit_fails_cleanly_and_frees_the_player(tmp_path):
     seen: list[dict] = []
     app = create_app(
-        settings=make_settings(tmp_path, scan_job_timeout_s=0.3, daily_novel_scan_cap=1),
+        settings=make_settings(tmp_path, scan_job_timeout_s=0.3, daily_novel_scan_cap=2),
         provider=GuitarVision(),
         genesis_provider=OpusGenesisSynthesizer(
             api_key="sk-ant-test-key",
@@ -218,8 +218,9 @@ async def test_a_scan_job_that_runs_past_its_limit_fails_cleanly_and_frees_the_p
         assert done["error"]["status_code"] == 504
         assert "too long" in done["error"]["detail"]
         assert done["result"] is None
-        # The player's place is free again: with a cap of one scan a day, a second photo is
-        # still taken (a place that was never given back would refuse it).
+        # The player's place is free again. The stopped scan paid for a design attempt, so
+        # it counts as one of the day's two scans; a place that was never given back would
+        # count as the second and refuse this photo.
         again = await client.post(
             "/v1/scans", content=make_test_webp(fg_rgb=(40, 90, 200)), headers=JOB_HEADERS
         )

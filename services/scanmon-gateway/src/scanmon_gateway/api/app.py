@@ -19,6 +19,7 @@ import json
 import logging
 import re
 import secrets
+import time
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import asdict
@@ -134,6 +135,8 @@ class _ScanSpeciesDesigner:
         self._on_restart = on_restart
         # True while a name from the reply in progress is being shown as the new species.
         self.shared_name = False
+        # Design attempts the model began to answer, whether or not a design came of them.
+        self.paid_attempts = 0
         self._on_mark = on_mark if on_mark is not None else (lambda *_args, **_kwargs: 0)
         self._on_paid = on_paid
         self._on_species_preview = on_species_preview
@@ -210,8 +213,23 @@ class _ScanSpeciesDesigner:
             kwargs["on_partial"] = _on_partial
         # Marked last, so the moments the designer reports count from the same instant.
         sent_ms = self._on_mark("design_sent")
-        result = await self._inner.synthesize_species(**kwargs)
+        # Attempts that were cut or unusable report their cost while the call runs; they are
+        # counted here on their way to the scan.
+        scan_sink = spend_sink.get()
+
+        def _attempt_paid(spent: ProviderMeta) -> None:
+            self.paid_attempts += 1
+            if scan_sink is not None:
+                scan_sink(spent)
+
+        sink_token = spend_sink.set(_attempt_paid)
+        try:
+            result = await self._inner.synthesize_species(**kwargs)
+        finally:
+            spend_sink.reset(sink_token)
         paid = getattr(result, "meta", None)
+        if isinstance(paid, ProviderMeta) and not paid.is_mock:
+            self.paid_attempts += 1
         if self._on_paid is not None and isinstance(paid, ProviderMeta):
             self._on_paid(paid)
         timing = getattr(result, "timing", None) or {}
@@ -459,6 +477,13 @@ def create_app(
     # Async reservation lock prevents concurrent TOCTOU bypass of daily scan cap & spend kill-switch
     quota_lock = asyncio.Lock()
     in_flight_player_scans: dict[str, int] = defaultdict(int)
+    # Scans that paid for a species design and then failed, per player and UTC day. A failed
+    # scan saves nothing, so nothing else would count it toward the player's scans of the day.
+    # Kept in memory: a restart forgets it, the spend it stands for is on the ledger.
+    paid_failed_scans: dict[tuple[str, str], int] = defaultdict(int)
+
+    def _utc_day() -> str:
+        return time.strftime("%Y-%m-%d", time.gmtime())
     in_flight_reserved_micro_usd = 0
     estimated_scan_reserve_micro_usd = 1_000  # Conservative $0.001 reserve per concurrent remote call
     # Scans the client polls for (x-scan-job: true). Tasks are held so they are not collected mid-run.
@@ -1100,6 +1125,7 @@ def create_app(
             novel_today = (
                 repository.count_player_novel_scans_today(player_id)
                 + in_flight_player_scans[player_id]
+                + paid_failed_scans.get((player_id, _utc_day()), 0)
             )
             if novel_today >= cfg.daily_novel_scan_cap:
                 raise HTTPException(
@@ -1143,6 +1169,8 @@ def create_app(
 
         # Attempts that were cut and replies that could not be used are charged as they happen.
         sink_token = spend_sink.set(_record_spend)
+        scan_saved = False
+        scan_designer: _ScanSpeciesDesigner | None = None
         try:
             _stage("looking")
             if cached is not None:
@@ -1373,6 +1401,7 @@ def create_app(
                         _start_body_early if use_async_shell and cfg.early_body_build else None
                     ),
                 )
+                scan_designer = effective_genesis_provider
 
             try:
                 _stage("matching")
@@ -1448,12 +1477,20 @@ def create_app(
                 meta=meta,
             )
             _spend_saved(meta)
+            scan_saved = True
             # P1-B: Meter any Branch 3 Opus 5.5 Genesis call in cost_ledger so kill-switch tracks true spend!
             if genesis_meta_out is not None:
                 repository.record_cost_entry(meta=genesis_meta_out, scan_id=scan_id)
                 _spend_saved(genesis_meta_out)
         finally:
             spend_sink.reset(sink_token)
+            if not scan_saved and scan_designer is not None and scan_designer.paid_attempts:
+                # Paid for a design and saved no creature: it still was one of the player's
+                # new scans of the day.
+                today = _utc_day()
+                for stale in [key for key in paid_failed_scans if key[1] != today]:
+                    del paid_failed_scans[stale]
+                paid_failed_scans[(player_id, today)] += 1
             for spent in unsaved_spend:
                 try:
                     _record_spend(spent)
