@@ -1,0 +1,4409 @@
+{
+  "schema_version": "scanmon.world_chunk.v1",
+  "chunk_id": "nyc_wash_sq_0_0",
+  "district": "washington_square_village",
+  "provenance": {
+    "license_mode": "NYC_OPEN_DATA_ONLY",
+    "sources": [
+      "NYC OTI Building Footprints (5zhs-2jue) sha256:b135ea3f9b8a37b6",
+      "NYC DEP Citywide Hydrants (5bgh-vtsn) sha256:dff4dc09941bf75f",
+      "NYC Parks Properties (enfh-gkve) sha256:df507b56a3c05fe8",
+      "NYC Parks Street Trees (uvpi-gqnh) sha256:47bc908f4c87d0df",
+      "Scanmon Authored Landmark Overrides (Washington Square Park Plaza; NYC OTI BIN 1088400 rendered via sculpted wsp_override_arch_landmark)"
+    ],
+    "generated_utc": "2026-12-09T02:00:42Z"
+  },
+  "origin_wgs84": {
+    "lat": 40.730823,
+    "lon": -73.997332
+  },
+  "chunk_size_m": 256,
+  "visual_subchunk_size_m": 64,
+  "material_tag_bits": {
+    "MAT_FERROUS": 1,
+    "MAT_CONDUCTIVE_WET": 2,
+    "MAT_BRITTLE": 4,
+    "MAT_ELASTIC_TENSION": 8,
+    "MAT_RESONANT": 16,
+    "MAT_THERMAL_IGNITABLE": 32,
+    "MAT_MOVABLE_PROP": 64,
+    "MAT_CLIMBABLE_LAUNCH": 128,
+    "MAT_PRESSURIZED_WATER": 256
+  },
+  "buildings": [
+    {
+      "id": "bldg_bin_1008626",
+      "bin": "1008626",
+      "subchunk_xy": [
+        2,
+        3
+      ],
+      "footprint_xz": [
+        [
+          27.695,
+          128.0
+        ],
+        [
+          2.769,
+          111.948
+        ],
+        [
+          -7.569,
+          128.0
+        ]
+      ],
+      "height_m": 47.364,
+      "construction_year": 1973,
+      "style_archetype": "modern_midrise",
+      "material_mask": 5
+    },
+    {
+      "id": "bldg_bin_1008662",
+      "bin": "1008662",
+      "subchunk_xy": [
+        1,
+        3
+      ],
+      "footprint_xz": [
+        [
+          -46.714,
+          83.357
+        ],
+        [
+          -50.393,
+          80.984
+        ],
+        [
+          -68.198,
+          108.581
+        ],
+        [
+          -62.46,
+          112.283
+        ],
+        [
+          -72.6,
+          128.0
+        ],
+        [
+          -37.379,
+          128.0
+        ],
+        [
+          -19.353,
+          100.059
+        ],
+        [
+          -21.458,
+          98.702
+        ],
+        [
+          -20.162,
+          96.694
+        ],
+        [
+          -44.985,
+          80.678
+        ]
+      ],
+      "height_m": 49.978,
+      "construction_year": 2000,
+      "style_archetype": "modern_midrise",
+      "material_mask": 5
+    },
+    {
+      "id": "bldg_bin_1008675",
+      "bin": "1008675",
+      "subchunk_xy": [
+        0,
+        3
+      ],
+      "footprint_xz": [
+        [
+          -127.738,
+          128.0
+        ],
+        [
+          -124.981,
+          123.712
+        ],
+        [
+          -128.0,
+          121.77
+        ],
+        [
+          -128.0,
+          128.0
+        ]
+      ],
+      "height_m": 14.484,
+      "construction_year": 1842,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008676",
+      "bin": "1008676",
+      "subchunk_xy": [
+        0,
+        3
+      ],
+      "footprint_xz": [
+        [
+          -118.486,
+          127.889
+        ],
+        [
+          -124.981,
+          123.712
+        ],
+        [
+          -127.738,
+          128.0
+        ]
+      ],
+      "height_m": 10.266,
+      "construction_year": 1832,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008717",
+      "bin": "1008717",
+      "subchunk_xy": [
+        0,
+        3
+      ],
+      "footprint_xz": [
+        [
+          -100.644,
+          44.527
+        ],
+        [
+          -114.236,
+          65.595
+        ],
+        [
+          -104.424,
+          71.925
+        ],
+        [
+          -107.539,
+          76.753
+        ],
+        [
+          -90.995,
+          87.427
+        ],
+        [
+          -74.288,
+          61.53
+        ]
+      ],
+      "height_m": 20.483,
+      "construction_year": 1893,
+      "style_archetype": "landmark_override",
+      "material_mask": 20
+    },
+    {
+      "id": "bldg_bin_1008808",
+      "bin": "1008808",
+      "subchunk_xy": [
+        3,
+        3
+      ],
+      "footprint_xz": [
+        [
+          107.067,
+          86.554
+        ],
+        [
+          94.156,
+          107.104
+        ],
+        [
+          113.66,
+          119.358
+        ],
+        [
+          126.571,
+          98.808
+        ]
+      ],
+      "height_m": 25.884,
+      "construction_year": 1900,
+      "style_archetype": "limestone_civic",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008809",
+      "bin": "1008809",
+      "subchunk_xy": [
+        3,
+        3
+      ],
+      "footprint_xz": [
+        [
+          126.571,
+          98.808
+        ],
+        [
+          115.037,
+          117.166
+        ],
+        [
+          124.313,
+          122.994
+        ],
+        [
+          128.0,
+          117.126
+        ],
+        [
+          128.0,
+          99.706
+        ]
+      ],
+      "height_m": 26.158,
+      "construction_year": 1900,
+      "style_archetype": "limestone_civic",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008810",
+      "bin": "1008810",
+      "subchunk_xy": [
+        3,
+        3
+      ],
+      "footprint_xz": [
+        [
+          128.0,
+          117.126
+        ],
+        [
+          121.168,
+          128.0
+        ],
+        [
+          128.0,
+          128.0
+        ]
+      ],
+      "height_m": 35.424,
+      "construction_year": 1910,
+      "style_archetype": "limestone_civic",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008820",
+      "bin": "1008820",
+      "subchunk_xy": [
+        3,
+        3
+      ],
+      "footprint_xz": [
+        [
+          128.0,
+          51.602
+        ],
+        [
+          117.132,
+          68.492
+        ],
+        [
+          128.0,
+          75.485
+        ]
+      ],
+      "height_m": 49.426,
+      "construction_year": 1900,
+      "style_archetype": "limestone_civic",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008842",
+      "bin": "1008842",
+      "subchunk_xy": [
+        3,
+        1
+      ],
+      "footprint_xz": [
+        [
+          128.0,
+          -35.284
+        ],
+        [
+          120.372,
+          -22.631
+        ],
+        [
+          127.489,
+          -17.971
+        ],
+        [
+          128.0,
+          -18.82
+        ]
+      ],
+      "height_m": 17.363,
+      "construction_year": 1900,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008843",
+      "bin": "1008843",
+      "subchunk_xy": [
+        3,
+        1
+      ],
+      "footprint_xz": [
+        [
+          128.0,
+          -51.715
+        ],
+        [
+          113.27,
+          -27.281
+        ],
+        [
+          120.372,
+          -22.631
+        ],
+        [
+          128.0,
+          -35.284
+        ]
+      ],
+      "height_m": 17.851,
+      "construction_year": 1920,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008844",
+      "bin": "1008844",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          125.04,
+          -94.369
+        ],
+        [
+          120.668,
+          -86.473
+        ],
+        [
+          127.313,
+          -82.793
+        ],
+        [
+          128.0,
+          -84.033
+        ],
+        [
+          128.0,
+          -92.73
+        ]
+      ],
+      "height_m": 7.215,
+      "construction_year": 1833,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008845",
+      "bin": "1008845",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          118.288,
+          -98.108
+        ],
+        [
+          113.915,
+          -90.212
+        ],
+        [
+          120.668,
+          -86.473
+        ],
+        [
+          125.04,
+          -94.369
+        ]
+      ],
+      "height_m": 6.741,
+      "construction_year": 1833,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008846",
+      "bin": "1008846",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          111.757,
+          -101.724
+        ],
+        [
+          107.385,
+          -93.828
+        ],
+        [
+          113.915,
+          -90.212
+        ],
+        [
+          118.288,
+          -98.108
+        ]
+      ],
+      "height_m": 6.919,
+      "construction_year": 1833,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008847",
+      "bin": "1008847",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          82.827,
+          -128.0
+        ],
+        [
+          75.172,
+          -114.176
+        ],
+        [
+          75.979,
+          -111.218
+        ],
+        [
+          100.492,
+          -97.645
+        ],
+        [
+          117.301,
+          -128.0
+        ]
+      ],
+      "height_m": 85.344,
+      "construction_year": 1926,
+      "style_archetype": "limestone_civic",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008848",
+      "bin": "1008848",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          128.0,
+          -124.887
+        ],
+        [
+          125.369,
+          -126.344
+        ],
+        [
+          121.277,
+          -118.955
+        ],
+        [
+          123.159,
+          -117.913
+        ],
+        [
+          120.108,
+          -112.404
+        ],
+        [
+          128.0,
+          -108.034
+        ]
+      ],
+      "height_m": 19.036,
+      "construction_year": 1930,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008850",
+      "bin": "1008850",
+      "subchunk_xy": [
+        2,
+        0
+      ],
+      "footprint_xz": [
+        [
+          2.406,
+          -128.0
+        ],
+        [
+          1.822,
+          -126.94
+        ],
+        [
+          10.063,
+          -122.405
+        ],
+        [
+          8.861,
+          -120.221
+        ],
+        [
+          9.597,
+          -119.816
+        ],
+        [
+          5.38,
+          -112.152
+        ],
+        [
+          -11.621,
+          -121.509
+        ],
+        [
+          -17.019,
+          -111.701
+        ],
+        [
+          23.996,
+          -85.373
+        ],
+        [
+          30.98,
+          -98.063
+        ],
+        [
+          19.636,
+          -104.307
+        ],
+        [
+          23.853,
+          -111.97
+        ],
+        [
+          24.593,
+          -111.563
+        ],
+        [
+          25.795,
+          -113.747
+        ],
+        [
+          34.165,
+          -109.141
+        ],
+        [
+          35.119,
+          -110.873
+        ],
+        [
+          35.789,
+          -110.504
+        ],
+        [
+          36.136,
+          -111.134
+        ],
+        [
+          37.823,
+          -110.206
+        ],
+        [
+          43.12,
+          -119.832
+        ],
+        [
+          41.434,
+          -120.76
+        ],
+        [
+          41.735,
+          -121.308
+        ],
+        [
+          40.99,
+          -121.718
+        ],
+        [
+          41.979,
+          -123.515
+        ],
+        [
+          33.829,
+          -128.0
+        ]
+      ],
+      "height_m": 63.088,
+      "construction_year": 1952,
+      "style_archetype": "limestone_civic",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1008851",
+      "bin": "1008851",
+      "subchunk_xy": [
+        1,
+        0
+      ],
+      "footprint_xz": [
+        [
+          -39.02,
+          -128.0
+        ],
+        [
+          -39.905,
+          -126.392
+        ],
+        [
+          -27.194,
+          -118.231
+        ],
+        [
+          -21.818,
+          -128.0
+        ]
+      ],
+      "height_m": 17.651,
+      "construction_year": 1920,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1066875",
+      "bin": "1066875",
+      "subchunk_xy": [
+        0,
+        2
+      ],
+      "footprint_xz": [
+        [
+          -126.306,
+          28.132
+        ],
+        [
+          -128.0,
+          30.758
+        ],
+        [
+          -128.0,
+          45.111
+        ],
+        [
+          -119.767,
+          32.351
+        ]
+      ],
+      "height_m": 20.37,
+      "construction_year": 1972,
+      "style_archetype": "modern_midrise",
+      "material_mask": 5
+    },
+    {
+      "id": "bldg_bin_1076069",
+      "bin": "1076069",
+      "subchunk_xy": [
+        3,
+        3
+      ],
+      "footprint_xz": [
+        [
+          103.058,
+          128.0
+        ],
+        [
+          108.482,
+          119.367
+        ],
+        [
+          101.805,
+          115.172
+        ],
+        [
+          102.131,
+          114.654
+        ],
+        [
+          101.822,
+          111.92
+        ],
+        [
+          94.156,
+          107.104
+        ],
+        [
+          81.028,
+          128.0
+        ]
+      ],
+      "height_m": 25.5,
+      "construction_year": 1900,
+      "style_archetype": "limestone_civic",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1077873",
+      "bin": "1077873",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          125.369,
+          -126.344
+        ],
+        [
+          122.378,
+          -128.0
+        ],
+        [
+          117.301,
+          -128.0
+        ],
+        [
+          104.864,
+          -105.541
+        ],
+        [
+          109.695,
+          -102.866
+        ],
+        [
+          116.095,
+          -114.424
+        ],
+        [
+          118.141,
+          -113.291
+        ]
+      ],
+      "height_m": 16.459,
+      "construction_year": 1930,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1077874",
+      "bin": "1077874",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          104.864,
+          -105.541
+        ],
+        [
+          100.492,
+          -97.645
+        ],
+        [
+          107.385,
+          -93.828
+        ],
+        [
+          111.757,
+          -101.724
+        ]
+      ],
+      "height_m": 6.536,
+      "construction_year": 1930,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1077881",
+      "bin": "1077881",
+      "subchunk_xy": [
+        1,
+        0
+      ],
+      "footprint_xz": [
+        [
+          -21.818,
+          -128.0
+        ],
+        [
+          -27.194,
+          -118.231
+        ],
+        [
+          -20.066,
+          -113.655
+        ],
+        [
+          -12.171,
+          -128.0
+        ]
+      ],
+      "height_m": 18.593,
+      "construction_year": 1890,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1078075",
+      "bin": "1078075",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          69.018,
+          -102.921
+        ],
+        [
+          63.6,
+          -93.091
+        ],
+        [
+          69.684,
+          -89.738
+        ],
+        [
+          75.102,
+          -99.567
+        ]
+      ],
+      "height_m": 7.76,
+      "construction_year": 1932,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1078076",
+      "bin": "1078076",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          75.102,
+          -99.567
+        ],
+        [
+          69.684,
+          -89.738
+        ],
+        [
+          75.644,
+          -86.453
+        ],
+        [
+          81.062,
+          -96.282
+        ]
+      ],
+      "height_m": 7.15,
+      "construction_year": 1932,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1078077",
+      "bin": "1078077",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          81.062,
+          -96.282
+        ],
+        [
+          75.644,
+          -86.453
+        ],
+        [
+          81.666,
+          -83.134
+        ],
+        [
+          87.084,
+          -92.963
+        ]
+      ],
+      "height_m": 6.915,
+      "construction_year": 1932,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1078078",
+      "bin": "1078078",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          87.084,
+          -92.963
+        ],
+        [
+          81.666,
+          -83.134
+        ],
+        [
+          87.762,
+          -79.774
+        ],
+        [
+          93.18,
+          -89.603
+        ]
+      ],
+      "height_m": 7.202,
+      "construction_year": 1932,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1078079",
+      "bin": "1078079",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          93.18,
+          -89.603
+        ],
+        [
+          87.762,
+          -79.774
+        ],
+        [
+          93.976,
+          -76.349
+        ],
+        [
+          99.394,
+          -86.178
+        ]
+      ],
+      "height_m": 7.168,
+      "construction_year": 1932,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1078080",
+      "bin": "1078080",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          99.394,
+          -86.178
+        ],
+        [
+          93.976,
+          -76.349
+        ],
+        [
+          100.075,
+          -72.987
+        ],
+        [
+          105.493,
+          -82.816
+        ]
+      ],
+      "height_m": 7.185,
+      "construction_year": 1932,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1078081",
+      "bin": "1078081",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          105.493,
+          -82.816
+        ],
+        [
+          100.075,
+          -72.987
+        ],
+        [
+          112.161,
+          -66.325
+        ],
+        [
+          117.579,
+          -76.155
+        ]
+      ],
+      "height_m": 7.01,
+      "construction_year": 1932,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1078083",
+      "bin": "1078083",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          117.579,
+          -76.155
+        ],
+        [
+          112.161,
+          -66.325
+        ],
+        [
+          118.101,
+          -63.051
+        ],
+        [
+          123.519,
+          -72.881
+        ]
+      ],
+      "height_m": 6.924,
+      "construction_year": 1932,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1078084",
+      "bin": "1078084",
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          123.519,
+          -72.881
+        ],
+        [
+          118.101,
+          -63.051
+        ],
+        [
+          123.565,
+          -60.039
+        ],
+        [
+          128.0,
+          -67.396
+        ],
+        [
+          128.0,
+          -70.411
+        ]
+      ],
+      "height_m": 6.95,
+      "construction_year": 1932,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1078085",
+      "bin": "1078085",
+      "subchunk_xy": [
+        3,
+        1
+      ],
+      "footprint_xz": [
+        [
+          108.613,
+          -55.317
+        ],
+        [
+          103.998,
+          -48.268
+        ],
+        [
+          100.331,
+          -50.669
+        ],
+        [
+          104.146,
+          -56.496
+        ],
+        [
+          91.239,
+          -64.947
+        ],
+        [
+          85.866,
+          -56.741
+        ],
+        [
+          80.018,
+          -60.57
+        ],
+        [
+          85.391,
+          -68.776
+        ],
+        [
+          72.564,
+          -77.174
+        ],
+        [
+          76.217,
+          -82.752
+        ],
+        [
+          62.771,
+          -91.556
+        ],
+        [
+          60.809,
+          -88.56
+        ],
+        [
+          70.098,
+          -82.479
+        ],
+        [
+          68.337,
+          -79.789
+        ],
+        [
+          60.296,
+          -85.054
+        ],
+        [
+          49.715,
+          -68.895
+        ],
+        [
+          105.757,
+          -32.2
+        ],
+        [
+          117.208,
+          -49.689
+        ]
+      ],
+      "height_m": 18.748,
+      "construction_year": 1932,
+      "style_archetype": "limestone_civic",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1080109",
+      "bin": "1080109",
+      "subchunk_xy": [
+        3,
+        1
+      ],
+      "footprint_xz": [
+        [
+          120.289,
+          -43.518
+        ],
+        [
+          127.886,
+          -56.12
+        ],
+        [
+          123.249,
+          -58.915
+        ],
+        [
+          105.757,
+          -32.2
+        ],
+        [
+          113.27,
+          -27.281
+        ],
+        [
+          122.32,
+          -42.293
+        ]
+      ],
+      "height_m": 18.922,
+      "construction_year": 1900,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1082205",
+      "bin": "1082205",
+      "subchunk_xy": [
+        0,
+        2
+      ],
+      "footprint_xz": [
+        [
+          -108.285,
+          41.86
+        ],
+        [
+          -107.328,
+          40.376
+        ],
+        [
+          -113.744,
+          36.236
+        ],
+        [
+          -124.917,
+          53.554
+        ],
+        [
+          -111.89,
+          61.958
+        ],
+        [
+          -101.674,
+          46.124
+        ]
+      ],
+      "height_m": 21.086,
+      "construction_year": 1900,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1082207",
+      "bin": "1082207",
+      "subchunk_xy": [
+        0,
+        2
+      ],
+      "footprint_xz": [
+        [
+          -119.767,
+          32.351
+        ],
+        [
+          -128.0,
+          45.111
+        ],
+        [
+          -128.0,
+          55.406
+        ],
+        [
+          -127.124,
+          54.048
+        ],
+        [
+          -126.816,
+          52.773
+        ],
+        [
+          -125.119,
+          53.868
+        ],
+        [
+          -113.744,
+          36.236
+        ]
+      ],
+      "height_m": 17.279,
+      "construction_year": 1900,
+      "style_archetype": "village_brownstone",
+      "material_mask": 4
+    },
+    {
+      "id": "bldg_bin_1086188",
+      "bin": "1086188",
+      "subchunk_xy": [
+        0,
+        3
+      ],
+      "footprint_xz": [
+        [
+          -128.0,
+          63.553
+        ],
+        [
+          -128.0,
+          102.541
+        ],
+        [
+          -109.585,
+          114.421
+        ],
+        [
+          -91.824,
+          86.892
+        ]
+      ],
+      "height_m": 44.196,
+      "construction_year": 2002,
+      "style_archetype": "modern_midrise",
+      "material_mask": 5
+    },
+    {
+      "id": "bldg_bin_1088179",
+      "bin": "1088179",
+      "subchunk_xy": [
+        0,
+        2
+      ],
+      "footprint_xz": [
+        [
+          -93.391,
+          3.919
+        ],
+        [
+          -88.906,
+          7.27
+        ],
+        [
+          -85.039,
+          10.725
+        ],
+        [
+          -78.053,
+          18.235
+        ],
+        [
+          -72.613,
+          16.861
+        ],
+        [
+          -73.517,
+          13.282
+        ],
+        [
+          -74.881,
+          10.003
+        ],
+        [
+          -77.305,
+          6.703
+        ],
+        [
+          -80.14,
+          3.816
+        ],
+        [
+          -83.749,
+          1.135
+        ],
+        [
+          -87.668,
+          -0.412
+        ],
+        [
+          -91.638,
+          -0.979
+        ]
+      ],
+      "height_m": 4.267,
+      "construction_year": 2013,
+      "style_archetype": "modern_midrise",
+      "material_mask": 5
+    },
+    {
+      "id": "bldg_bin_1088844",
+      "bin": "1088844",
+      "subchunk_xy": [
+        0,
+        3
+      ],
+      "footprint_xz": [
+        [
+          -48.783,
+          78.488
+        ],
+        [
+          -61.505,
+          69.953
+        ],
+        [
+          -96.966,
+          122.597
+        ],
+        [
+          -88.592,
+          128.0
+        ],
+        [
+          -72.6,
+          128.0
+        ],
+        [
+          -62.46,
+          112.283
+        ],
+        [
+          -68.198,
+          108.581
+        ]
+      ],
+      "height_m": 40.376,
+      "construction_year": 2010,
+      "style_archetype": "modern_midrise",
+      "material_mask": 5
+    }
+  ],
+  "parks": [
+    {
+      "id": "park_M098",
+      "name": "Washington Square Park",
+      "polygon_xz": [
+        [
+          61.412,
+          128.0
+        ],
+        [
+          128.0,
+          24.829
+        ],
+        [
+          128.0,
+          8.553
+        ],
+        [
+          46.497,
+          -43.471
+        ],
+        [
+          4.469,
+          -71.65
+        ],
+        [
+          -82.741,
+          -128.0
+        ],
+        [
+          -116.623,
+          -128.0
+        ],
+        [
+          -128.0,
+          -110.372
+        ],
+        [
+          -128.0,
+          5.95
+        ]
+      ]
+    }
+  ],
+  "props": [
+    {
+      "id": "dep_hydrant_H101648",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        -29.93,
+        -112.421
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H107878",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        121.14,
+        63.76
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115057",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        34.294,
+        115.624
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115059",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        88.027,
+        95.483
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115060",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        52.161,
+        -57.894
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115061",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        -68.423,
+        49.014
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115062",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        -16.281,
+        82.525
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115063",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        105.251,
+        -10.119
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115065",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        31.535,
+        113.099
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115071",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        96.1,
+        84.642
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115072",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        123.686,
+        39.091
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115073",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        74.092,
+        116.877
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115074",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        44.509,
+        -49.142
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115075",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        18.936,
+        -79.968
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115097",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        -90.227,
+        91.699
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "dep_hydrant_H115098",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        52.672,
+        -89.324
+      ],
+      "radius_m": 0.35,
+      "height_m": 0.85,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27184",
+      "kind": "street_tree",
+      "pos_xz": [
+        -28.935,
+        124.504
+      ],
+      "radius_m": 0.93,
+      "height_m": 7.16,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27185",
+      "kind": "street_tree",
+      "pos_xz": [
+        -24.964,
+        118.289
+      ],
+      "radius_m": 0.87,
+      "height_m": 6.74,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27186",
+      "kind": "street_tree",
+      "pos_xz": [
+        -16.595,
+        105.19
+      ],
+      "radius_m": 0.87,
+      "height_m": 6.74,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27198",
+      "kind": "street_tree",
+      "pos_xz": [
+        -17.565,
+        95.562
+      ],
+      "radius_m": 0.81,
+      "height_m": 6.32,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27199",
+      "kind": "street_tree",
+      "pos_xz": [
+        -21.428,
+        93.114
+      ],
+      "radius_m": 0.75,
+      "height_m": 5.9,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27200",
+      "kind": "street_tree",
+      "pos_xz": [
+        -38.626,
+        82.216
+      ],
+      "radius_m": 0.81,
+      "height_m": 6.32,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27201",
+      "kind": "street_tree",
+      "pos_xz": [
+        -42.539,
+        79.736
+      ],
+      "radius_m": 0.75,
+      "height_m": 5.9,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27260",
+      "kind": "street_tree",
+      "pos_xz": [
+        -75.861,
+        71.762
+      ],
+      "radius_m": 0.69,
+      "height_m": 5.48,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27261",
+      "kind": "street_tree",
+      "pos_xz": [
+        -81.866,
+        80.69
+      ],
+      "radius_m": 0.69,
+      "height_m": 5.48,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27262",
+      "kind": "street_tree",
+      "pos_xz": [
+        -85.336,
+        85.849
+      ],
+      "radius_m": 0.69,
+      "height_m": 5.48,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27263",
+      "kind": "street_tree",
+      "pos_xz": [
+        -94.522,
+        99.507
+      ],
+      "radius_m": 0.69,
+      "height_m": 5.48,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27264",
+      "kind": "street_tree",
+      "pos_xz": [
+        -98.741,
+        105.779
+      ],
+      "radius_m": 0.99,
+      "height_m": 7.58,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27265",
+      "kind": "street_tree",
+      "pos_xz": [
+        -103.095,
+        112.254
+      ],
+      "radius_m": 0.93,
+      "height_m": 7.16,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27402",
+      "kind": "street_tree",
+      "pos_xz": [
+        -121.15,
+        112.699
+      ],
+      "radius_m": 0.81,
+      "height_m": 6.32,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27403",
+      "kind": "street_tree",
+      "pos_xz": [
+        -126.266,
+        109.384
+      ],
+      "radius_m": 0.87,
+      "height_m": 6.74,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27643",
+      "kind": "street_tree",
+      "pos_xz": [
+        -123.644,
+        122.88
+      ],
+      "radius_m": 0.99,
+      "height_m": 7.58,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27689",
+      "kind": "street_tree",
+      "pos_xz": [
+        -95.752,
+        117.564
+      ],
+      "radius_m": 0.99,
+      "height_m": 7.58,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27690",
+      "kind": "street_tree",
+      "pos_xz": [
+        -91.368,
+        111.11
+      ],
+      "radius_m": 0.99,
+      "height_m": 7.58,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27691",
+      "kind": "street_tree",
+      "pos_xz": [
+        -86.949,
+        104.605
+      ],
+      "radius_m": 0.69,
+      "height_m": 5.48,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27692",
+      "kind": "street_tree",
+      "pos_xz": [
+        -77.683,
+        90.965
+      ],
+      "radius_m": 0.69,
+      "height_m": 5.48,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27693",
+      "kind": "street_tree",
+      "pos_xz": [
+        -74.189,
+        85.821
+      ],
+      "radius_m": 0.69,
+      "height_m": 5.48,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_27694",
+      "kind": "street_tree",
+      "pos_xz": [
+        -68.16,
+        76.946
+      ],
+      "radius_m": 0.69,
+      "height_m": 5.48,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30270",
+      "kind": "street_tree",
+      "pos_xz": [
+        71.127,
+        -121.852
+      ],
+      "radius_m": 1.17,
+      "height_m": 8.84,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30279",
+      "kind": "street_tree",
+      "pos_xz": [
+        10.7,
+        -83.726
+      ],
+      "radius_m": 1.29,
+      "height_m": 9.68,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30436",
+      "kind": "street_tree",
+      "pos_xz": [
+        47.266,
+        124.239
+      ],
+      "radius_m": 1.23,
+      "height_m": 9.26,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30438",
+      "kind": "street_tree",
+      "pos_xz": [
+        21.753,
+        107.786
+      ],
+      "radius_m": 0.63,
+      "height_m": 5.06,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30439",
+      "kind": "street_tree",
+      "pos_xz": [
+        13.3,
+        102.335
+      ],
+      "radius_m": 1.65,
+      "height_m": 12.2,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30440",
+      "kind": "street_tree",
+      "pos_xz": [
+        -11.957,
+        86.047
+      ],
+      "radius_m": 0.75,
+      "height_m": 5.9,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30441",
+      "kind": "street_tree",
+      "pos_xz": [
+        -20.564,
+        80.496
+      ],
+      "radius_m": 0.69,
+      "height_m": 5.48,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30442",
+      "kind": "street_tree",
+      "pos_xz": [
+        -29.53,
+        74.715
+      ],
+      "radius_m": 1.05,
+      "height_m": 8.0,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30443",
+      "kind": "street_tree",
+      "pos_xz": [
+        -47.973,
+        62.821
+      ],
+      "radius_m": 1.23,
+      "height_m": 9.26,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30444",
+      "kind": "street_tree",
+      "pos_xz": [
+        -73.486,
+        46.368
+      ],
+      "radius_m": 1.59,
+      "height_m": 11.78,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30445",
+      "kind": "street_tree",
+      "pos_xz": [
+        -91.314,
+        34.871
+      ],
+      "radius_m": 1.17,
+      "height_m": 8.84,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30446",
+      "kind": "street_tree",
+      "pos_xz": [
+        -98.999,
+        29.916
+      ],
+      "radius_m": 0.69,
+      "height_m": 5.48,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30447",
+      "kind": "street_tree",
+      "pos_xz": [
+        -105.915,
+        25.455
+      ],
+      "radius_m": 1.23,
+      "height_m": 9.26,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30448",
+      "kind": "street_tree",
+      "pos_xz": [
+        -113.242,
+        20.731
+      ],
+      "radius_m": 1.11,
+      "height_m": 8.42,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30481",
+      "kind": "street_tree",
+      "pos_xz": [
+        -122.783,
+        -122.407
+      ],
+      "radius_m": 0.99,
+      "height_m": 7.58,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30521",
+      "kind": "street_tree",
+      "pos_xz": [
+        46.715,
+        -106.994
+      ],
+      "radius_m": 0.57,
+      "height_m": 4.64,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30522",
+      "kind": "street_tree",
+      "pos_xz": [
+        43.182,
+        -100.729
+      ],
+      "radius_m": 1.05,
+      "height_m": 8.0,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30523",
+      "kind": "street_tree",
+      "pos_xz": [
+        38.84,
+        -93.029
+      ],
+      "radius_m": 1.11,
+      "height_m": 8.42,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30524",
+      "kind": "street_tree",
+      "pos_xz": [
+        34.289,
+        -84.958
+      ],
+      "radius_m": 0.57,
+      "height_m": 4.64,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30593",
+      "kind": "street_tree",
+      "pos_xz": [
+        43.706,
+        -72.797
+      ],
+      "radius_m": 0.93,
+      "height_m": 7.16,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30594",
+      "kind": "street_tree",
+      "pos_xz": [
+        49.162,
+        -82.597
+      ],
+      "radius_m": 0.87,
+      "height_m": 6.74,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30595",
+      "kind": "street_tree",
+      "pos_xz": [
+        54.529,
+        -92.238
+      ],
+      "radius_m": 0.93,
+      "height_m": 7.16,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30596",
+      "kind": "street_tree",
+      "pos_xz": [
+        59.925,
+        -101.932
+      ],
+      "radius_m": 1.83,
+      "height_m": 13.46,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30618",
+      "kind": "street_tree",
+      "pos_xz": [
+        79.151,
+        110.6
+      ],
+      "radius_m": 0.63,
+      "height_m": 5.06,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30620",
+      "kind": "street_tree",
+      "pos_xz": [
+        107.185,
+        67.094
+      ],
+      "radius_m": 1.11,
+      "height_m": 8.42,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30621",
+      "kind": "street_tree",
+      "pos_xz": [
+        112.171,
+        59.357
+      ],
+      "radius_m": 0.93,
+      "height_m": 7.16,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_30622",
+      "kind": "street_tree",
+      "pos_xz": [
+        116.331,
+        52.899
+      ],
+      "radius_m": 0.93,
+      "height_m": 7.16,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495537",
+      "kind": "street_tree",
+      "pos_xz": [
+        -74.529,
+        -125.224
+      ],
+      "radius_m": 1.59,
+      "height_m": 11.78,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495538",
+      "kind": "street_tree",
+      "pos_xz": [
+        -60.396,
+        -116.095
+      ],
+      "radius_m": 1.17,
+      "height_m": 8.84,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495539",
+      "kind": "street_tree",
+      "pos_xz": [
+        -54.149,
+        -112.059
+      ],
+      "radius_m": 1.29,
+      "height_m": 9.68,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495540",
+      "kind": "street_tree",
+      "pos_xz": [
+        -42.064,
+        -104.254
+      ],
+      "radius_m": 1.17,
+      "height_m": 8.84,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495541",
+      "kind": "street_tree",
+      "pos_xz": [
+        -35.433,
+        -99.971
+      ],
+      "radius_m": 1.59,
+      "height_m": 11.78,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495542",
+      "kind": "street_tree",
+      "pos_xz": [
+        -23.246,
+        -92.098
+      ],
+      "radius_m": 1.11,
+      "height_m": 8.42,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495543",
+      "kind": "street_tree",
+      "pos_xz": [
+        -10.521,
+        -83.878
+      ],
+      "radius_m": 0.63,
+      "height_m": 5.06,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495544",
+      "kind": "street_tree",
+      "pos_xz": [
+        58.762,
+        -39.126
+      ],
+      "radius_m": 1.41,
+      "height_m": 10.52,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495545",
+      "kind": "street_tree",
+      "pos_xz": [
+        76.171,
+        -27.879
+      ],
+      "radius_m": 1.47,
+      "height_m": 10.94,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495546",
+      "kind": "street_tree",
+      "pos_xz": [
+        89.766,
+        -19.098
+      ],
+      "radius_m": 1.17,
+      "height_m": 8.84,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495547",
+      "kind": "street_tree",
+      "pos_xz": [
+        96.424,
+        -14.798
+      ],
+      "radius_m": 1.77,
+      "height_m": 13.04,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "street_tree_495548",
+      "kind": "street_tree",
+      "pos_xz": [
+        121.412,
+        1.344
+      ],
+      "radius_m": 1.53,
+      "height_m": 11.36,
+      "material_mask": 32,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_arch_landmark",
+      "kind": "arch_landmark",
+      "pos_xz": [
+        19.733,
+        -46.139
+      ],
+      "radius_m": 7.5,
+      "height_m": 23.5,
+      "material_mask": 148,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_bronze_bell_pylon_01",
+      "kind": "bronze_bell_pylon",
+      "pos_xz": [
+        -22.0,
+        -22.0
+      ],
+      "radius_m": 0.65,
+      "height_m": 2.6,
+      "material_mask": 17,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_bronze_bell_pylon_02",
+      "kind": "bronze_bell_pylon",
+      "pos_xz": [
+        22.0,
+        -22.0
+      ],
+      "radius_m": 0.65,
+      "height_m": 2.6,
+      "material_mask": 17,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_bronze_bell_pylon_03",
+      "kind": "bronze_bell_pylon",
+      "pos_xz": [
+        -22.0,
+        22.0
+      ],
+      "radius_m": 0.65,
+      "height_m": 2.6,
+      "material_mask": 17,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_bronze_bell_pylon_04",
+      "kind": "bronze_bell_pylon",
+      "pos_xz": [
+        22.0,
+        22.0
+      ],
+      "radius_m": 0.65,
+      "height_m": 2.6,
+      "material_mask": 17,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_cast_iron_lamp_01",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -18.0,
+        -14.0
+      ],
+      "radius_m": 0.35,
+      "height_m": 4.2,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_cast_iron_lamp_02",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        18.0,
+        -14.0
+      ],
+      "radius_m": 0.35,
+      "height_m": 4.2,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_cast_iron_lamp_03",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -18.0,
+        14.0
+      ],
+      "radius_m": 0.35,
+      "height_m": 4.2,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_cast_iron_lamp_04",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        18.0,
+        14.0
+      ],
+      "radius_m": 0.35,
+      "height_m": 4.2,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_cast_iron_lamp_05",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -36.0,
+        -8.0
+      ],
+      "radius_m": 0.35,
+      "height_m": 4.2,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_cast_iron_lamp_06",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        36.0,
+        -8.0
+      ],
+      "radius_m": 0.35,
+      "height_m": 4.2,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_cast_iron_lamp_07",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -36.0,
+        18.0
+      ],
+      "radius_m": 0.35,
+      "height_m": 4.2,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_cast_iron_lamp_08",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        36.0,
+        18.0
+      ],
+      "radius_m": 0.35,
+      "height_m": 4.2,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_park_bench_01",
+      "kind": "park_bench",
+      "pos_xz": [
+        -28.0,
+        -14.0
+      ],
+      "radius_m": 0.9,
+      "height_m": 0.85,
+      "material_mask": 97,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_park_bench_02",
+      "kind": "park_bench",
+      "pos_xz": [
+        28.0,
+        -14.0
+      ],
+      "radius_m": 0.9,
+      "height_m": 0.85,
+      "material_mask": 97,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_park_bench_03",
+      "kind": "park_bench",
+      "pos_xz": [
+        -28.0,
+        20.0
+      ],
+      "radius_m": 0.9,
+      "height_m": 0.85,
+      "material_mask": 97,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_park_bench_04",
+      "kind": "park_bench",
+      "pos_xz": [
+        28.0,
+        20.0
+      ],
+      "radius_m": 0.9,
+      "height_m": 0.85,
+      "material_mask": 97,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_stone_planter_01",
+      "kind": "stone_planter",
+      "pos_xz": [
+        -12.5,
+        0.0
+      ],
+      "radius_m": 1.1,
+      "height_m": 0.9,
+      "material_mask": 68,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_stone_planter_02",
+      "kind": "stone_planter",
+      "pos_xz": [
+        12.5,
+        0.0
+      ],
+      "radius_m": 1.1,
+      "height_m": 0.9,
+      "material_mask": 68,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_stone_planter_03",
+      "kind": "stone_planter",
+      "pos_xz": [
+        0.0,
+        -16.0
+      ],
+      "radius_m": 1.1,
+      "height_m": 0.9,
+      "material_mask": 68,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_stone_planter_04",
+      "kind": "stone_planter",
+      "pos_xz": [
+        0.0,
+        16.0
+      ],
+      "radius_m": 1.1,
+      "height_m": 0.9,
+      "material_mask": 68,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_stone_planter_05",
+      "kind": "stone_planter",
+      "pos_xz": [
+        -26.0,
+        6.0
+      ],
+      "radius_m": 1.1,
+      "height_m": 0.9,
+      "material_mask": 68,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "wsp_override_stone_planter_06",
+      "kind": "stone_planter",
+      "pos_xz": [
+        26.0,
+        6.0
+      ],
+      "radius_m": 1.1,
+      "height_m": 0.9,
+      "material_mask": 68,
+      "initial_state": "NORMAL"
+    }
+  ],
+  "walkable_zones": [
+    {
+      "id": "wz_park_plaza_001",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -36.0,
+        -20.0,
+        88.0,
+        68.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_002",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -128.0,
+        -100.0,
+        -36.0,
+        -4.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_003",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -36.0,
+        -64.0,
+        20.0,
+        -20.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_004",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        20.0,
+        68.0,
+        80.0,
+        104.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_005",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -72.0,
+        -4.0,
+        -36.0,
+        44.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_006",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        88.0,
+        0.0,
+        116.0,
+        48.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_007",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -120.0,
+        -124.0,
+        -72.0,
+        -100.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_008",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        20.0,
+        -40.0,
+        56.0,
+        -20.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_009",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -36.0,
+        -80.0,
+        -4.0,
+        -64.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_010",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -4.0,
+        68.0,
+        20.0,
+        88.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_011",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -116.0,
+        -4.0,
+        -96.0,
+        16.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_012",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        40.0,
+        104.0,
+        72.0,
+        116.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_013",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        88.0,
+        48.0,
+        100.0,
+        72.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_014",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        116.0,
+        4.0,
+        124.0,
+        36.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_015",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -92.0,
+        20.0,
+        -72.0,
+        32.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_016",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -72.0,
+        -116.0,
+        -60.0,
+        -100.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_017",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        20.0,
+        -56.0,
+        32.0,
+        -40.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_018",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -60.0,
+        44.0,
+        -36.0,
+        52.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_019",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -36.0,
+        -88.0,
+        -16.0,
+        -80.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_020",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -24.0,
+        68.0,
+        -4.0,
+        76.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_021",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        80.0,
+        68.0,
+        88.0,
+        88.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_022",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -116.0,
+        -128.0,
+        -80.0,
+        -124.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_023",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        56.0,
+        -32.0,
+        68.0,
+        -20.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_024",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        88.0,
+        -12.0,
+        100.0,
+        0.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_025",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -128.0,
+        -4.0,
+        -116.0,
+        8.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_026",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -128.0,
+        -112.0,
+        -120.0,
+        -100.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_027",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -60.0,
+        -108.0,
+        -48.0,
+        -100.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_028",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -4.0,
+        -72.0,
+        8.0,
+        -64.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_029",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        32.0,
+        -48.0,
+        44.0,
+        -40.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_030",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -108.0,
+        16.0,
+        -84.0,
+        20.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_031",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -48.0,
+        52.0,
+        -36.0,
+        60.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_032",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        100.0,
+        48.0,
+        108.0,
+        60.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_033",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        8.0,
+        88.0,
+        20.0,
+        96.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_034",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        44.0,
+        116.0,
+        68.0,
+        120.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_035",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        124.0,
+        8.0,
+        128.0,
+        28.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_036",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -80.0,
+        32.0,
+        -72.0,
+        40.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_037",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        32.0,
+        104.0,
+        40.0,
+        112.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_038",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -36.0,
+        -92.0,
+        -24.0,
+        -88.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_039",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        68.0,
+        -24.0,
+        80.0,
+        -20.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_040",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -84.0,
+        -4.0,
+        -72.0,
+        0.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_041",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        100.0,
+        -4.0,
+        112.0,
+        0.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_042",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -104.0,
+        20.0,
+        -92.0,
+        24.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_043",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -16.0,
+        76.0,
+        -4.0,
+        80.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_044",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        88.0,
+        72.0,
+        92.0,
+        84.0
+      ]
+    },
+    {
+      "id": "wz_park_plaza_045",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        52.0,
+        120.0,
+        64.0,
+        124.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_046",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        116.0,
+        40.0,
+        124.0,
+        56.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_047",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        112.0,
+        48.0,
+        116.0,
+        76.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_048",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -128.0,
+        116.0,
+        -100.0,
+        120.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_049",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        32.0,
+        -108.0,
+        36.0,
+        -84.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_050",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -72.0,
+        52.0,
+        -68.0,
+        76.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_051",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -80.0,
+        72.0,
+        -72.0,
+        84.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_052",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -96.0,
+        96.0,
+        -88.0,
+        108.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_053",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        76.0,
+        104.0,
+        88.0,
+        112.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_054",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        44.0,
+        -128.0,
+        48.0,
+        -108.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_055",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        68.0,
+        -124.0,
+        72.0,
+        -104.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_056",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        12.0,
+        -84.0,
+        32.0,
+        -80.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_057",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        44.0,
+        -80.0,
+        48.0,
+        -60.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_058",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -16.0,
+        88.0,
+        -12.0,
+        108.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_059",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -84.0,
+        36.0,
+        -80.0,
+        52.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_060",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -68.0,
+        64.0,
+        -52.0,
+        68.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_061",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -48.0,
+        76.0,
+        -32.0,
+        80.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_062",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        100.0,
+        80.0,
+        116.0,
+        84.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_063",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        88.0,
+        84.0,
+        104.0,
+        88.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_064",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -84.0,
+        80.0,
+        -80.0,
+        96.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_065",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        80.0,
+        96.0,
+        96.0,
+        100.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_066",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -4.0,
+        104.0,
+        12.0,
+        108.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_067",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -104.0,
+        108.0,
+        -96.0,
+        116.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_068",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        68.0,
+        116.0,
+        84.0,
+        120.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_069",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -80.0,
+        -128.0,
+        -68.0,
+        -124.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_070",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -68.0,
+        -120.0,
+        -56.0,
+        -116.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_071",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -44.0,
+        -120.0,
+        -32.0,
+        -116.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_072",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -128.0,
+        -124.0,
+        -124.0,
+        -112.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_073",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -56.0,
+        -112.0,
+        -44.0,
+        -108.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_074",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -32.0,
+        -112.0,
+        -20.0,
+        -108.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_075",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -44.0,
+        -104.0,
+        -32.0,
+        -100.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_076",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -20.0,
+        -104.0,
+        -8.0,
+        -100.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_077",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        60.0,
+        -108.0,
+        64.0,
+        -96.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_078",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -32.0,
+        -96.0,
+        -20.0,
+        -92.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_079",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -8.0,
+        -96.0,
+        4.0,
+        -92.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_080",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -24.0,
+        -92.0,
+        -12.0,
+        -88.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_081",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        0.0,
+        -92.0,
+        12.0,
+        -88.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_082",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        56.0,
+        -100.0,
+        60.0,
+        -88.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_083",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -12.0,
+        -84.0,
+        0.0,
+        -80.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_084",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        52.0,
+        -92.0,
+        56.0,
+        -80.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_085",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        0.0,
+        -76.0,
+        12.0,
+        -72.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_086",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        12.0,
+        -68.0,
+        24.0,
+        -64.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_087",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        24.0,
+        -60.0,
+        36.0,
+        -56.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_088",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        48.0,
+        -60.0,
+        60.0,
+        -56.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_089",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        56.0,
+        -56.0,
+        68.0,
+        -52.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_090",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        36.0,
+        -52.0,
+        48.0,
+        -48.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_091",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        68.0,
+        -48.0,
+        80.0,
+        -44.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_092",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        48.0,
+        -44.0,
+        60.0,
+        -40.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_093",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        80.0,
+        -40.0,
+        92.0,
+        -36.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_094",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        60.0,
+        -36.0,
+        72.0,
+        -32.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_095",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        92.0,
+        -32.0,
+        104.0,
+        -28.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_096",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        72.0,
+        -28.0,
+        84.0,
+        -24.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_097",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        80.0,
+        -24.0,
+        92.0,
+        -20.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_098",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        104.0,
+        -24.0,
+        116.0,
+        -20.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_099",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        92.0,
+        -16.0,
+        104.0,
+        -12.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_100",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        116.0,
+        -16.0,
+        128.0,
+        -12.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_101",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        104.0,
+        -8.0,
+        116.0,
+        -4.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_102",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        116.0,
+        0.0,
+        128.0,
+        4.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_103",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -120.0,
+        16.0,
+        -108.0,
+        20.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_104",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -124.0,
+        24.0,
+        -112.0,
+        28.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_105",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -108.0,
+        24.0,
+        -96.0,
+        28.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_106",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -112.0,
+        32.0,
+        -100.0,
+        36.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_107",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -96.0,
+        32.0,
+        -84.0,
+        36.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_108",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        124.0,
+        28.0,
+        128.0,
+        40.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_109",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -100.0,
+        40.0,
+        -88.0,
+        44.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_110",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -76.0,
+        44.0,
+        -64.0,
+        48.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_111",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -64.0,
+        52.0,
+        -52.0,
+        56.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_112",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -52.0,
+        60.0,
+        -40.0,
+        64.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_113",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        108.0,
+        52.0,
+        112.0,
+        64.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_114",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -56.0,
+        68.0,
+        -44.0,
+        72.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_115",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -40.0,
+        68.0,
+        -28.0,
+        72.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_116",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        100.0,
+        64.0,
+        104.0,
+        76.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_117",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -28.0,
+        76.0,
+        -16.0,
+        80.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_118",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        116.0,
+        76.0,
+        128.0,
+        80.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_119",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -20.0,
+        80.0,
+        -8.0,
+        84.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_120",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -32.0,
+        84.0,
+        -20.0,
+        88.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_121",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        112.0,
+        84.0,
+        124.0,
+        88.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_122",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -8.0,
+        88.0,
+        4.0,
+        92.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_123",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -88.0,
+        88.0,
+        -84.0,
+        100.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_124",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        4.0,
+        96.0,
+        16.0,
+        100.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_125",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        16.0,
+        104.0,
+        28.0,
+        108.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_126",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -128.0,
+        112.0,
+        -116.0,
+        116.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_127",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -20.0,
+        104.0,
+        -16.0,
+        116.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_128",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        12.0,
+        112.0,
+        24.0,
+        116.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_129",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        28.0,
+        112.0,
+        40.0,
+        116.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_130",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -8.0,
+        108.0,
+        -4.0,
+        120.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_131",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        24.0,
+        120.0,
+        36.0,
+        124.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_132",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        40.0,
+        120.0,
+        52.0,
+        124.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_133",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -28.0,
+        116.0,
+        -24.0,
+        128.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_134",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        48.0,
+        124.0,
+        60.0,
+        128.0
+      ]
+    },
+    {
+      "id": "wz_sidewalk_135",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        108.0,
+        124.0,
+        120.0,
+        128.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_136",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        48.0,
+        -128.0,
+        68.0,
+        -108.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_137",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        36.0,
+        -104.0,
+        44.0,
+        -56.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_138",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        16.0,
+        -80.0,
+        36.0,
+        -68.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_139",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        44.0,
+        -108.0,
+        56.0,
+        -92.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_140",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -12.0,
+        92.0,
+        0.0,
+        104.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_141",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -64.0,
+        -128.0,
+        -48.0,
+        -120.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_142",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        52.0,
+        -52.0,
+        64.0,
+        -44.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_143",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        64.0,
+        -44.0,
+        76.0,
+        -36.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_144",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        76.0,
+        -36.0,
+        88.0,
+        -28.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_145",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        116.0,
+        -12.0,
+        128.0,
+        -4.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_146",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -68.0,
+        56.0,
+        -56.0,
+        64.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_147",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        104.0,
+        68.0,
+        112.0,
+        80.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_148",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -52.0,
+        -120.0,
+        -44.0,
+        -112.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_149",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -44.0,
+        -116.0,
+        -36.0,
+        -108.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_150",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -40.0,
+        -108.0,
+        -24.0,
+        -104.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_151",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -28.0,
+        -104.0,
+        -20.0,
+        -96.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_152",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -20.0,
+        -100.0,
+        -12.0,
+        -92.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_153",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -8.0,
+        -92.0,
+        0.0,
+        -84.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_154",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        44.0,
+        -92.0,
+        52.0,
+        -84.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_155",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        0.0,
+        -88.0,
+        8.0,
+        -80.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_156",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        28.0,
+        -68.0,
+        36.0,
+        -60.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_157",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        40.0,
+        -56.0,
+        56.0,
+        -52.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_158",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        84.0,
+        -28.0,
+        100.0,
+        -24.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_159",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        96.0,
+        -24.0,
+        104.0,
+        -16.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_160",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        104.0,
+        -20.0,
+        112.0,
+        -12.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_161",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -16.0,
+        108.0,
+        -8.0,
+        116.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_162",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -112.0,
+        120.0,
+        -104.0,
+        128.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_163",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -24.0,
+        120.0,
+        -16.0,
+        128.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_164",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        4.0,
+        -80.0,
+        16.0,
+        -76.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_165",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -44.0,
+        72.0,
+        -32.0,
+        76.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_166",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        116.0,
+        80.0,
+        128.0,
+        84.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_167",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        0.0,
+        100.0,
+        12.0,
+        104.0
+      ]
+    },
+    {
+      "id": "wz_crosswalk_168",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        36.0,
+        124.0,
+        48.0,
+        128.0
+      ]
+    }
+  ]
+}
