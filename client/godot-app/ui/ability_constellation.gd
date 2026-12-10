@@ -152,6 +152,10 @@ func get_selected_node() -> Dictionary:
 	return {}
 
 
+func get_node_info(index: int) -> Dictionary:
+	return _nodes[index] if index >= 0 and index < _nodes.size() else {}
+
+
 func get_node_count() -> int:
 	return _nodes.size()
 

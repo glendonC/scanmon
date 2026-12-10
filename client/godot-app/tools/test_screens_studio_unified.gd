@@ -19,6 +19,7 @@ const InspectionScreenCls = preload("res://ui/inspection_screen.gd")
 const ProgressionStoreCls = preload("res://sim_core/progression_store.gd")
 const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
 const DS = preload("res://ui/design_system.gd")
+const UIKitCls = preload("res://ui/ui_theme_kit.gd")
 
 const TMP_SAVE_PATH: String = "user://test_screens_studio_unified_tmp.json"
 const MARKER: String = "# ui-system: unified"
@@ -28,6 +29,7 @@ const STUDIO_FILES: Array[String] = [
 	"res://ui/stat_radar_widget.gd",
 	"res://ui/affinity_matrix_widget.gd",
 	"res://ui/ability_constellation.gd",
+	"res://ui/studio_vfx_rig.gd",
 ]
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280, 800), Vector2(1720, 720)]
 const RETIRED_SCRIPTS: Array[String] = ["scanmon_pill_button.gd"]
@@ -289,8 +291,17 @@ func _test_actions() -> void:
 	evo_btn.pressed.emit()
 	_assert(stage_events.size() == 1 and int(stage_events[0]["stage"]) == 2, "pressing evolve advances to stage II and emits specimen_stage_evolved")
 
-	# Sidegrade attune and revert through the constellation's attune DSButton.
+	# Moves list view lists both sidegrades as rows of the same family; a press opens the graph.
 	scr.set_tab("MOVES")
+	scr.set_moves_view_mode(false)
+	await _settle(2)
+	_assert(scr._sidegrade_rows.size() == 2 and scr._sidegrade_rows[0].is_visible_in_tree(), "moves list view shows two sidegrade rows")
+	_assert(scr._sidegrade_rows[0].move_name == "Kiln Steam Vent" and scr._sidegrade_rows[0].slot_tag.contains("XP"), "sidegrade row names the sidegrade and its cost (%s, %s)" % [scr._sidegrade_rows[0].move_name, scr._sidegrade_rows[0].slot_tag])
+	scr._sidegrade_rows[0].move_clicked.emit(4)
+	_assert(scr._moves_show_graph and scr.get_constellation().get_selected_node().get("index", -1) == 4, "pressing a sidegrade row opens the graph on that sidegrade")
+	_assert(not scr._sidegrade_rows[0].is_visible_in_tree(), "graph view hides the sidegrade rows")
+
+	# Sidegrade attune and revert through the constellation's attune DSButton.
 	scr.set_moves_view_mode(true)
 	var evolved: Array = []
 	scr.specimen_evolved.connect(func(_i: int, _bp: Dictionary, nm: String): evolved.append(nm))
@@ -306,6 +317,17 @@ func _test_actions() -> void:
 
 	# Evolution graph: one neutral family, no per-frame work, nodes and labels inside the frame.
 	await _check_constellation(scr, constel)
+
+	# Studio VFX: processes only while an effect plays; colors come from the channel swatch.
+	var vfx = scr._studio_vfx
+	scr.set_studio_showcase_preview_state("idle")
+	await _settle(2)
+	_assert(not vfx.is_processing(), "studio VFX rig idles without per-frame work")
+	vfx.play_fx("Fluid", "special", 0.9)
+	_assert(vfx.is_processing() and vfx._active, "studio VFX rig processes while an effect plays")
+	_assert(vfx._primary_col.is_equal_approx(UIKitCls.get_channel_color("Fluid").lightened(0.30)), "VFX primary color is the Fluid channel swatch, lifted")
+	vfx.stop_fx()
+	_assert(not vfx.is_processing() and not vfx._active, "stopping the effect stops per-frame work")
 
 	# Dock actions.
 	var acts: Array = []

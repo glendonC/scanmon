@@ -26,7 +26,6 @@ var _stats: Dictionary = {
 	"capacity_rating": 65,
 }
 var _series_col: Color = DS.INK_2
-var _total_pts: int = 0
 
 
 func _ready() -> void:
@@ -35,19 +34,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func set_data(stats: Dictionary, palette: Dictionary, stats_pts: int = 0) -> void:
+func set_data(stats: Dictionary, palette: Dictionary, _stats_pts: int = 0) -> void:
 	_stats = stats.duplicate()
 	_series_col = series_color_for(palette)
-	_total_pts = stats_pts
 	queue_redraw()
-
-
-func get_total_points() -> int:
-	return _total_pts
-
-
-func get_series_color() -> Color:
-	return _series_col
 
 
 static func series_color_for(palette: Dictionary) -> Color:

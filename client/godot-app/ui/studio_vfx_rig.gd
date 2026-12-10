@@ -1,6 +1,14 @@
 class_name StudioVFXRig
 extends Node3D
-## Pre-Allocated 3D Studio Preview VFX Rig (extracted from InspectionScreen,).
+# ui-system: unified
+## Pre-allocated 3D studio preview VFX rig (extracted from InspectionScreen,).
+## Every effect color is content: the move's channel color from the shared swatches, lifted for
+## glow, with a secondary lerped toward DS.INK. Pet and metamorphosis use the warm and ally
+## semantic hues. Materials are seeded from DS tokens and recolored each frame before showing.
+## Processes only while an effect plays.
+
+const UIKit = preload("res://ui/ui_theme_kit.gd")
+const DS = preload("res://ui/design_system.gd")
 
 const ARC_COUNT: int = 3
 const ARC_SEGS: int = 6
@@ -24,11 +32,12 @@ var _duration: float = 1.0
 var _channel: String = "Kinetic"
 var _action_kind: String = "strike"
 var _creature_h: float = 0.92
-var _primary_col: Color = Color("#FF9A52")
-var _secondary_col: Color = Color("#FFF2CC")
+var _primary_col: Color = DS.SEM_BREAK
+var _secondary_col: Color = DS.INK
 
 func _ready() -> void:
 	_build_pools()
+	set_process(false)
 
 func _build_pools() -> void:
 	# Shared lightweight, razor-sharp geometric meshes (sleek, NEVER obscuring creature face!)
@@ -52,17 +61,17 @@ func _build_pools() -> void:
 
 		var core_mat := StandardMaterial3D.new()
 		core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		core_mat.albedo_color = Color(0.97, 0.995, 1.0)
+		core_mat.albedo_color = DS.INK
 		core_mat.emission_enabled = true
-		core_mat.emission = Color(0.90, 0.99, 1.0)
+		core_mat.emission = DS.INK
 		core_mat.emission_energy_multiplier = 4.2
 
 		var halo_mat := StandardMaterial3D.new()
 		halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		halo_mat.albedo_color = Color(0.24, 0.84, 1.0, 0.52)
+		halo_mat.albedo_color = DS.alpha(DS.SIGNAL, 0.52)
 		halo_mat.emission_enabled = true
-		halo_mat.emission = Color(0.22, 0.82, 1.0)
+		halo_mat.emission = DS.SIGNAL
 		halo_mat.emission_energy_multiplier = 2.6
 
 		var core_segs: Array[MeshInstance3D] = []
@@ -103,9 +112,9 @@ func _build_pools() -> void:
 		var rmat := StandardMaterial3D.new()
 		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		rmat.albedo_color = Color(1.0, 0.85, 0.45, 0.78)
+		rmat.albedo_color = DS.alpha(DS.SEM_BREAK, 0.78)
 		rmat.emission_enabled = true
-		rmat.emission = Color(1.0, 0.85, 0.45)
+		rmat.emission = DS.SEM_BREAK
 		rmat.emission_energy_multiplier = 2.5
 		mi.material_override = rmat
 		mi.visible = false
@@ -130,9 +139,9 @@ func _build_pools() -> void:
 		var kmat := StandardMaterial3D.new()
 		kmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		kmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		kmat.albedo_color = Color(0.84, 0.88, 1.0, 0.75)
+		kmat.albedo_color = DS.alpha(DS.INK_2, 0.75)
 		kmat.emission_enabled = true
-		kmat.emission = Color(0.68, 0.76, 1.0)
+		kmat.emission = DS.INK_2
 		kmat.emission_energy_multiplier = 3.2
 		ray_mi.material_override = kmat
 		ray_mi.visible = false
@@ -144,9 +153,9 @@ func _build_pools() -> void:
 	_star_flare_mat = StandardMaterial3D.new()
 	_star_flare_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_star_flare_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_star_flare_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.90)
+	_star_flare_mat.albedo_color = DS.alpha(DS.INK, 0.90)
 	_star_flare_mat.emission_enabled = true
-	_star_flare_mat.emission = Color(0.88, 0.96, 1.0)
+	_star_flare_mat.emission = DS.INK
 	_star_flare_mat.emission_energy_multiplier = 3.4
 	_star_flare.material_override = _star_flare_mat
 	_star_flare.visible = false
@@ -160,9 +169,9 @@ func _build_pools() -> void:
 		var pmat := StandardMaterial3D.new()
 		pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		pmat.albedo_color = Color(1.0, 0.9, 0.6, 0.95)
+		pmat.albedo_color = DS.alpha(DS.SEM_BREAK, 0.95)
 		pmat.emission_enabled = true
-		pmat.emission = Color(1.0, 0.86, 0.5)
+		pmat.emission = DS.SEM_BREAK
 		pmat.emission_energy_multiplier = 2.6
 		pmi.material_override = pmat
 		pmi.visible = false
@@ -190,9 +199,9 @@ func _build_pools() -> void:
 	_ground_halo_mat = StandardMaterial3D.new()
 	_ground_halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ground_halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ground_halo_mat.albedo_color = Color(0.45, 0.90, 1.0, 0.56)
+	_ground_halo_mat.albedo_color = DS.alpha(DS.SIGNAL, 0.56)
 	_ground_halo_mat.emission_enabled = true
-	_ground_halo_mat.emission = Color(0.45, 0.90, 1.0)
+	_ground_halo_mat.emission = DS.SIGNAL
 	_ground_halo_mat.emission_energy_multiplier = 2.6
 	_ground_halo.material_override = _ground_halo_mat
 	_ground_halo.visible = false
@@ -222,23 +231,14 @@ func _make_octahedron_mesh(radius: float) -> ArrayMesh:
 	return st.commit()
 
 func _channel_colors(ch: String, action_kind: String) -> Array[Color]:
+	## [primary, secondary]: the channel's content color lifted for glow, and a pale tint of it.
 	if action_kind == "pet":
-		return [Color("#FFD87A"), Color("#FF95B8")]
+		var warm: Color = DS.SEM_BREAK.lerp(DS.INK, 0.35)
+		return [warm, warm.lerp(DS.INK, 0.55)]
 	if action_kind == "metamorphosis":
-		return [Color("#FFD24C"), Color("#42E8A8")]
-	match ch:
-		"Electric":
-			return [Color("#54E4FF"), Color("#E6FCFF")]
-		"Thermal":
-			return [Color("#FF6828"), Color("#FFD86B")]
-		"Fluid":
-			return [Color("#3CC8FF"), Color("#DDF7FF")]
-		"Optical":
-			return [Color("#A7B2FF"), Color("#FFF0A6")]
-		"Acoustic":
-			return [Color("#FFCA54"), Color("#FFF4D4")]
-		_:
-			return [Color("#FF995A"), Color("#FFF2DF")]
+		return [DS.SEM_BREAK.lerp(DS.INK, 0.15), DS.SEM_ALLY.lerp(DS.INK, 0.25)]
+	var base: Color = UIKit.get_channel_color(ch).lightened(0.30)
+	return [base, base.lerp(DS.INK, 0.72)]
 
 func play_fx(channel: String, action_kind: String, creature_height: float = 0.92) -> void:
 	_channel = channel
@@ -264,10 +264,12 @@ func play_fx(channel: String, action_kind: String, creature_height: float = 0.92
 	_primary_col = cols[0]
 	_secondary_col = cols[1]
 	_apply_frame(0.02)
+	set_process(true)
 
 func set_preview_snapshot(channel: String, action_kind: String, creature_height: float, normalized_t: float) -> void:
 	play_fx(channel, action_kind, creature_height)
 	_frozen = true
+	set_process(false)
 	_elapsed = clampf(normalized_t, 0.05, 0.92) * _duration
 	_apply_frame(_elapsed / maxf(_duration, 0.01))
 
@@ -275,6 +277,7 @@ func stop_fx() -> void:
 	_active = false
 	_frozen = false
 	_hide_all()
+	set_process(false)
 
 func _hide_all() -> void:
 	for a in _arcs:
@@ -291,14 +294,14 @@ func _hide_all() -> void:
 		_star_flare.visible = false
 
 func _process(delta: float) -> void:
-	if not _active:
-		return
-	if _frozen:
+	if not _active or _frozen:
+		set_process(false)
 		return
 	_elapsed += delta
 	if _elapsed >= _duration:
 		_active = false
 		_hide_all()
+		set_process(false)
 		return
 	_apply_frame(clampf(_elapsed / maxf(_duration, 0.01), 0.0, 1.0))
 
@@ -332,7 +335,7 @@ func _apply_frame(t: float) -> void:
 		var halo_s: float = (0.76 + burst_t * (1.12 if is_meta else (0.95 if is_ult else 0.68))) * (_creature_h / 0.92)
 		_ground_halo.scale = Vector3(halo_s, 0.35, halo_s)
 		_ground_halo.rotation.y = t * (4.6 if is_meta else 3.8)
-		_ground_halo_mat.albedo_color = Color(_primary_col.r, _primary_col.g, _primary_col.b, (0.72 if is_meta else 0.58) * fade_out)
+		_ground_halo_mat.albedo_color = DS.alpha(_primary_col, (0.72 if is_meta else 0.58) * fade_out)
 		_ground_halo_mat.emission = _primary_col
 
 	# 2. Sleek Concentric Energy Rings framing silhouette cleanly (never obscuring face!)
@@ -369,7 +372,7 @@ func _apply_frame(t: float) -> void:
 			rnode.position = Vector3(0.0, y_pos, 0.06 * rt)
 			rnode.scale = Vector3(rad, 0.30, rad)
 			var rcol: Color = _primary_col.lerp(_secondary_col, 0.35 if i % 2 == 1 else 0.0)
-			rmat.albedo_color = Color(rcol.r, rcol.g, rcol.b, 0.76 * r_fade)
+			rmat.albedo_color = DS.alpha(rcol, 0.76 * r_fade)
 			rmat.emission = rcol
 
 	# 3. Razor-Sharp Jagged Lightning Ribbons framing silhouette & lancing forward!
@@ -385,7 +388,7 @@ func _apply_frame(t: float) -> void:
 			var hmat: StandardMaterial3D = ad["halo_mat"]
 			cmat.albedo_color = _secondary_col
 			cmat.emission = _secondary_col
-			hmat.albedo_color = Color(_primary_col.r, _primary_col.g, _primary_col.b, 0.56 * fade_out)
+			hmat.albedo_color = DS.alpha(_primary_col, 0.56 * fade_out)
 			hmat.emission = _primary_col
 
 			var seed_v: float = float(ad["seed"]) + step_hash
@@ -432,8 +435,8 @@ func _apply_frame(t: float) -> void:
 			var fs: float = (0.56 + flare_env * 0.90) if is_meta else (0.48 + flare_env * (0.82 if is_ult else 0.56))
 			_star_flare.scale = Vector3(fs, fs * 1.25, fs)
 			_star_flare.rotation = Vector3(t * 4.0, t * 5.2, t * 3.1)
-			_star_flare_mat.albedo_color = Color(_secondary_col.r, _secondary_col.g, _secondary_col.b, 0.92 * flare_env)
-			_star_flare_mat.emission = _primary_col.lerp(Color.WHITE, 0.45)
+			_star_flare_mat.albedo_color = DS.alpha(_secondary_col, 0.92 * flare_env)
+			_star_flare_mat.emission = _primary_col.lerp(DS.INK, 0.45)
 
 		if _channel == "Optical" or is_ult or is_meta:
 			for k_i in range(RAY_COUNT):
@@ -451,7 +454,7 @@ func _apply_frame(t: float) -> void:
 				)
 				_place_segment(kmi, origin_p, tip_p, (0.95 if is_meta else 0.85) * flare_env)
 				var ray_col: Color = _primary_col if k_i % 2 == 0 else _secondary_col
-				kmat.albedo_color = Color(ray_col.r, ray_col.g, ray_col.b, 0.78 * flare_env)
+				kmat.albedo_color = DS.alpha(ray_col, 0.78 * flare_env)
 				kmat.emission = ray_col
 
 	# 5. Delicate Sculpted Sparks / Embers / Water Droplets / Charming Pet Sparkles / Metamorphosis Helix
@@ -480,8 +483,8 @@ func _apply_frame(t: float) -> void:
 			pmi.scale = Vector3(sc_m * 0.75, sc_m * 1.50, sc_m * 0.75)
 			pmi.rotation = (pd["spin"] as Vector3) * pt * 3.2
 			var mcol: Color = _primary_col if p_i % 3 != 0 else _secondary_col
-			pmat.albedo_color = Color(mcol.r, mcol.g, mcol.b, 0.96 * p_fade)
-			pmat.emission = mcol.lerp(Color.WHITE, 0.25)
+			pmat.albedo_color = DS.alpha(mcol, 0.96 * p_fade)
+			pmat.emission = mcol.lerp(DS.INK, 0.25)
 		elif is_pet:
 			# Delicate warm golden-rose star glints floating gently around the creature's ears/head!
 			var orbit: float = ang + pt * 1.35
@@ -492,7 +495,7 @@ func _apply_frame(t: float) -> void:
 			pmi.scale = Vector3(sc_p, sc_p * 1.18, sc_p * 0.55)
 			pmi.rotation = Vector3(0.0, orbit + pt * 3.5, sin(pt * 6.0) * 0.20)
 			var jcol: Color = _primary_col if p_i % 2 == 0 else _secondary_col
-			pmat.albedo_color = Color(jcol.r, jcol.g, jcol.b, 0.95 * p_fade)
+			pmat.albedo_color = DS.alpha(jcol, 0.95 * p_fade)
 			pmat.emission = jcol
 		elif _channel == "Fluid":
 			var r_out: float = (0.28 + pt * 0.68 * spd) * intensity
@@ -501,8 +504,8 @@ func _apply_frame(t: float) -> void:
 			var sc_f: float = (0.78 * p_fade + 0.22) * sc_b
 			pmi.scale = Vector3(sc_f * 0.80, sc_f * 1.35, sc_f * 0.80)
 			pmi.rotation = Vector3(pt * 5.0, ang, pt * 3.0)
-			pmat.albedo_color = Color(_primary_col.r, _primary_col.g, _primary_col.b, 0.92 * p_fade)
-			pmat.emission = _primary_col.lerp(Color.WHITE, 0.25)
+			pmat.albedo_color = DS.alpha(_primary_col, 0.92 * p_fade)
+			pmat.emission = _primary_col.lerp(DS.INK, 0.25)
 		elif _channel == "Thermal":
 			var sw_a: float = ang + pt * 3.0
 			var r_th: float = (0.34 + pt * 0.44 * spd) * intensity
@@ -511,7 +514,7 @@ func _apply_frame(t: float) -> void:
 			pmi.scale = Vector3(sc_t, sc_t * 1.30, sc_t)
 			pmi.rotation = (pd["spin"] as Vector3) * pt * 2.4
 			var tcol: Color = _primary_col.lerp(_secondary_col, 1.0 - pt)
-			pmat.albedo_color = Color(tcol.r, tcol.g, tcol.b, 0.95 * p_fade)
+			pmat.albedo_color = DS.alpha(tcol, 0.95 * p_fade)
 			pmat.emission = tcol
 		else:
 			# Crisp sleek outer sparks framing silhouette!
@@ -522,5 +525,5 @@ func _apply_frame(t: float) -> void:
 			pmi.scale = Vector3(sc_k * 0.62, sc_k * 1.45, sc_k * 0.62)
 			pmi.rotation = (pd["spin"] as Vector3) * pt * 2.8
 			var kcol: Color = _primary_col if p_i % 3 != 0 else _secondary_col
-			pmat.albedo_color = Color(kcol.r, kcol.g, kcol.b, 0.95 * p_fade)
+			pmat.albedo_color = DS.alpha(kcol, 0.95 * p_fade)
 			pmat.emission = kcol

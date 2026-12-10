@@ -41,10 +41,6 @@ func set_data(affinities: Array[Dictionary], _palette: Dictionary = {}, top_coun
 	queue_redraw()
 
 
-func get_item_count() -> int:
-	return _items.size()
-
-
 func _sync_min_size() -> void:
 	var rows: int = maxi(1, int(ceil(float(_items.size()) / float(COLUMNS))))
 	custom_minimum_size = Vector2(240.0, float(rows) * TILE_H + float(rows - 1) * float(DS.SPACE_SM))

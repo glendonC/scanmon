@@ -302,6 +302,8 @@ var _move_detail_title: Label = null
 var _move_detail_pts: DS.DSStatChip = null
 var _move_detail_flow: ReactionFlowStrip = null
 var _move_detail_flavor: Label = null
+var _sidegrade_box: VBoxContainer = null
+var _sidegrade_rows: Array[MoveListRow] = []
 
 # ANATOMY (id ORIGIN)
 var _origin_pioneer_row: HBoxContainer = null
@@ -333,7 +335,8 @@ func _sync_studio_active_state() -> void:
 	if _studio_driver != null and is_instance_valid(_studio_driver):
 		_studio_driver.set_process(active)
 	if _studio_vfx != null and is_instance_valid(_studio_vfx):
-		_studio_vfx.set_process(active)
+		# The rig processes only while an effect plays (it turns itself off when done).
+		_studio_vfx.set_process(active and _studio_vfx._active and not _studio_vfx._frozen)
 
 
 func set_blueprints(blueprints: Array, active_idx: int = 0) -> void:
@@ -464,6 +467,8 @@ func set_moves_view_mode(show_graph: bool) -> void:
 	_moves_show_graph = show_graph
 	if _moves_list_box != null:
 		_moves_list_box.visible = not show_graph
+	if _sidegrade_box != null:
+		_sidegrade_box.visible = not show_graph
 	if _constellation != null:
 		_constellation.visible = show_graph
 	if _moves_hdr_lbl != null:
@@ -1010,6 +1015,22 @@ func _build_moves_tab(parent: Control) -> void:
 	_move_detail_flavor = _make_body_label("")
 	page.add_child(_move_detail_flavor)
 
+	# List view: the two sidegrades as rows of the same family; a press opens the evolution graph.
+	_sidegrade_box = DS.make_col(0)
+	_sidegrade_box.name = "SidegradeList"
+	_sidegrade_box.add_child(DS.make_hairline(true))
+	var sg_head := _make_section_row("Sidegrades")
+	sg_head.custom_minimum_size.y = float(DS.ROW_H)
+	_sidegrade_box.add_child(sg_head)
+	page.add_child(_sidegrade_box)
+	_sidegrade_rows.clear()
+	for k in range(2):
+		var sr := MoveListRow.new()
+		sr.name = "SidegradeRow%d" % k
+		sr.move_clicked.connect(_on_sidegrade_row_clicked)
+		_sidegrade_box.add_child(sr)
+		_sidegrade_rows.append(sr)
+
 
 func _build_origin_tab(parent: Control) -> void:
 	var page := _make_page("TabOrigin", TAB_ORIGIN)
@@ -1375,6 +1396,11 @@ func _refresh_moves_from_blueprint(bp: Dictionary, select_constellation_idx: int
 		var target_idx: int = select_constellation_idx if select_constellation_idx >= 0 else clampi(_selected_move_slot, 0, 3)
 		_suppress_move_preview_fx = true
 		_constellation.set_blueprint(bp, target_idx)
+		for k in range(_sidegrade_rows.size()):
+			var nd: Dictionary = _constellation.get_node_info(4 + k)
+			var state: String = "Attuned" if bool(nd.get("equipped", false)) else ("Free" if bool(nd.get("unlocked", false)) else "%d XP" % int(nd.get("xp_cost", 100)))
+			var tag: String = "For %s · %s" % [String(nd.get("target_slot_label", "Skill 1")).capitalize(), state]
+			_sidegrade_rows[k].configure_move(4 + k, tag, String(nd.get("name", "Evolution")), String(nd.get("channel", "Thermal")), _mat_palette, false)
 		_suppress_move_preview_fx = false
 
 
@@ -1384,6 +1410,12 @@ func _on_move_row_clicked(slot_idx: int) -> void:
 	var abls: Array = _active_bp.get("abilities", [])
 	if slot_idx < abls.size():
 		_update_move_detail_footer({"kind": "ability", "locked": false, "ability": abls[slot_idx]})
+
+
+func _on_sidegrade_row_clicked(node_idx: int) -> void:
+	set_moves_view_mode(true)
+	if _constellation != null and node_idx < _constellation.get_node_count():
+		_constellation.select_node(node_idx, false)
 
 
 func _on_constellation_node_selected(node_info: Dictionary) -> void:
@@ -1773,17 +1805,6 @@ func get_creature_screen_rect() -> Rect2:
 							out = out.expand(sp)
 		for ch in cur.get_children():
 			stack.append(ch)
-	return out
-
-
-func get_anatomy_callout_rects() -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	if _anatomy_overlay == null:
-		return out
-	var origin: Vector2 = _anatomy_overlay.global_position
-	for item in _anatomy_overlay.callouts:
-		var r: Rect2 = item["rect"]
-		out.append(Rect2(r.position + origin, r.size))
 	return out
 
 
