@@ -1,0 +1,1576 @@
+{
+  "schema_version": "scanmon.npc_personas.v1",
+  "silhouette_profiles": {
+    "trainer_maya": {
+      "hair_mesh": "Hair_Bob",
+      "outfit_mesh": "Outfit_Parka",
+      "kit_glb": "res://assets/creatures/npcs/trainer_maya_kit.glb"
+    },
+    "trainer_devon": {
+      "hair_mesh": "Hair_Waves",
+      "outfit_mesh": "Outfit_TechVest",
+      "kit_glb": "res://assets/creatures/npcs/trainer_devon_kit.glb"
+    },
+    "trainer_marcus": {
+      "hair_mesh": "Hair_Beanie",
+      "outfit_mesh": "Outfit_Bomber",
+      "kit_glb": "res://assets/creatures/npcs/trainer_marcus_kit.glb"
+    },
+    "trainer_clara": {
+      "hair_mesh": "Hair_Ponytail",
+      "outfit_mesh": "Outfit_Trench",
+      "kit_glb": "res://assets/creatures/npcs/trainer_clara_kit.glb"
+    },
+    "trainer_kenji": {
+      "hair_mesh": "Hair_Cap",
+      "outfit_mesh": "Outfit_TechVest",
+      "kit_glb": "res://assets/creatures/npcs/trainer_kenji_kit.glb"
+    },
+    "trainer_hana": {
+      "hair_mesh": "Hair_Bob",
+      "outfit_mesh": "Outfit_Trench",
+      "kit_glb": "res://assets/creatures/npcs/trainer_hana_kit.glb"
+    },
+    "trainer_arthur": {
+      "hair_mesh": "Hair_Waves",
+      "outfit_mesh": "Outfit_Trench",
+      "kit_glb": "res://assets/creatures/npcs/trainer_arthur_kit.glb"
+    },
+    "trainer_priya": {
+      "hair_mesh": "Hair_Ponytail",
+      "outfit_mesh": "Outfit_Bomber",
+      "kit_glb": "res://assets/creatures/npcs/trainer_priya_kit.glb"
+    },
+    "trainer_minjun": {
+      "hair_mesh": "Hair_Waves",
+      "outfit_mesh": "Outfit_Varsity",
+      "kit_glb": "res://assets/creatures/npcs/trainer_minjun_kit.glb"
+    },
+    "trainer_sora": {
+      "hair_mesh": "Hair_Bob",
+      "outfit_mesh": "Outfit_Parka",
+      "kit_glb": "res://assets/creatures/npcs/trainer_sora_kit.glb"
+    }
+  },
+  "trainer_personas": {
+    "trainer_maya": {
+      "id": "trainer_maya",
+      "name": "Maya",
+      "role": "WASH. SQ. CERAMICIST & SCOUT",
+      "city_id": "nyc_manhattan_lower",
+      "home_district": "washington_sq",
+      "partner_species_id": "species_shutterhop",
+      "partner_name": "Shutterhop",
+      "secondary_species_id": "species_kilnmug",
+      "secondary_species_name": "Kilnmug",
+      "dominant_material": "metal_alloy",
+      "default_squad_size": 2,
+      "spawn_pos": [
+        16.0,
+        0.0,
+        -32.0
+      ],
+      "height_m": 1.68,
+      "beacon_color": "#F5A642",
+      "outfit": {
+        "coat": "#C47D3B",
+        "scarf": "#EFE6D8",
+        "trousers": "#2A2F38",
+        "shoes": "#3A2B24",
+        "skin": "#D8B79C",
+        "hair": "#251D19",
+        "bag": "#6B4226"
+      },
+      "fallback_abilities": [
+        {
+          "channel": "Optical",
+          "label": "Flashbulb Glare"
+        },
+        {
+          "channel": "Kinetic",
+          "label": "Shutter Snap"
+        },
+        {
+          "channel": "Optical",
+          "label": "Full Exposure"
+        }
+      ]
+    },
+    "trainer_devon": {
+      "id": "trainer_devon",
+      "name": "Devon",
+      "role": "WASH. SQ. TEMPO RUNNER",
+      "city_id": "nyc_manhattan_lower",
+      "home_district": "washington_sq",
+      "partner_species_id": "species_lacelope",
+      "partner_name": "Lacelope",
+      "secondary_species_id": "species_voltcoil",
+      "secondary_species_name": "Voltcoil",
+      "dominant_material": "polymer_plastic",
+      "default_squad_size": 2,
+      "spawn_pos": [
+        -14.0,
+        0.0,
+        -10.0
+      ],
+      "height_m": 1.78,
+      "beacon_color": "#F2C94C",
+      "outfit": {
+        "coat": "#2E6CA4",
+        "scarf": "#E67A45",
+        "trousers": "#2B333D",
+        "shoes": "#E4E8EE",
+        "skin": "#9C7052",
+        "hair": "#1E1A18",
+        "bag": "#364554"
+      },
+      "fallback_abilities": [
+        {
+          "channel": "Kinetic",
+          "label": "Heel-Counter Kick"
+        },
+        {
+          "channel": "Fluid",
+          "label": "Fresh-Tread Slick"
+        }
+      ]
+    },
+    "trainer_marcus": {
+      "id": "trainer_marcus",
+      "name": "Marcus",
+      "role": "WEST VILLAGE ACOUSTIC SCOUT",
+      "city_id": "nyc_manhattan_lower",
+      "home_district": "west_village",
+      "partner_species_id": "species_plushdamper",
+      "partner_name": "Plushdamper",
+      "secondary_species_id": "species_kilnmug",
+      "secondary_species_name": "Kilnmug",
+      "dominant_material": "organic_fibrous",
+      "default_squad_size": 2,
+      "spawn_pos": [
+        -238.0,
+        0.0,
+        12.0
+      ],
+      "height_m": 1.75,
+      "beacon_color": "#EB9A48",
+      "outfit": {
+        "coat": "#3E6B55",
+        "scarf": "#E2C69B",
+        "trousers": "#44372E",
+        "shoes": "#3B2C22",
+        "skin": "#B88968",
+        "hair": "#2C221B",
+        "bag": "#637464"
+      },
+      "fallback_abilities": [
+        {
+          "channel": "Acoustic",
+          "label": "Quilt Tremor"
+        },
+        {
+          "channel": "Kinetic",
+          "label": "Cushion Slam"
+        }
+      ]
+    },
+    "trainer_clara": {
+      "id": "trainer_clara",
+      "name": "Clara",
+      "role": "SOHO ARCHIVIST",
+      "city_id": "nyc_manhattan_lower",
+      "home_district": "northern_soho",
+      "partner_species_id": "species_verdelume",
+      "partner_name": "Verdelume",
+      "secondary_species_id": "species_lumenfacet",
+      "secondary_species_name": "Lumenfacet",
+      "dominant_material": "metal_alloy",
+      "default_squad_size": 2,
+      "spawn_pos": [
+        -64.0,
+        0.0,
+        218.0
+      ],
+      "height_m": 1.66,
+      "beacon_color": "#F5CA5C",
+      "outfit": {
+        "coat": "#235A4C",
+        "scarf": "#DEB450",
+        "trousers": "#22262E",
+        "shoes": "#2E241E",
+        "skin": "#E0C1A6",
+        "hair": "#593D28",
+        "bag": "#A87E38"
+      },
+      "fallback_abilities": [
+        {
+          "channel": "Thermal",
+          "label": "Brass Filament Beam"
+        },
+        {
+          "channel": "Optical",
+          "label": "Emerald Reading Glare"
+        }
+      ]
+    },
+    "trainer_kenji": {
+      "id": "trainer_kenji",
+      "name": "Kenji",
+      "role": "SHIBUYA SYNTH TECH",
+      "city_id": "tokyo_shibuya",
+      "home_district": "shibuya_scramble_west",
+      "partner_species_id": "species_sonacush",
+      "partner_name": "Sonacush",
+      "secondary_species_id": "species_voltcoil",
+      "secondary_species_name": "Voltcoil",
+      "dominant_material": "composite_hybrid",
+      "default_squad_size": 2,
+      "spawn_pos": [
+        -15.5,
+        0.0,
+        11.8
+      ],
+      "height_m": 1.76,
+      "beacon_color": "#FF4B72",
+      "outfit": {
+        "coat": "#263462",
+        "scarf": "#D92E48",
+        "trousers": "#1E222B",
+        "shoes": "#EAE6DC",
+        "skin": "#DFBEA2",
+        "hair": "#191A20",
+        "bag": "#B82B42"
+      },
+      "fallback_abilities": [
+        {
+          "channel": "Acoustic",
+          "label": "Driver Thump"
+        },
+        {
+          "channel": "Electric",
+          "label": "Coiled Cord Static"
+        },
+        {
+          "channel": "Acoustic",
+          "label": "Twin-Driver Crescendo"
+        }
+      ]
+    },
+    "trainer_hana": {
+      "id": "trainer_hana",
+      "name": "Hana",
+      "role": "CAT STREET OPTICS CURATOR",
+      "city_id": "tokyo_shibuya",
+      "home_district": "hachiko_sakura_plaza",
+      "partner_species_id": "species_lumenfacet",
+      "partner_name": "Lumenfacet",
+      "secondary_species_id": "species_shutterhop",
+      "secondary_species_name": "Shutterhop",
+      "dominant_material": "glass_crystalline",
+      "default_squad_size": 2,
+      "spawn_pos": [
+        -21.5,
+        0.0,
+        22.8
+      ],
+      "height_m": 1.66,
+      "beacon_color": "#FF9CC2",
+      "outfit": {
+        "coat": "#E6DCCB",
+        "scarf": "#D8738E",
+        "trousers": "#36313A",
+        "shoes": "#5A3E36",
+        "skin": "#E4C7AE",
+        "hair": "#231C1E",
+        "bag": "#C76882"
+      },
+      "fallback_abilities": [
+        {
+          "channel": "Optical",
+          "label": "Prism Bolt"
+        },
+        {
+          "channel": "Optical",
+          "label": "Caustic Split"
+        }
+      ]
+    },
+    "trainer_arthur": {
+      "id": "trainer_arthur",
+      "name": "Arthur",
+      "role": "SOHO HOROLOGIST",
+      "city_id": "london_soho",
+      "home_district": "london_chinatown_paifang",
+      "partner_species_id": "species_tockwind",
+      "partner_name": "Tockwind",
+      "secondary_species_id": "species_verdelume",
+      "secondary_species_name": "Verdelume",
+      "dominant_material": "metal_alloy",
+      "default_squad_size": 2,
+      "spawn_pos": [
+        9.2,
+        0.0,
+        -13.2
+      ],
+      "height_m": 1.78,
+      "beacon_color": "#E6B84C",
+      "outfit": {
+        "coat": "#24334C",
+        "scarf": "#A68859",
+        "trousers": "#3D362E",
+        "shoes": "#34241B",
+        "skin": "#DFC1A8",
+        "hair": "#4B433C",
+        "bag": "#7D5632"
+      },
+      "fallback_abilities": [
+        {
+          "channel": "Kinetic",
+          "label": "Second-Hand Snap"
+        },
+        {
+          "channel": "Optical",
+          "label": "Crystal Glare Dial"
+        },
+        {
+          "channel": "Acoustic",
+          "label": "Escapement Stopclock"
+        }
+      ]
+    },
+    "trainer_priya": {
+      "id": "trainer_priya",
+      "name": "Priya",
+      "role": "WARDOUR ST. LUTHIER",
+      "city_id": "london_soho",
+      "home_district": "london_soho_crown_pub",
+      "partner_species_id": "species_strumhollow",
+      "partner_name": "Strumhollow",
+      "secondary_species_id": "species_plushdamper",
+      "secondary_species_name": "Plushdamper",
+      "dominant_material": "organic_fibrous",
+      "default_squad_size": 2,
+      "spawn_pos": [
+        -13.8,
+        0.0,
+        -9.8
+      ],
+      "height_m": 1.67,
+      "beacon_color": "#45C486",
+      "outfit": {
+        "coat": "#6E2434",
+        "scarf": "#22684F",
+        "trousers": "#23262E",
+        "shoes": "#2C221E",
+        "skin": "#A97856",
+        "hair": "#181517",
+        "bag": "#8C5A34"
+      },
+      "fallback_abilities": [
+        {
+          "channel": "Acoustic",
+          "label": "Pluck Snap"
+        },
+        {
+          "channel": "Acoustic",
+          "label": "Soundhole Drone"
+        },
+        {
+          "channel": "Acoustic",
+          "label": "Open Chord Crescendo"
+        }
+      ]
+    },
+    "trainer_minjun": {
+      "id": "trainer_minjun",
+      "name": "Minjun",
+      "role": "MAPO SOUND ENGINEER",
+      "city_id": "seoul_hongdae",
+      "home_district": "seoul_hongdae_busking_stage",
+      "partner_species_id": "species_voltcoil",
+      "partner_name": "Voltcoil",
+      "secondary_species_id": "species_sonacush",
+      "secondary_species_name": "Sonacush",
+      "dominant_material": "metal_alloy",
+      "default_squad_size": 2,
+      "spawn_pos": [
+        -10.2,
+        0.0,
+        4.2
+      ],
+      "height_m": 1.77,
+      "beacon_color": "#38D6FF",
+      "outfit": {
+        "coat": "#1F2532",
+        "scarf": "#22B8CF",
+        "trousers": "#242730",
+        "shoes": "#EFECE4",
+        "skin": "#E0C0A4",
+        "hair": "#181920",
+        "bag": "#D95626"
+      },
+      "fallback_abilities": [
+        {
+          "channel": "Electric",
+          "label": "Arc Coil Snap"
+        },
+        {
+          "channel": "Electric",
+          "label": "Static Feedback"
+        },
+        {
+          "channel": "Electric",
+          "label": "Overdrive Surge"
+        }
+      ]
+    },
+    "trainer_sora": {
+      "id": "trainer_sora",
+      "name": "Sora",
+      "role": "HONGDAE INDIE PRODUCER",
+      "city_id": "seoul_hongdae",
+      "home_district": "seoul_hanok_pavilion",
+      "partner_species_id": "species_strumhollow",
+      "partner_name": "Strumhollow",
+      "secondary_species_id": "species_lumenfacet",
+      "secondary_species_name": "Lumenfacet",
+      "dominant_material": "organic_fibrous",
+      "default_squad_size": 2,
+      "spawn_pos": [
+        5.6,
+        0.0,
+        -15.8
+      ],
+      "height_m": 1.67,
+      "beacon_color": "#F2A83B",
+      "outfit": {
+        "coat": "#D2C1A8",
+        "scarf": "#D98A2B",
+        "trousers": "#2C3444",
+        "shoes": "#463126",
+        "skin": "#E4C6AC",
+        "hair": "#221C1B",
+        "bag": "#8A542E"
+      },
+      "fallback_abilities": [
+        {
+          "channel": "Acoustic",
+          "label": "Pluck Snap"
+        },
+        {
+          "channel": "Acoustic",
+          "label": "Soundhole Drone"
+        },
+        {
+          "channel": "Acoustic",
+          "label": "Open Chord Crescendo"
+        }
+      ]
+    }
+  },
+  "city_trainer_specs": {
+    "nyc_manhattan_lower": [
+      {
+        "id": "trainer_maya",
+        "name": "Maya",
+        "species_id": "species_shutterhop",
+        "species_name": "Shutterhop",
+        "home_district": "washington_sq",
+        "secondary_district": "",
+        "spawn_pos": [
+          16.0,
+          0.0,
+          -32.0
+        ],
+        "walk_speed": 1.48,
+        "is_jogger": false,
+        "height_m": 1.68,
+        "beacon_color": "#F5A642",
+        "social_period_s": 13.5,
+        "initial_spar_cd": 3.5,
+        "outfit": {
+          "coat": "#C47D3B",
+          "scarf": "#EFE6D8",
+          "trousers": "#2A2F38",
+          "shoes": "#3A2B24",
+          "skin": "#D8B79C",
+          "hair": "#251D19",
+          "bag": "#6B4226"
+        },
+        "primary_waypoints": [
+          [
+            16.0,
+            0.0,
+            -32.0
+          ],
+          [
+            8.5,
+            0.0,
+            -23.0
+          ],
+          [
+            5.2,
+            0.0,
+            -13.5
+          ],
+          [
+            16.5,
+            0.0,
+            -16.5
+          ],
+          [
+            23.5,
+            0.0,
+            -30.5
+          ]
+        ],
+        "secondary_waypoints": [],
+        "fallback_abilities": [
+          {
+            "channel": "Optical",
+            "label": "Flashbulb Glare"
+          },
+          {
+            "channel": "Kinetic",
+            "label": "Shutter Snap"
+          },
+          {
+            "channel": "Optical",
+            "label": "Full Exposure"
+          }
+        ]
+      },
+      {
+        "id": "trainer_devon",
+        "name": "Devon",
+        "species_id": "species_lacelope",
+        "species_name": "Lacelope",
+        "home_district": "washington_sq",
+        "secondary_district": "",
+        "spawn_pos": [
+          -14.0,
+          0.0,
+          -10.0
+        ],
+        "walk_speed": 2.25,
+        "is_jogger": true,
+        "height_m": 1.78,
+        "beacon_color": "#F2C94C",
+        "social_period_s": 16.0,
+        "initial_spar_cd": 3.5,
+        "outfit": {
+          "coat": "#2E6CA4",
+          "scarf": "#E67A45",
+          "trousers": "#2B333D",
+          "shoes": "#E4E8EE",
+          "skin": "#9C7052",
+          "hair": "#1E1A18",
+          "bag": "#364554"
+        },
+        "primary_waypoints": [
+          [
+            -14.0,
+            0.0,
+            -10.0
+          ],
+          [
+            -8.5,
+            0.0,
+            -20.5
+          ],
+          [
+            5.5,
+            0.0,
+            -20.0
+          ],
+          [
+            11.5,
+            0.0,
+            -6.5
+          ],
+          [
+            3.0,
+            0.0,
+            12.0
+          ],
+          [
+            -13.5,
+            0.0,
+            8.5
+          ]
+        ],
+        "secondary_waypoints": [],
+        "fallback_abilities": [
+          {
+            "channel": "Kinetic",
+            "label": "Heel-Counter Kick"
+          },
+          {
+            "channel": "Fluid",
+            "label": "Fresh-Tread Slick"
+          }
+        ]
+      },
+      {
+        "id": "trainer_marcus",
+        "name": "Marcus",
+        "species_id": "species_plushdamper",
+        "species_name": "Plushdamper",
+        "home_district": "west_village",
+        "secondary_district": "washington_sq",
+        "spawn_pos": [
+          -238.0,
+          0.0,
+          12.0
+        ],
+        "walk_speed": 1.38,
+        "is_jogger": false,
+        "height_m": 1.75,
+        "beacon_color": "#EB9A48",
+        "social_period_s": 12.5,
+        "initial_spar_cd": 8.0,
+        "outfit": {
+          "coat": "#3E6B55",
+          "scarf": "#E2C69B",
+          "trousers": "#44372E",
+          "shoes": "#3B2C22",
+          "skin": "#B88968",
+          "hair": "#2C221B",
+          "bag": "#637464"
+        },
+        "primary_waypoints": [
+          [
+            -238.0,
+            0.0,
+            12.0
+          ],
+          [
+            -226.0,
+            0.0,
+            6.0
+          ],
+          [
+            -222.0,
+            0.0,
+            18.0
+          ],
+          [
+            -234.0,
+            0.0,
+            24.0
+          ],
+          [
+            -244.0,
+            0.0,
+            18.0
+          ]
+        ],
+        "secondary_waypoints": [
+          [
+            -11.0,
+            0.0,
+            19.5
+          ],
+          [
+            4.0,
+            0.0,
+            21.0
+          ],
+          [
+            14.5,
+            0.0,
+            14.0
+          ],
+          [
+            -2.0,
+            0.0,
+            11.5
+          ]
+        ],
+        "fallback_abilities": [
+          {
+            "channel": "Kinetic",
+            "label": "Felt Boop"
+          },
+          {
+            "channel": "Fluid",
+            "label": "Cushion Pad"
+          }
+        ]
+      },
+      {
+        "id": "trainer_clara",
+        "name": "Clara",
+        "species_id": "species_verdelume",
+        "species_name": "Verdelume",
+        "home_district": "northern_soho",
+        "secondary_district": "astor_place",
+        "spawn_pos": [
+          -64.0,
+          0.0,
+          218.0
+        ],
+        "walk_speed": 1.44,
+        "is_jogger": false,
+        "height_m": 1.66,
+        "beacon_color": "#F5CA5C",
+        "social_period_s": 14.5,
+        "initial_spar_cd": 8.0,
+        "outfit": {
+          "coat": "#235A4C",
+          "scarf": "#DEB450",
+          "trousers": "#22262E",
+          "shoes": "#2E241E",
+          "skin": "#E0C1A6",
+          "hair": "#593D28",
+          "bag": "#A87E38"
+        },
+        "primary_waypoints": [
+          [
+            -64.0,
+            0.0,
+            218.0
+          ],
+          [
+            -58.0,
+            0.0,
+            207.0
+          ],
+          [
+            -71.0,
+            0.0,
+            204.0
+          ],
+          [
+            -76.0,
+            0.0,
+            217.0
+          ],
+          [
+            -68.0,
+            0.0,
+            229.0
+          ]
+        ],
+        "secondary_waypoints": [
+          [
+            244.0,
+            0.0,
+            10.0
+          ],
+          [
+            256.0,
+            0.0,
+            -1.0
+          ],
+          [
+            260.0,
+            0.0,
+            12.0
+          ],
+          [
+            247.0,
+            0.0,
+            19.0
+          ]
+        ],
+        "fallback_abilities": [
+          {
+            "channel": "Electric",
+            "label": "Pull-Chain Flick"
+          },
+          {
+            "channel": "Optical",
+            "label": "Emerald Reading Glare"
+          }
+        ]
+      }
+    ],
+    "tokyo_shibuya": [
+      {
+        "id": "trainer_kenji",
+        "name": "Kenji",
+        "city_id": "tokyo_shibuya",
+        "species_id": "species_sonacush",
+        "species_name": "Sonacush",
+        "fallback_species_id": "species_shutterhop",
+        "fallback_species_name": "Shutterhop",
+        "home_district": "shibuya_scramble_west",
+        "secondary_district": "",
+        "spawn_pos": [
+          -15.5,
+          0.0,
+          11.8
+        ],
+        "walk_speed": 1.62,
+        "is_jogger": false,
+        "height_m": 1.76,
+        "beacon_color": "#FF4B72",
+        "social_period_s": 13.0,
+        "initial_spar_cd": 4.0,
+        "outfit": {
+          "coat": "#263462",
+          "scarf": "#D92E48",
+          "trousers": "#1E222B",
+          "shoes": "#EAE6DC",
+          "skin": "#DFBEA2",
+          "hair": "#191A20",
+          "bag": "#B82B42"
+        },
+        "primary_waypoints": [
+          [
+            -15.5,
+            0.0,
+            11.8
+          ],
+          [
+            -11.2,
+            0.0,
+            12.6
+          ],
+          [
+            -12.8,
+            0.0,
+            16.4
+          ],
+          [
+            -18.2,
+            0.0,
+            15.6
+          ],
+          [
+            -19.0,
+            0.0,
+            11.4
+          ]
+        ],
+        "secondary_waypoints": [],
+        "fallback_abilities": [
+          {
+            "channel": "Acoustic",
+            "label": "Driver Thump"
+          },
+          {
+            "channel": "Electric",
+            "label": "Coiled Cord Static"
+          },
+          {
+            "channel": "Acoustic",
+            "label": "Twin-Driver Crescendo"
+          }
+        ]
+      },
+      {
+        "id": "trainer_hana",
+        "name": "Hana",
+        "city_id": "tokyo_shibuya",
+        "species_id": "species_lumenfacet",
+        "species_name": "Lumenfacet",
+        "fallback_species_id": "species_shutterhop",
+        "fallback_species_name": "Shutterhop",
+        "home_district": "hachiko_sakura_plaza",
+        "secondary_district": "",
+        "spawn_pos": [
+          -21.5,
+          0.0,
+          22.8
+        ],
+        "walk_speed": 1.42,
+        "is_jogger": false,
+        "height_m": 1.66,
+        "beacon_color": "#FF9CC2",
+        "social_period_s": 14.5,
+        "initial_spar_cd": 4.5,
+        "outfit": {
+          "coat": "#E6DCCB",
+          "scarf": "#D8738E",
+          "trousers": "#36313A",
+          "shoes": "#5A3E36",
+          "skin": "#E4C7AE",
+          "hair": "#231C1E",
+          "bag": "#C76882"
+        },
+        "primary_waypoints": [
+          [
+            -21.5,
+            0.0,
+            22.8
+          ],
+          [
+            -26.8,
+            0.0,
+            23.2
+          ],
+          [
+            -32.2,
+            0.0,
+            27.0
+          ],
+          [
+            -25.0,
+            0.0,
+            32.5
+          ],
+          [
+            -19.2,
+            0.0,
+            25.2
+          ]
+        ],
+        "secondary_waypoints": [],
+        "fallback_abilities": [
+          {
+            "channel": "Optical",
+            "label": "Prism Bolt"
+          },
+          {
+            "channel": "Optical",
+            "label": "Caustic Split"
+          },
+          {
+            "channel": "Optical",
+            "label": "Full Exposure"
+          }
+        ]
+      }
+    ],
+    "london_soho": [
+      {
+        "id": "trainer_arthur",
+        "name": "Arthur",
+        "city_id": "london_soho",
+        "species_id": "species_tockwind",
+        "species_name": "Tockwind",
+        "fallback_species_id": "species_verdelume",
+        "fallback_species_name": "Verdelume",
+        "home_district": "london_chinatown_paifang",
+        "secondary_district": "",
+        "spawn_pos": [
+          9.2,
+          0.0,
+          -13.2
+        ],
+        "walk_speed": 1.4,
+        "is_jogger": false,
+        "height_m": 1.78,
+        "beacon_color": "#E6B84C",
+        "social_period_s": 13.8,
+        "initial_spar_cd": 4.2,
+        "outfit": {
+          "coat": "#24334C",
+          "scarf": "#A68859",
+          "trousers": "#3D362E",
+          "shoes": "#34241B",
+          "skin": "#DFC1A8",
+          "hair": "#4B433C",
+          "bag": "#7D5632"
+        },
+        "primary_waypoints": [
+          [
+            9.2,
+            0.0,
+            -13.2
+          ],
+          [
+            14.8,
+            0.0,
+            -14.8
+          ],
+          [
+            13.5,
+            0.0,
+            -6.5
+          ],
+          [
+            5.2,
+            0.0,
+            -10.5
+          ],
+          [
+            5.6,
+            0.0,
+            -16.8
+          ]
+        ],
+        "secondary_waypoints": [],
+        "fallback_abilities": [
+          {
+            "channel": "Kinetic",
+            "label": "Second-Hand Snap"
+          },
+          {
+            "channel": "Optical",
+            "label": "Crystal Glare Dial"
+          },
+          {
+            "channel": "Acoustic",
+            "label": "Escapement Stopclock"
+          }
+        ]
+      },
+      {
+        "id": "trainer_priya",
+        "name": "Priya",
+        "city_id": "london_soho",
+        "species_id": "species_strumhollow",
+        "species_name": "Strumhollow",
+        "fallback_species_id": "species_chimebell",
+        "fallback_species_name": "Chimebell",
+        "home_district": "london_soho_crown_pub",
+        "secondary_district": "",
+        "spawn_pos": [
+          -13.8,
+          0.0,
+          -9.8
+        ],
+        "walk_speed": 1.48,
+        "is_jogger": false,
+        "height_m": 1.67,
+        "beacon_color": "#45C486",
+        "social_period_s": 12.8,
+        "initial_spar_cd": 4.2,
+        "outfit": {
+          "coat": "#6E2434",
+          "scarf": "#22684F",
+          "trousers": "#23262E",
+          "shoes": "#2C221E",
+          "skin": "#A97856",
+          "hair": "#181517",
+          "bag": "#8C5A34"
+        },
+        "primary_waypoints": [
+          [
+            -13.8,
+            0.0,
+            -9.8
+          ],
+          [
+            -17.8,
+            0.0,
+            -12.6
+          ],
+          [
+            -13.5,
+            0.0,
+            -16.2
+          ],
+          [
+            -9.2,
+            0.0,
+            -7.8
+          ],
+          [
+            -14.6,
+            0.0,
+            -2.5
+          ]
+        ],
+        "secondary_waypoints": [],
+        "fallback_abilities": [
+          {
+            "channel": "Acoustic",
+            "label": "Pluck Snap"
+          },
+          {
+            "channel": "Acoustic",
+            "label": "Soundhole Drone"
+          },
+          {
+            "channel": "Acoustic",
+            "label": "Open Chord Crescendo"
+          }
+        ]
+      }
+    ],
+    "seoul_hongdae": [
+      {
+        "id": "trainer_minjun",
+        "name": "Minjun",
+        "city_id": "seoul_hongdae",
+        "species_id": "species_voltcoil",
+        "species_name": "Voltcoil",
+        "fallback_species_id": "species_sonacush",
+        "fallback_species_name": "Sonacush",
+        "home_district": "seoul_hongdae_busking_stage",
+        "secondary_district": "",
+        "spawn_pos": [
+          -10.2,
+          0.0,
+          4.2
+        ],
+        "walk_speed": 1.54,
+        "is_jogger": false,
+        "height_m": 1.77,
+        "beacon_color": "#38D6FF",
+        "social_period_s": 13.0,
+        "initial_spar_cd": 4.0,
+        "outfit": {
+          "coat": "#1F2532",
+          "scarf": "#22B8CF",
+          "trousers": "#242730",
+          "shoes": "#EFECE4",
+          "skin": "#E0C0A4",
+          "hair": "#181920",
+          "bag": "#D95626"
+        },
+        "primary_waypoints": [
+          [
+            -10.2,
+            0.0,
+            4.2
+          ],
+          [
+            -7.4,
+            0.0,
+            7.6
+          ],
+          [
+            -5.2,
+            0.0,
+            2.4
+          ],
+          [
+            -7.8,
+            0.0,
+            -3.2
+          ],
+          [
+            -11.4,
+            0.0,
+            -0.5
+          ]
+        ],
+        "secondary_waypoints": [],
+        "fallback_abilities": [
+          {
+            "channel": "Electric",
+            "label": "Arc Coil Snap"
+          },
+          {
+            "channel": "Electric",
+            "label": "Static Feedback"
+          },
+          {
+            "channel": "Electric",
+            "label": "Overdrive Surge"
+          }
+        ]
+      },
+      {
+        "id": "trainer_sora",
+        "name": "Sora",
+        "city_id": "seoul_hongdae",
+        "species_id": "species_strumhollow",
+        "species_name": "Strumhollow",
+        "fallback_species_id": "species_chimebell",
+        "fallback_species_name": "Chimebell",
+        "home_district": "seoul_hanok_pavilion",
+        "secondary_district": "",
+        "spawn_pos": [
+          5.6,
+          0.0,
+          -15.8
+        ],
+        "walk_speed": 1.44,
+        "is_jogger": false,
+        "height_m": 1.67,
+        "beacon_color": "#F2A83B",
+        "social_period_s": 14.0,
+        "initial_spar_cd": 4.2,
+        "outfit": {
+          "coat": "#D2C1A8",
+          "scarf": "#D98A2B",
+          "trousers": "#2C3444",
+          "shoes": "#463126",
+          "skin": "#E4C6AC",
+          "hair": "#221C1B",
+          "bag": "#8A542E"
+        },
+        "primary_waypoints": [
+          [
+            5.6,
+            0.0,
+            -15.8
+          ],
+          [
+            0.0,
+            0.0,
+            -14.2
+          ],
+          [
+            -5.8,
+            0.0,
+            -15.8
+          ],
+          [
+            0.0,
+            0.0,
+            -26.5
+          ],
+          [
+            6.8,
+            0.0,
+            -24.5
+          ]
+        ],
+        "secondary_waypoints": [],
+        "fallback_abilities": [
+          {
+            "channel": "Acoustic",
+            "label": "Pluck Snap"
+          },
+          {
+            "channel": "Acoustic",
+            "label": "Soundhole Drone"
+          },
+          {
+            "channel": "Acoustic",
+            "label": "Open Chord Crescendo"
+          }
+        ]
+      }
+    ]
+  },
+  "dialogue_profiles": {
+    "trainer_maya": {
+      "name": "Maya",
+      "role": "WASH. SQ. CERAMICIST & SCOUT",
+      "city_id": "nyc_manhattan_lower",
+      "district_tag": "NEW YORK · WASHINGTON SQUARE",
+      "species_id": "species_shutterhop",
+      "species_name": "Shutterhop",
+      "species_material": "metal_alloy",
+      "accent": "#F5A642",
+      "skin": "#D8B79C",
+      "skin_shadow": "#BC9477",
+      "hair": "#251D19",
+      "hair_hi": "#4C3D35",
+      "hair_style": "waves_clip",
+      "coat": "#C47D3B",
+      "coat_lapel": "#8F5624",
+      "scarf": "#EFE6D8",
+      "eyewear": "none",
+      "accessory": "leica_strap",
+      "expression": "confident",
+      "greeting_first": "Shutterhop caught your silhouette under the Arch! Show me how your Scanmon read this plaza — or help my kiln thermal study.",
+      "greeting_rematch": "That last match still has Shutterhop's rangefinder buzzing. Up for a 3v3 squad rematch under the fountain mist?",
+      "greeting_quest_active": "Still chasing that Thermal Vessel reading! Scan a real mug, thermos, or espresso pot — or spark a Steam Quench off a hydrant.",
+      "greeting_quest_done": "That thermal profile was textbook stoneware perfection. Wear the SoHo Kiln colorway with pride around the Square!",
+      "greeting_recruited": "Shutterhop's shutter is cocked and calibrated. Whenever a Kaiju breaches Manhattan, signal us — we'll hold the east flank.",
+      "greeting_raid_alert": "Pressure gauges are spiking across Washington Square! Rally your squad and crack that Boiler-Hydrant Leviathan's valves!",
+      "quest_accept_line": "Commission logged! Point your scanner at a real mug, thermos, or espresso pot — or quench a hydrant steam plume.",
+      "recruit_line": "Count us in! Shutterhop and I will flash-expose every Kaiju weakpoint the instant the raid bell rings!",
+      "rumors": [
+        "Rumor by the Arch: hitting a pressurized hydrant with Kinetic force floods the tiles — then Thermal moves erupt into a Steam Quench.",
+        "Locals say the Boiler-Hydrant Leviathan draws pressure from Manhattan's cast-iron mains. Break its Steam Valve first for 2x Poise shatter.",
+        "Clara's been cataloging optical reflections down in SoHo — metallic and crystal Scanmon bounce daylight beams twice as far after noon."
+      ]
+    },
+    "trainer_devon": {
+      "name": "Devon",
+      "role": "WASH. SQ. TEMPO RUNNER",
+      "city_id": "nyc_manhattan_lower",
+      "district_tag": "NEW YORK · WASH. SQ. LOOP",
+      "species_id": "species_lacelope",
+      "species_name": "Lacelope",
+      "species_material": "polymer_plastic",
+      "accent": "#38A3E8",
+      "skin": "#9C7052",
+      "skin_shadow": "#7B543A",
+      "hair": "#1E1A18",
+      "hair_hi": "#3C3530",
+      "hair_style": "fade_visor",
+      "coat": "#2E6CA4",
+      "coat_lapel": "#1E4C75",
+      "scarf": "#E67A45",
+      "eyewear": "none",
+      "accessory": "runner_band",
+      "expression": "grin",
+      "greeting_first": "Six laps before noon and Lacelope still wants sprints! Think your squad can keep pace with Lower Manhattan street tempo?",
+      "greeting_rematch": "Yo, you actually clocked our split time! Lacelope laced up tighter — let's run a full 3v3 squad set!",
+      "greeting_quest_active": "Keep your scanner warm on the move! Maya by the Arch and Clara in SoHo both need real-world object scans.",
+      "greeting_quest_done": "Your field kit is looking sharp! Fast scans, cleaner dodges — that's how you own the Square.",
+      "greeting_recruited": "Lacelope's warmed up for raid duty. When the Anomaly drops, we'll flank wide and keep the chain multiplier rolling!",
+      "greeting_raid_alert": "Sirens on Fifth Ave — Kaiju in the plaza! Use Perfect Dodge on its slams and punish during the break window!",
+      "quest_accept_line": "Scanner's hot! Grab everyday objects around your desk to expand your squad roster before our next sprint.",
+      "recruit_line": "Locked in! Lacelope and I will sprint flank on your next Kaiju Raid — zero downtime, full momentum!",
+      "rumors": [
+        "Pro tip from the perimeter loop: switching into Direct Synchro [V] lets you time Perfect Dodges and trigger slow-motion counters.",
+        "Puddles around the fountain slick up polymer treads, letting Lacelope hydroplane right past heavy windups.",
+        "Heard Shibuya's synth crews are chaining lightning across vending machines — wild contrast to Manhattan steam tech."
+      ]
+    },
+    "trainer_marcus": {
+      "name": "Marcus",
+      "role": "WEST VILLAGE ACOUSTIC SCOUT",
+      "city_id": "nyc_manhattan_lower",
+      "district_tag": "NEW YORK · WEST VILLAGE",
+      "species_id": "species_plushdamper",
+      "species_name": "Plushdamper",
+      "species_material": "organic_fibrous",
+      "accent": "#32C88E",
+      "skin": "#B88968",
+      "skin_shadow": "#94684B",
+      "hair": "#2C221B",
+      "hair_hi": "#4E3D31",
+      "hair_style": "curls",
+      "coat": "#3E6B55",
+      "coat_lapel": "#2A4B3B",
+      "scarf": "#E2C69B",
+      "eyewear": "round_tortoise",
+      "accessory": "knit_collar",
+      "expression": "calm",
+      "greeting_first": "Bleecker Street hums differently when you listen closely. Plushdamper softens the city noise — care for a measured squad spar?",
+      "greeting_rematch": "Good rhythm last duel — you read our Cushion Pad cleanly. Ready to test a deeper 3v3 formation?",
+      "greeting_quest_active": "Take your time framing objects in the viewfinder. Texture and weave shape a Scanmon's entire defensive kit.",
+      "greeting_quest_done": "Your field specimens bring real balance to the district. Nothing beats a squad with complementary materials.",
+      "greeting_recruited": "Plushdamper will anchor your backline against the Kaiju's shockwaves. Just give the signal.",
+      "greeting_raid_alert": "Hear that low sub-bass rattle? The Kaiju's poise armor is thick — coordinate Squad Bursts right after a weakpoint shatters.",
+      "quest_accept_line": "Open the optical scanner whenever an everyday textile, mug, or lens catches your eye.",
+      "recruit_line": "Gladly. Plushdamper's woven baffles will soak the Kaiju's heavy shockwaves so your strikers stay upright.",
+      "rumors": [
+        "Organic fibrous Scanmon absorb acoustic ripples and wring soaked hydrant rings into low-friction defensive turf.",
+        "Bronze sculptures near the park ring like tuning forks when struck with Acoustic abilities — great for rattling brittle armor.",
+        "Priya over in London's Wardour Street trades acoustic tuning notes with us — wooden resonators hit hardest in narrow alleys."
+      ]
+    },
+    "trainer_clara": {
+      "name": "Clara",
+      "role": "SOHO ARCHIVIST",
+      "city_id": "nyc_manhattan_lower",
+      "district_tag": "NEW YORK · SOHO CAST-IRON",
+      "species_id": "species_verdelume",
+      "species_name": "Verdelume",
+      "species_material": "metal_alloy",
+      "accent": "#F5CA5C",
+      "skin": "#E0C1A6",
+      "skin_shadow": "#C29D80",
+      "hair": "#593D28",
+      "hair_hi": "#855E40",
+      "hair_style": "arch_bob",
+      "coat": "#235A4C",
+      "coat_lapel": "#173D33",
+      "scarf": "#DEB450",
+      "eyewear": "hex_gold",
+      "accessory": "gold_brooch",
+      "expression": "curatorial",
+      "greeting_first": "Cast-iron facades and green-glass lamps hold centuries of light. Verdelume and I archive SoHo's optical geometry — care to contribute?",
+      "greeting_rematch": "Impressive tactical composure. Verdelume adjusted its shade angle for a sharper 3v3 exhibition.",
+      "greeting_quest_active": "My SoHo Archive still awaits a Metallic or Optical specimen scan — or a crisp 2v2 Lower Manhattan squad victory.",
+      "greeting_quest_done": "Specimen logged and cataloged! That Brass Heritage scanner finish suits a field archivist remarkably well.",
+      "greeting_recruited": "Verdelume's emerald beam is calibrated for Kaiju weakpoints. We stand ready on your command.",
+      "greeting_raid_alert": "Anomalous thermal-metallic signatures across SoHo! Focus optical fire on exposed Kaiju cores while allies stagger it.",
+      "quest_accept_line": "Splendid. Scan any metallic or optical object nearby — or prove your optics in a Lower Manhattan Squad Duel.",
+      "recruit_line": "Recorded in the manifest. Verdelume and I will illuminate the Kaiju's structural flaws during the raid!",
+      "rumors": [
+        "SoHo's cast-iron columns are naturally Ferrous — channel Electric surges through wet street puddles to arc across an entire block.",
+        "Arthur in London Soho and I compare brass tolerances every week; horological alloys resist thermal fatigue better than raw steel.",
+        "Every Scanmon evolves horizontally at exact 1000-point parity — True mastery is swapping playstyle sidegrades in Studio, never stat creep."
+      ]
+    },
+    "trainer_kenji": {
+      "name": "Kenji",
+      "role": "SHIBUYA SYNTH TECH",
+      "city_id": "tokyo_shibuya",
+      "district_tag": "TOKYO · SHIBUYA SCRAMBLE",
+      "species_id": "species_sonacush",
+      "species_name": "Sonacush",
+      "species_material": "composite_hybrid",
+      "accent": "#FF4B72",
+      "skin": "#DFBEA2",
+      "skin_shadow": "#C09B7D",
+      "hair": "#191A20",
+      "hair_hi": "#3A4159",
+      "hair_style": "spiky_harajuku",
+      "coat": "#263462",
+      "coat_lapel": "#1A2345",
+      "scarf": "#D92E48",
+      "eyewear": "none",
+      "accessory": "neck_headphones",
+      "expression": "hype",
+      "greeting_first": "Yo! Welcome to Scramble West! Sonacush is pulling clean sub-harmonics off the neon grid — let's test your squad's voltage!",
+      "greeting_rematch": "That last track peaked in the red! Sonacush retuned its twin drivers for a full 3v3 Shibuya showcase!",
+      "greeting_quest_active": "Need a fresh waveform! Scan any conductive or acoustic gear — headphones, coils, gadgets — or arc a Shibuya vending machine!",
+      "greeting_quest_done": "Cleanest signal chain in Shibuya! Rock that Neon Tech-Vest and Shibuya Cobalt patina — you earned the mix.",
+      "greeting_recruited": "Patch cables locked! Sonacush and I will drop full-volume Electric chains the second Jihanki-Rex stomps the Scramble!",
+      "greeting_raid_alert": "Jihanki-Rex is overloading the Shibuya grid! Shatter its Vending Coils before it charges a full-plaza discharge!",
+      "quest_accept_line": "Synth-Arc quest live! Scan headphones, a coil, or metal gadget — or chain an Electric Arc off a Shibuya vending bank.",
+      "recruit_line": "Ayy, Raid Squad synced! Sonacush and I are bringing 120 decibels of Shibuya voltage to the boss fight!",
+      "rumors": [
+        "Shibuya's vending machine banks run hot and conductive — splash Fluid first, then tap Electric to watch an Arc Chain jump across the street.",
+        "Jihanki-Rex spawns when neon discharge spikes over the crossing. Watch its glowing compressor coil for double weakpoint damage.",
+        "Minjun over in Seoul's Mapo sound lab builds wild Voltcoil rigs — our Tokyo-Seoul audio circuits basically speak the same voltage."
+      ]
+    },
+    "trainer_hana": {
+      "name": "Hana",
+      "role": "CAT STREET OPTICS CURATOR",
+      "city_id": "tokyo_shibuya",
+      "district_tag": "TOKYO · CAT STREET & HACHIKO",
+      "species_id": "species_lumenfacet",
+      "species_name": "Lumenfacet",
+      "species_material": "glass_crystalline",
+      "accent": "#FF9CC2",
+      "skin": "#E4C7AE",
+      "skin_shadow": "#C5A287",
+      "hair": "#231C1E",
+      "hair_hi": "#543E49",
+      "hair_style": "hime_sakura",
+      "coat": "#E6DCCB",
+      "coat_lapel": "#C4B7A2",
+      "scarf": "#D8738E",
+      "eyewear": "none",
+      "accessory": "sakura_pins",
+      "expression": "poised",
+      "greeting_first": "Sakura light refracts beautifully across Cat Street glass. Lumenfacet noticed your lens immediately — shall we exchange forms?",
+      "greeting_rematch": "Every angle of your strategy was crystalline. Lumenfacet is eager for a composed 3v3 exhibition beneath the blossoms.",
+      "greeting_quest_active": "Bring me a Glass or Crystalline scan — a bottle, lens, or prism — or prove your harmony in a Tokyo Duel or Raid.",
+      "greeting_quest_done": "Exquisite dispersion! The Sakura Waves style looks radiant under Shibuya's dusk light.",
+      "greeting_recruited": "Lumenfacet's prism facets are aligned with your squad. Together we will cleave right through the Anomaly's glare.",
+      "greeting_raid_alert": "The Scramble's neon spectrum is distorting — a Kaiju is manifesting! Refract bursts onto its exposed weakpoints!",
+      "quest_accept_line": "Curatorial request opened. Scan a glass bottle, lens, or prism — or triumph in a Tokyo Duel or Raid.",
+      "recruit_line": "With pleasure. Lumenfacet and I will weave caustic shields and prismatic volleys at your side!",
+      "rumors": [
+        "Faceted glass Scanmon turn sunlit pavement into Reflective caustic circles, amplifying follow-up Optical and Acoustic rings.",
+        "Twilight over Shibuya deepens specular contrast — open Leica Photo Mode after a raid victory for unforgettable group frames.",
+        "Hachiko Plaza's bronze statue resonates cleanly when paired with crystalline chimes; try chaining Optical into Acoustic."
+      ]
+    },
+    "trainer_arthur": {
+      "name": "Arthur",
+      "role": "SOHO HOROLOGIST",
+      "city_id": "london_soho",
+      "district_tag": "LONDON · SOHO & CHINATOWN",
+      "species_id": "species_tockwind",
+      "species_name": "Tockwind",
+      "species_material": "metal_alloy",
+      "accent": "#E6B84C",
+      "skin": "#DFC1A8",
+      "skin_shadow": "#BE9D82",
+      "hair": "#4B433C",
+      "hair_hi": "#7A7068",
+      "hair_style": "swept_silver",
+      "coat": "#24334C",
+      "coat_lapel": "#162133",
+      "scarf": "#A68859",
+      "eyewear": "brass_monocle",
+      "accessory": "pocket_chain",
+      "expression": "distinguished",
+      "greeting_first": "Right on the dot, Scout. Tockwind measures a trainer's character in split seconds — care to test your timing beneath the Paifang?",
+      "greeting_rematch": "Punctual and formidable! Tockwind has wound its mainspring tight for a proper 3v3 Soho contest.",
+      "greeting_quest_active": "My workbench awaits a Precision Metallic scan — a watch, key, or brass tool — or a 2v2 Soho duel with us.",
+      "greeting_quest_done": "Precision to the millisecond. That Soho Trench and Brass Chronometer patina are finest Savile Row caliber.",
+      "greeting_recruited": "Our escapements are synchronized. When the Chrono-Box Sovereign strikes Soho, Tockwind and I shall hold the line.",
+      "greeting_raid_alert": "Hear the K6 phone boxes chiming out of tempo? The Chrono-Box Sovereign is here — shatter its Pendulum Gear first!",
+      "quest_accept_line": "Splendidly timed. Scan a watch, key, or precision metal tool — or face Tockwind in a Soho Squad Duel.",
+      "recruit_line": "Consider it sealed in brass! Tockwind and I will keep your entire raid squad ticking in crisp tempo!",
+      "rumors": [
+        "London's K6 red phone boxes carry heavy cast-iron frames — ideal relays for Electric and Acoustic timing traps.",
+        "The Chrono-Box Sovereign telegraphs its heavy chime sweep; watch the amber ring and snap a Perfect Dodge to fracture its poise.",
+        "Chinatown's Paifang courtyard channels sound cleanly — Priya's wooden Strumhollow turns every archway into an acoustic hall."
+      ]
+    },
+    "trainer_priya": {
+      "name": "Priya",
+      "role": "WARDOUR ST. LUTHIER",
+      "city_id": "london_soho",
+      "district_tag": "LONDON · WARDOUR STREET",
+      "species_id": "species_strumhollow",
+      "species_name": "Strumhollow",
+      "species_material": "organic_fibrous",
+      "accent": "#45C486",
+      "skin": "#A97856",
+      "skin_shadow": "#875C3E",
+      "hair": "#181517",
+      "hair_hi": "#3B3238",
+      "hair_style": "braid_wave",
+      "coat": "#6E2434",
+      "coat_lapel": "#4A1622",
+      "scarf": "#22684F",
+      "eyewear": "none",
+      "accessory": "pick_pendant",
+      "expression": "warm",
+      "greeting_first": "Warm spruce grain and Soho rain make the best acoustics. Strumhollow's already humming your chord — fancy a jam or duel?",
+      "greeting_rematch": "What an encore! Strumhollow's soundboard is glowing — let's turn it up to a 3v3 courtyard session!",
+      "greeting_quest_active": "Still listening for an Organic or Wooden specimen — scan a guitar, notebook, or woven textile, or ring a Resonant Pulse in London.",
+      "greeting_quest_done": "Rich overtones, zero buzz! That Mayfair Velvet colorway pairs brilliantly with Wardour Street dusk.",
+      "greeting_recruited": "Strumhollow's strings are fresh and ready. When the Kaiju drops, we'll hammer its armor with resonant chords!",
+      "greeting_raid_alert": "The whole pub sign is vibrating! Acoustic waves chew straight through brittle Kaiju plating — strike in rhythm!",
+      "quest_accept_line": "Brilliant! Scan an organic or wooden item — guitar, notebook, or textile — or spark a Resonant Pulse in Soho.",
+      "recruit_line": "We're on the setlist! Strumhollow and I will back your Raid Squad with full-body Wardour Street resonance!",
+      "rumors": [
+        "Wood and organic fiber Scanmon generate sustained Acoustic harmonics that ring iron lanterns and crack Brittle barriers.",
+        "Sora in Seoul's Hongdae alley also trains a Strumhollow — compare how differently British spruce and Korean pine resonate!",
+        "Tip from the workshop: pair a Fluid soak with an Acoustic field to slow down fast rushdown rivals."
+      ]
+    },
+    "trainer_minjun": {
+      "name": "Minjun",
+      "role": "MAPO SOUND ENGINEER",
+      "city_id": "seoul_hongdae",
+      "district_tag": "SEOUL · MAPO & HONGDAE",
+      "species_id": "species_voltcoil",
+      "species_name": "Voltcoil",
+      "species_material": "metal_alloy",
+      "accent": "#38D6FF",
+      "skin": "#E0C0A4",
+      "skin_shadow": "#BF9D80",
+      "hair": "#181920",
+      "hair_hi": "#394054",
+      "hair_style": "two_block",
+      "coat": "#1F2532",
+      "coat_lapel": "#131720",
+      "scarf": "#22B8CF",
+      "eyewear": "half_rim",
+      "accessory": "synth_strap",
+      "expression": "focused",
+      "greeting_first": "Clean impedance on your scanner rig. Voltcoil and I balance Hongdae's live amps — want to stress-test your squad's output?",
+      "greeting_rematch": "Zero signal drop on your counters. Voltcoil bumped gain +6 dB — ready for a 3v3 Mapo showdown?",
+      "greeting_quest_active": "My bench needs a Conductive object scan — or battle data from shattering a Kaiju Weakpoint right here in Seoul.",
+      "greeting_quest_done": "Clean signal verified. That Matte Obsidian camera finish eliminates stray glare in night alleys.",
+      "greeting_recruited": "Voltcoil's capacitor bank is topped off. Cue the Kaiju Raid and we'll arc right through its amplifier shields!",
+      "greeting_raid_alert": "Ampstack-Kaiju is feedback-looping the entire Hongdae alley! Break both speaker weakpoints to collapse its barrier!",
+      "quest_accept_line": "Collab patched in. Scan any conductive metal object — or crack a Kaiju Weakpoint during a Seoul Raid.",
+      "recruit_line": "Signal locked! Voltcoil and I are joining your Raid Squad — let's short-circuit that Kaiju clean!",
+      "rumors": [
+        "Hongdae's busking stage rig amplifies Electric and Acoustic combos — lure enemies beside the speaker stacks before bursting.",
+        "Ampstack-Kaiju builds static distortion over time; breaking a weakpoint triggers a massive 2x Shatter window for every ally on field.",
+        "You can recruit trainers across all 4 cities — every recruited ally rallies into your next Kaiju Community Raid."
+      ]
+    },
+    "trainer_sora": {
+      "name": "Sora",
+      "role": "HONGDAE INDIE PRODUCER",
+      "city_id": "seoul_hongdae",
+      "district_tag": "SEOUL · HONGDAE & HANOK",
+      "species_id": "species_strumhollow",
+      "species_name": "Strumhollow",
+      "species_material": "organic_fibrous",
+      "accent": "#F2A83B",
+      "skin": "#E4C6AC",
+      "skin_shadow": "#C4A286",
+      "hair": "#221C1B",
+      "hair_hi": "#4C3E3A",
+      "hair_style": "waves_beret",
+      "coat": "#D2C1A8",
+      "coat_lapel": "#B09C80",
+      "scarf": "#D98A2B",
+      "eyewear": "none",
+      "accessory": "earbuds_beret",
+      "expression": "upbeat",
+      "greeting_first": "Autumn wind through the Hanok eaves sounds like an acoustic intro! Strumhollow loves new visitors — let's play a quick set!",
+      "greeting_rematch": "Everyone around the courtyard watched that finish! Strumhollow wants a 3v3 headline set under the lanterns!",
+      "greeting_quest_active": "Help me sample Hongdae's warm tone — scan an Acoustic or Wooden object, or win a Squad Duel on our alley stage!",
+      "greeting_quest_done": "That harmonic sample completed the EP! Enjoy the Hongdae Varsity jacket and Celadon Jade patina!",
+      "greeting_recruited": "Our stage crew is yours! Strumhollow and I will rally onto the plaza the moment a Kaiju crashes Hongdae!",
+      "greeting_raid_alert": "Lanterns are shaking across the courtyard — Ampstack-Kaiju is live! Chain squad bursts together to break its tempo!",
+      "quest_accept_line": "Session started! Scan an acoustic or wooden object — or take a Squad Duel win right here in Hongdae.",
+      "recruit_line": "Let's headline this raid together! Strumhollow and I are ready to rally whenever the Anomaly alarm sounds!",
+      "rumors": [
+        "The Hanok pavilion's timber beams carry Acoustic pulses across the whole courtyard — ideal for setting up team combos.",
+        "Scan everyday objects from your real room to unlock fresh species templates, then attune horizontal sidegrades in Studio.",
+        "Snap a Raid Group Photo right after downing a Kaiju — all your recruited allies strike poses beside your squad!"
+      ]
+    }
+  }
+}
