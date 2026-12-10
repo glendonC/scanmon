@@ -55,13 +55,17 @@ from scanmon_gateway.domain.models import (
     TargetingMode,
     TriggerCondition,
 )
+from scanmon_gateway.providers.anthropic_claude import (
+    _TIMING_LOG,
+    _post_anthropic_messages,
+    _shared_client,
+    complete_top_level_fields,
+)
 from scanmon_gateway.providers.base import (
     DEFAULT_ANTHROPIC_MESSAGES_URL,
     ProviderAuthError,
     ProviderMeta,
     ProviderSchemaError,
-    ProviderTransientError,
-    SpendLimitReachedError,
     anthropic_messages_url,
     complete_text_or_raise,
 )
@@ -371,6 +375,10 @@ class OpusGenesisProposal(StrictModel):
 class OpusGenesisResult:
     proposal: OpusGenesisProposal
     meta: ProviderMeta
+    # Milliseconds from the request being sent: first_byte_ms, first_text_ms (thinking over, the
+    # reply starts), name_ms (the species name is whole), body_spec_ms (the body spec is whole),
+    # total_ms. None from a provider that does not stream.
+    timing: dict[str, int] | None = None
 
 
 @runtime_checkable
@@ -1204,29 +1212,6 @@ def _hydrate_wire_proposal(raw: dict[str, Any], *, object_archetype_key: str) ->
     )
 
 
-def _is_spend_limit_error(body_text: str, body_json: dict[str, Any] | None) -> bool:
-    if "enforced_spend_limit_reached" in body_text:
-        return True
-    if isinstance(body_json, dict):
-        err = body_json.get("error")
-        if isinstance(err, dict):
-            if err.get("type") == "enforced_spend_limit_reached":
-                return True
-            if "enforced_spend_limit_reached" in str(err.get("message", "")):
-                return True
-    return False
-
-
-def _parse_retry_after_seconds(headers: httpx.Headers, default_sec: float = 1.0) -> float:
-    raw = headers.get("retry-after")
-    if not raw:
-        return default_sec
-    try:
-        return max(0.0, min(60.0, float(raw.strip())))
-    except ValueError:
-        return default_sec
-
-
 class OpusGenesisSynthesizer:
     """Real async Claude Opus 5.5 Species Genesis Synthesizer (zero raw photos)."""
 
@@ -1313,6 +1298,9 @@ class OpusGenesisSynthesizer:
             },
         }
 
+    # The pipeline may pass `on_partial` to hear the reply's fields as they are written.
+    supports_partial: bool = True
+
     async def synthesize_species(
         self,
         *,
@@ -1320,7 +1308,14 @@ class OpusGenesisSynthesizer:
         object_archetype_key: str,
         shrunk_axes: dict[str, float],
         existing_species_names: list[str],
+        on_partial: Callable[[dict[str, Any]], None] | None = None,
     ) -> OpusGenesisResult:
+        """Design one species. The reply is streamed, so nothing waits on a single long read.
+
+        `on_partial` gets the top-level fields of the reply that are already whole, each time one
+        more is: the name is the second field, the body spec (`shell_spec`) the ninth. It is not
+        called again once the body spec is whole.
+        """
         if not self._api_key:
             raise ProviderAuthError(
                 "ANTHROPIC_API_KEY is not set in environment; required for live Opus 5.5 Genesis"
@@ -1332,119 +1327,114 @@ class OpusGenesisSynthesizer:
             shrunk_axes=shrunk_axes,
             existing_species_names=existing_species_names,
         )
-        headers = {
-            "x-api-key": self._api_key,
-            "anthropic-version": ANTHROPIC_API_VERSION,
-            "content-type": "application/json",
-        }
 
         t0 = time.perf_counter()
-        last_error: Exception | None = None
+        timing: dict[str, int] = {}
+        announced: dict[str, Any] = {}
+        reported = 0
+        text_len = 0
+        body_spec_whole = False
 
-        async with httpx.AsyncClient(
-            timeout=self._timeout_seconds,
+        def _on_text(text_so_far: str) -> None:
+            nonlocal reported, text_len, body_spec_whole
+            if len(text_so_far) < text_len:
+                # A stream that broke was started again from the top.
+                reported = 0
+                body_spec_whole = False
+            text_len = len(text_so_far)
+            if body_spec_whole:
+                return
+            fields = complete_top_level_fields(text_so_far)
+            if len(fields) <= reported:
+                return
+            reported = len(fields)
+            now_ms = int(round((time.perf_counter() - t0) * 1000))
+            if "display_name" in fields:
+                timing.setdefault("name_ms", now_ms)
+                announced.setdefault("species_slug", fields.get("species_slug"))
+                announced.setdefault("display_name", fields["display_name"])
+            if "shell_spec" in fields:
+                timing.setdefault("body_spec_ms", now_ms)
+                body_spec_whole = True
+            if on_partial is not None:
+                on_partial(fields)
+
+        body_json, req_id, latency_ms = await _post_anthropic_messages(
+            api_key=self._api_key,
+            endpoint_url=self._endpoint_url,
+            payload=payload,
+            timeout_seconds=self._timeout_seconds,
+            max_retries=self._max_retries,
             transport=self._transport,
-        ) as client:
-            for attempt in range(self._max_retries + 1):
-                try:
-                    resp = await client.post(self._endpoint_url, headers=headers, json=payload)
-                except httpx.HTTPError as exc:
-                    last_error = exc
-                    if attempt < self._max_retries:
-                        backoff = (0.5 * (2**attempt)) + self._rng.uniform(0.05, 0.25)
-                        await self._sleep_fn(backoff)
-                        continue
-                    raise ProviderTransientError(f"Opus Genesis network error: {exc}") from exc
+            sleep_fn=self._sleep_fn,
+            rng=self._rng,
+            client=None if self._transport is not None else _shared_client(self._timeout_seconds),
+            on_text=_on_text,
+            timing=timing,
+            request_timeout_seconds=self._timeout_seconds,
+        )
+        usage = body_json.get("usage", {}) or {}
+        timing["total_ms"] = latency_ms
+        _TIMING_LOG.info(
+            "species design timing first_byte_ms=%s first_text_ms=%s name_ms=%s body_spec_ms=%s "
+            "total_ms=%s output_tokens=%s input_tokens=%s cache_read=%s cache_write=%s model=%s",
+            timing.get("first_byte_ms"),
+            timing.get("first_text_ms"),
+            timing.get("name_ms"),
+            timing.get("body_spec_ms"),
+            latency_ms,
+            usage.get("output_tokens"),
+            usage.get("input_tokens"),
+            usage.get("cache_read_input_tokens"),
+            usage.get("cache_creation_input_tokens"),
+            self.model_id,
+        )
 
-                body_text = resp.text
-                try:
-                    body_json = resp.json()
-                except ValueError:
-                    body_json = None
+        json_text = complete_text_or_raise(body_json, label="Opus Genesis").strip()
+        try:
+            parsed = json.loads(json_text)
+        except ValueError as exc:
+            raise ProviderSchemaError(f"Opus Genesis text block invalid JSON: {exc}") from exc
 
-                if _is_spend_limit_error(body_text, body_json):
-                    raise SpendLimitReachedError(
-                        "Anthropic enforced_spend_limit_reached during Opus Genesis: aborting with zero retries"
-                    )
+        if not isinstance(parsed, dict):
+            raise ProviderSchemaError("Opus Genesis root JSON must be an object")
 
-                if resp.status_code in (401, 403):
-                    raise ProviderAuthError(f"Anthropic auth failed (HTTP {resp.status_code})")
+        # A name a listener has already been told stays the name, even when the stream broke
+        # after it and the reply that finished chose another.
+        for key, value in announced.items():
+            if value is not None:
+                parsed[key] = value
 
-                if resp.status_code == 429:
-                    if attempt >= self._max_retries:
-                        raise ProviderTransientError("Opus Genesis HTTP 429 retries exhausted")
-                    await self._sleep_fn(_parse_retry_after_seconds(resp.headers, default_sec=1.5))
-                    continue
+        try:
+            proposal = _hydrate_wire_proposal(parsed, object_archetype_key=object_archetype_key)
+        except Exception as exc:
+            raise ProviderSchemaError(
+                f"Opus Genesis output failed proposal validation: {exc}"
+            ) from exc
 
-                if resp.status_code == 529:
-                    if attempt >= self._max_retries:
-                        raise ProviderTransientError("Opus Genesis HTTP 529 overloaded retries exhausted")
-                    delay = (0.5 * (2**attempt)) + self._rng.uniform(0.05, 0.35)
-                    await self._sleep_fn(delay)
-                    continue
-
-                if resp.status_code >= 500:
-                    if attempt >= self._max_retries:
-                        raise ProviderTransientError(
-                            f"Opus Genesis HTTP {resp.status_code} retries exhausted"
-                        )
-                    delay = (0.5 * (2**attempt)) + self._rng.uniform(0.05, 0.25)
-                    await self._sleep_fn(delay)
-                    continue
-
-                if resp.status_code != 200:
-                    raise ProviderSchemaError(
-                        f"Opus Genesis non-retryable HTTP {resp.status_code}: {body_text[:280]}"
-                    )
-
-                if not isinstance(body_json, dict):
-                    raise ProviderSchemaError("Opus Genesis returned non-JSON payload")
-
-                json_text = complete_text_or_raise(body_json, label="Opus Genesis").strip()
-                try:
-                    parsed = json.loads(json_text)
-                except ValueError as exc:
-                    raise ProviderSchemaError(f"Opus Genesis text block invalid JSON: {exc}") from exc
-
-                if not isinstance(parsed, dict):
-                    raise ProviderSchemaError("Opus Genesis root JSON must be an object")
-
-                try:
-                    proposal = _hydrate_wire_proposal(
-                        parsed, object_archetype_key=object_archetype_key
-                    )
-                except Exception as exc:
-                    raise ProviderSchemaError(
-                        f"Opus Genesis output failed proposal validation: {exc}"
-                    ) from exc
-
-                usage = body_json.get("usage", {}) or {}
-                in_tok = int(usage.get("input_tokens", 0))
-                out_tok = int(usage.get("output_tokens", 0))
-                cache_read = int(usage.get("cache_read_input_tokens", 0))
-                cache_write = int(usage.get("cache_creation_input_tokens", 0))
-                cost_micro = compute_opus_cost_micro_usd(
-                    input_tokens=in_tok,
-                    output_tokens=out_tok,
-                    cache_read_tokens=cache_read,
-                    cache_creation_tokens=cache_write,
-                )
-                latency_ms = int(round((time.perf_counter() - t0) * 1000))
-                meta = ProviderMeta(
-                    provider_name=self.provider_name,
-                    model_id=self.model_id,
-                    is_mock=False,
-                    input_tokens=in_tok,
-                    output_tokens=out_tok,
-                    cache_read_tokens=cache_read,
-                    cache_creation_tokens=cache_write,
-                    cost_micro_usd=cost_micro,
-                    latency_ms=latency_ms,
-                    request_id=body_json.get("id") or resp.headers.get("request-id"),
-                )
-                return OpusGenesisResult(proposal=proposal, meta=meta)
-
-        raise ProviderTransientError(f"Opus Genesis retries exhausted: {last_error}")
+        in_tok = int(usage.get("input_tokens", 0))
+        out_tok = int(usage.get("output_tokens", 0))
+        cache_read = int(usage.get("cache_read_input_tokens", 0))
+        cache_write = int(usage.get("cache_creation_input_tokens", 0))
+        cost_micro = compute_opus_cost_micro_usd(
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cache_read_tokens=cache_read,
+            cache_creation_tokens=cache_write,
+        )
+        meta = ProviderMeta(
+            provider_name=self.provider_name,
+            model_id=self.model_id,
+            is_mock=False,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cache_read_tokens=cache_read,
+            cache_creation_tokens=cache_write,
+            cost_micro_usd=cost_micro,
+            latency_ms=latency_ms,
+            request_id=req_id,
+        )
+        return OpusGenesisResult(proposal=proposal, meta=meta, timing=dict(timing))
 
 
 # ---------------------------------------------------------------------------

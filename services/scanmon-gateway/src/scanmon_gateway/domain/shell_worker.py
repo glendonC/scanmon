@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -26,6 +27,8 @@ from scanmon_gateway.storage.s3_blob_store import GLB_MAGIC, MAX_SHELL_GLB_BYTES
 from scanmon_gateway.storage.uuidv7 import utc_now_iso
 
 logger = logging.getLogger(__name__)
+# One line per body build, next to the `vision timing` and `species design timing` lines.
+_TIMING_LOG = logging.getLogger("uvicorn.error")
 
 
 @dataclass
@@ -105,7 +108,9 @@ class AsyncShellGenesisWorker:
         *,
         shell_spec_payload: dict[str, Any],
         room_code: str | None = None,
+        on_event: Callable[[str], Any] | None = None,
     ) -> ShellMaturationJob:
+        """Queue one body build. `on_event` hears "body_start", then "body_done" or "body_failed"."""
         species_id = str(shell_spec_payload["species_id"])
         species_slug = str(shell_spec_payload["species_slug"])
         display_name = str(shell_spec_payload.get("display_name", species_slug))
@@ -123,7 +128,7 @@ class AsyncShellGenesisWorker:
         )
         self._jobs[species_id] = job
         task = asyncio.create_task(
-            self._run_job(job, dict(shell_spec_payload)),
+            self._run_job(job, dict(shell_spec_payload), on_event),
             name=f"shell_genesis:{species_id}",
         )
         self._tasks[species_id] = task
@@ -159,15 +164,28 @@ class AsyncShellGenesisWorker:
         self,
         job: ShellMaturationJob,
         spec_payload: dict[str, Any],
+        on_event: Callable[[str], Any] | None = None,
     ) -> ShellMaturationJob:
+        def _tell(event: str) -> None:
+            if on_event is not None:
+                try:
+                    on_event(event)
+                except Exception:  # noqa: BLE001 - a listener never breaks a body build
+                    logger.exception("body build listener failed on %s", event)
+
+        t_queued = time.perf_counter()
         async with self._semaphore:
             job.status = "synthesizing"
+            t_start = time.perf_counter()
+            t_built = t_start
+            _tell("body_start")
             try:
                 out: ShellSynthesisOutput = await asyncio.to_thread(
                     self._synth_fn,
                     spec_payload,
                     self._shells_out_dir,
                 )
+                t_built = time.perf_counter()
                 if not (out.torso.qa_passed and out.crest.qa_passed):
                     raise RuntimeError(
                         f"6-Gate QA failed for {job.species_id}: "
@@ -248,4 +266,16 @@ class AsyncShellGenesisWorker:
                 job.status = "failed"
                 job.error = str(exc)
                 job.completed_utc = utc_now_iso()
+            t_end = time.perf_counter()
+            ok = job.status == "ready"
+            _TIMING_LOG.info(
+                "species body timing species=%s wait_ms=%d build_ms=%d save_ms=%d total_ms=%d ok=%s",
+                job.species_id,
+                round((t_start - t_queued) * 1000),
+                round((t_built - t_start) * 1000),
+                round((t_end - t_built) * 1000),
+                round((t_end - t_queued) * 1000),
+                ok,
+            )
+            _tell("body_done" if ok else "body_failed")
             return job

@@ -65,6 +65,7 @@ from scanmon_gateway.providers.opus_genesis import (
     OpusGenesisSynthesizer,
 )
 from scanmon_gateway.providers.base import (
+    DEFAULT_ANTHROPIC_MESSAGES_URL,
     DecompressionBombError,
     ImagePrecheckError,
     PayloadTooLargeError,
@@ -74,6 +75,7 @@ from scanmon_gateway.providers.base import (
     ProviderTransientError,
     SpendLimitReachedError,
     VisionToIRProvider,
+    anthropic_messages_url,
     run_image_precheck,
     scale_band_from_cm,
 )
@@ -90,6 +92,43 @@ from scanmon_gateway.storage.s3_blob_store import (
 from scanmon_gateway.storage.uuidv7 import generate_uuidv7
 
 Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+
+
+class _ScanSpeciesDesigner:
+    """One scan's view of the species designer: the same call, with its moments reported.
+
+    `on_mark(name, at_ms=None)` is told when the request was sent and, once the reply is whole,
+    when its first byte, first text, name and body spec arrived. It returns the moment it
+    recorded, in milliseconds since the photo was received.
+    """
+
+    def __init__(
+        self,
+        inner: OpusGenesisProvider,
+        *,
+        on_mark: Callable[..., int],
+    ) -> None:
+        self._inner = inner
+        self._on_mark = on_mark
+        self.provider_name = inner.provider_name
+        self.model_id = inner.model_id
+        self.is_mock = inner.is_mock
+
+    async def synthesize_species(self, **kwargs: Any) -> Any:
+        sent_ms = self._on_mark("design_sent")
+        result = await self._inner.synthesize_species(**kwargs)
+        timing = getattr(result, "timing", None) or {}
+        for mark, key in (
+            ("design_first_byte", "first_byte_ms"),
+            ("design_first_text", "first_text_ms"),
+            ("design_name", "name_ms"),
+            ("design_body_spec", "body_spec_ms"),
+            ("design_done", "total_ms"),
+        ):
+            if key in timing:
+                self._on_mark(mark, at_ms=sent_ms + int(timing[key]))
+        self._on_mark("design_done")
+        return result
 
 
 class _PayloadLimitExceeded(Exception):
@@ -262,6 +301,11 @@ def create_app(
     ):
         active_genesis_provider = OpusGenesisSynthesizer(api_key=cfg.anthropic_api_key)
 
+    model_calls_billed = anthropic_messages_url() == DEFAULT_ANTHROPIC_MESSAGES_URL and (
+        not vision_provider.is_mock
+        or (active_genesis_provider is not None and not active_genesis_provider.is_mock)
+    )
+
     # Allowed root directories for content-addressed GET /v1/shells/{sha256}.glb resolution
     allowed_shell_roots: list[Path] = []
     for cand_root in (
@@ -389,6 +433,14 @@ def create_app(
             "daily_budget_usd": round(budget_micro / 1_000_000, 6),
             "today_spend_usd": round(today_micro / 1_000_000, 6),
             "kill_switch_tripped": (today_micro >= budget_micro) if budget_micro > 0 else True,
+            # Whether an object of an unseen kind gets a species designed by a model call.
+            "species_design": {
+                "enabled": active_genesis_provider is not None,
+                "model_id": getattr(active_genesis_provider, "model_id", None),
+                "is_mock": bool(getattr(active_genesis_provider, "is_mock", True)),
+            },
+            # True when a scan can reach the real Messages API, so a scan can cost money.
+            "model_calls_billed": model_calls_billed,
         }
 
     def _resolve_verified_shell_bytes(sha256_hex: str) -> bytes | None:
@@ -853,8 +905,12 @@ def create_app(
         on_stage: Callable[[str], None] | None = None,
         on_seen: Callable[[dict[str, Any]], None] | None = None,
         on_partial_seen: Callable[[dict[str, Any]], None] | None = None,
+        on_mark: Callable[..., int] | None = None,
     ) -> dict[str, Any]:
-        """Run one scan from a checked image to the reply. Raises HTTPException on every refusal."""
+        """Run one scan from a checked image to the reply. Raises HTTPException on every refusal.
+
+        `on_mark(name, at_ms=None)` hears the moments inside the slow steps of a first discovery.
+        """
         nonlocal in_flight_reserved_micro_usd
 
         def _stage(stage_id: str) -> None:
@@ -1085,6 +1141,10 @@ def create_app(
                     )
                     if cfg.daily_budget_micro_usd <= 0 or cur_spend_micro >= cfg.daily_budget_micro_usd:
                         effective_genesis_provider = None
+            if effective_genesis_provider is not None and on_mark is not None:
+                effective_genesis_provider = _ScanSpeciesDesigner(
+                    effective_genesis_provider, on_mark=on_mark
+                )
 
             try:
                 _stage("matching")
@@ -1121,6 +1181,7 @@ def create_app(
                     shell_worker.enqueue(
                         shell_spec_payload=growth_res.pending_shell_spec,
                         room_code=target_room_code,
+                        on_event=on_mark,
                     )
             except ValueError:
                 # Offline fixture mode or budget-capped genesis gracefully falls back
@@ -1189,6 +1250,7 @@ def create_app(
                 on_stage=job.enter_stage,
                 on_seen=job.set_seen,
                 on_partial_seen=job.set_partial_seen,
+                on_mark=job.mark,
             )
         except HTTPException as exc:
             job.fail(exc.status_code, exc.detail)

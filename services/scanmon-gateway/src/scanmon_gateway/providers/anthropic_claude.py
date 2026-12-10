@@ -659,6 +659,7 @@ async def _post_anthropic_messages(
     client: httpx.AsyncClient | None = None,
     on_text: Callable[[str], None] | None = None,
     timing: dict[str, int] | None = None,
+    request_timeout_seconds: float | None = None,
 ) -> tuple[dict[str, Any], str | None, int]:
     """Shared hardened POST helper for Anthropic Messages API with effort-fallback and retry discipline.
 
@@ -666,6 +667,8 @@ async def _post_anthropic_messages(
     grows, and the whole reply is still returned in the shape of a plain Messages reply.
     `client` is a long-lived connection pool to reuse; without one a client is made per call.
     `timing` receives `first_byte_ms` and `first_text_ms` for a streamed reply.
+    `request_timeout_seconds` sets this call's own timeout on a shared `client`, whose default
+    was chosen by whichever call made it.
     """
     headers = {
         "x-api-key": api_key,
@@ -684,7 +687,14 @@ async def _post_anthropic_messages(
         for attempt in range(max_retries + 1):
             try:
                 resp = await _send_messages_request(
-                    client, endpoint_url, headers, active_payload, on_text, t0, timing
+                    client,
+                    endpoint_url,
+                    headers,
+                    active_payload,
+                    on_text,
+                    t0,
+                    timing,
+                    request_timeout_seconds,
                 )
             except _StreamInterrupted as exc:
                 last_error = exc
@@ -835,17 +845,23 @@ async def _send_messages_request(
     on_text: Callable[[str], None] | None,
     t0: float,
     timing: dict[str, int] | None,
+    request_timeout_seconds: float | None = None,
 ) -> _MessagesReply:
     """One attempt. A streamed 200 is folded back into the shape of a plain Messages reply."""
+    extra: dict[str, Any] = (
+        {} if request_timeout_seconds is None else {"timeout": request_timeout_seconds}
+    )
     if on_text is None:
-        resp = await client.post(endpoint_url, headers=headers, json=payload)
+        resp = await client.post(endpoint_url, headers=headers, json=payload, **extra)
         try:
             parsed = resp.json()
         except ValueError:
             parsed = None
         return _MessagesReply(resp.status_code, resp.headers, resp.text, parsed)
 
-    async with client.stream("POST", endpoint_url, headers=headers, json=payload) as resp:
+    async with client.stream(
+        "POST", endpoint_url, headers=headers, json=payload, **extra
+    ) as resp:
         content_type = resp.headers.get("content-type", "")
         if resp.status_code != 200 or "text/event-stream" not in content_type:
             raw = (await resp.aread()).decode("utf-8", "replace")

@@ -183,10 +183,27 @@ class ScanJob:
     result: dict[str, Any] | None = None
     error: dict[str, Any] | None = None
     finished_monotonic: float | None = None
+    # Named moments inside the slow steps, in milliseconds since the photo was received. Unlike
+    # stages they may be added after the job has finished: the body is built after the creature
+    # is returned.
+    marks: dict[str, int] = field(default_factory=dict)
 
     def _elapsed_ms(self) -> int:
         end = self.finished_monotonic if self.finished_monotonic is not None else time.monotonic()
         return int((end - self.created_monotonic) * 1000.0)
+
+    def now_ms(self) -> int:
+        """Milliseconds since the photo was received, still counting after the job finished."""
+        return int((time.monotonic() - self.created_monotonic) * 1000.0)
+
+    def mark(self, name: str, at_ms: int | None = None) -> int:
+        """Record a named moment once and return it; a second mark of the same name is ignored.
+
+        Without `at_ms` the moment is now.
+        """
+        if name not in self.marks:
+            self.marks[name] = int(at_ms) if at_ms is not None else self.now_ms()
+        return self.marks[name]
 
     def enter_stage(self, stage_id: str) -> None:
         """Record that the pipeline entered a stage. Repeats and unknown ids are ignored."""
@@ -228,6 +245,7 @@ class ScanJob:
             "seen": self.seen,
             "result": self.result,
             "error": self.error,
+            "timing": dict(self.marks),
         }
 
 
