@@ -629,6 +629,15 @@ func _build_kit(vp: Vector2) -> void:
 	code_txt.add_child(DS.make_label("Share to invite", DS.Type.LABEL, DS.INK_2))
 	code_row.add_child(code_txt)
 
+	# Alerts with a glyph by meaning and one or two actions (only one shows at a time in play)
+	var alert_x: float = roundf(vp.x * 0.5 - DS.ALERT.x * 0.5)
+	var duel := DS.DSAlertBanner.new()
+	duel.show_alert("Duel challenge from Maya", "Battle Court, New York.", DS.Tone.SIGNAL, "Y", "Accept", "target", "X", "Decline")
+	_place(duel, Vector2(alert_x, top + 440.0))
+	var won := DS.DSAlertBanner.new()
+	won.show_alert("Raid cleared", "Boiler-Hydrant Leviathan is down.", DS.Tone.ALLY, "G", "Claim", "check")
+	_place(won, Vector2(alert_x, top + 440.0 + DS.ALERT.y + 8.0))
+
 	# Right: roster and viewfinder
 	var right_w: float = 320.0
 	var rx: float = vp.x - m - right_w

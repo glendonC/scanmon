@@ -864,29 +864,45 @@ static func draw_alert(
 	detail: String,
 	tone: int = Tone.SIGNAL,
 	key_text: String = "",
-	key_label: String = ""
+	key_label: String = "",
+	glyph: String = "alert",
+	key2_text: String = "",
+	key2_label: String = ""
 ) -> void:
-	## 480 x 48 single alert: tone tile with glyph, title, detail, optional keycap action.
+	## 480 x 48 single alert: tone tile with a glyph, title, detail, up to two keycap actions on the
+	## right. Glyph by meaning: alert (raid, danger), check (victory, reward), target (duel, court),
+	## arrow_up (quest, city). With two actions the first is the primary (signal keycap) and the
+	## second sits to its right with a neutral keycap. One action alone keeps the neutral keycap.
 	if ci == null:
 		return
 	draw_plate(ci, rect)
 	var tile := Rect2(rect.position.x + 8.0, rect.position.y + 8.0, 32.0, 32.0)
 	draw_plate(ci, tile, tone_color(tone), CLEAR)
-	draw_glyph(ci, "alert", tile, INK_ON_SIGNAL, 2.0)
+	draw_glyph(ci, glyph, tile, INK_ON_SIGNAL, 2.0)
 	var x0: float = tile.end.x + 12.0
 	var x1: float = rect.end.x - 12.0
+	var cy: float = rect.position.y + rect.size.y * 0.5
+	var two: bool = not key_text.is_empty() and not key2_text.is_empty()
+	if not key2_text.is_empty():
+		x1 = _draw_alert_action(ci, x1, cy, key2_text, key2_label, Tone.NEUTRAL) - 16.0
 	if not key_text.is_empty():
-		var key_sz: Vector2 = keycap_size(key_text)
-		var lbl_w: float = text_size(key_label, Type.LABEL).x
-		var cy: float = rect.position.y + rect.size.y * 0.5
-		draw_text(ci, Rect2(x1 - lbl_w, cy - 10.0, lbl_w, 20.0), key_label, Type.LABEL, INK)
-		draw_keycap(ci, Rect2(x1 - lbl_w - 8.0 - key_sz.x, cy - key_sz.y * 0.5, key_sz.x, key_sz.y), key_text)
-		x1 -= lbl_w + 8.0 + key_sz.x + 16.0
+		x1 = _draw_alert_action(ci, x1, cy, key_text, key_label, Tone.SIGNAL if two else Tone.NEUTRAL) - 16.0
 	if detail.is_empty():
 		draw_text(ci, Rect2(x0, rect.position.y, x1 - x0, rect.size.y), title, Type.LABEL, INK)
 	else:
 		draw_text(ci, Rect2(x0, rect.position.y + 6.0, x1 - x0, 18.0), title, Type.LABEL, INK)
 		draw_text(ci, Rect2(x0, rect.position.y + 24.0, x1 - x0, 18.0), detail, Type.BODY, INK_2)
+
+
+static func _draw_alert_action(ci: CanvasItem, right_x: float, cy: float, key_text: String, key_label: String, tone: int) -> float:
+	## Draws keycap plus label ending at right_x. Returns the x of its left edge.
+	var key_sz: Vector2 = keycap_size(key_text)
+	var lbl_w: float = 0.0 if key_label.is_empty() else text_size(key_label, Type.LABEL).x + 8.0
+	if lbl_w > 0.0:
+		draw_text(ci, Rect2(right_x - lbl_w + 8.0, cy - 10.0, lbl_w - 8.0, 20.0), key_label, Type.LABEL, INK)
+	var left: float = right_x - lbl_w - key_sz.x
+	draw_keycap(ci, Rect2(left, cy - key_sz.y * 0.5, key_sz.x, key_sz.y), key_text, tone)
+	return left
 
 
 static func draw_compass(
@@ -2503,17 +2519,32 @@ class DSAlertBanner extends Control:
 	var tone: int = Tone.SIGNAL
 	var key_text: String = ""
 	var key_label: String = ""
+	var glyph: String = "alert"
+	var key2_text: String = ""
+	var key2_label: String = ""
 
 	func _init() -> void:
 		custom_minimum_size = ALERT
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func show_alert(p_title: String, p_detail: String = "", p_tone: int = Tone.SIGNAL, p_key: String = "", p_key_label: String = "") -> DSAlertBanner:
+	func show_alert(
+		p_title: String,
+		p_detail: String = "",
+		p_tone: int = Tone.SIGNAL,
+		p_key: String = "",
+		p_key_label: String = "",
+		p_glyph: String = "alert",
+		p_key2: String = "",
+		p_key2_label: String = ""
+	) -> DSAlertBanner:
 		title = p_title
 		detail = p_detail
 		tone = p_tone
 		key_text = p_key.to_upper()
 		key_label = p_key_label.to_upper()
+		glyph = p_glyph
+		key2_text = p_key2.to_upper()
+		key2_label = p_key2_label.to_upper()
 		visible = true
 		queue_redraw()
 		return self
@@ -2522,7 +2553,7 @@ class DSAlertBanner extends Control:
 		visible = false
 
 	func _draw() -> void:
-		ScanmonDS.draw_alert(self, Rect2(Vector2.ZERO, size), title, detail, tone, key_text, key_label)
+		ScanmonDS.draw_alert(self, Rect2(Vector2.ZERO, size), title, detail, tone, key_text, key_label, glyph, key2_text, key2_label)
 
 
 class DSCompassStrip extends Control:

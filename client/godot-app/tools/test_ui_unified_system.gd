@@ -94,6 +94,9 @@ func _draw() -> void:
 	ds.draw_roster_row(self, Rect2(560, 680, 320, 52), "Glendon", "Host", "Ready", null, 8 | 16)
 	ds.draw_roster_row(self, Rect2(560, 732, 320, 52), "Open slot", "", "", null, 32)
 	ds.draw_code_display(self, Rect2(8, 700, 204, 56), "NY", 4)
+	ds.draw_alert(self, Rect2(8, 770, 480, 48), "Raid", "Old seven argument call.", 2, "G", "TRACK")
+	for alert_glyph in ["alert", "check", "target", "arrow_up"]:
+		ds.draw_alert(self, Rect2(500, 770, 480, 48), "Duel", "Two actions.", 1, "Y", "ACCEPT", alert_glyph, "X", "DECLINE")
 	ds.draw_dock_tile(self, Rect2(8, 220, 64, 72), "J", "STRIKE", 1, 0.4, "3")
 	ds.draw_squad_card(self, Rect2(8, 300, 256, 48), "Kilnmug", "1", 0.8, "64/80", 0.5, 0)
 	for tier in range(3):
@@ -162,6 +165,7 @@ func _process(_delta: float) -> bool:
 			_test_zones_and_lod()
 			_test_legacy_shims()
 			_test_touch_and_code()
+			_test_alert_actions()
 			_build_components()
 			_stage = 1
 			_frames = 0
@@ -499,6 +503,31 @@ func _verify_components() -> void:
 		_holder.free()
 		_holder = null
 		_probe = null
+
+
+func _test_alert_actions() -> void:
+	## The single alert takes a glyph kind and a second action; the old seven argument call stays valid.
+	var found: bool = false
+	for m in _ds.get_script_method_list():
+		if String(m.get("name", "")) != "draw_alert":
+			continue
+		found = true
+		var args: Array = m.get("args", [])
+		var defaults: Array = m.get("default_args", [])
+		_assert(args.size() == 10, "draw_alert takes 10 arguments (%d)" % args.size())
+		_assert(defaults.size() >= 6, "draw_alert keeps tone, both keys, glyph and both labels optional (%d defaults)" % defaults.size())
+		if args.size() == 10:
+			_assert(String(args[7].get("name", "")) == "glyph" and String(args[8].get("name", "")) == "key2_text" and String(args[9].get("name", "")) == "key2_label", "draw_alert ends with glyph, key2_text, key2_label")
+	_assert(found, "ScanmonDS.draw_alert exists")
+	var banner_script: Variant = _consts.get("DSAlertBanner", null)
+	if banner_script is GDScript:
+		var banner: Control = (banner_script as GDScript).new()
+		banner.call("show_alert", "Raid", "Detail", 2, "g", "track")
+		_assert(String(banner.get("glyph")) == "alert" and String(banner.get("key2_text")).is_empty(), "the old show_alert call keeps the alert glyph and one action")
+		banner.call("show_alert", "Duel", "Detail", 1, "y", "accept", "target", "x", "decline")
+		_assert(String(banner.get("glyph")) == "target" and String(banner.get("key2_text")) == "X" and String(banner.get("key2_label")) == "DECLINE", "show_alert stores the glyph and the second action")
+		_assert(banner.custom_minimum_size == _tok("ALERT"), "the alert stays 480 x 48 with two actions")
+		banner.free()
 
 
 func _test_touch_and_code() -> void:
