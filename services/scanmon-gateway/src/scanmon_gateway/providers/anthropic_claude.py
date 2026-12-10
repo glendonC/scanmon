@@ -677,6 +677,7 @@ async def _post_anthropic_messages(
     max_answered_attempts: int | None = None,
     on_unreturned_usage: Callable[[dict[str, Any]], None] | None = None,
     interrupted_output_tokens: int = 0,
+    on_restart: Callable[[], None] | None = None,
 ) -> tuple[dict[str, Any], str | None, int]:
     """Shared hardened POST helper for Anthropic Messages API with effort-fallback and retry discipline.
 
@@ -697,6 +698,9 @@ async def _post_anthropic_messages(
     it reported nothing); output is the largest of what was reported, what was received, and
     `interrupted_output_tokens`. Whether a cut stream is billed in full is not documented, so
     this counts high. The usage of the reply that is returned is the caller's to charge.
+
+    `on_restart` is called when a reply that had begun is given up and the request is about to
+    be sent again: whatever `on_text` reported so far belongs to a reply that will never end.
     """
     headers = {
         "x-api-key": api_key,
@@ -749,6 +753,8 @@ async def _post_anthropic_messages(
                     and answered_attempts >= max_answered_attempts
                 )
                 if attempt < max_retries and not paid_enough:
+                    if attempt_state.get("answered") and on_restart is not None:
+                        on_restart()
                     base = 0.5 if isinstance(exc, httpx.HTTPError) else 0.4
                     await sleep_fn((base * (2**attempt)) + rng.uniform(0.05, 0.25))
                     continue

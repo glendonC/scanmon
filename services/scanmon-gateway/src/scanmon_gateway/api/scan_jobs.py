@@ -309,6 +309,17 @@ class ScanJob:
         if self.species_preview.get("species_id") is not None:
             self.mark("species_named")
 
+    def restart_stream(self, which: str) -> None:
+        """A model reply that was being shared (`"vision"` or `"design"`) was started again.
+
+        What the broken reply gave is taken back at once. Unlike a contradiction, this is not
+        for good: the new reply is shared as it arrives.
+        """
+        if self.status != "running" or self.species_preview is None:
+            return
+        self.species_preview = None
+        self.mark("species_preview_withdrawn")
+
     def set_species_body(self, body: dict[str, Any]) -> None:
         """The new species' own body is saved. The same words go to the room as an event.
 

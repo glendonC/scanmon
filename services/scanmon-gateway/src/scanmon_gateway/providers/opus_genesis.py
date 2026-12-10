@@ -1438,6 +1438,8 @@ class OpusGenesisSynthesizer:
 
     # The pipeline may pass `on_partial` to hear the reply's fields as they are written.
     supports_partial: bool = True
+    # `synthesize_species` takes `on_restart`.
+    supports_restart: bool = True
 
     async def synthesize_species(
         self,
@@ -1447,12 +1449,17 @@ class OpusGenesisSynthesizer:
         shrunk_axes: dict[str, float],
         existing_species_names: list[str],
         on_partial: Callable[[dict[str, Any]], None] | None = None,
+        on_restart: Callable[[], None] | None = None,
     ) -> OpusGenesisResult:
         """Design one species. The reply is streamed, so nothing waits on a single long read.
 
         `on_partial` gets the top-level fields of the reply that are already whole, each time one
         more is: the name is the second field, the body spec (`shell_spec`) the ninth. It is not
         called again once the body spec is whole.
+
+        `on_restart` is called when a reply that had begun was given up and the request is sent
+        again. Everything `on_partial` said before it is void: the species is the reply that
+        ends, whole, with its own name.
         """
         if not self._api_key:
             raise ProviderAuthError(
@@ -1468,18 +1475,21 @@ class OpusGenesisSynthesizer:
 
         t0 = time.perf_counter()
         timing: dict[str, int] = {}
-        announced: dict[str, Any] = {}
         reported = 0
-        text_len = 0
         body_spec_whole = False
 
+        def _restarted() -> None:
+            # The moments of the name and the body spec are those of the reply that is kept.
+            nonlocal reported, body_spec_whole
+            reported = 0
+            body_spec_whole = False
+            timing.pop("name_ms", None)
+            timing.pop("body_spec_ms", None)
+            if on_restart is not None:
+                on_restart()
+
         def _on_text(text_so_far: str) -> None:
-            nonlocal reported, text_len, body_spec_whole
-            if len(text_so_far) < text_len:
-                # A stream that broke was started again from the top.
-                reported = 0
-                body_spec_whole = False
-            text_len = len(text_so_far)
+            nonlocal reported, body_spec_whole
             if body_spec_whole:
                 return
             fields = complete_top_level_fields(text_so_far)
@@ -1489,8 +1499,6 @@ class OpusGenesisSynthesizer:
             now_ms = int(round((time.perf_counter() - t0) * 1000))
             if "display_name" in fields:
                 timing.setdefault("name_ms", now_ms)
-                announced.setdefault("species_slug", fields.get("species_slug"))
-                announced.setdefault("display_name", fields["display_name"])
             if "shell_spec" in fields:
                 timing.setdefault("body_spec_ms", now_ms)
                 body_spec_whole = True
@@ -1514,6 +1522,7 @@ class OpusGenesisSynthesizer:
             max_answered_attempts=GENESIS_MAX_ANSWERED_ATTEMPTS,
             on_unreturned_usage=lambda cut: report_unreturned_spend(self._spent(cut)),
             interrupted_output_tokens=GENESIS_INTERRUPTED_OUTPUT_TOKENS,
+            on_restart=_restarted,
         )
         usage = body_json.get("usage", {}) or {}
         meta = self._spent(usage, latency_ms=latency_ms, request_id=req_id)
@@ -1546,12 +1555,6 @@ class OpusGenesisSynthesizer:
 
             if not isinstance(parsed, dict):
                 raise ProviderSchemaError("Opus Genesis root JSON must be an object")
-
-            # A name a listener has already been told stays the name, even when the stream broke
-            # after it and the reply that finished chose another.
-            for key, value in announced.items():
-                if value is not None:
-                    parsed[key] = value
 
             try:
                 proposal = _hydrate_wire_proposal(parsed, object_archetype_key=object_archetype_key)

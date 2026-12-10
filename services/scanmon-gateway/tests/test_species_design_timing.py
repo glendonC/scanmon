@@ -251,7 +251,7 @@ async def test_design_reply_is_streamed_and_its_fields_arrive_in_order(caplog):
 
 
 @pytest.mark.asyncio
-async def test_a_stream_that_breaks_is_retried_and_keeps_the_name_already_announced():
+async def test_a_stream_that_breaks_is_retried_and_the_second_reply_is_kept_whole():
     attempts = 0
     renamed = {**DESIGN_WIRE, "species_slug": "twangbox", "display_name": "Twangbox"}
 
@@ -270,6 +270,7 @@ async def test_a_stream_that_breaks_is_retried_and_keeps_the_name_already_announ
         return None
 
     names: list[str] = []
+    restarts: list[int] = []
     synth = OpusGenesisSynthesizer(
         api_key="sk-ant-test-key", transport=httpx.MockTransport(handler), sleep_fn=no_sleep
     )
@@ -278,13 +279,18 @@ async def test_a_stream_that_breaks_is_retried_and_keeps_the_name_already_announ
         object_archetype_key="acoustic_guitar",
         shrunk_axes=GUITAR_AXES,
         existing_species_names=[],
-        on_partial=lambda fields: names.append(fields.get("display_name", "")),
+        on_partial=lambda fields: names.extend(
+            [fields["display_name"]] if "display_name" in fields else []
+        ),
+        on_restart=lambda: restarts.append(len(names)),
     )
     assert attempts == 2
-    # A listener was told "Strumhollow" before the stream broke, so that is the name it keeps.
-    assert "Strumhollow" in names
-    assert result.proposal.display_name == "Strumhollow"
-    assert result.proposal.species_slug == "strumhollow"
+    # A listener was told "Strumhollow", then that the reply was started again, then the name
+    # the second reply chose. The species is the second reply, whole.
+    assert names[0] == "Strumhollow" and names[-1] == "Twangbox"
+    assert restarts == [names.index("Twangbox")]
+    assert result.proposal.display_name == "Twangbox"
+    assert result.proposal.species_slug == "twangbox"
 
 
 @pytest.mark.asyncio

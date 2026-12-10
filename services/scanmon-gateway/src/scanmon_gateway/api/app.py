@@ -114,6 +114,9 @@ class _ScanSpeciesDesigner:
 
     `on_paid` is given the cost of a design the moment it comes back, before anything decides
     whether the design is used.
+
+    `on_restart` is told when a reply that had begun was given up and the request sent again.
+    The name and the body spec are then shared afresh from the new reply.
     """
 
     def __init__(
@@ -125,8 +128,10 @@ class _ScanSpeciesDesigner:
         existing_species_ids: Callable[[], set[str]] | None = None,
         on_body_spec: Callable[[dict[str, Any]], None] | None = None,
         on_paid: Callable[[ProviderMeta], None] | None = None,
+        on_restart: Callable[[], None] | None = None,
     ) -> None:
         self._inner = inner
+        self._on_restart = on_restart
         self._on_mark = on_mark if on_mark is not None else (lambda *_args, **_kwargs: 0)
         self._on_paid = on_paid
         self._on_species_preview = on_species_preview
@@ -145,10 +150,19 @@ class _ScanSpeciesDesigner:
         ):
             kind = str(kwargs["object_archetype_key"])
             taken = self._existing_species_ids()
-            # (species id, slug, name) from the first name the reply streamed. The designer keeps
-            # that name even when a broken stream is started again and picks another.
+            # (species id, slug, name) from the name the reply streamed.
             named: tuple[str, str, str] | None = None
             body_started = False
+
+            def _on_restart() -> None:
+                nonlocal named, body_started
+                named = None
+                body_started = False
+                if self._on_restart is not None:
+                    self._on_restart()
+
+            if getattr(self._inner, "supports_restart", False):
+                kwargs["on_restart"] = _on_restart
 
             def _on_partial(fields: dict[str, Any]) -> None:
                 nonlocal named, body_started
@@ -1000,6 +1014,7 @@ def create_app(
         on_mark: Callable[..., int] | None = None,
         on_species_preview: Callable[[dict[str, Any] | None], None] | None = None,
         on_species_body: Callable[[dict[str, Any]], None] | None = None,
+        on_stream_restart: Callable[[str], None] | None = None,
     ) -> dict[str, Any]:
         """Run one scan from a checked image to the reply. Raises HTTPException on every refusal.
 
@@ -1310,6 +1325,11 @@ def create_app(
                     on_mark=on_mark,
                     on_paid=unsaved_spend.append,
                     on_species_preview=on_species_preview,
+                    on_restart=(
+                        (lambda: on_stream_restart("design"))
+                        if on_stream_restart is not None
+                        else None
+                    ),
                     existing_species_ids=lambda: {
                         r.species_id for r in growth_repository.list_all_species_templates()
                     },
@@ -1442,6 +1462,7 @@ def create_app(
                     on_mark=job.mark,
                     on_species_preview=job.set_species_preview,
                     on_species_body=job.set_species_body,
+                    on_stream_restart=job.restart_stream,
                 ),
                 timeout=cfg.scan_job_timeout_s,
             )
