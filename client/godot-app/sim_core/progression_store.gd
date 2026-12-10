@@ -171,7 +171,14 @@ signal patina_unlocked(patina_id: String)
 signal raid_ally_recruited(trainer_id: String)
 signal quest_states_changed(states: Dictionary)
 
+## The most creatures a player's scans keep. Past it the oldest scan is dropped first.
+const MAX_SCANNED_CREATURES: int = 60
+const SCANNED_SCHEMA_VERSION: String = "scanmon.scanned_creatures.v1"
+
 var save_path: String = DEFAULT_SAVE_PATH
+## Every creature the player has scanned, oldest first, as full blueprints. Kept in its own file
+## beside the progress save so a restart brings them back (`<save>_creatures.json`).
+var scanned_creatures: Array[Dictionary] = []
 var resonance_xp: int = STARTING_RESONANCE_XP
 var lifetime_xp: int = STARTING_RESONANCE_XP
 var defeated_trainers: Array[String] = []
@@ -208,9 +215,14 @@ func _init(p_save_path: String = DEFAULT_SAVE_PATH, auto_load: bool = true) -> v
 	reset_to_defaults(false)
 	if auto_load and FileAccess.file_exists(save_path):
 		load_from_disk(save_path)
+	if auto_load:
+		load_scanned_creatures()
 
 
 func reset_to_defaults(persist: bool = false) -> void:
+	scanned_creatures.clear()
+	if persist:
+		save_scanned_creatures()
 	resonance_xp = STARTING_RESONANCE_XP
 	lifetime_xp = STARTING_RESONANCE_XP
 	defeated_trainers.clear()
@@ -596,6 +608,71 @@ func get_summary() -> Dictionary:
 		"s_combos_count": s_combos_count,
 		"attunements_count": attunements_count,
 	}
+
+
+# =============================================================================
+# Scanned creatures: kept across restarts (`<save>_creatures.json`)
+# =============================================================================
+
+func get_scanned_creatures_path() -> String:
+	return "%s_creatures.json" % save_path.get_basename()
+
+
+func add_scanned_creature(bp: Dictionary, auto_save: bool = true) -> bool:
+	## Keeps a creature the player has just scanned. Scanning the same creature again replaces its
+	## record and makes it the newest. Returns false for anything that is not a whole blueprint.
+	var sid: String = String(bp.get("specimen_id", "")).strip_edges()
+	if sid.is_empty() or String(bp.get("schema_version", "")) != "scanmon.blueprint.v1":
+		return false
+	for i in range(scanned_creatures.size() - 1, -1, -1):
+		if String(scanned_creatures[i].get("specimen_id", "")) == sid:
+			scanned_creatures.remove_at(i)
+	scanned_creatures.append(bp.duplicate(true))
+	while scanned_creatures.size() > MAX_SCANNED_CREATURES:
+		scanned_creatures.pop_front()
+	return save_scanned_creatures() if auto_save else true
+
+
+func get_scanned_creatures() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for bp in scanned_creatures:
+		out.append(bp.duplicate(true))
+	return out
+
+
+func save_scanned_creatures() -> bool:
+	## Written to a side file first and then moved into place, so a crash never leaves half a file.
+	var path: String = get_scanned_creatures_path()
+	var tmp_path: String = path + ".tmp"
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if f == null:
+		push_warning("ProgressionStore: could not write scanned creatures to %s" % tmp_path)
+		return false
+	f.store_string(JSON.stringify({"schema_version": SCANNED_SCHEMA_VERSION, "creatures": scanned_creatures}, "  ") + "\n")
+	f.close()
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	return DirAccess.rename_absolute(tmp_path, path) == OK
+
+
+func load_scanned_creatures() -> bool:
+	## Reads the scanned creatures back. A missing or damaged file leaves the list empty.
+	scanned_creatures.clear()
+	var path: String = get_scanned_creatures_path()
+	if not FileAccess.file_exists(path):
+		return false
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		push_warning("ProgressionStore: scanned creatures file is damaged: %s" % path)
+		return false
+	var parsed: Variant = json.data
+	var raw: Variant = (parsed as Dictionary).get("creatures", [])
+	if typeof(raw) != TYPE_ARRAY:
+		return false
+	for item in (raw as Array):
+		if typeof(item) == TYPE_DICTIONARY:
+			add_scanned_creature(item as Dictionary, false)
+	return true
 
 
 # =============================================================================

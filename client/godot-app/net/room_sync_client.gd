@@ -14,6 +14,9 @@ signal room_disconnected(reason: String)
 signal peer_joined(peer_id: String, peer_info: Dictionary)
 signal peer_state_updated(peer_id: String, state: Dictionary)
 signal peer_blueprint_updated(peer_id: String, blueprint: Dictionary)
+## A player in the room has just hatched a creature from a scan (not merely switched creatures).
+## `info`: player_name, species_name, blueprint, new_species.
+signal peer_hatched(peer_id: String, info: Dictionary)
 signal peer_ability_received(peer_id: String, event: Dictionary)
 signal peer_world_reaction_received(peer_id: String, event: Dictionary)
 signal peer_emote_received(peer_id: String, emote: Dictionary)
@@ -368,7 +371,9 @@ func send_trainer_appearance(
 	})
 
 
-func send_blueprint_update(bp: Dictionary) -> void:
+func send_blueprint_update(bp: Dictionary, hatched: bool = false) -> void:
+	## `hatched` marks the update sent when a scan has just become this creature, so the room can
+	## say who hatched what.
 	if bp.is_empty():
 		return
 	if String(bp.get("schema_version", "")) != "scanmon.blueprint.v1":
@@ -377,11 +382,14 @@ func send_blueprint_update(bp: Dictionary) -> void:
 	_active_blueprint = bp.duplicate(true)
 	if not is_connected_to_room():
 		return
-	_send_json({
+	var payload: Dictionary = {
 		"type": "blueprint_update",
 		"blueprint": _active_blueprint,
 		"pioneer_badge": _detect_pioneer_badge(_active_blueprint),
-	})
+	}
+	if hatched:
+		payload["hatched"] = true
+	_send_json(payload)
 
 
 func send_ability_event(
@@ -1396,6 +1404,13 @@ func _on_peer_blueprint_changed(msg: Dictionary) -> void:
 	_peers[pid] = entry
 	ensure_blueprint_shells_downloaded(bp_dict)
 	peer_blueprint_updated.emit(pid, bp_dict.duplicate(true))
+	if typeof(msg.get("hatched", false)) == TYPE_BOOL and bool(msg.get("hatched", false)):
+		peer_hatched.emit(pid, {
+			"player_name": String(entry.get("player_name", "Player")),
+			"species_name": String(entry.get("species_name", bp_dict.get("display_name", ""))),
+			"blueprint": bp_dict.duplicate(true),
+			"new_species": bool(bp_dict.get("is_first_discovery", false)),
+		})
 
 
 func _on_world_reaction_event(msg: Dictionary) -> void:

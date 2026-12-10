@@ -58,6 +58,9 @@ func _run() -> void:
 	_test_reveal_sounds()
 	for res in RESOLUTIONS:
 		await _test_reveal_sequence(res)
+	_test_scanned_creature_save()
+	_test_hatch_announcement()
+	await _test_scan_to_world_and_restart()
 
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	print("-----------------------------------------------------------------")
@@ -991,3 +994,228 @@ func _test_reveal_sequence(res: Vector2) -> void:
 	_free_host(sv, host)
 	await _settle(2)
 	_assert(_orphans() <= before, "%s: frees with 0 orphans (before %d, after %d)" % [tag, before, _orphans()])
+
+
+# =============================================================================
+# 8. After the reveal: the save, the room, the world, a restart
+# =============================================================================
+const MainCls = preload("res://scenes/main_controller.gd")
+const RoomClientCls = preload("res://net/room_sync_client.gd")
+const RoomCoordCls = preload("res://scenes/room_multiplayer_coordinator.gd")
+
+
+class SpyRoomClient extends RoomClientCls:
+	## A room client that is always "connected" and keeps what it would have sent.
+	var sent: Array[Dictionary] = []
+
+	func is_connected_to_room() -> bool:
+		return true
+
+	func _send_json(payload: Dictionary) -> bool:
+		sent.append(payload.duplicate(true))
+		return true
+
+
+func _temp_save_path(tag: String) -> String:
+	return "user://test_scan_experience_%s_%d.json" % [tag, Time.get_ticks_usec()]
+
+
+func _remove_save(path: String) -> void:
+	for p in [path, "%s_creatures.json" % path.get_basename(), "%s_creatures.json.tmp" % path.get_basename()]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+
+
+func _scanned_copy(src: Dictionary, specimen_id: String) -> Dictionary:
+	var bp: Dictionary = src.duplicate(true)
+	bp["specimen_id"] = specimen_id
+	return bp
+
+
+func _test_scanned_creature_save() -> void:
+	print("\n[8] scanned creature save")
+	var path := _temp_save_path("store")
+	var store := StoreCls.new(path)
+	var file: String = store.get_scanned_creatures_path()
+	_assert(file == "%s_creatures.json" % path.get_basename() and not FileAccess.file_exists(file), "scanned creatures have their own file beside the save (%s)" % file.get_file())
+	var first: Dictionary = _scanned_copy(_blueprints[0], "spc_scan_test_0001")
+	_assert(store.add_scanned_creature(first) and FileAccess.file_exists(file) and not FileAccess.file_exists(file + ".tmp"), "a scanned creature is written at once, with no half written file left")
+
+	var again := StoreCls.new(path)
+	var back: Array[Dictionary] = again.get_scanned_creatures()
+	_assert(back.size() == 1 and String(back[0].get("specimen_id", "")) == "spc_scan_test_0001" and String(back[0].get("display_name", "")) == String(first["display_name"]), "a new session reads the creature back")
+	if back.size() == 1:
+		var kept: Dictionary = back[0]
+		_assert((kept.get("abilities", []) as Array).size() == 4 and int(kept["combat_budget"]["stats"]["coherence_max"]) == int(first["combat_budget"]["stats"]["coherence_max"]) and String(kept["taxonomy"]["rarity_tier"]) == String(first["taxonomy"]["rarity_tier"]), "its moves, stats and rarity survive the round trip")
+		var built: Node3D = preload("res://creatures/pipeline3b_assembler.gd").assemble_creature(kept)
+		_assert(EmergeCls.stat_rows_for(kept).size() == 5 and EmergeCls.move_rows_for(kept).size() == 4 and built != null, "a creature read back can still be shown and built")
+		if built != null:
+			built.free()
+
+	var second: Dictionary = _scanned_copy(_blueprints[1], "spc_scan_test_0002")
+	again.add_scanned_creature(second)
+	again.add_scanned_creature(first)
+	var order: PackedStringArray = PackedStringArray()
+	for bp in StoreCls.new(path).get_scanned_creatures():
+		order.append(String(bp["specimen_id"]))
+	_assert(order == PackedStringArray(["spc_scan_test_0002", "spc_scan_test_0001"]), "scanning a creature again keeps one record of it and makes it the newest (%s)" % str(order))
+	_assert(not again.add_scanned_creature({}) and not again.add_scanned_creature({"specimen_id": "x"}) and again.get_scanned_creatures().size() == 2, "something that is not a whole blueprint is not kept")
+
+	var many := StoreCls.new(_temp_save_path("cap"))
+	for i in range(StoreCls.MAX_SCANNED_CREATURES + 3):
+		many.add_scanned_creature(_scanned_copy(_blueprints[0], "spc_cap_%03d" % i), false)
+	var capped: Array[Dictionary] = many.get_scanned_creatures()
+	_assert(capped.size() == StoreCls.MAX_SCANNED_CREATURES and String(capped[0]["specimen_id"]) == "spc_cap_003", "past %d creatures the oldest go first" % StoreCls.MAX_SCANNED_CREATURES)
+
+	var f := FileAccess.open(file, FileAccess.WRITE)
+	f.store_string("{ not json")
+	f.close()
+	var damaged := StoreCls.new(path)
+	_assert(damaged.get_scanned_creatures().is_empty(), "a damaged file gives an empty list, not a crash")
+	damaged.add_scanned_creature(first)
+	damaged.reset_to_defaults(true)
+	_assert(StoreCls.new(path).get_scanned_creatures().is_empty(), "wiping the save wipes the scanned creatures too")
+	_remove_save(path)
+	_remove_save(many.save_path)
+
+
+func _test_hatch_announcement() -> void:
+	print("\n[8] hatch announcement")
+	var bp: Dictionary = _with_tier(_scanned_copy(_blueprints[0], "spc_scan_test_0003"), "rare")
+	var spy := SpyRoomClient.new()
+	root.add_child(spy)
+	spy.send_blueprint_update(bp, true)
+	spy.send_blueprint_update(bp)
+	_assert(spy.sent.size() == 2 and String(spy.sent[0].get("type", "")) == "blueprint_update" and spy.sent[0].get("hatched", false) == true and String(spy.sent[0]["blueprint"]["specimen_id"]) == "spc_scan_test_0003", "a hatch is sent to the room marked as a hatch")
+	_assert(spy.sent.size() == 2 and not spy.sent[1].has("hatched"), "a plain switch is not marked as a hatch")
+
+	var heard: Array[Dictionary] = []
+	spy.peer_hatched.connect(func(_pid: String, info: Dictionary): heard.append(info))
+	spy._on_peer_blueprint_changed({"player_id": "ply_ada", "player_name": "Ada", "species_name": String(bp["display_name"]), "blueprint": bp, "hatched": true})
+	spy._on_peer_blueprint_changed({"player_id": "ply_ada", "player_name": "Ada", "species_name": String(bp["display_name"]), "blueprint": bp, "hatched": false})
+	spy._on_peer_blueprint_changed({"player_id": "ply_ada", "player_name": "Ada", "species_name": String(bp["display_name"]), "blueprint": bp})
+	_assert(heard.size() == 1 and String(heard[0].get("player_name", "")) == "Ada", "the room hears one hatch, and none for a switch (%d)" % heard.size())
+	if heard.size() == 1:
+		var line: String = RoomCoordCls.hatch_announcement(heard[0])
+		_assert(line == "ADA HATCHED A RARE %s" % String(bp["display_name"]).to_upper(), "the room is told who hatched what, and how rare (%s)" % line)
+	var newbp: Dictionary = _with_tier(bp, "epic")
+	newbp["is_first_discovery"] = true
+	var new_line: String = RoomCoordCls.hatch_announcement({"player_name": "Ada", "species_name": "Kilnmug", "blueprint": newbp, "new_species": true})
+	_assert(new_line == "ADA HATCHED AN EPIC KILNMUG · NEW SPECIES" and not new_line.contains(char(0x2014)), "a new species is called out (%s)" % new_line)
+	root.remove_child(spy)
+	spy.free()
+
+
+func _boot_game(save_path: String) -> MainCls:
+	MainCls.save_path_override = save_path
+	var packed := ResourceLoader.load("res://scenes/main.tscn") as PackedScene
+	var game := packed.instantiate() as MainCls
+	root.add_child(game)
+	MainCls.save_path_override = ""
+	return game
+
+
+func _test_scan_to_world_and_restart() -> void:
+	print("\n[8] scan to world, then a restart")
+	var path := _temp_save_path("game")
+	var game := _boot_game(path)
+	await _settle(3)
+	_assert(game != null and game.scan_persistence_enabled and game.progression_store.save_path == path, "the game keeps scans in the save it was pointed at")
+	var samples: int = game.golden_blueprints.size()
+	var old_lead: String = String((game.golden_blueprints[0] as Dictionary).get("specimen_id", ""))
+
+	# The server's reply for a scan that founded a species.
+	var bp: Dictionary = _with_tier(_scanned_copy(game.golden_blueprints[2], "spc_scan_live_0001"), "epic")
+	var reply: Dictionary = {"scan_id": "scan_test", "blueprint": bp, "first_discovery": true, "growth_branch": "FIRST_DISCOVERY_GENESIS", "pioneer_player_id": "player_local_dev", "seen": _seen_fixture()}
+	var spy := SpyRoomClient.new()
+	var real_room: Node = game.room_client
+	game.add_child(spy)
+	game.room_client = spy
+
+	var jpeg: PackedByteArray = BridgeCls.encode_scan_jpeg(_banded_image(784, 784))
+	var photo := ImageTexture.create_from_image(_banded_image(784, 784))
+	game.emergence_screen.begin_scan(photo)
+	game.set_ui_screen("EMERGENCE", false)
+	game._on_gateway_scan_completed(reply)
+	var em: Control = game.emergence_screen
+	_assert(jpeg.size() > 0 and em.get_phase() == EmergeCls.Phase.WAITING and em.has_pending_reveal(), "the reply arrives while the facts are on screen")
+	var kept: Array[Dictionary] = StoreCls.new(path).get_scanned_creatures()
+	_assert(kept.size() == 1 and String(kept[0].get("specimen_id", "")) == "spc_scan_live_0001" and bool(kept[0].get("is_first_discovery", false)), "the creature is saved as soon as the server sends it, before its reveal")
+	_assert(game.current_ui_screen == "EMERGENCE" and game.golden_blueprints.size() == samples, "nothing enters the roster before the player takes it")
+
+	var beats: Array[String] = []
+	em.reveal_beat.connect(func(id: String, _info: Dictionary): beats.append(id))
+	em.skip_analysis()
+	_assert(em.get_phase() == EmergeCls.Phase.REVEAL and em.is_first_discovery_reveal() and em.get_reveal_beat() == EmergeCls.Beat.SILHOUETTE and em.is_shell_on(), "the reveal starts on the silhouette")
+	var guard: int = 0
+	while em.is_processing() and guard < 2000:
+		em._process(0.05)
+		guard += 1
+	_assert(beats.has("discovery") and beats[beats.size() - 1] == "done", "the new species reveal plays to its end (%s)" % ", ".join(beats))
+	em.set_preview_state(em.get_blueprint(), em.get_beat_start(EmergeCls.Beat.DISCOVERY) / em.get_reveal_duration() + 0.02, 1.65, {"is_first_discovery": true, "first_discoverer_name": String(game.get("_local_player_name"))})
+	_assert(_visible_texts(em).has("First found by %s" % String(game.get("_local_player_name"))), "the pioneer named is this player")
+	em.set_preview_state(em.get_blueprint(), 1.0, 1.65, {"is_first_discovery": true})
+	_assert(String(game.audio_engine.get("_last_played_key")).begins_with("reveal_") or String(game.audio_engine.get("_last_played_key")) != "", "the reveal played its sounds (%s)" % String(game.audio_engine.get("_last_played_key")))
+
+	# Into the world.
+	em.enter_world()
+	await _settle(2)
+	_assert(game.current_ui_screen == "PLAY", "Enter the world lands in the world, not on the inspect screen (%s)" % game.current_ui_screen)
+	_assert(String((game.golden_blueprints[0] as Dictionary).get("specimen_id", "")) == "spc_scan_live_0001" and game.golden_blueprints.size() == samples + 1, "the creature joins the roster in front")
+	_assert(game.player.active_index == 0 and String(game.player.active_blueprint.get("specimen_id", "")) == "spc_scan_live_0001", "it is the active creature")
+	var lead: Dictionary = {}
+	for entry in game.squad_ai.get_active_squad_entries():
+		if bool(entry.get("is_lead", false)):
+			lead = entry
+	_assert(not lead.is_empty() and int(lead.get("roster_idx", -1)) == 0 and bool(lead.get("active", false)) and String(lead.get("display_name", "")) == String(bp["display_name"]), "it is the companion walking beside the trainer (%s)" % str(lead.get("display_name", "")))
+	_assert(game.squad_ai.get_lead_deployed_node() != null, "the companion is out in the world")
+	var roster_ids: PackedStringArray = PackedStringArray()
+	for r in game.golden_blueprints:
+		roster_ids.append(String((r as Dictionary).get("specimen_id", "")))
+	_assert(roster_ids.has(old_lead) and roster_ids.count("spc_scan_live_0001") == 1, "the creature that led before is still in the roster")
+	var hatches: int = 0
+	for msg in spy.sent:
+		if String(msg.get("type", "")) == "blueprint_update" and msg.get("hatched", false) == true and String(msg["blueprint"]["specimen_id"]) == "spc_scan_live_0001":
+			hatches += 1
+	_assert(hatches == 1, "the room is told once that this player hatched it (%d)" % hatches)
+
+	# Another player's hatch shows on this player's screen.
+	spy._on_peer_blueprint_changed({"player_id": "ply_ada", "player_name": "Ada", "species_name": "Voltcoil", "blueprint": _with_tier(game.golden_blueprints[2], "mythic"), "hatched": true})
+	spy.peer_hatched.connect(game.room_coord.on_room_peer_hatched)
+	spy._on_peer_blueprint_changed({"player_id": "ply_ada", "player_name": "Ada", "species_name": "Voltcoil", "blueprint": _with_tier(game.golden_blueprints[2], "mythic"), "hatched": true})
+	await _settle(2)
+	var ticker: Variant = game.hud.get("_ticker")
+	_assert(ticker != null and String(ticker.get("message")) == "ADA HATCHED A MYTHIC VOLTCOIL", "another player's hatch is announced on screen (%s)" % (String(ticker.get("message")) if ticker != null else ""))
+
+	game.room_client = real_room
+	game.remove_child(spy)
+	spy.free()
+	root.remove_child(game)
+	game.free()
+	await _settle(3)
+
+	# A restart: a new game on the same save.
+	var after := _boot_game(path)
+	await _settle(3)
+	_assert(after.golden_blueprints.size() == samples + 1 and String((after.golden_blueprints[0] as Dictionary).get("specimen_id", "")) == "spc_scan_live_0001", "after a restart the creature is back, in front")
+	_assert(after.player.active_index == 0 and String(after.player.active_blueprint.get("specimen_id", "")) == "spc_scan_live_0001" and after.player.rig_driver != null, "after a restart it is the active creature, built and standing")
+	var lead_after: Dictionary = {}
+	for entry in after.squad_ai.get_active_squad_entries():
+		if bool(entry.get("is_lead", false)):
+			lead_after = entry
+	_assert(int(lead_after.get("roster_idx", -1)) == 0 and String(lead_after.get("display_name", "")) == String(bp["display_name"]), "after a restart it walks beside the trainer")
+	after.set_ui_screen("PLAY", false)
+	await _settle(2)
+	_assert(after.current_ui_screen == "PLAY" and String(after.player.active_blueprint.get("taxonomy", {}).get("rarity_tier", "")) == "epic", "the world opens with it, rarity intact")
+	root.remove_child(after)
+	after.free()
+	await _settle(3)
+
+	# A tool run that was not pointed at a save leaves the player's own scans alone.
+	var plain := _boot_game("")
+	await _settle(2)
+	_assert(not plain.scan_persistence_enabled and not plain.keep_scanned_creature(bp), "a tool run without its own save neither reads nor writes the player's scans")
+	root.remove_child(plain)
+	plain.free()
+	await _settle(3)
+	_remove_save(path)

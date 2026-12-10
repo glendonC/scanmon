@@ -34,6 +34,7 @@ const SHOT_IDS: Array[String] = [
 	"reveal_stats",
 	"reveal_done",
 	"reveal_done_glass",
+	"world_landing",
 ]
 
 const MAIN_SCENE: String = "res://scenes/main.tscn"
@@ -191,6 +192,8 @@ func _dispatch(sid: String) -> bool:
 			return await _shot_reveal(0, 8, 0.0, "rare", false)
 		"reveal_done_glass":
 			return await _shot_reveal(3, 8, 0.0, "epic", false)
+		"world_landing":
+			return await _shot_world_landing()
 	_notes.append("no builder for '%s'" % sid)
 	return false
 
@@ -341,6 +344,37 @@ func _shot_analysis(with_facts: bool) -> bool:
 	for _i in range(11):
 		em.call("_on_fact_tick")
 	await _settle(0.4)
+	return true
+
+
+func _shot_world_landing() -> bool:
+	## A server reply arrives, the reveal is passed over, and the player enters the world: the shot
+	## is the world with the scanned creature beside the trainer. Nothing is written to the save.
+	_stop_feeding()
+	var em := _emergence()
+	var bps: Array = _main.get("golden_blueprints")
+	if bps.size() < 3:
+		_notes.append("no sample creature")
+		return false
+	var bp: Dictionary = (bps[2] as Dictionary).duplicate(true)
+	bp["specimen_id"] = "spc_capture_scan_0001"
+	var tax: Dictionary = bp.get("taxonomy", {})
+	tax["rarity_tier"] = "epic"
+	bp["taxonomy"] = tax
+	em.call("begin_scan", _sent_photo())
+	_main.call("set_ui_screen", "EMERGENCE", false)
+	_main.call("_on_gateway_scan_completed", {"scan_id": "scan_capture", "blueprint": bp, "first_discovery": false, "growth_branch": "RE_ENCOUNTER", "seen": _seen_sample()})
+	em.call("skip_analysis")
+	em.call("skip_reveal")
+	em.call("enter_world")
+	await _settle(2.5)
+	if String(_main.get("current_ui_screen")) != "PLAY":
+		_notes.append("the game did not land in the world (%s)" % String(_main.get("current_ui_screen")))
+		return false
+	var lead: Dictionary = (_main.get("golden_blueprints") as Array)[0]
+	if String(lead.get("specimen_id", "")) != "spc_capture_scan_0001":
+		_notes.append("the scanned creature does not lead the roster")
+		return false
 	return true
 
 

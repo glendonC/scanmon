@@ -769,6 +769,9 @@ def create_rooms_router(
                         peer.blueprint = bp
                         peer.pioneer_badge = detect_pioneer_badge(bp, None)
                         room.shared_event_count += 1
+                    # A client marks the update it sends when a scan has just hatched, so the room
+                    # can tell a new creature from a player merely switching creatures.
+                    hatched = data.get("hatched") is True
 
                     targets = await manager.get_other_sockets(room, peer.player_id)
                     await manager.broadcast_json(
@@ -781,6 +784,7 @@ def create_rooms_router(
                             "species_id": peer.species_id,
                             "species_name": peer.species_name,
                             "pioneer_badge": peer.pioneer_badge,
+                            "hatched": hatched,
                             "blueprint": bp,
                             "server_time_ms": _server_time_ms(),
                         },

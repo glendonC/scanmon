@@ -148,6 +148,11 @@ var room_lobby_overlay: RoomLobbyCls = null
 var director_overlay: DirectorCls = null
 var _tracked_waypoint: Dictionary = {}
 var _local_player_name: String = "Glendon"
+## Whether scanned creatures are kept on disk and brought back on start.
+var scan_persistence_enabled: bool = true
+## Tests and captures point the whole save at a file of their own before the game is built.
+static var save_path_override: String = ""
+var _hatch_broadcast_pending: bool = false
 
 # 5-Screen Interactive Flagship UI Flow (SCAN -> EMERGENCE -> INSPECT -> MAP -> PLAY)
 var screen_flow_layer: CanvasLayer = null
@@ -238,7 +243,12 @@ func _load_theme_and_blueprints() -> void:
 				golden_blueprints.append(w11_bp)
 				existing_sp_ids[w11_sid] = true
 	# Persistent fair-play ProgressionStore (apply any saved horizontal sidegrades on boot!)
-	progression_store = ProgressionStoreCls.new()
+	progression_store = ProgressionStoreCls.new(save_path_override) if not save_path_override.is_empty() else ProgressionStoreCls.new()
+	# The creatures the player scanned come back, newest in front. A tool run (tests, captures)
+	# leaves the player's own scans alone unless it has pointed the save somewhere of its own.
+	scan_persistence_enabled = not save_path_override.is_empty() or get_tree().get_script() == null
+	if scan_persistence_enabled:
+		restore_scanned_creatures()
 	for i in range(golden_blueprints.size()):
 		var bp_s: Dictionary = progression_store.apply_saved_sidegrades_to_blueprint(golden_blueprints[i])
 		var sid_s: String = String(bp_s.get("species_id", bp_s.get("specimen_id", ""))).strip_edges().to_lower()
@@ -1668,7 +1678,8 @@ func _on_player_switched(bp: Dictionary) -> void:
 	elif audio_engine != null:
 		audio_engine.play_creature_voice_for_blueprint(bp, "greet")
 	if room_client != null and room_client.is_connected_to_room():
-		room_client.send_blueprint_update(bp)
+		room_client.send_blueprint_update(bp, _hatch_broadcast_pending)
+	_hatch_broadcast_pending = false
 	var pretty_mat: String = String(bp.get("taxonomy", {}).get("material_family", "ceramic_mineral")).replace("_", " ").to_upper()
 	hud.show_toast("%s%s · %s" % [
 		"QUICK ASSIST: " if is_mid_combat else "ACTIVE: ",
@@ -1943,21 +1954,85 @@ func _collect_combatant_markers() -> Array[Dictionary]:
 
 
 func _on_emergence_reveal_specimen(bp: Dictionary) -> void:
+	## The player takes the revealed creature into the world: it becomes the lead companion, the
+	## room is told who hatched what, and play starts with it beside the trainer.
 	if bp.is_empty():
-		set_ui_screen(SCREEN_INSPECT, true)
+		set_ui_screen(SCREEN_PLAY, true)
 		return
-	var existing_idx: int = _find_blueprint_index(String(bp.get("specimen_id", "")))
-	if existing_idx >= 0 and not _pending_emergence_is_new:
-		player.switch_to_specimen(existing_idx)
-		inspection_screen.set_blueprints(golden_blueprints, existing_idx)
-	else:
-		add_scanned_specimen(bp, false)
+	var idx: int = _find_blueprint_index(String(bp.get("specimen_id", "")))
+	if idx < 0:
+		golden_blueprints.append(bp)
+		idx = golden_blueprints.size() - 1
 	if quest_store != null:
 		quest_store.record_scan_blueprint(bp)
+	lead_with_specimen(idx, _pending_emergence_is_new)
+	# The companion stands ahead and to the right of the trainer: look from behind so it is in view.
+	if player != null:
+		player.recenter_camera_behind_character()
 	_pending_emergence_is_new = false
 	_pending_emergence_meta = {}
 	# The reveal has already shown and voiced the creature: no second fanfare here.
-	set_ui_screen(SCREEN_INSPECT, true)
+	set_ui_screen(SCREEN_PLAY, true)
+
+
+func lead_with_specimen(idx: int, hatched: bool = false) -> void:
+	## Makes one creature of the roster the lead: the active creature, and the first of the squad
+	## that walks beside the trainer. `hatched` tells the room it has just come from a scan.
+	if idx < 0 or idx >= golden_blueprints.size():
+		return
+	if idx != 0:
+		var first: Variant = golden_blueprints[0]
+		golden_blueprints[0] = golden_blueprints[idx]
+		golden_blueprints[idx] = first
+	var lead: Dictionary = golden_blueprints[0]
+	if player != null:
+		player.golden_blueprints = golden_blueprints
+		_hatch_broadcast_pending = hatched
+		player.switch_to_specimen(0)
+	if _hatch_broadcast_pending:
+		# The switch did not announce it (no player yet, or the switch failed).
+		_hatch_broadcast_pending = false
+		if room_client != null and room_client.is_connected_to_room():
+			room_client.send_blueprint_update(lead, true)
+	if squad_ai != null and player != null:
+		var rim_tint := Color(String(theme_data.get("lighting", {}).get("rim_tint_hex", "#CFE6FF")))
+		var deployed: int = clampi(squad_ai.get_deployed_count(), 1, golden_blueprints.size())
+		squad_ai.configure_roster(golden_blueprints, deployed, player.global_position, player._facing_yaw, rim_tint)
+	if inspection_screen != null:
+		inspection_screen.set_blueprints(golden_blueprints, 0)
+	if hud != null:
+		hud.set_specimen_roster(golden_blueprints, 0)
+		_sync_hud_squad_state()
+
+
+func keep_scanned_creature(bp: Dictionary) -> bool:
+	## Writes a scanned creature to the save so a restart brings it back.
+	if not scan_persistence_enabled or progression_store == null:
+		return false
+	return progression_store.add_scanned_creature(bp)
+
+
+func restore_scanned_creatures() -> int:
+	## Puts the saved scanned creatures back in the roster. The most recent one leads, so it is
+	## the creature beside the trainer when play starts. Returns how many were added.
+	if progression_store == null:
+		return 0
+	var added: int = 0
+	var newest: int = -1
+	for bp in progression_store.get_scanned_creatures():
+		var idx: int = _find_blueprint_index(String(bp.get("specimen_id", "")))
+		if idx < 0:
+			golden_blueprints.append(bp)
+			idx = golden_blueprints.size() - 1
+			added += 1
+		newest = idx
+	if newest > 0:
+		var first: Variant = golden_blueprints[0]
+		golden_blueprints[0] = golden_blueprints[newest]
+		golden_blueprints[newest] = first
+	if added > 0 and player != null:
+		lead_with_specimen(0, false)
+	return added
 
 
 func _on_reveal_beat(beat_id: String, info: Dictionary) -> void:
@@ -2053,6 +2128,8 @@ func _on_gateway_scan_completed(resp: Dictionary) -> void:
 		_pending_emergence_bp = merged_bp
 		_pending_emergence_meta = meta
 		_pending_emergence_is_new = true
+		# Kept at once, so the creature survives even if the game closes during its reveal.
+		keep_scanned_creature(merged_bp)
 		if room_client != null:
 			room_client.set_gateway_http_base_url(
 				platform_bridge.gateway_url.replace("/v1/scans", ""),

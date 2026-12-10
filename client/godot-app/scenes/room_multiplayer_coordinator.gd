@@ -6,6 +6,7 @@ extends RefCounted
 ## authoritative Battle Court PvP orchestration live in one focused module.
 
 const RemotePeerCls = preload("res://net/remote_peer_avatar.gd")
+const ProgressionStoreCls = preload("res://sim_core/progression_store.gd")
 const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
 const PortraitRendererCls = preload("res://creatures/creature_portrait_renderer.gd")
 
@@ -72,6 +73,7 @@ func wire_room_and_pvp_signals() -> void:
 		mc.room_client.peer_joined.connect(on_room_peer_joined)
 		mc.room_client.peer_state_updated.connect(on_room_peer_state_updated)
 		mc.room_client.peer_blueprint_updated.connect(on_room_peer_blueprint_updated)
+		mc.room_client.peer_hatched.connect(on_room_peer_hatched)
 		mc.room_client.peer_ability_received.connect(on_room_peer_ability_received)
 		mc.room_client.peer_world_reaction_received.connect(on_room_peer_world_reaction_received)
 		mc.room_client.peer_emote_received.connect(on_room_peer_emote_received)
@@ -266,9 +268,27 @@ func on_room_peer_blueprint_updated(peer_id: String, bp: Dictionary) -> void:
 	var av := mc.remote_peers.get(peer_id, null) as RemotePeerCls
 	if av != null and is_instance_valid(av):
 		av.swap_blueprint(bp, true)
-		if mc.hud != null:
-			mc.hud.show_toast("%s HATCHED %s!" % [av.player_name.to_upper(), String(bp.get("display_name", "SCANMON")).to_upper()], 2.8)
 	refresh_room_lobby_peers()
+
+
+static func hatch_announcement(info: Dictionary) -> String:
+	## What the room is told when someone's scan hatches: who, how rare, what, and whether it is
+	## a species nobody had found.
+	var bp: Dictionary = info.get("blueprint", {}) as Dictionary
+	var tier: String = ProgressionStoreCls.get_blueprint_rarity_tier(bp)
+	var who: String = String(info.get("player_name", "A player")).strip_edges()
+	var what: String = String(info.get("species_name", bp.get("display_name", "a creature"))).strip_edges()
+	var text: String = "%s HATCHED %s %s %s" % [who.to_upper(), "AN" if tier.left(1) in ["a", "e", "i", "o", "u"] else "A", tier.to_upper(), what.to_upper()]
+	if bool(info.get("new_species", false)):
+		text += " · NEW SPECIES"
+	return text
+
+
+func on_room_peer_hatched(_peer_id: String, info: Dictionary) -> void:
+	if mc.hud != null:
+		mc.hud.show_toast(hatch_announcement(info), 3.4)
+	if mc.audio_engine != null:
+		mc.audio_engine.play_ui_sfx("first_discovery" if bool(info.get("new_species", false)) else "ui_tab")
 
 
 func on_room_peer_ability_received(peer_id: String, ev: Dictionary) -> void:
