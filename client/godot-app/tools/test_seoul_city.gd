@@ -417,11 +417,11 @@ func _test_seoul_trainers_and_live_duels() -> void:
 	var minjun_pos0: Vector3 = minjun_rec["pos"] as Vector3
 	var sora_pos0: Vector3 = sora_rec["pos"] as Vector3
 	var near_minjun := trainers.get_nearest_interactable_trainer(minjun_pos0 + Vector3(1.8, 0.0, 0.0), 8.5)
-	_assert(String(near_minjun.get("prompt_text", "")) == "[F] DUEL MINJUN & VOLTCOIL",
-		"Minjun prompt reads '[F] DUEL MINJUN & VOLTCOIL' (got '%s')" % String(near_minjun.get("prompt_text", "")))
+	_assert(String(near_minjun.get("prompt_text", "")) == "DUEL MINJUN & VOLTCOIL" and String(near_minjun.get("action_key", "")) == "F",
+		"Minjun prompt reads 'DUEL MINJUN & VOLTCOIL' with its key apart (got '%s')" % String(near_minjun.get("prompt_text", "")))
 	var near_sora := trainers.get_nearest_interactable_trainer(sora_pos0 + Vector3(1.8, 0.0, 0.0), 8.5)
-	_assert(String(near_sora.get("prompt_text", "")) == "[F] DUEL SORA & STRUMHOLLOW",
-		"Sora prompt reads '[F] DUEL SORA & STRUMHOLLOW' (got '%s')" % String(near_sora.get("prompt_text", "")))
+	_assert(String(near_sora.get("prompt_text", "")) == "DUEL SORA & STRUMHOLLOW" and String(near_sora.get("action_key", "")) == "F",
+		"Sora prompt reads 'DUEL SORA & STRUMHOLLOW' with its key apart (got '%s')" % String(near_sora.get("prompt_text", "")))
 
 	# Step autonomous patrol & verify grounded feet
 	for _k in range(30):
@@ -524,10 +524,10 @@ func _run_full_trainer_duel_check(
 
 	var after_rec := trainers.get_trainer_by_id(trainer_id)
 	var main_lbl: Label3D = after_rec.get("nametag_main", null)
-	_assert(main_lbl != null and main_lbl.text.begins_with("★"),
-		"[%s] Post-victory nametag shows '★': %s" % [city_label, main_lbl.text if main_lbl != null else "null"])
+	_assert(main_lbl != null and not main_lbl.visible and bool(after_rec.get("defeated", false)) and String(after_rec.get("tag_status", "")) == "DEFEATED",
+		"[%s] Post-victory: defeat is a state on the trainer record (status '%s'), no symbol and no 3D tag" % [city_label, String(after_rec.get("tag_status", ""))])
 	var near_after := trainers.get_nearest_interactable_trainer((after_rec["pos"] as Vector3) + Vector3(1.5, 0.0, 0.0), 8.5)
-	var expected_rematch := "[F] REMATCH %s & %s" % [trainer_name.to_upper(), species_name.to_upper()]
+	var expected_rematch := "REMATCH %s & %s" % [trainer_name.to_upper(), species_name.to_upper()]
 	_assert(String(near_after.get("prompt_text", "")) == expected_rematch,
 		"[%s] Post-victory prompt updates to '%s'" % [city_label, expected_rematch])
 

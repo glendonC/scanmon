@@ -1,3 +1,4 @@
+# ui-system: unified
 class_name NYCNPCTrainers
 extends Node3D
 ## Living Autonomous NYC NPC Trainers & Pipeline 3B Companion Ecosystem ().
@@ -21,6 +22,7 @@ extends Node3D
 const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
 const RigDriver = preload("res://creatures/creature_rig_driver.gd")
 const UIKit = preload("res://ui/ui_theme_kit.gd")
+const DS = preload("res://ui/design_system.gd")
 const HeroTrainerCtrl = preload("res://combat/trainer_controller.gd")
 const PersonaCatalog = preload("res://world/npc_persona_catalog.gd")
 const TrainerVisuals = preload("res://world/npc_trainer_visuals.gd")
@@ -107,8 +109,9 @@ static func get_city_ground_elevation_y(city_id: String, pos_xz: Vector3) -> flo
 const AUTONOMOUS_SPAR_RANGE_M: float = 14.0
 const COMPANION_FOLLOW_DIST_M: float = 1.8
 const DEFAULT_TRAINER_HEIGHT_M: float = 1.72
-const NAMETAG_MAX_DIST_M: float = 32.0
-const NAMETAG_FADE_START_M: float = 24.0
+const EMOTE_MARKS: PackedStringArray = ["!", "+", "~", "?"]
+const RIM_TINT: Color = Color("#CFE6FF")  # ds-allow: 3D rim light tint on trainer bodies, world material, not UI
+const CHANNEL_TINTS: Dictionary = {"Electric": Color(0.35, 0.88, 1.0), "Thermal": Color(1.0, 0.48, 0.22), "Fluid": Color(0.35, 0.72, 0.96), "Acoustic": Color(0.95, 0.78, 0.36), "Optical": Color(0.96, 0.94, 0.62), "Kinetic": Color(0.92, 0.76, 0.58)}  # ds-allow: 3D spar effect tints per attack channel, world VFX, not UI
 const SPAR_TOAST_HEARING_DIST_M: float = 30.0
 const DISTRICT_VISIT_DELAY_S: float = 18.0
 const DISTRICT_VISIT_DURATION_S: float = 36.0
@@ -144,6 +147,8 @@ var _raid_extra_allies_root: Node3D = null
 var _raid_ally_units: Array[Dictionary] = []
 var _raid_visiting_trainers: Array[Dictionary] = []
 var _use_2d_repulsion_labels: bool = false
+var _cue_trainer_id: String = ""
+var _cue_frame: int = -10
 
 
 static func clear_caches() -> void:
@@ -246,7 +251,7 @@ func spawn_trainers(
 	_cached_catalog = catalog.duplicate()
 
 	var packed_human := _load_trainer_packed_scene()
-	var rim_tint := Color("#CFE6FF")
+	var rim_tint := RIM_TINT
 
 	var nyc_specs: Array[Dictionary] = get_nyc_trainer_specs()
 	for idx in range(nyc_specs.size()):
@@ -489,7 +494,7 @@ func set_trainer_recruited(trainer_id: String, recruited: bool = true) -> bool:
 		if not bool(tr.get("duel_active", false)) and not _raid_rally_active:
 			_refresh_idle_nametag(tr)
 		if recruited:
-			_show_emote(tr, "★", Color("#FFD654"), 1.35)
+			_show_emote(tr, "!", DS.INK, 1.35)
 		return true
 	return PersonaCatalog.has_trainer_persona(tid)
 
@@ -542,7 +547,7 @@ func get_trainer_dialogue_info(trainer_id: String) -> Dictionary:
 	var base_sq: int = int(live_tr.get("default_squad_size", persona.get("default_squad_size", 2)))
 	var def_squad_size: int = 3 if defeated else clampi(base_sq, 1, 3)
 	var pos: Vector3 = (live_tr["pos"] as Vector3) if not live_tr.is_empty() else (persona.get("spawn_pos", Vector3.ZERO) as Vector3)
-	var beacon_col: Color = (live_tr["beacon_color"] as Color) if not live_tr.is_empty() else (persona.get("beacon_color", Color("#F5A642")) as Color)
+	var beacon_col: Color = (live_tr["beacon_color"] as Color) if not live_tr.is_empty() else (persona.get("beacon_color", DS.SEM_BREAK) as Color)
 	var home_dist: String = String(live_tr.get("home_district", persona.get("home_district", "")))
 
 	return {
@@ -646,7 +651,7 @@ func start_raid_ally_rally(boss_pos: Vector3, recruited_ids: Array = []) -> int:
 			visiting_ids.append(r_str)
 
 	var total_trainers: int = maxi(trainers.size() + visiting_ids.size(), 1)
-	var rim_tint := Color("#CFE6FF")
+	var rim_tint := RIM_TINT
 	var slot_cursor: int = 0
 	var unit_cursor: int = 0
 	var boss_anchor_xz := Vector2(_raid_boss_pos.x, _raid_boss_pos.z)
@@ -718,8 +723,8 @@ func start_raid_ally_rally(boss_pos: Vector3, recruited_ids: Array = []) -> int:
 			if comp_c != null and is_instance_valid(comp_c):
 				comp_c.position = tr["comp_pos"] as Vector3
 
-		_set_nametag_status(tr, "★ RAID ALLY" if is_rec else "⚔ RAID ALLY")
-		_show_emote(tr, "★" if is_rec else "⚡", Color("#FFD654") if is_rec else (tr["beacon_color"] as Color), 1.45)
+		_set_nametag_status(tr, "RAID ALLY")
+		_show_emote(tr, "!", DS.INK if is_rec else (tr["beacon_color"] as Color), 1.45)
 
 		# Primary companion joins Raid Ally combat orbit (7-10m ring)
 		var orbit_rad: float = clampf(7.45 + float(unit_cursor % 4) * 0.68, RAID_ORBIT_MIN_M + 0.2, RAID_ORBIT_MAX_M - 0.2)
@@ -833,8 +838,8 @@ func start_raid_ally_rally(boss_pos: Vector3, recruited_ids: Array = []) -> int:
 			"defeated": false,
 			"duel_active": false,
 		}
-		_set_nametag_status(v_rec, "★ RAID ALLY")
-		_show_emote(v_rec, "★", Color("#FFD654"), 1.45)
+		_set_nametag_status(v_rec, "RAID ALLY")
+		_show_emote(v_rec, "!", DS.INK, 1.45)
 		_raid_visiting_trainers.append(v_rec)
 
 		# Visiting recruited ally deploys BOTH primary & secondary Scanmon!
@@ -1055,7 +1060,7 @@ func pose_allies_for_group_photo(center_pos: Vector3, facing_pos: Vector3) -> Ar
 			tn.position = p_vec
 			tn.rotation.y = face_yaw
 			posed_nodes.append(tn)
-		_show_emote(hrec, "★", Color("#FFD654"), 2.4)
+		_show_emote(hrec, "!", DS.INK, 2.4)
 		_animate_trainer_human(hrec, 0.016)
 
 	# Pose Scanmon in an energetic front arc right alongside their trainers!
@@ -1090,7 +1095,7 @@ func pose_allies_for_group_photo(center_pos: Vector3, facing_pos: Vector3) -> Ar
 		if drv != null and is_instance_valid(drv):
 			drv.set_locomotion_speed(0.0)
 			drv.trigger_pet_reaction()
-			drv.trigger_status_glow(Color("#FFD654"), 0.85)
+			drv.trigger_status_glow(DS.SEM_BREAK, 0.85)
 		var loc_i: int = int(ce.get("local_trainer_idx", -1))
 		if loc_i >= 0 and loc_i < trainers.size():
 			trainers[loc_i]["comp_pos"] = cp_vec
@@ -1310,7 +1315,7 @@ func _step_single_raid_trainer(tr: Dictionary, dt: float) -> void:
 	tr["raid_cheer_timer"] = float(tr.get("raid_cheer_timer", 2.0)) - dt
 	if float(tr["raid_cheer_timer"]) <= 0.0:
 		tr["raid_cheer_timer"] = 2.8
-		var glyphs: PackedStringArray = ["⚡", "★", "✦"]
+		var glyphs: PackedStringArray = ["!", "+", "~"]
 		_show_emote(tr, glyphs[int(floor(_sim_time * 1.3)) % glyphs.size()], tr["beacon_color"] as Color, 1.05)
 
 	var tr_node: Node3D = tr.get("trainer_node", null)
@@ -1378,8 +1383,8 @@ func set_trainer_duel_mode(trainer_id: String, active: bool) -> bool:
 		tr["spar_cooldown"] = 20.0
 		tr["duel_sideline_pos"] = tr["pos"] as Vector3
 		var is_rematch: bool = bool(tr.get("defeated", false))
-		_set_nametag_status(tr, "⚔ REMATCH" if is_rematch else "⚔ DUELING")
-		_show_emote(tr, "⚡", tr["beacon_color"] as Color, 1.2)
+		_set_nametag_status(tr, "REMATCH" if is_rematch else "DUELING")
+		_show_emote(tr, "!", tr["beacon_color"] as Color, 1.2)
 		if comp_drv != null and is_instance_valid(comp_drv):
 			comp_drv.trigger_squash_impulse(0.76)
 			comp_drv.trigger_status_glow(tr["beacon_color"] as Color, 0.85)
@@ -1421,22 +1426,22 @@ func mark_trainer_defeated(trainer_id: String) -> bool:
 
 	var main_lbl: Label3D = tr.get("nametag_main", null)
 	if main_lbl != null and is_instance_valid(main_lbl):
-		main_lbl.text = "★ %s · %s" % [t_name.to_upper(), s_name.to_upper()]
+		main_lbl.text = "%s · %s" % [t_name.to_upper(), s_name.to_upper()]
 	if not bool(tr.get("duel_active", false)):
-		_set_nametag_status(tr, "★ DEFEATED")
-	_show_emote(tr, "★", Color("#FFD654"), 1.65)
+		_set_nametag_status(tr, "DEFEATED")
+	_show_emote(tr, "!", DS.INK, 1.65)
 	var comp_drv: RigDriver = tr.get("companion_driver", null)
 	if comp_drv != null and is_instance_valid(comp_drv):
 		comp_drv.trigger_pet_reaction()
 	return true
 
 
-func trigger_trainer_cheer(trainer_id: String, glyph: String = "⚡", duration_s: float = 1.15) -> void:
+func trigger_trainer_cheer(trainer_id: String, glyph: String = "!", duration_s: float = 1.15) -> void:
 	var idx: int = _find_trainer_index(trainer_id)
 	if idx < 0:
 		return
 	var tr: Dictionary = trainers[idx]
-	_show_emote(tr, glyph, Color("#FFD654") if glyph == "★" else (tr["beacon_color"] as Color), duration_s)
+	_show_emote(tr, glyph, tr["beacon_color"] as Color, duration_s)
 	tr["duel_cheer_timer"] = 2.6
 
 
@@ -1446,14 +1451,13 @@ func get_trainer_map_beacons() -> Array[Dictionary]:
 		var t_name: String = String(tr["name"])
 		var s_name: String = String(tr["species_name"])
 		var defeated: bool = bool(tr.get("defeated", false))
-		var prefix: String = "★ " if defeated else ""
 		out.append({
 			"id": String(tr["id"]),
-			"label": "%s%s · %s" % [prefix, t_name.to_upper(), s_name.to_upper()],
+			"label": "%s · %s" % [t_name.to_upper(), s_name.to_upper()],
 			"trainer_name": t_name,
 			"species_name": s_name,
 			"pos": tr["pos"] as Vector3,
-			"color": Color("#FFD654") if defeated else (tr["beacon_color"] as Color),
+			"color": tr["beacon_color"] as Color,
 			"state": _state_to_string(int(tr["state"])),
 			"defeated": defeated,
 			"kind": "trainer",
@@ -1482,13 +1486,14 @@ func get_nearest_interactable_trainer(player_pos: Vector3, max_dist_m: float = 8
 	var t_name: String = String(hit["name"])
 	var s_name: String = String(hit["species_name"])
 	var defeated: bool = bool(hit.get("defeated", false))
-	var prompt: String = (
-		"[F] REMATCH %s & %s" % [t_name.to_upper(), s_name.to_upper()]
-		if defeated
-		else "[F] DUEL %s & %s" % [t_name.to_upper(), s_name.to_upper()]
-	)
+	var verb: String = "REMATCH" if defeated else "DUEL"
+	var prompt: String = "%s %s & %s" % [verb, t_name.to_upper(), s_name.to_upper()]
+	_cue_trainer_id = String(hit["id"])
+	_cue_frame = Engine.get_process_frames()
 	return {
 		"trainer_id": String(hit["id"]),
+		"action_key": "F",
+		"action_verb": verb,
 		"trainer_name": t_name,
 		"species_id": String(hit["species_id"]),
 		"species_name": s_name,
@@ -1541,8 +1546,8 @@ func trigger_friendly_spar(trainer_id: String, player_pos: Vector3) -> Dictionar
 		comp.trigger_attack_pose(0.45)
 		comp.trigger_status_glow(tr["beacon_color"] as Color, 0.72)
 
-	_show_emote(tr, "⚡", tr["beacon_color"] as Color, 1.2)
-	_set_nametag_status(tr, "◆ FRIENDLY SPAR")
+	_show_emote(tr, "!", tr["beacon_color"] as Color, 1.2)
+	_set_nametag_status(tr, "FRIENDLY SPAR")
 
 	# Immediate opening flourish VFX so player gets crisp instant feedback on `[F]` press!
 	var open_ab: Dictionary = _next_ability(tr)
@@ -1763,10 +1768,10 @@ func _begin_autonomous_spar(idx_a: int, idx_b: int, player_pos: Vector3) -> void
 	a["spar_focus_pos"] = mid
 	b["spar_focus_pos"] = mid
 
-	_set_nametag_status(a, "◆ SPARRING")
-	_set_nametag_status(b, "◆ SPARRING")
-	_show_emote(a, "⚔", a["beacon_color"] as Color, 1.1)
-	_show_emote(b, "⚔", b["beacon_color"] as Color, 1.1)
+	_set_nametag_status(a, "SPARRING")
+	_set_nametag_status(b, "SPARRING")
+	_show_emote(a, "!", a["beacon_color"] as Color, 1.1)
+	_show_emote(b, "!", b["beacon_color"] as Color, 1.1)
 
 	var d_player: float = Vector2(mid.x - player_pos.x, mid.z - player_pos.z).length()
 	if d_player <= SPAR_TOAST_HEARING_DIST_M:
@@ -1793,11 +1798,11 @@ func _refresh_idle_nametag(tr: Dictionary) -> void:
 	var defeated: bool = bool(tr.get("defeated", false))
 	var recruited: bool = bool(tr.get("recruited", false))
 	if defeated:
-		_set_nametag_status(tr, "★ DEFEATED")
+		_set_nametag_status(tr, "DEFEATED")
 	elif recruited:
-		_set_nametag_status(tr, "★ RAID ALLY")
+		_set_nametag_status(tr, "RAID ALLY")
 	else:
-		_set_nametag_status(tr, "◆ TRAINER")
+		_set_nametag_status(tr, "TRAINER")
 
 
 func _step_patrol_state(tr: Dictionary, self_idx: int, dt: float) -> void:
@@ -1863,13 +1868,13 @@ func _step_patrol_state(tr: Dictionary, self_idx: int, dt: float) -> void:
 		tr["craft_pulse_timer"] = 0.9
 		match wrole:
 			"photographer":
-				_set_nametag_status(tr, "◎ FRAMING SHOT")
+				_set_nametag_status(tr, "FRAMING SHOT")
 			"busker":
-				_set_nametag_status(tr, "♪ LIVE BUSKING")
+				_set_nametag_status(tr, "LIVE BUSKING")
 			"court_challenger":
-				_set_nametag_status(tr, "⚔ BATTLE COURT")
+				_set_nametag_status(tr, "BATTLE COURT")
 			_:
-				_set_nametag_status(tr, "✦ CRAFT STUDY")
+				_set_nametag_status(tr, "CRAFT STUDY")
 		return
 
 	tr["social_timer"] = float(tr["social_timer"]) - dt
@@ -1877,7 +1882,7 @@ func _step_patrol_state(tr: Dictionary, self_idx: int, dt: float) -> void:
 		tr["state"] = TrainerState.SOCIAL_PET
 		tr["state_timer"] = 3.4
 		tr["social_pet_triggered"] = false
-		_set_nametag_status(tr, "♪ BONDING")
+		_set_nametag_status(tr, "BONDING")
 
 
 func _step_craft_routine_state(tr: Dictionary, self_idx: int, dt: float, player_pos: Vector3) -> void:
@@ -1926,22 +1931,22 @@ func _step_craft_routine_state(tr: Dictionary, self_idx: int, dt: float, player_
 		match wrole:
 			"photographer":
 				tr["craft_pulse_timer"] = 2.6
-				_show_emote(tr, "◎", tr["beacon_color"] as Color, 1.0)
+				_show_emote(tr, "?", tr["beacon_color"] as Color, 1.0)
 				if comp != null and is_instance_valid(comp):
 					comp.trigger_squash_impulse(0.88)
 			"busker":
 				tr["craft_pulse_timer"] = 1.8
-				_show_emote(tr, "♪", tr["beacon_color"] as Color, 1.1)
+				_show_emote(tr, "~", tr["beacon_color"] as Color, 1.1)
 				if comp != null and is_instance_valid(comp):
 					comp.trigger_squash_impulse(1.18)
 			"court_challenger":
 				tr["craft_pulse_timer"] = 2.8
-				_show_emote(tr, "⚔", tr["beacon_color"] as Color, 1.1)
+				_show_emote(tr, "!", tr["beacon_color"] as Color, 1.1)
 				if comp != null and is_instance_valid(comp):
 					comp.trigger_squash_impulse(0.84)
 			_:
 				tr["craft_pulse_timer"] = 2.8
-				_show_emote(tr, "✦", tr["beacon_color"] as Color, 1.0)
+				_show_emote(tr, "+", tr["beacon_color"] as Color, 1.0)
 
 	if float(tr["state_timer"]) <= 0.0:
 		tr["state"] = TrainerState.PATROL
@@ -1972,7 +1977,7 @@ func _step_social_pet_state(tr: Dictionary, dt: float) -> void:
 		var comp: RigDriver = tr["companion_driver"]
 		if comp != null and is_instance_valid(comp):
 			comp.trigger_pet_reaction()
-		_show_emote(tr, "♪ ✦", tr["beacon_color"] as Color, 1.45)
+		_show_emote(tr, "~", tr["beacon_color"] as Color, 1.45)
 
 	if float(tr["state_timer"]) <= 0.0:
 		tr["state"] = TrainerState.PATROL
@@ -2021,7 +2026,7 @@ func _step_autonomous_spar_state(tr: Dictionary, self_idx: int, dt: float) -> vo
 			if att_comp != null and is_instance_valid(att_comp):
 				att_comp.trigger_squash_impulse(0.75)
 				att_comp.trigger_status_glow(attacker["beacon_color"] as Color, 0.78)
-			_show_emote(attacker, "✦", attacker["beacon_color"] as Color, 0.75)
+			_show_emote(attacker, "+", attacker["beacon_color"] as Color, 0.75)
 
 		if float(tr["spar_turn_timer"]) <= 0.0:
 			var ab: Dictionary = _next_ability(attacker)
@@ -2053,7 +2058,7 @@ func _step_autonomous_spar_state(tr: Dictionary, self_idx: int, dt: float) -> vo
 				var sc: RigDriver = side["companion_driver"]
 				if sc != null and is_instance_valid(sc):
 					sc.trigger_pet_reaction()
-				_show_emote(side, "♪", side["beacon_color"] as Color, 1.1)
+				_show_emote(side, "~", side["beacon_color"] as Color, 1.1)
 			_release_from_spar(tr, 22.0)
 			_release_from_spar(partner, 22.0)
 
@@ -2082,7 +2087,7 @@ func _step_player_challenge_state(tr: Dictionary, dt: float, player_pos: Vector3
 		if comp_t != null and is_instance_valid(comp_t):
 			comp_t.trigger_squash_impulse(0.75)
 			comp_t.trigger_status_glow(tr["beacon_color"] as Color, 0.85)
-		_show_emote(tr, "⚡", tr["beacon_color"] as Color, 0.8)
+		_show_emote(tr, "!", tr["beacon_color"] as Color, 0.8)
 
 	if float(tr["spar_turn_timer"]) <= 0.0:
 		var ab: Dictionary = _next_ability(tr)
@@ -2106,7 +2111,7 @@ func _step_player_challenge_state(tr: Dictionary, dt: float, player_pos: Vector3
 		var comp_end: RigDriver = tr["companion_driver"]
 		if comp_end != null and is_instance_valid(comp_end):
 			comp_end.trigger_pet_reaction()
-		_show_emote(tr, "♪", tr["beacon_color"] as Color, 1.15)
+		_show_emote(tr, "~", tr["beacon_color"] as Color, 1.15)
 		npc_toast_requested.emit(
 			"GREAT SPAR WITH %s & %s!" % [String(tr["name"]).to_upper(), String(tr["species_name"]).to_upper()]
 		)
@@ -2150,7 +2155,7 @@ func _step_duel_sideline_state(tr: Dictionary, dt: float, player_pos: Vector3) -
 	tr["duel_cheer_timer"] = float(tr.get("duel_cheer_timer", 2.0)) - dt
 	if float(tr["duel_cheer_timer"]) <= 0.0:
 		tr["duel_cheer_timer"] = 3.2
-		var glyphs: PackedStringArray = ["⚡", "✦", "★"]
+		var glyphs: PackedStringArray = ["!", "+", "~"]
 		var g_idx: int = int(floor(_sim_time)) % glyphs.size()
 		_show_emote(tr, glyphs[g_idx], tr["beacon_color"] as Color, 0.95)
 
@@ -2396,6 +2401,7 @@ func _build_overhead_nametag(
 
 
 func _set_nametag_status(tr: Dictionary, status_text: String) -> void:
+	tr["tag_status"] = status_text
 	var acc: Label3D = tr.get("nametag_accent", null)
 	if acc != null and is_instance_valid(acc):
 		acc.text = status_text
@@ -2415,77 +2421,79 @@ func is_using_2d_repulsion_labels() -> bool:
 	return _use_2d_repulsion_labels
 
 
-func get_world_label_descriptors() -> Array[Dictionary]:
-	## Exports world-space label anchors for CombatFeedbackOverlay's 3-Tier Proximity LOD + 2D Repulsion Solver.
+func get_world_label_descriptors(observer_pos: Vector3 = Vector3.INF) -> Array[Dictionary]:
+	## Trainers for the one 2D world-marker pass (owner: the Play HUD's `combat_feedback_overlay`).
+	## Trainers draw no tag of their own in 3D: this getter is the whole nametag contract.
+	##   id, kind ("trainer"), name, species, title ("NAME · SPECIES"), badge, status, state
+	##   ("idle", "dueling", "defeated", "ally"), faction ("rival" or "ally"), world_pos, height_m.
+	## With an observer it also gives distance_m and tier (`ScanmonDS.TagTier`), nearest first, and
+	## leaves out every trainer past `TAG_RANGE_FAR`. Caps across kinds belong to the marker pass.
+	## The trainer that holds the interact cue this frame is left out: one cue, no tag.
 	var out: Array[Dictionary] = []
 	if not visible or (is_inside_tree() and not is_visible_in_tree()):
 		return out
+	var has_observer: bool = observer_pos != Vector3.INF
+	var cue_id: String = _cue_trainer_id if Engine.get_process_frames() - _cue_frame <= 1 else ""
 	for tr in trainers:
 		var t_node: Node3D = tr.get("trainer_node", null)
 		if t_node == null or not is_instance_valid(t_node) or not t_node.visible:
 			continue
 		if t_node.is_inside_tree() and not t_node.is_visible_in_tree():
 			continue
+		var tid: String = String(tr.get("id", ""))
+		if not cue_id.is_empty() and tid == cue_id:
+			continue
 		var t_name: String = String(tr.get("name", "TRAINER")).to_upper()
 		var s_name: String = String(tr.get("species_name", "")).to_upper()
-		var is_def: bool = bool(tr.get("defeated", false))
-		var is_duel: bool = bool(tr.get("duel_active", false))
-		var prefix: String = "★ " if is_def else ""
-		var title_s: String = "%s%s · %s" % [prefix, t_name, s_name] if not s_name.is_empty() else ("%s%s" % [prefix, t_name])
-		var prompt_s: String = "⚔ DUEL IN PROGRESS" if is_duel else ("[F] REMATCH / TALK" if is_def else "[F] TALK / DUEL")
-		var col: Color = Color("#FFD654") if is_def else (tr.get("beacon_color", Color("#F5A642")) as Color)
-		var h_m: float = float(tr.get("height_m", 1.72))
-		out.append({
-			"id": String(tr.get("id", t_name)),
-			"title": title_s,
-			"prompt_text": prompt_s,
+		var h_m: float = float(tr.get("height_m", DEFAULT_TRAINER_HEIGHT_M))
+		var world_pos: Vector3 = t_node.global_position + Vector3(0.0, h_m + 0.36, 0.0)
+		var desc: Dictionary = {
+			"id": tid if not tid.is_empty() else t_name,
+			"kind": "trainer",
+			"name": t_name,
+			"species": s_name,
+			"title": "%s · %s" % [t_name, s_name] if not s_name.is_empty() else t_name,
 			"badge": "TRAINER",
-			"world_pos": t_node.global_position + Vector3(0.0, h_m + 0.36, 0.0),
-			"color": col,
-		})
+			"status": String(tr.get("tag_status", "")),
+			"state": _tag_state(tr),
+			"faction": "ally" if _tag_state(tr) == "ally" else "rival",
+			"world_pos": world_pos,
+			"height_m": h_m,
+		}
+		if has_observer:
+			var dist: float = observer_pos.distance_to(t_node.global_position)
+			var tier: int = DS.tag_tier_for(dist)
+			if tier < 0:
+				continue
+			desc["distance_m"] = dist
+			desc["tier"] = tier
+		out.append(desc)
+	if has_observer:
+		out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["distance_m"]) < float(y["distance_m"]))
 	return out
 
 
-func _apply_3d_nametag_enabled(tr: Dictionary, show_3d: bool) -> void:
+static func _tag_state(tr: Dictionary) -> String:
+	if bool(tr.get("duel_active", false)):
+		return "dueling"
+	if bool(tr.get("raid_recruited", false)) or bool(tr.get("recruited", false)):
+		return "ally"
+	if bool(tr.get("defeated", false)):
+		return "defeated"
+	return "idle"
+
+
+func _apply_3d_nametag_enabled(tr: Dictionary, _show_3d: bool) -> void:
+	## Trainers no longer draw a nametag in 3D. The nodes stay (the record keeps the names and the
+	## status line other systems read) and are always hidden: the 2D marker pass draws every tag.
 	for key in ["nametag_backdrop", "nametag_main", "nametag_accent"]:
 		var n: Node3D = tr.get(key, null)
-		if n != null and is_instance_valid(n):
-			n.visible = show_3d
+		if n != null and is_instance_valid(n) and n.visible:
+			n.visible = false
 
 
-func _update_nametag_visibility(tr: Dictionary, player_pos: Vector3) -> void:
-	if _use_2d_repulsion_labels:
-		_apply_3d_nametag_enabled(tr, false)
-		return
-	var p: Vector3 = tr["pos"] as Vector3
-	var dist: float = Vector2(p.x - player_pos.x, p.z - player_pos.z).length()
-	var vis: bool = dist <= NAMETAG_MAX_DIST_M
-	var alpha: float = 1.0
-	if dist > NAMETAG_FADE_START_M:
-		alpha = clampf(1.0 - (dist - NAMETAG_FADE_START_M) / maxf(NAMETAG_MAX_DIST_M - NAMETAG_FADE_START_M, 0.1), 0.0, 1.0)
-
-	var bg_mi: MeshInstance3D = tr.get("nametag_backdrop", null)
-	var bg_mat: StandardMaterial3D = tr.get("nametag_backdrop_mat", null)
-	if bg_mi != null and is_instance_valid(bg_mi):
-		bg_mi.visible = vis
-	if bg_mat != null and vis:
-		bg_mat.albedo_color = Color(0.05, 0.07, 0.11, 0.80 * alpha)
-
-	var main_lbl: Label3D = tr.get("nametag_main", null)
-	if main_lbl != null and is_instance_valid(main_lbl):
-		main_lbl.visible = vis
-		if vis:
-			main_lbl.modulate = Color(1.0, 1.0, 1.0, alpha)
-			main_lbl.outline_modulate = Color(0.05, 0.07, 0.11, 0.96 * alpha)
-
-	var acc_lbl: Label3D = tr.get("nametag_accent", null)
-	if acc_lbl != null and is_instance_valid(acc_lbl):
-		acc_lbl.visible = vis
-		if vis:
-			var is_def: bool = bool(tr.get("defeated", false)) and not bool(tr.get("duel_active", false))
-			var base_c: Color = Color("#FFD654") if is_def else (tr["beacon_color"] as Color).lightened(0.24)
-			acc_lbl.modulate = Color(base_c.r, base_c.g, base_c.b, alpha)
-			acc_lbl.outline_modulate = Color(0.05, 0.07, 0.11, 0.96 * alpha)
+func _update_nametag_visibility(tr: Dictionary, _player_pos: Vector3) -> void:
+	_apply_3d_nametag_enabled(tr, false)
 
 
 func _build_floating_emote_label(parent_node: Node3D, col: Color) -> Label3D:
@@ -2496,7 +2504,8 @@ func _show_emote(tr: Dictionary, glyph: String, col: Color, duration_s: float = 
 	var lbl: Label3D = tr.get("emote_label", null)
 	if lbl == null or not is_instance_valid(lbl):
 		return
-	lbl.text = glyph
+	# Emotes are four plain marks. Anything else a caller passes (an old symbol) reads as "!".
+	lbl.text = glyph if EMOTE_MARKS.has(glyph) else "!"
 	lbl.modulate = col.lightened(0.28)
 	lbl.visible = true
 	lbl.position.y = float(tr["emote_base_y"])
@@ -2645,19 +2654,7 @@ static func _state_to_string(st: int) -> String:
 
 
 static func _channel_color(channel: String) -> Color:
-	match channel:
-		"Electric":
-			return Color(0.35, 0.88, 1.0)
-		"Thermal":
-			return Color(1.0, 0.48, 0.22)
-		"Fluid":
-			return Color(0.35, 0.72, 0.96)
-		"Acoustic":
-			return Color(0.95, 0.78, 0.36)
-		"Optical":
-			return Color(0.96, 0.94, 0.62)
-		_:
-			return Color(0.92, 0.76, 0.58)
+	return CHANNEL_TINTS.get(channel, CHANNEL_TINTS["Kinetic"]) as Color
 
 
 static func _set_owner_recursive(node: Node, owner_root: Node) -> void:

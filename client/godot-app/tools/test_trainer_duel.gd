@@ -225,9 +225,9 @@ func _test_trainer_duel_system() -> void:
 	# 4. Verify Maya's post-victory `[F] REMATCH` prompt & `★` nametag badge!
 	var maya_after := trainers.get_trainer_by_id("trainer_maya")
 	var tag_main: Label3D = maya_after.get("nametag_main", null)
-	_assert(tag_main != null and tag_main.text.begins_with("★"), "Maya overhead nametag displays crisp '★' victory mark (%s)" % (tag_main.text if tag_main != null else "null"))
+	_assert(tag_main != null and not tag_main.visible and bool(maya_after.get("defeated", false)) and String(maya_after.get("tag_status", "")) == "DEFEATED", "Maya's defeat is a state on her record (status '%s'), no symbol and no 3D tag" % String(maya_after.get("tag_status", "")))
 	var near_after := trainers.get_nearest_interactable_trainer((maya_after["pos"] as Vector3) + Vector3(2.0, 0.0, 0.0), 8.5)
-	_assert(String(near_after.get("prompt_text", "")) == "[F] REMATCH MAYA & SHUTTERHOP", "Post-victory prompt updates to '[F] REMATCH MAYA & SHUTTERHOP' (got '%s')" % String(near_after.get("prompt_text", "")))
+	_assert(String(near_after.get("prompt_text", "")) == "REMATCH MAYA & SHUTTERHOP" and String(near_after.get("action_key", "")) == "F", "Post-victory prompt updates to 'REMATCH MAYA & SHUTTERHOP' with its key apart (got '%s')" % String(near_after.get("prompt_text", "")))
 	_assert(bool(near_after.get("defeated", false)), "Nearest interactable reports defeated == true")
 
 	# 5. Verify Devon (Lacelope), Marcus (Plushdamper + Bolster Guard), and Clara (Verdelume) kits & cancel_duel()

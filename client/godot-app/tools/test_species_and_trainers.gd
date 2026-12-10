@@ -372,8 +372,8 @@ func _test_tokyo_and_london_trainers_and_duels(wave5_bps: Array) -> void:
 	var kenji_pos0: Vector3 = kenji_rec["pos"] as Vector3
 	var near_kenji := trainers.get_nearest_interactable_trainer(kenji_pos0 + Vector3(2.0, 0.0, 0.0), 8.5)
 	_assert(String(near_kenji.get("trainer_id", "")) == "trainer_kenji", "Nearest Tokyo trainer resolves trainer_kenji")
-	_assert(String(near_kenji.get("prompt_text", "")) == "[F] DUEL KENJI & SONACUSH",
-		"Tokyo prompt reads '[F] DUEL KENJI & SONACUSH' (got '%s')" % String(near_kenji.get("prompt_text", "")))
+	_assert(String(near_kenji.get("prompt_text", "")) == "DUEL KENJI & SONACUSH" and String(near_kenji.get("action_key", "")) == "F",
+		"Tokyo prompt reads 'DUEL KENJI & SONACUSH' with its key apart (got '%s')" % String(near_kenji.get("prompt_text", "")))
 
 	# Step Tokyo autonomous patrol & verify Kenji walks smoothly with grounded feet
 	for _k in range(30):
@@ -424,13 +424,13 @@ func _test_tokyo_and_london_trainers_and_duels(wave5_bps: Array) -> void:
 	var priya_pos0: Vector3 = priya_rec["pos"] as Vector3
 	var near_arthur := trainers.get_nearest_interactable_trainer(arthur_pos0 + Vector3(1.8, 0.0, 0.0), 8.5)
 	_assert(String(near_arthur.get("trainer_id", "")) == "trainer_arthur", "Nearest London trainer near Paifang resolves trainer_arthur")
-	_assert(String(near_arthur.get("prompt_text", "")) == "[F] DUEL ARTHUR & TOCKWIND",
-		"London prompt reads '[F] DUEL ARTHUR & TOCKWIND' (got '%s')" % String(near_arthur.get("prompt_text", "")))
+	_assert(String(near_arthur.get("prompt_text", "")) == "DUEL ARTHUR & TOCKWIND" and String(near_arthur.get("action_key", "")) == "F",
+		"London prompt reads 'DUEL ARTHUR & TOCKWIND' with its key apart (got '%s')" % String(near_arthur.get("prompt_text", "")))
 
 	var near_priya := trainers.get_nearest_interactable_trainer(priya_pos0 + Vector3(1.8, 0.0, 0.0), 8.5)
 	_assert(String(near_priya.get("trainer_id", "")) == "trainer_priya", "Nearest London trainer near THE CROWN pub resolves trainer_priya")
-	_assert(String(near_priya.get("prompt_text", "")) == "[F] DUEL PRIYA & STRUMHOLLOW",
-		"London prompt reads '[F] DUEL PRIYA & STRUMHOLLOW' (got '%s')" % String(near_priya.get("prompt_text", "")))
+	_assert(String(near_priya.get("prompt_text", "")) == "DUEL PRIYA & STRUMHOLLOW" and String(near_priya.get("action_key", "")) == "F",
+		"London prompt reads 'DUEL PRIYA & STRUMHOLLOW' with its key apart (got '%s')" % String(near_priya.get("prompt_text", "")))
 
 	# Step London autonomous patrol
 	for _k in range(30):
@@ -535,10 +535,10 @@ func _run_full_trainer_duel_check(
 	# Verify post-victory ★ nametag & [F] REMATCH prompt!
 	var after_rec := trainers.get_trainer_by_id(trainer_id)
 	var main_lbl: Label3D = after_rec.get("nametag_main", null)
-	_assert(main_lbl != null and main_lbl.text.begins_with("★"),
-		"[%s] Post-victory nametag shows '★': %s" % [city_label, main_lbl.text if main_lbl != null else "null"])
+	_assert(main_lbl != null and not main_lbl.visible and bool(after_rec.get("defeated", false)) and String(after_rec.get("tag_status", "")) == "DEFEATED",
+		"[%s] Post-victory: defeat is a state on the trainer record (status '%s'), no symbol and no 3D tag" % [city_label, String(after_rec.get("tag_status", ""))])
 	var near_after := trainers.get_nearest_interactable_trainer((after_rec["pos"] as Vector3) + Vector3(1.5, 0.0, 0.0), 8.5)
-	var expected_rematch := "[F] REMATCH %s & %s" % [trainer_name.to_upper(), species_name.to_upper()]
+	var expected_rematch := "REMATCH %s & %s" % [trainer_name.to_upper(), species_name.to_upper()]
 	_assert(String(near_after.get("prompt_text", "")) == expected_rematch,
 		"[%s] Post-victory prompt updates to '%s' (got '%s')" % [city_label, expected_rematch, String(near_after.get("prompt_text", ""))])
 

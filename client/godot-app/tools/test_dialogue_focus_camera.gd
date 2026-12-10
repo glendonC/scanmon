@@ -16,6 +16,8 @@ extends SceneTree
 ##      plate, `get_zone_rects()` stays inside the bottom-right budget and 24 px clear of the dock.
 ##   9. Navigator (TAB): four plates and the open world, every key written on the overlay, no key that
 ##      is not written, no backdrop, no form picker, Play HUD hidden through the C4 call.
+##  10. Trainer tags: no 3D nametag, descriptors for the one 2D marker pass (state, faction, distance,
+##      tier), no key hint or symbol in any string, and no tag on the trainer holding the interact cue.
 ##
 ## Run via:
 ##   /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_dialogue_focus_camera.gd
@@ -812,6 +814,47 @@ func _test_navigator_overlay() -> void:
 		await process_frame
 
 
+func _assert_trainer_tags(trainers: Node, observer: Vector3) -> void:
+	## Trainers draw no tag in 3D. They hand name, state and distance to the one 2D marker pass.
+	await process_frame
+	await process_frame
+	var plain: Array[Dictionary] = trainers.get_world_label_descriptors()
+	var near: Array[Dictionary] = trainers.get_world_label_descriptors(observer)
+	_assert(plain.size() >= 3, "Trainer tags: every visible trainer is offered to the 2D marker pass (%d)" % plain.size())
+	var shape_ok: bool = true
+	var copy_ok: bool = true
+	for d in plain:
+		for key in ["id", "kind", "name", "species", "title", "state", "faction", "world_pos", "height_m"]:
+			shape_ok = shape_ok and d.has(key)
+		shape_ok = shape_ok and String(d.get("kind", "")) == "trainer" and ["idle", "dueling", "defeated", "ally"].has(String(d.get("state", "")))
+		var title: String = String(d.get("title", ""))
+		copy_ok = copy_ok and title == title.strip_edges() and not title.contains("[") and title.unicode_at(0) < 0x2000 and not d.has("prompt_text") and not d.has("color")
+	_assert(shape_ok, "Trainer tags: each descriptor names kind, name, species, state, faction, position and height")
+	_assert(copy_ok, "Trainer tags: titles carry no key hint, no symbol and no color of their own")
+	var sorted_ok: bool = not near.is_empty()
+	var last: float = -1.0
+	for d in near:
+		var dist: float = float(d.get("distance_m", -1.0))
+		sorted_ok = sorted_ok and dist >= last and dist <= DS.TAG_RANGE_FAR and int(d.get("tier", -1)) == DS.tag_tier_for(dist)
+		last = dist
+	_assert(sorted_ok, "Trainer tags: with an observer they come nearest first with the spec tier, none past %d m" % int(DS.TAG_RANGE_FAR))
+	_assert(trainers.get_world_label_descriptors(observer + Vector3(0.0, 0.0, 900.0)).is_empty(), "Trainer tags: nothing is offered from beyond the far range")
+	var hidden_3d: bool = true
+	for tr in trainers.trainers:
+		for key in ["nametag_backdrop", "nametag_main", "nametag_accent"]:
+			var n: Node3D = tr.get(key, null)
+			hidden_3d = hidden_3d and (n == null or not n.visible)
+	_assert(hidden_3d, "Trainer tags: no trainer draws a nametag in 3D")
+	var cue: Dictionary = trainers.get_nearest_interactable_trainer(observer)
+	var cue_id: String = String(cue.get("trainer_id", ""))
+	var cue_prompt: String = String(cue.get("prompt_text", ""))
+	_assert(cue_id == "trainer_maya" and String(cue.get("action_key", "")) == "F" and not cue_prompt.contains("[") and cue_prompt.begins_with(String(cue.get("action_verb", "?"))), "Interact cue: key and verb are fields, the words carry no bracket hint ('%s')" % cue_prompt)
+	var still_tagged: bool = false
+	for d in trainers.get_world_label_descriptors(observer):
+		still_tagged = still_tagged or String(d.get("id", "")) == cue_id
+	_assert(not still_tagged, "C3: the trainer holding the interact cue offers no nametag in the same frame")
+
+
 func _test_live_maya_dialogue_flow() -> void:
 	print("\n[6/6] Live MainController flow: [F] on Maya in Washington Square...")
 	var packed := ResourceLoader.load("res://scenes/main.tscn") as PackedScene
@@ -849,6 +892,7 @@ func _test_live_maya_dialogue_flow() -> void:
 	pc._facing_yaw = face
 	main._relocate_trainer_and_squad(ply_pos, face)
 	await _physics_frames(12)
+	await _assert_trainer_tags(main.npc_trainers, ply_pos)
 
 	main._trigger_nearby_npc_interaction()
 	_assert(main.npc_dialogue_overlay.is_open(), "[F] opens the dialogue overlay")
