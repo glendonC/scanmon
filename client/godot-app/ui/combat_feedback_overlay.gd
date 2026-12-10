@@ -51,6 +51,7 @@ const NAME_MAX_W_NEAR: float = 168.0
 const NAME_MAX_W_MID: float = 132.0
 const CUE_LABEL_MAX_W: float = 232.0
 const RETICLE_HALF: float = 22.0
+const WORLD_KEEPOUT_PX: float = 56.0
 const RETICLE_ARM: float = 10.0
 
 const RANK_THRESHOLDS: Array[Dictionary] = [
@@ -106,6 +107,8 @@ var _tag_in_color: Color = DS.CLEAR
 var _elapsed: float = 0.0
 var _was_drawing_anything: bool = false
 var _touch_mode: bool = false
+# World points markers must stay off: slot 0 is 3D Lumi, slot 1 the active weakpoint.
+var _world_keepouts: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _combat_engaged: bool = false
 
 # World markers: trainers, portals and props, then allies, enemies and wild Scanmon
@@ -168,6 +171,31 @@ func _init_popup_pool() -> void:
 
 func set_camera(cam: Camera3D) -> void:
 	_camera_override = cam
+
+
+func set_world_keepout(slot: int, world_pos: Vector3) -> void:
+	## A world point no marker may cover (a WORLD_KEEPOUT_PX box around it). Vector3.INF clears.
+	if slot >= 0 and slot < _world_keepouts.size() and _world_keepouts[slot] != world_pos:
+		_world_keepouts[slot] = world_pos
+		queue_redraw()
+
+
+func get_world_keepout_rects(vp_sz_override: Vector2 = Vector2.ZERO) -> Array[Rect2]:
+	## Screen boxes of the world keep-outs and of the lock-on reticle, as the marker pass uses them.
+	var vp_sz: Vector2 = _resolve_vp(vp_sz_override)
+	var out: Array[Rect2] = []
+	var cam := _resolve_active_camera()
+	for wp in _world_keepouts:
+		if wp == Vector3.INF or (cam != null and cam.is_position_behind(wp)):
+			continue
+		var c: Vector2 = cam.unproject_position(wp) if cam != null else vp_sz * 0.5
+		out.append(Rect2(c - Vector2(WORLD_KEEPOUT_PX, WORLD_KEEPOUT_PX) * 0.5, Vector2(WORLD_KEEPOUT_PX, WORLD_KEEPOUT_PX)))
+	if cam != null and _lock_on_target != null and is_instance_valid(_lock_on_target):
+		var lp: Vector3 = _lock_on_target.global_position + Vector3(0.0, 0.9, 0.0)
+		if not cam.is_position_behind(lp):
+			var lc: Vector2 = cam.unproject_position(lp)
+			out.append(Rect2(lc - Vector2(RETICLE_HALF, RETICLE_HALF), Vector2(RETICLE_HALF, RETICLE_HALF) * 2.0))
+	return out
 
 
 func set_touch_mode(enabled: bool) -> void:
@@ -1232,8 +1260,8 @@ func _collect_marker_candidates(vp_sz: Vector2) -> Array[Dictionary]:
 		var done: bool = false
 		if kind == "portal":
 			var place: String = title_s.to_upper().trim_prefix("3D PORTAL -> ").split(" · ")[0].strip_edges()
-			name_s = "Portal · %s" % place.capitalize()
-			short_s = place
+			name_s = "%s portal" % place.capitalize()
+			short_s = name_s
 		elif kind == "trainer":
 			# Trainer descriptors (owner: lane focus): name, species, state. The near tag reads
 			# "Name · Species", the mid tag the name alone. Ally and duel opponent take their
@@ -1344,11 +1372,16 @@ func _layout_world_markers(vp_sz: Vector2) -> Array[Dictionary]:
 		var cue: Dictionary = _compute_interact_cue(vp_sz)
 		if bool(cue["visible"]):
 			rects.append(cue["rect"] as Rect2)
+	# So are 3D Lumi, the active weakpoint and the lock-on reticle.
+	rects.append_array(get_world_keepout_rects(vp_sz))
 	var near_n: int = 0
 	var mid_n: int = 0
 	var far_n: int = 0
 	for c in cands:
 		var want: int = int(c["tier"])
+		if _combat_engaged and want == DS.TagTier.MID and String(c["kind"]) == "ally":
+			# In a fight the enemy reads first: allies past the near range drop to pips.
+			want = DS.TagTier.FAR
 		var r := Rect2()
 		var got: int = -1
 		if want == DS.TagTier.NEAR and near_n < DS.TAG_CAP_NEAR:

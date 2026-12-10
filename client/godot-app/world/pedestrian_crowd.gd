@@ -1218,7 +1218,8 @@ func _show_speech_bubble(ag: Dictionary, text: String, kind: String, duration_s:
 		bg.scale = Vector3(w_scale, 1.0, 1.0)
 	ag["bubble_timer"] = duration_s
 	ag["bubble_kind"] = kind
-	b_root.visible = true
+	# Street barks are cut: bare world text has no plate and reads under the type floor.
+	b_root.visible = false
 
 
 func _step_agent_speech_bubble(ag: Dictionary, dt: float, ref_pos: Vector3) -> void:

@@ -711,7 +711,8 @@ class EncounterHeader extends Control:
 		set_process(false)
 
 	func has_parts() -> bool:
-		return kind == "boss" and not weakpoints.is_empty()
+		## The parts row shows only while the boss is broken open; else the compact header.
+		return kind == "boss" and staggered and not weakpoints.is_empty()
 
 	func get_wanted_size() -> Vector2:
 		return DS.BOSS_HEADER if has_parts() else DS.BOSS_HEADER_BARE

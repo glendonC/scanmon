@@ -1441,7 +1441,8 @@ func _physics_process(delta: float) -> void:
 			# One interact prompt, in one place: the world cue on the target while it is on screen,
 			# else the HUD's contextual prompt. Never both, none during a fight, and in touch play
 			# the touch layer's interact button is the prompt.
-			var fight_on: bool = _combat_activity_timer > 0.35 or (coop_boss != null and coop_boss.is_boss_active()) or pvp_busy
+			var top_occ: String = hud.get_top_center_occupant()
+			var fight_on: bool = _combat_activity_timer > 0.35 or (coop_boss != null and coop_boss.is_boss_active()) or pvp_busy or top_occ == "boss" or top_occ == "rival"
 			var touch_play: bool = mobile_touch_controls != null and mobile_touch_controls.visible
 			hud.set_combat_engaged(fight_on)
 			if combat_overlay != null:
@@ -1479,6 +1480,9 @@ func _physics_process(delta: float) -> void:
 		# Live allies, enemies and wild Scanmon for the overlay's world markers.
 		if combat_overlay != null and player != null:
 			combat_overlay.set_combatant_markers(_collect_combatant_markers(), player.global_position)
+			# World tags stay off 3D Lumi and off the active weakpoint.
+			combat_overlay.set_world_keepout(0, optical_companion_3d.global_position if (optical_companion_3d != null and optical_companion_3d.visible) else Vector3.INF)
+			combat_overlay.set_world_keepout(1, coop_boss.get_active_weakpoint_world_pos() if (coop_boss != null and coop_boss.is_boss_active()) else Vector3.INF)
 
 		if active_city_id == CitySwitcherCls.CITY_NYC:
 			if pedestrian_crowd != null and player != null:
@@ -2909,8 +2913,8 @@ func _on_plaza_lantern_collected(
 				progression_store.add_species_xp(sp_id, xp_awarded)
 		_sync_hud_squad_state()
 	if combat_overlay != null:
-		var msg := "PLAZA CIRCUIT COMPLETE · +%d XP" % xp_awarded if circuit_completed else "SUN-LANTERN CHAIN %d · +%d XP" % [chain_count, xp_awarded]
-		combat_overlay.push_side_event_feed(msg, "Optical", "")
+		# Rewards show in the one callout slot; the ticker keeps the location line.
+		combat_overlay.push_callout("PLAZA CIRCUIT COMPLETE" if circuit_completed else "SUN-LANTERN CHAIN %d" % chain_count, "+%d XP" % xp_awarded)
 
 
 func try_interact_nearest_curiosity_prop(world_pos: Vector3, hit_channel: String = "", max_dist_m: float = 4.4) -> Dictionary:
@@ -2958,9 +2962,9 @@ func try_interact_nearest_curiosity_prop(world_pos: Vector3, hit_channel: String
 			if not active_sid.is_empty():
 				progression_store.add_species_xp(active_sid, xp_gain, true)
 	if hud != null and current_ui_screen == SCREEN_PLAY:
-		var bonus_tag := " · %s RESONANCE" % ch.to_upper() if bool(res.get("channel_matched", false)) else ""
-		hud.show_toast("%s · +%d XP%s" % [String(res.get("prop_name", "CURIOSITY")).to_upper(), xp_gain, bonus_tag], 3.6)
-		# The lore line is a sentence, so Lumi says it; the ticker keeps the reward.
+		if combat_overlay != null:
+			combat_overlay.push_callout("%s RESONANCE" % ch.to_upper() if bool(res.get("channel_matched", false)) else String(res.get("prop_name", "CURIOSITY")), "+%d XP" % xp_gain)
+		# The lore line is a sentence, so Lumi says it; the callout slot shows the reward.
 		var lore: String = String(res.get("lore_line", "")).strip_edges()
 		if not lore.is_empty():
 			hud.show_companion_whisper(lore, "", "curious", 5.0, "")

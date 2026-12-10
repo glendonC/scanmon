@@ -172,15 +172,9 @@ func wire_combat_signals() -> void:
 						mc.progression_store.add_species_xp(active_sid, int(xp_r.get("xp_gained", 80)))
 				if mc.title_screen != null:
 					mc.title_screen.set_stats_subtitle(mc.golden_blueprints.size() + UIKit.load_discovered_species().size(), CityRegistryCls.ALL_CITY_SPECS.size(), mc.progression_store.defeated_trainers.size())
-				if mc.hud != null:
-					mc.hud.show_toast("VICTORY · +%d XP (%s) · %s & %s" % [
-						int(xp_r.get("xp_gained", 80)),
-						String(xp_r.get("rank_title", "SCOUT")),
-						t_name.to_upper(),
-						sp_name.to_upper(),
-					], 4.2)
-			elif mc.hud != null:
-				mc.hud.show_toast("VICTORY · %s & %s · %.1f S" % [t_name.to_upper(), sp_name.to_upper(), dur_s], 4.0)
+				# The duel result holds the callout slot; the reward follows it there.
+				if mc.combat_overlay != null:
+					mc.combat_overlay.push_callout("%s RANK" % String(xp_r.get("rank_title", "SCOUT")), "+%d XP" % int(xp_r.get("xp_gained", 80)), DS.Tone.ALLY)
 		)
 		mc.trainer_duel.duel_ended.connect(func(_tid: String, _won: bool):
 			if mc == null:
@@ -322,14 +316,11 @@ func wire_combat_signals() -> void:
 					var active_sid := String(mc.player.active_blueprint.get("species_id", ""))
 					if not active_sid.is_empty() and mc.progression_store.has_method("add_species_xp"):
 						mc.progression_store.add_species_xp(active_sid, int(xp_r.get("xp_gained", reward_xp)))
-				if mc.hud != null:
-					mc.hud.show_toast("RAID CLEARED · +%d XP (%s) · %s" % [
-						int(xp_r.get("xp_gained", reward_xp)),
-						String(xp_r.get("rank_title", "SCOUT")),
-						bname.to_upper(),
-					], 4.5)
-			elif mc.hud != null:
-				mc.hud.show_toast("RAID CLEARED · %s · +%d XP" % [bname.to_upper(), reward_xp], 4.2)
+				# The victory alert names the Kaiju; the reward shows in the callout slot.
+				if mc.combat_overlay != null:
+					mc.combat_overlay.push_callout("RAID CLEARED", "+%d XP" % int(xp_r.get("xp_gained", reward_xp)), DS.Tone.ALLY)
+			elif mc.combat_overlay != null:
+				mc.combat_overlay.push_callout("RAID CLEARED", "+%d XP" % reward_xp, DS.Tone.ALLY)
 		)
 		mc.coop_boss.boss_weakpoint_broken.connect(func(wp_info: Dictionary, _bst: Dictionary):
 			if mc == null:
@@ -1056,7 +1047,7 @@ func on_field_quest_completed(quest: Dictionary) -> void:
 	if mc.trainer_ctrl != null:
 		mc.trainer_ctrl.trigger_cheer()
 	if mc.hud != null:
-		mc.hud.show_toast("QUEST COMPLETE · +%d XP · %s" % [xp, String(quest.get("title", "")).to_upper()], 4.2)
+		mc.combat_overlay.push_callout("QUEST COMPLETE", "+%d XP" % xp, DS.Tone.ALLY)
 
 
 func collect_spatial_combatants() -> Array[Dictionary]:

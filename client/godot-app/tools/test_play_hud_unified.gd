@@ -369,6 +369,15 @@ func _test_standalone_hud_arbiter_and_dock() -> void:
 	_assert(alert_w != null and String(alert_w.subtitle_text) == "Rally in 19 s · allies converging", "A detail update for another alert id is ignored")
 	hud.clear_priority_banner()
 
+	# --- Boss header: compact until the boss is broken open (round 1 P1-2) ---
+	hud.set_boss_header_state(_boss_state(true))
+	var bare_r: Rect2 = hud.get_zone_rects()["top_center"][0] as Rect2
+	_assert(is_equal_approx(bare_r.size.y, DS.BOSS_HEADER_BARE.y) and not hud.get_encounter_header().has_parts(), "Boss header is the compact %d px form while no part is exposed (%.0f)" % [int(DS.BOSS_HEADER_BARE.y), bare_r.size.y])
+	hud.set_boss_header_state(_boss_state(true, true))
+	var full_r: Rect2 = hud.get_zone_rects()["top_center"][0] as Rect2
+	_assert(is_equal_approx(full_r.size.y, DS.BOSS_HEADER.y) and hud.get_encounter_header().has_parts(), "Boss header shows the parts row while the boss is broken open (%.0f)" % full_r.size.y)
+	hud.set_boss_header_state(_boss_state(false))
+
 	# --- Touch play: the dock moves to the bottom-right corner and is reported there ---
 	hud.set_touch_mode(true)
 	var touch_zones: Dictionary = hud.get_zone_rects()
@@ -591,6 +600,51 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 	_assert(no_text_leak, "Trainer tags carry the name only: no status word, badge or bracket text")
 	ov.set_world_label_targets([], Vector3.ZERO)
 
+	# --- World keep-outs: no tag over 3D Lumi or the active weakpoint (round 1 P1-3) ---
+	ov.set_world_keepout(1, Vector3(0.0, 6.0, 0.0))
+	var ko_rects: Array[Rect2] = ov.get_world_keepout_rects(vp)
+	_assert(ko_rects.size() == 1 and is_equal_approx(ko_rects[0].size.x, ov.WORLD_KEEPOUT_PX), "An active weakpoint reserves one %d px keep-out box (%s)" % [int(ov.WORLD_KEEPOUT_PX), str(ko_rects)])
+	var ko_markers: Array[Dictionary] = [{"id": "ally_slot_0", "faction": "ally", "name": "Plushdamper", "world_pos": Vector3.ZERO, "hp_ratio": 1.0, "distance_m": 6.0, "screen_pos_override": vp * 0.5 + Vector2(0.0, 34.0)}]
+	ov.set_combatant_markers(ko_markers, Vector3.ZERO)
+	var ko_clear: bool = not ko_rects.is_empty()
+	for lay in ov.get_world_marker_layouts(vp):
+		for kr in ko_rects:
+			ko_clear = ko_clear and not (lay["rect"] as Rect2).intersects(kr)
+	_assert(ko_clear, "No world tag covers the weakpoint keep-out")
+	ov.set_world_keepout(1, Vector3.INF)
+	_assert(ov.get_world_keepout_rects(vp).is_empty(), "Clearing the keep-out frees the spot")
+	ov.set_combatant_markers([], Vector3.ZERO)
+
+	# --- Marker copy fits its plate: the portal reads "Singapore portal", never an ellipsis ---
+	var portal_set: Array[Dictionary] = [
+		{"id": "city_splat_portal", "title": "3D PORTAL -> SINGAPORE · SINGAPORE", "world_pos": Vector3.ZERO, "distance_m": 6.0, "screen_pos_override": Vector2(400.0, 420.0)},
+	]
+	ov.set_world_label_targets(portal_set, Vector3.ZERO)
+	var portal_near: Array = ov.get_world_marker_layouts(vp)
+	_assert(portal_near.size() == 1 and String(portal_near[0]["label"]) == "Singapore portal", "Portal near tag reads 'Singapore portal' (got '%s')" % (String(portal_near[0]["label"]) if portal_near.size() == 1 else "none"))
+	portal_set[0]["distance_m"] = 20.0
+	ov.set_world_label_targets(portal_set, Vector3.ZERO)
+	var portal_mid: Array = ov.get_world_marker_layouts(vp)
+	_assert(portal_mid.size() == 1 and String(portal_mid[0]["label"]) == "SINGAPORE PORTAL" and (portal_mid[0]["rect"] as Rect2).size.x <= 160.5, "Portal mid tag fits 160 px uncut (got '%s')" % (String(portal_mid[0]["label"]) if portal_mid.size() == 1 else "none"))
+	ov.set_world_label_targets([], Vector3.ZERO)
+
+	# --- In a fight, allies past the near range drop to pips so the enemy reads first ---
+	var fight_set: Array[Dictionary] = [
+		{"id": "ally_slot_1", "faction": "ally", "name": "Voltcoil", "world_pos": Vector3.ZERO, "hp_ratio": 1.0, "distance_m": 20.0, "screen_pos_override": Vector2(420.0, 400.0)},
+		{"id": "enemy_duel_0", "faction": "enemy", "name": "Sonacush", "world_pos": Vector3.ZERO, "hp_ratio": 0.6, "distance_m": 20.0, "screen_pos_override": Vector2(860.0, 400.0)},
+	]
+	ov.set_combatant_markers(fight_set, Vector3.ZERO)
+	var calm_tiers: Dictionary = {}
+	for lay in ov.get_world_marker_layouts(vp):
+		calm_tiers[String(lay["id"])] = String(lay["tier"])
+	ov.set_combat_engaged(true)
+	var fight_tiers: Dictionary = {}
+	for lay in ov.get_world_marker_layouts(vp):
+		fight_tiers[String(lay["id"])] = String(lay["tier"])
+	ov.set_combat_engaged(false)
+	_assert(String(calm_tiers.get("ally_slot_1", "")) == "mid" and String(fight_tiers.get("ally_slot_1", "")) == "far" and String(fight_tiers.get("enemy_duel_0", "")) == "mid", "Fight: the mid ally becomes a pip, the enemy keeps its name (calm %s, fight %s)" % [str(calm_tiers), str(fight_tiers)])
+	ov.set_combatant_markers([], Vector3.ZERO)
+
 	# One feedback slot: callouts queue behind each other, a timed prompt outranks them.
 	ov.reset_combat_state()
 	for i in range(6):
@@ -770,6 +824,21 @@ func _test_main_integration() -> void:
 	main.hud.hide_interact_prompt()
 	main.combat_overlay.clear_interact_focus_target()
 	main.sync_play_hud_layout()
+	# No interact cue while an encounter header is up (round 1 P1-4): main feeds the rule each frame.
+	var main_src: String = FileAccess.get_file_as_string("res://scenes/main_controller.gd")
+	_assert(main_src.contains("top_occ == \"boss\" or top_occ == \"rival\"") and main_src.contains("combat_overlay.set_combat_engaged(fight_on)"), "Main: an encounter header in top-center counts as a fight for the cue and the prompt")
+	main.combat_overlay.set_interact_focus_target({"id": "maya", "title": "TALK · MAYA", "action_key": "F", "world_pos": ahead, "height_m": 1.68})
+	main.combat_overlay.set_combat_engaged(true)
+	_assert(main.combat_overlay.get_interact_cue_count() == 0, "Main: no world cue while the fight flag is up")
+	main.combat_overlay.set_combat_engaged(false)
+	main.combat_overlay.clear_interact_focus_target()
+	# Street barks are cut (round 1 P1-6): a bark request shows no bare world text.
+	if main.pedestrian_crowd != null and not main.pedestrian_crowd.agents.is_empty():
+		main.pedestrian_crowd._show_speech_bubble(main.pedestrian_crowd.agents[0], "Hydrant pressure is shaking the Arch", "rumor", 3.6)
+	var bark_shown: bool = false
+	for bubble in main.find_children("StreetSpeechBubble", "", true, false):
+		bark_shown = bark_shown or (bubble as Node3D).visible
+	_assert(not bark_shown, "World: no street bark draws bare text over the city")
 
 	# --- C4: one call hides and shows the entire Play HUD ---
 	main.hud.apply_layout_for_viewport(RESOLUTIONS[0])
@@ -896,6 +965,13 @@ func _test_main_integration() -> void:
 			if hit:
 				bad.append("L%d" % line_no)
 		_assert(bad.is_empty(), "%s: no long dash, symbol icon or bracket key in a string (%s)" % [rel, ", ".join(PackedStringArray(bad))])
+		var xp_toasts: Array[String] = []
+		line_no = 0
+		for line in src.split("\n"):
+			line_no += 1
+			if (line.contains("show_toast(") or line.contains("push_side_event_feed(") or line.contains("push_ticker_event(")) and line.contains(" XP"):
+				xp_toasts.append("L%d" % line_no)
+		_assert(xp_toasts.is_empty(), "%s: no reward line goes to the ticker (%s)" % [rel, ", ".join(PackedStringArray(xp_toasts))])
 
 	# --- [TAB] navigation overlay hides the Play HUD and restores it on close ---
 	main.open_director("activities")

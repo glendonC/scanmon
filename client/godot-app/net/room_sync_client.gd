@@ -58,7 +58,7 @@ const CLOSE_CODE_ROOM_FULL: int = 4408
 # Pre-accept WS rejection yields code 1006 / -1 immediately after connect
 const FAST_PREACCEPT_AUTH_WINDOW_MS: int = 1500
 const FAST_PREACCEPT_AUTH_THRESHOLD: int = 2
-const AUTH_FAILED_MESSAGE: String = "Auth Failed — Check LAN Token"
+const AUTH_FAILED_MESSAGE: String = "Auth Failed: Check LAN Token"
 const VALID_BOSS_CHANNELS: PackedStringArray = ["Kinetic", "Electric", "Thermal", "Fluid", "Acoustic", "Optical"]
 
 var auto_reconnect: bool = true

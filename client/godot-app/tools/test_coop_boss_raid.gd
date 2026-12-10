@@ -732,7 +732,7 @@ func _test_network_synced_kaiju_flow_and_p2_6_auth_rejection() -> void:
 	_assert(auth_reasons.is_empty(), "Single fast close does not falsely trigger auth_rejected")
 
 	sync_client.simulate_preaccept_close_for_test(1006, 110, "wrong_lan_token_xyz")
-	_assert(auth_reasons.size() == 1 and auth_reasons[0] == "Auth Failed - Check LAN Token", "Consecutive fast pre-accept closes emit exact Auth Failed message")
+	_assert(auth_reasons.size() == 1 and auth_reasons[0] == "Auth Failed: Check LAN Token", "Consecutive fast pre-accept closes emit exact Auth Failed message")
 	_assert(lobby.get_auth_error_text() == "Auth Failed: Check LAN Token", "RoomLobbyOverlay surfaces Auth Failed banner cleanly (no em dash on screen)")
 	lobby.clear_auth_error()
 	_assert(lobby.get_auth_error_text().is_empty(), "RoomLobbyOverlay clears auth error cleanly")
