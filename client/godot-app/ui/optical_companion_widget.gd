@@ -182,7 +182,8 @@ func set_prompt(prompt: Dictionary) -> void:
 	## Keys: `text`, `key` (or `keycap`), `speaker` (default LUMI), `action_id`. An empty dict or an
 	## empty text clears the prompt. There is never more than one.
 	_hud_docked = true
-	var text: String = String(prompt.get("text", "")).strip_edges()
+	# The key rides in the keycap, so a bracket hint left in the words is dropped here.
+	var text: String = String(prompt.get("text", "")).replace(String.chr(0x5B), "").replace(String.chr(0x5D), "").strip_edges()
 	if text.is_empty():
 		_prompt_action = ""
 		if _prompt != null and _prompt.visible:

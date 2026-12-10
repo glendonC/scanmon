@@ -152,6 +152,8 @@ var _time_row: NavRow = null
 var _rows: Array[NavRow] = []
 var _sel_idx: int = -1
 var _enter_tween: Tween = null
+var _rest_list: Rect2 = Rect2()
+var _rest_commands: Rect2 = Rect2()
 
 var _lumi_hero: CompanionWidgetCls = null
 var _lumi_form_id: String = "halftone_bust"
@@ -238,13 +240,14 @@ func get_list_rows() -> Array[NavRow]:
 
 
 func get_plate_rects() -> Dictionary:
-	## Every plate the navigator shows, in viewport pixels. The rest of the screen is the world.
+	## Every plate the navigator shows, in viewport pixels, at rest (not mid entrance). The rest of
+	## the screen is the world.
 	var out: Dictionary = {}
 	if not visible:
 		return out
 	out["header"] = _header.get_global_rect()
-	out["list"] = _list_plate.get_global_rect()
-	out["commands"] = _command_plate.get_global_rect()
+	out["list"] = Rect2(global_position + _rest_list.position, _rest_list.size)
+	out["commands"] = Rect2(global_position + _rest_commands.position, _rest_commands.size)
 	out["lumi"] = _lumi_hero.get_lumi_rect()
 	if _lumi_hero.has_prompt():
 		out["prompt"] = _lumi_hero.get_prompt_rect()
@@ -489,6 +492,10 @@ func _layout() -> void:
 func _place(ctrl: Control, r: Rect2) -> void:
 	ctrl.position = r.position.round()
 	ctrl.size = r.size.round()
+	if ctrl == _list_plate:
+		_rest_list = Rect2(ctrl.position, ctrl.size)
+	elif ctrl == _command_plate:
+		_rest_commands = Rect2(ctrl.position, ctrl.size)
 
 
 func _play_entrance() -> void:
@@ -498,8 +505,8 @@ func _play_entrance() -> void:
 	if not is_inside_tree():
 		return
 	modulate.a = 0.0
-	var list_at: Vector2 = _list_plate.position
-	var cmd_at: Vector2 = _command_plate.position
+	var list_at: Vector2 = _rest_list.position
+	var cmd_at: Vector2 = _rest_commands.position
 	_list_plate.position = list_at + Vector2(-float(DS.GRID), 0.0)
 	_command_plate.position = cmd_at + Vector2(float(DS.GRID), 0.0)
 	_enter_tween = create_tween().set_parallel(true).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
