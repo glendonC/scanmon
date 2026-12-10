@@ -1,0 +1,4817 @@
+{
+  "adr": "ADR-008",
+  "blueprints": [
+    {
+      "abilities": [
+        {
+          "ability_id": "abl_kilnmug_metal_alloy_basic",
+          "budget_audit": {
+            "computed_cost_pts": 107,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Electric"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Electric",
+                "displacement_mm": 1800,
+                "duration_ticks": 6,
+                "id": "n1",
+                "magnitude_milli": 3400,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Electric",
+                "displacement_mm": 0,
+                "duration_ticks": 6,
+                "id": "n2",
+                "magnitude_milli": 1400,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_CONDUCTIVE"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Arc Rim",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 12,
+            "targeting": {
+              "arc_deg": 120,
+              "mode": "melee_arc",
+              "radius_mm": 1200,
+              "range_mm": 2400
+            },
+            "telegraph": {
+              "audio_cue": "ceramic_clack",
+              "min_telegraph_ticks": 8,
+              "visual_cue": "glaze_rim_tilt"
+            },
+            "timing_ticks": {
+              "active": 6,
+              "cooldown": 45,
+              "recovery": 12,
+              "windup": 10
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "basic"
+        },
+        {
+          "ability_id": "abl_kilnmug_metal_alloy_core_1",
+          "budget_audit": {
+            "computed_cost_pts": 121,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Electric",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Electric",
+                "displacement_mm": 500,
+                "duration_ticks": 180,
+                "id": "n1",
+                "magnitude_milli": 1800,
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "surface_tag": "Electrified",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 0,
+                "duration_ticks": 120,
+                "id": "n2",
+                "magnitude_milli": 3200,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "SURFACE_WET"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Inductive Pour",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 24,
+            "targeting": {
+              "arc_deg": 90,
+              "mode": "cone_ground",
+              "radius_mm": 2500,
+              "range_mm": 5500
+            },
+            "telegraph": {
+              "audio_cue": "kettle_hiss",
+              "min_telegraph_ticks": 14,
+              "visual_cue": "steam_brim_rise"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 150,
+              "recovery": 14,
+              "windup": 16
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_1"
+        },
+        {
+          "ability_id": "abl_kilnmug_metal_alloy_core_2",
+          "budget_audit": {
+            "computed_cost_pts": 115,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Electric"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 3800,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 2000,
+                "parent_id": null,
+                "primitive": "DashMod",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Electric",
+                "displacement_mm": 2200,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 2200,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Magnetic Vault",
+          "envelope": {
+            "bypass_channels": [
+              "Acoustic"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 60,
+              "mode": "dash_vector",
+              "radius_mm": 1200,
+              "range_mm": 4000
+            },
+            "telegraph": {
+              "audio_cue": "clay_thump",
+              "min_telegraph_ticks": 10,
+              "visual_cue": "ceramic_crouch_spring"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 14,
+              "windup": 12
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        {
+          "ability_id": "abl_kilnmug_metal_alloy_signature",
+          "budget_audit": {
+            "computed_cost_pts": 145,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Electric",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Electric",
+                "displacement_mm": 2000,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 4800,
+                "parent_id": null,
+                "primitive": "FieldZone",
+                "surface_tag": "Electrified",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 2600,
+                "duration_ticks": 12,
+                "id": "n2",
+                "magnitude_milli": 3200,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_CONDUCTIVE"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Volt Surge",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 36,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 3500,
+              "range_mm": 6000
+            },
+            "telegraph": {
+              "audio_cue": "kiln_rumble",
+              "min_telegraph_ticks": 20,
+              "visual_cue": "glaze_core_glow"
+            },
+            "timing_ticks": {
+              "active": 14,
+              "cooldown": 270,
+              "recovery": 18,
+              "windup": 24
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "signature"
+        }
+      ],
+      "combat_budget": {
+        "abilities_pts": 488,
+        "passive_id": "passive_galvanic_steel_coffee_mug",
+        "passive_pts": 150,
+        "stats": {
+          "capacity_rating": 69,
+          "coherence_max": 74,
+          "poise_max": 76,
+          "recovery_rating": 65,
+          "speed_rating": 66
+        },
+        "stats_pts": 350,
+        "total_pts": 988
+      },
+      "display_name": "Steel-Kilnmug",
+      "morphology": {
+        "blendshapes": {
+          "crest_prominence": 0.752,
+          "head_scale_ratio": 0.6488,
+          "limb_length_ratio": 0.3829,
+          "tail_volume": 0.5814,
+          "torso_elongation": 0.3182,
+          "torso_roundness": 0.6816
+        },
+        "height_m": 0.923,
+        "modular_parts": {
+          "back_shell": "shell_kiln_vessel",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "crest_glaze_rim",
+          "tail_tip": "tail_loop_handle"
+        }
+      },
+      "origin_swatch_card": {
+        "contour_kind": "hollow_vessel_silhouette",
+        "generic_origin_label": "brushed metal drinking mug with rolled rim and o",
+        "material_tags": [
+          "metal_alloy"
+        ],
+        "swatch_hex_colors": [
+          "#474D52",
+          "#6C7074",
+          "#CED0D2",
+          "#8D9194"
+        ]
+      },
+      "personal_identity": {
+        "origin_quirk": "Brushed metallic sheen that hums softly on idle",
+        "temperament": "vigilant",
+        "voice_pitch_semitones": 0.12,
+        "voice_timbre": "metallic_ping"
+      },
+      "schema_version": "scanmon.blueprint.v1",
+      "shader_uniforms": {
+        "accent_rgb": [
+          0.8071,
+          0.8158,
+          0.8246
+        ],
+        "albedo_primary_rgb": [
+          0.2784,
+          0.3019,
+          0.3215
+        ],
+        "albedo_secondary_rgb": [
+          0.4235,
+          0.4392,
+          0.4548
+        ],
+        "iridescence_weight": 0.7975,
+        "metallic": 0.8027,
+        "patina_wear": 0.08,
+        "pattern_kind": "banded",
+        "pattern_scale": 5.325,
+        "rim_strength": 0.3817,
+        "roughness": 0.315,
+        "shader_variant": "metal_iridescent",
+        "sheen_weight": 0.0525,
+        "sss_weight": 0.12
+      },
+      "species_id": "species_kilnmug_metal_alloy",
+      "specimen_id": "01a258fc-b8fb-7ad2-87a2-ea3f36e7fb12",
+      "taxonomy": {
+        "chassis_form": "VESSEL",
+        "discovery_rarity_tier": "artisanal",
+        "dominant_material": "metal_alloy",
+        "match_zone": "divergent_morph",
+        "rig_archetype": "biped_hopper",
+        "taxonomic_order": "order_kiln_vessels"
+      }
+    },
+    {
+      "abilities": [
+        {
+          "ability_id": "abl_shutterhop_shutterhop_shutter_snap",
+          "budget_audit": {
+            "computed_cost_pts": 109,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1600,
+                "parent_id": "n1",
+                "primitive": "TriggerReaction",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_PRIMED"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Shutter Snap",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 12,
+            "targeting": {
+              "arc_deg": 120,
+              "mode": "melee_arc",
+              "radius_mm": 1200,
+              "range_mm": 2500
+            },
+            "telegraph": {
+              "audio_cue": "Crisp mechanical shutter click followed by a ratcheting wind-on ",
+              "min_telegraph_ticks": 9,
+              "visual_cue": "Lens barrel lunges forward as the iris blades snap shut in a tig"
+            },
+            "timing_ticks": {
+              "active": 6,
+              "cooldown": 50,
+              "recovery": 10,
+              "windup": 11
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "basic"
+        },
+        {
+          "ability_id": "abl_shutterhop_shutterhop_flashbulb_glare",
+          "budget_audit": {
+            "computed_cost_pts": 118,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Optical",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Optical",
+                "displacement_mm": 400,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 3300,
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "surface_tag": "Reflective",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 0,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 1200,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Flashbulb Glare",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 24,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "cone_ground",
+              "radius_mm": 2600,
+              "range_mm": 4500
+            },
+            "telegraph": {
+              "audio_cue": "Rising capacitor whine then a sharp flash pop",
+              "min_telegraph_ticks": 14,
+              "visual_cue": "Flash dome pops a white burst that leaves a glossy mirror-sheen "
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 150,
+              "recovery": 14,
+              "windup": 16
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_1"
+        },
+        {
+          "ability_id": "abl_shutterhop_shutterhop_lens_cap_guard",
+          "budget_audit": {
+            "computed_cost_pts": 111,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Optical",
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Optical",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3500,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1300,
+                "parent_id": "n1",
+                "primitive": "Redirect",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Lens Cap Guard",
+          "envelope": {
+            "bypass_channels": [
+              "Acoustic"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "Metallic cap clack with a hollow ringing resonance through the b",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "A disc-shaped brushed-metal lens cap shield spins out in front a"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        {
+          "ability_id": "abl_shutterhop_shutterhop_full_exposure",
+          "budget_audit": {
+            "computed_cost_pts": 137,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Optical",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Optical",
+                "displacement_mm": 1600,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 5500,
+                "parent_id": null,
+                "primitive": "FieldZone",
+                "surface_tag": "Reflective",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 900,
+                "parent_id": "n1",
+                "primitive": "StateShift",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Full Exposure",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 36,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 3400,
+              "range_mm": 6000
+            },
+            "telegraph": {
+              "audio_cue": "Long film-advance cranking and a rising flash charge whine, endi",
+              "min_telegraph_ticks": 22,
+              "visual_cue": "Shutterhop plants its tripod legs and the lens aperture visibly "
+            },
+            "timing_ticks": {
+              "active": 14,
+              "cooldown": 280,
+              "recovery": 19,
+              "windup": 24
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "signature"
+        }
+      ],
+      "combat_budget": {
+        "abilities_pts": 475,
+        "passive_id": "passive_exposure_meter",
+        "passive_pts": 150,
+        "stats": {
+          "capacity_rating": 74,
+          "coherence_max": 79,
+          "poise_max": 79,
+          "recovery_rating": 64,
+          "speed_rating": 54
+        },
+        "stats_pts": 350,
+        "total_pts": 975
+      },
+      "display_name": "Shutterhop",
+      "morphology": {
+        "blendshapes": {
+          "crest_prominence": 0.666,
+          "head_scale_ratio": 0.725,
+          "limb_length_ratio": 0.3711,
+          "tail_volume": 0.598,
+          "torso_elongation": 0.3583,
+          "torso_roundness": 0.7757
+        },
+        "height_m": 0.978,
+        "modular_parts": {
+          "back_shell": "shell:shutterhop_torso",
+          "eye_style": "eyes_diamond_spark",
+          "head_crest": "shell:shutterhop_crest",
+          "tail_tip": "tail_shutterhop_charm"
+        }
+      },
+      "origin_swatch_card": {
+        "contour_kind": "shutterhop_silhouette",
+        "generic_origin_label": "brushed metal compact film camera replica with b",
+        "material_tags": [
+          "metal_alloy",
+          "polymer_plastic"
+        ],
+        "swatch_hex_colors": [
+          "#4E5155",
+          "#6A6C6E",
+          "#D0D1D3",
+          "#8E9193"
+        ]
+      },
+      "personal_identity": {
+        "origin_quirk": "Brushed metallic sheen that hums softly on idle",
+        "temperament": "mischievous",
+        "voice_pitch_semitones": 1.02,
+        "voice_timbre": "metallic_ping"
+      },
+      "schema_version": "scanmon.blueprint.v1",
+      "shader_uniforms": {
+        "accent_rgb": [
+          0.8153,
+          0.8197,
+          0.8285
+        ],
+        "albedo_primary_rgb": [
+          0.3059,
+          0.3176,
+          0.3333
+        ],
+        "albedo_secondary_rgb": [
+          0.4157,
+          0.4236,
+          0.4314
+        ],
+        "iridescence_weight": 0.738,
+        "metallic": 0.6296,
+        "patina_wear": 0.08,
+        "pattern_kind": "banded",
+        "pattern_scale": 5.325,
+        "rim_strength": 0.342,
+        "roughness": 0.315,
+        "shader_variant": "metal_iridescent",
+        "sheen_weight": 0.0525,
+        "sss_weight": 0.12
+      },
+      "species_id": "species_shutterhop",
+      "specimen_id": "01a258fd-4ebc-70e5-9121-28989926b4e1",
+      "taxonomy": {
+        "chassis_form": "PRISM",
+        "discovery_rarity_tier": "artisanal",
+        "dominant_material": "metal_alloy",
+        "match_zone": "core_match",
+        "rig_archetype": "biped_hopper",
+        "taxonomic_order": "order_opticameriformes"
+      }
+    },
+    {
+      "abilities": [
+        {
+          "ability_id": "abl_lacelope_lacelope_heel_counter_kick",
+          "budget_audit": {
+            "computed_cost_pts": 118,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3800,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1600,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_PRIMED"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Heel-Counter Kick",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 12,
+            "targeting": {
+              "arc_deg": 120,
+              "mode": "melee_arc",
+              "radius_mm": 1200,
+              "range_mm": 11200
+            },
+            "telegraph": {
+              "audio_cue": "Crisp rubber squeak followed by a padded thwump",
+              "min_telegraph_ticks": 9,
+              "visual_cue": "Lacelope pivots on its forelegs and snaps a rear heel pad outwar"
+            },
+            "timing_ticks": {
+              "active": 6,
+              "cooldown": 50,
+              "recovery": 8,
+              "windup": 11
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "basic"
+        },
+        {
+          "ability_id": "abl_lacelope_lacelope_fresh_tread_slick",
+          "budget_audit": {
+            "computed_cost_pts": 106,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Fluid"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 3500,
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "surface_tag": "LowFriction",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Fluid",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 900,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Fresh-Tread Slick",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 24,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "cone_ground",
+              "radius_mm": 2600,
+              "range_mm": 3500
+            },
+            "telegraph": {
+              "audio_cue": "Rapid gym-floor squeak-squeak skid chirps",
+              "min_telegraph_ticks": 14,
+              "visual_cue": "It scuffs its tread lugs across the floor in a fan, leaving glos"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 150,
+              "recovery": 12,
+              "windup": 16
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_1"
+        },
+        {
+          "ability_id": "abl_lacelope_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 124,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 3600,
+                "duration_ticks": 12,
+                "id": "n1",
+                "magnitude_milli": 3900,
+                "parent_id": null,
+                "primitive": "DashMod",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1200,
+                "parent_id": "n1",
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Spring-Sole Dash Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "dash_vector",
+              "radius_mm": 1400,
+              "range_mm": 3800
+            },
+            "telegraph": {
+              "audio_cue": "Compressed-air whoosh with a bouncy spring boing",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Midsole cushions visibly compress then rebound, _alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        {
+          "ability_id": "abl_lacelope_lacelope_midsole_rebound_stomp",
+          "budget_audit": {
+            "computed_cost_pts": 127,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 6200,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1400,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 1300,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Midsole Rebound Stomp",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 36,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 3400,
+              "range_mm": 2800
+            },
+            "telegraph": {
+              "audio_cue": "Rising lace-tightening zip into a deep cushioned BOOM and rubber",
+              "min_telegraph_ticks": 22,
+              "visual_cue": "Lacelope rears up, cinching its lace tail tight while its glowin"
+            },
+            "timing_ticks": {
+              "active": 14,
+              "cooldown": 280,
+              "recovery": 19,
+              "windup": 24
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "signature"
+        }
+      ],
+      "combat_budget": {
+        "abilities_pts": 475,
+        "passive_id": "passive_cushioned_stride_rebound",
+        "passive_pts": 150,
+        "stats": {
+          "capacity_rating": 59,
+          "coherence_max": 72,
+          "poise_max": 71,
+          "recovery_rating": 62,
+          "speed_rating": 86
+        },
+        "stats_pts": 350,
+        "total_pts": 975
+      },
+      "display_name": "Lacelope",
+      "morphology": {
+        "blendshapes": {
+          "crest_prominence": 0.4935,
+          "head_scale_ratio": 0.6099,
+          "limb_length_ratio": 0.5251,
+          "tail_volume": 0.442,
+          "torso_elongation": 0.697,
+          "torso_roundness": 0.7109
+        },
+        "height_m": 1.017,
+        "modular_parts": {
+          "back_shell": "shell:lacelope_torso",
+          "eye_style": "eyes_amber_visor",
+          "head_crest": "shell:lacelope_crest",
+          "tail_tip": "tail_lacelope_charm"
+        }
+      },
+      "origin_swatch_card": {
+        "contour_kind": "lacelope_silhouette",
+        "generic_origin_label": "stylized low-poly running sneaker toy model with",
+        "material_tags": [
+          "polymer_plastic",
+          "elastomer_rubber",
+          "composite_hybrid"
+        ],
+        "swatch_hex_colors": [
+          "#B4CAED",
+          "#E4E4E5",
+          "#8D8E91",
+          "#F1B7A9"
+        ]
+      },
+      "personal_identity": {
+        "origin_quirk": "Crisp studio-finish gleam with poised idle posture",
+        "temperament": "serene",
+        "voice_pitch_semitones": -1.08,
+        "voice_timbre": "wood_marimba"
+      },
+      "schema_version": "scanmon.blueprint.v1",
+      "shader_uniforms": {
+        "accent_rgb": [
+          0.5524,
+          0.5568,
+          0.57
+        ],
+        "albedo_primary_rgb": [
+          0.7059,
+          0.7921,
+          0.9294
+        ],
+        "albedo_secondary_rgb": [
+          0.8952,
+          0.8952,
+          0.8991
+        ],
+        "iridescence_weight": 0.02,
+        "metallic": 0.0714,
+        "patina_wear": 0.08,
+        "pattern_kind": "solid",
+        "pattern_scale": 2.775,
+        "rim_strength": 0.2624,
+        "roughness": 0.4575,
+        "shader_variant": "ceramic_mineral",
+        "sheen_weight": 0.045,
+        "sss_weight": 0.12
+      },
+      "species_id": "species_lacelope",
+      "specimen_id": "01a258fd-d5ae-7b95-8e33-7980b63f76d1",
+      "taxonomy": {
+        "chassis_form": "ARTICULON",
+        "discovery_rarity_tier": "tempered",
+        "dominant_material": "polymer_plastic",
+        "match_zone": "core_match",
+        "rig_archetype": "quadruped",
+        "taxonomic_order": "order_cursoria_calcea_stride_shell_runners"
+      }
+    },
+    {
+      "abilities": [
+        {
+          "ability_id": "abl_verdelume_verdelume_pull_chain_flick",
+          "budget_audit": {
+            "computed_cost_pts": 107,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Electric"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 1600,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3700,
+                "parent_id": null,
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Electric",
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1600,
+                "parent_id": "n1",
+                "primitive": "TriggerReaction",
+                "surface_tag": null,
+                "trigger_condition": "TARGET_PRIMED"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Pull-Chain Flick",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 12,
+            "targeting": {
+              "arc_deg": 120,
+              "mode": "melee_arc",
+              "radius_mm": 1200,
+              "range_mm": 1800
+            },
+            "telegraph": {
+              "audio_cue": "Rapid bead-chain rattle ending in a crisp switch click",
+              "min_telegraph_ticks": 9,
+              "visual_cue": "Beaded brass tail whips in a short arc; the bulb-eye flickers on"
+            },
+            "timing_ticks": {
+              "active": 6,
+              "cooldown": 50,
+              "recovery": 10,
+              "windup": 11
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "basic"
+        },
+        {
+          "ability_id": "abl_verdelume_verdelume_emerald_reading_glare",
+          "budget_audit": {
+            "computed_cost_pts": 117,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Optical",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Optical",
+                "displacement_mm": 400,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 3100,
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "surface_tag": "Reflective",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 0,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 1200,
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Emerald Reading Glare",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 24,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "cone_ground",
+              "radius_mm": 2600,
+              "range_mm": 5000
+            },
+            "telegraph": {
+              "audio_cue": "Low warm hum swelling from the glass dome",
+              "min_telegraph_ticks": 14,
+              "visual_cue": "Shade tilts forward and pours a green-tinted pool of light that "
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 150,
+              "recovery": 14,
+              "windup": 16
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_1"
+        },
+        {
+          "ability_id": "abl_verdelume_verdelume_hinge_crane_shade_duck",
+          "budget_audit": {
+            "computed_cost_pts": 108,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Optical"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3300,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Optical",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1400,
+                "parent_id": "n1",
+                "primitive": "Absorb",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Hinge-Crane Shade Duck",
+          "envelope": {
+            "bypass_channels": [
+              "Acoustic"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "Creaking brass joint followed by a ringing glass tone",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Brass neck folds at the hinge and the glass dome tilts down over"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        {
+          "ability_id": "abl_verdelume_verdelume_filament_overload",
+          "budget_audit": {
+            "computed_cost_pts": 143,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Electric",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Electric",
+                "displacement_mm": 1600,
+                "duration_ticks": 150,
+                "id": "n1",
+                "magnitude_milli": 5200,
+                "parent_id": null,
+                "primitive": "FieldZone",
+                "surface_tag": "Superheated",
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 90,
+                "id": "n2",
+                "magnitude_milli": 1800,
+                "parent_id": "n1",
+                "primitive": "SurfaceAlter",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Filament Overload",
+          "envelope": {
+            "bypass_channels": [],
+            "stamina_cost": 36,
+            "targeting": {
+              "arc_deg": 360,
+              "mode": "point_aoe",
+              "radius_mm": 3400,
+              "range_mm": 6000
+            },
+            "telegraph": {
+              "audio_cue": "Escalating triple click and electric whine, then a resonant glas",
+              "min_telegraph_ticks": 22,
+              "visual_cue": "Pull-chain yanked three times as the bulb-eye brightens to white"
+            },
+            "timing_ticks": {
+              "active": 14,
+              "cooldown": 280,
+              "recovery": 19,
+              "windup": 24
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "signature"
+        }
+      ],
+      "combat_budget": {
+        "abilities_pts": 475,
+        "passive_id": "passive_warm_filament_reserve",
+        "passive_pts": 150,
+        "stats": {
+          "capacity_rating": 84,
+          "coherence_max": 77,
+          "poise_max": 68,
+          "recovery_rating": 77,
+          "speed_rating": 44
+        },
+        "stats_pts": 350,
+        "total_pts": 975
+      },
+      "display_name": "Verdelume",
+      "morphology": {
+        "blendshapes": {
+          "crest_prominence": 0.737,
+          "head_scale_ratio": 0.6782,
+          "limb_length_ratio": 0.4197,
+          "tail_volume": 0.7554,
+          "torso_elongation": 0.1761,
+          "torso_roundness": 0.5607
+        },
+        "height_m": 1.029,
+        "modular_parts": {
+          "back_shell": "shell:verdelume_torso",
+          "eye_style": "eyes_crescent_bright",
+          "head_crest": "shell:verdelume_crest",
+          "tail_tip": "tail_verdelume_charm"
+        }
+      },
+      "origin_swatch_card": {
+        "contour_kind": "verdelume_silhouette",
+        "generic_origin_label": "green glass shade brass desk lamp",
+        "material_tags": [
+          "metal_alloy",
+          "glass_crystalline",
+          "composite_hybrid"
+        ],
+        "swatch_hex_colors": [
+          "#91CB99",
+          "#8E6D2B",
+          "#E9E4D9",
+          "#ECE4D4"
+        ]
+      },
+      "personal_identity": {
+        "origin_quirk": "Crisp studio-finish gleam with poised idle posture",
+        "temperament": "mischievous",
+        "voice_pitch_semitones": -1.72,
+        "voice_timbre": "metallic_ping"
+      },
+      "schema_version": "scanmon.blueprint.v1",
+      "shader_uniforms": {
+        "accent_rgb": [
+          0.9161,
+          0.8943,
+          0.8463
+        ],
+        "albedo_primary_rgb": [
+          0.5686,
+          0.7961,
+          0.6
+        ],
+        "albedo_secondary_rgb": [
+          0.5569,
+          0.4275,
+          0.1687
+        ],
+        "iridescence_weight": 0.7871,
+        "metallic": 0.91,
+        "patina_wear": 0.08,
+        "pattern_kind": "solid",
+        "pattern_scale": 2.775,
+        "rim_strength": 0.3748,
+        "roughness": 0.235,
+        "shader_variant": "metal_iridescent",
+        "sheen_weight": 0.03,
+        "sss_weight": 0.55
+      },
+      "species_id": "species_verdelume",
+      "specimen_id": "01a258fe-594f-71b7-a8e7-3a8b8308c723",
+      "taxonomy": {
+        "chassis_form": "PRISM",
+        "discovery_rarity_tier": "tempered",
+        "dominant_material": "metal_alloy",
+        "match_zone": "core_match",
+        "rig_archetype": "biped_hopper",
+        "taxonomic_order": "order_lumenidae_articulata_hinged_lantern_hoppers"
+      }
+    }
+  ],
+  "discovered_species": [
+    {
+      "blueprint": {
+        "abilities": [
+          {
+            "ability_id": "abl_kilnmug_metal_alloy_basic",
+            "budget_audit": {
+              "computed_cost_pts": 107,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Electric"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 1800,
+                  "duration_ticks": 6,
+                  "id": "n1",
+                  "magnitude_milli": 3400,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 0,
+                  "duration_ticks": 6,
+                  "id": "n2",
+                  "magnitude_milli": 1400,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_CONDUCTIVE"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Arc Rim",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 2400
+              },
+              "telegraph": {
+                "audio_cue": "ceramic_clack",
+                "min_telegraph_ticks": 8,
+                "visual_cue": "glaze_rim_tilt"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 45,
+                "recovery": 12,
+                "windup": 10
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_kilnmug_metal_alloy_core_1",
+            "budget_audit": {
+              "computed_cost_pts": 121,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Electric",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 500,
+                  "duration_ticks": 180,
+                  "id": "n1",
+                  "magnitude_milli": 1800,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Electrified",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 120,
+                  "id": "n2",
+                  "magnitude_milli": 3200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "SURFACE_WET"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Inductive Pour",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 90,
+                "mode": "cone_ground",
+                "radius_mm": 2500,
+                "range_mm": 5500
+              },
+              "telegraph": {
+                "audio_cue": "kettle_hiss",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "steam_brim_rise"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_kilnmug_metal_alloy_core_2",
+            "budget_audit": {
+              "computed_cost_pts": 115,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Electric"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 3800,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 2000,
+                  "parent_id": null,
+                  "primitive": "DashMod",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 2200,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 2200,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Magnetic Vault",
+            "envelope": {
+              "bypass_channels": [
+                "Acoustic"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 60,
+                "mode": "dash_vector",
+                "radius_mm": 1200,
+                "range_mm": 4000
+              },
+              "telegraph": {
+                "audio_cue": "clay_thump",
+                "min_telegraph_ticks": 10,
+                "visual_cue": "ceramic_crouch_spring"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 14,
+                "windup": 12
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_kilnmug_metal_alloy_signature",
+            "budget_audit": {
+              "computed_cost_pts": 145,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Electric",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 2000,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 4800,
+                  "parent_id": null,
+                  "primitive": "FieldZone",
+                  "surface_tag": "Electrified",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 2600,
+                  "duration_ticks": 12,
+                  "id": "n2",
+                  "magnitude_milli": 3200,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_CONDUCTIVE"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Volt Surge",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3500,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "kiln_rumble",
+                "min_telegraph_ticks": 20,
+                "visual_cue": "glaze_core_glow"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 270,
+                "recovery": 18,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "combat_budget": {
+          "abilities_pts": 488,
+          "passive_id": "passive_galvanic_steel_coffee_mug",
+          "passive_pts": 150,
+          "stats": {
+            "capacity_rating": 69,
+            "coherence_max": 74,
+            "poise_max": 76,
+            "recovery_rating": 65,
+            "speed_rating": 66
+          },
+          "stats_pts": 350,
+          "total_pts": 988
+        },
+        "display_name": "Steel-Kilnmug",
+        "morphology": {
+          "blendshapes": {
+            "crest_prominence": 0.752,
+            "head_scale_ratio": 0.6488,
+            "limb_length_ratio": 0.3829,
+            "tail_volume": 0.5814,
+            "torso_elongation": 0.3182,
+            "torso_roundness": 0.6816
+          },
+          "height_m": 0.923,
+          "modular_parts": {
+            "back_shell": "shell_kiln_vessel",
+            "eye_style": "eyes_warm_bead",
+            "head_crest": "crest_glaze_rim",
+            "tail_tip": "tail_loop_handle"
+          }
+        },
+        "origin_swatch_card": {
+          "contour_kind": "hollow_vessel_silhouette",
+          "generic_origin_label": "brushed metal drinking mug with rolled rim and o",
+          "material_tags": [
+            "metal_alloy"
+          ],
+          "swatch_hex_colors": [
+            "#474D52",
+            "#6C7074",
+            "#CED0D2",
+            "#8D9194"
+          ]
+        },
+        "personal_identity": {
+          "origin_quirk": "Brushed metallic sheen that hums softly on idle",
+          "temperament": "vigilant",
+          "voice_pitch_semitones": 0.12,
+          "voice_timbre": "metallic_ping"
+        },
+        "schema_version": "scanmon.blueprint.v1",
+        "shader_uniforms": {
+          "accent_rgb": [
+            0.8071,
+            0.8158,
+            0.8246
+          ],
+          "albedo_primary_rgb": [
+            0.2784,
+            0.3019,
+            0.3215
+          ],
+          "albedo_secondary_rgb": [
+            0.4235,
+            0.4392,
+            0.4548
+          ],
+          "iridescence_weight": 0.7975,
+          "metallic": 0.8027,
+          "patina_wear": 0.08,
+          "pattern_kind": "banded",
+          "pattern_scale": 5.325,
+          "rim_strength": 0.3817,
+          "roughness": 0.315,
+          "shader_variant": "metal_iridescent",
+          "sheen_weight": 0.0525,
+          "sss_weight": 0.12
+        },
+        "species_id": "species_kilnmug_metal_alloy",
+        "specimen_id": "01a258fc-b8fb-7ad2-87a2-ea3f36e7fb12",
+        "taxonomy": {
+          "chassis_form": "VESSEL",
+          "discovery_rarity_tier": "artisanal",
+          "dominant_material": "metal_alloy",
+          "match_zone": "divergent_morph",
+          "rig_archetype": "biped_hopper",
+          "taxonomic_order": "order_kiln_vessels"
+        }
+      },
+      "fixture_key": "material_form_variant_steel_kilnmug",
+      "m1_playable_rig": "biped_hopper",
+      "pioneer_metadata": {
+        "discovered_utc": "2026-12-09T04:08:07.159Z",
+        "discovery_count": 1,
+        "first_discoverer_player_id": "player_commuter",
+        "genesis_cost_micro_usd": 0,
+        "genesis_model_id": null,
+        "parent_species_id": "species_kilnmug"
+      },
+      "route_branch": "MATERIAL_FORM_VARIANT",
+      "species_template": {
+        "abilities_primary": [
+          {
+            "ability_id": "abl_kilnmug_metal_alloy_basic",
+            "budget_audit": {
+              "computed_cost_pts": 107,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Electric"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 1800,
+                  "duration_ticks": 6,
+                  "id": "n1",
+                  "magnitude_milli": 3400,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 0,
+                  "duration_ticks": 6,
+                  "id": "n2",
+                  "magnitude_milli": 1400,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_CONDUCTIVE"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Arc Rim",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 2400
+              },
+              "telegraph": {
+                "audio_cue": "ceramic_clack",
+                "min_telegraph_ticks": 8,
+                "visual_cue": "glaze_rim_tilt"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 45,
+                "recovery": 12,
+                "windup": 10
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_kilnmug_metal_alloy_core_1",
+            "budget_audit": {
+              "computed_cost_pts": 121,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Electric",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 500,
+                  "duration_ticks": 180,
+                  "id": "n1",
+                  "magnitude_milli": 1800,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Electrified",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 120,
+                  "id": "n2",
+                  "magnitude_milli": 3200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "SURFACE_WET"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Inductive Pour",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 90,
+                "mode": "cone_ground",
+                "radius_mm": 2500,
+                "range_mm": 5500
+              },
+              "telegraph": {
+                "audio_cue": "kettle_hiss",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "steam_brim_rise"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_kilnmug_metal_alloy_core_2",
+            "budget_audit": {
+              "computed_cost_pts": 115,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Electric"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 3800,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 2000,
+                  "parent_id": null,
+                  "primitive": "DashMod",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 2200,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 2200,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Magnetic Vault",
+            "envelope": {
+              "bypass_channels": [
+                "Acoustic"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 60,
+                "mode": "dash_vector",
+                "radius_mm": 1200,
+                "range_mm": 4000
+              },
+              "telegraph": {
+                "audio_cue": "clay_thump",
+                "min_telegraph_ticks": 10,
+                "visual_cue": "ceramic_crouch_spring"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 14,
+                "windup": 12
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_kilnmug_metal_alloy_signature",
+            "budget_audit": {
+              "computed_cost_pts": 145,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Electric",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 2000,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 4800,
+                  "parent_id": null,
+                  "primitive": "FieldZone",
+                  "surface_tag": "Electrified",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 2600,
+                  "duration_ticks": 12,
+                  "id": "n2",
+                  "magnitude_milli": 3200,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_CONDUCTIVE"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Volt Surge",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3500,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "kiln_rumble",
+                "min_telegraph_ticks": 20,
+                "visual_cue": "glaze_core_glow"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 270,
+                "recovery": 18,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "base_height_m": 0.88,
+        "base_stats": {
+          "capacity_rating": 68,
+          "coherence_max": 74,
+          "poise_max": 76,
+          "recovery_rating": 64,
+          "speed_rating": 68
+        },
+        "centroid_axes": {
+          "acoustic_resonance": 0.5703,
+          "conductivity": 0.8855,
+          "elasticity": 0.3527,
+          "inertia_mass": 0.6581,
+          "optical_reflectivity": 0.7781,
+          "rigidity": 0.8835,
+          "thermal_responsiveness": 0.7991
+        },
+        "chassis_form": "VESSEL",
+        "contour_kind": "hollow_vessel_silhouette",
+        "core_2_sidegrade": {
+          "ability_id": "abl_kilnmug_metal_alloy_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 115,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 3800,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 2000,
+                "parent_id": null,
+                "primitive": "DashMod",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 2200,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 2200,
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Magnetic Vault Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 60,
+              "mode": "dash_vector",
+              "radius_mm": 1200,
+              "range_mm": 4000
+            },
+            "telegraph": {
+              "audio_cue": "clay_thump",
+              "min_telegraph_ticks": 10,
+              "visual_cue": "ceramic_crouch_spring_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 14,
+              "windup": 12
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        "counterplay_tips": [
+          "Exploit Steel-Kilnmug's new Electric-channel commitments with counter-material terrain.",
+          "Respect its 24-tick Kiln Surge windup by stepping outside the glowing heat ring."
+        ],
+        "display_name": "Steel-Kilnmug",
+        "dominant_material": "metal_alloy",
+        "lore": {
+          "field_notes": "Sharing Kilnmug's unmistakable coffee mug silhouette, Steel-Kilnmug trades its ancestor's substrate for metal alloy, unlocking legal Electric-channel sidegrades within the same 1000-point budget.",
+          "tagline": "A steel-clad Kilnmug form forged in metal alloy."
+        },
+        "modular_parts": {
+          "back_shell": "shell_kiln_vessel",
+          "eye_style": "eyes_warm_bead",
+          "head_crest": "crest_glaze_rim",
+          "tail_tip": "tail_loop_handle"
+        },
+        "object_archetype_key": "coffee_mug",
+        "object_to_anatomy_mapping": {
+          "head_crest": "Flared ceramic lip rim crown echoing the mug's heat-tempered drinking brim.",
+          "limbs_locomotion": "Sturdy terracotta hopping legs that clink softly against stone pavement.",
+          "material_contrast": "Brushed conductive stainless-steel alloy casing with iridescent anodized seams.",
+          "source_object_archetype": "steel ceramic coffee mug",
+          "tail_appendage": "Curved C-loop ceramic ear handle acting as a jaunty spring counterbalance.",
+          "torso_shell": "Steel-forged Glazed stoneware cylinder carapace retaining kiln warmth inside its thick hollow walls."
+        },
+        "parametric_shell_spec": null,
+        "passive_id": "passive_galvanic_steel_coffee_mug",
+        "provenance": {
+          "discovered_utc": "2026-12-09T04:08:07.159Z",
+          "discovery_count": 1,
+          "first_discoverer_player_id": "player_commuter",
+          "genesis_cost_micro_usd": 0,
+          "genesis_model_id": null,
+          "is_canonical": false,
+          "origin_branch": "MATERIAL_FORM_VARIANT",
+          "parent_species_id": "species_kilnmug"
+        },
+        "rig_archetype": "biped_hopper",
+        "schema_version": "scanmon.species_template.v1",
+        "semantic_tokens": [
+          "coffee",
+          "mug",
+          "cup",
+          "teacup",
+          "tumbler",
+          "vessel",
+          "drinkware",
+          "beverage",
+          "stein"
+        ],
+        "shell_assets": {
+          "crest_shell_id": null,
+          "crest_shell_relpath": null,
+          "crest_shell_sha256": null,
+          "qa_passed": true,
+          "torso_shell_id": null,
+          "torso_shell_relpath": null,
+          "torso_shell_sha256": null
+        },
+        "species_id": "species_kilnmug_metal_alloy",
+        "taxonomic_order": "order_kiln_vessels",
+        "topology_signature": [
+          "hollow_vessel",
+          "looped_handle"
+        ]
+      }
+    },
+    {
+      "blueprint": {
+        "abilities": [
+          {
+            "ability_id": "abl_shutterhop_shutterhop_shutter_snap",
+            "budget_audit": {
+              "computed_cost_pts": 109,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Shutter Snap",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 2500
+              },
+              "telegraph": {
+                "audio_cue": "Crisp mechanical shutter click followed by a ratcheting wind-on ",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "Lens barrel lunges forward as the iris blades snap shut in a tig"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_shutterhop_shutterhop_flashbulb_glare",
+            "budget_audit": {
+              "computed_cost_pts": 118,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Optical",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3300,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Reflective",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Flashbulb Glare",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 4500
+              },
+              "telegraph": {
+                "audio_cue": "Rising capacitor whine then a sharp flash pop",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "Flash dome pops a white burst that leaves a glossy mirror-sheen "
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_shutterhop_shutterhop_lens_cap_guard",
+            "budget_audit": {
+              "computed_cost_pts": 111,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Optical",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3500,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1300,
+                  "parent_id": "n1",
+                  "primitive": "Redirect",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Lens Cap Guard",
+            "envelope": {
+              "bypass_channels": [
+                "Acoustic"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "Metallic cap clack with a hollow ringing resonance through the b",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "A disc-shaped brushed-metal lens cap shield spins out in front a"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_shutterhop_shutterhop_full_exposure",
+            "budget_audit": {
+              "computed_cost_pts": 137,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Optical",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 5500,
+                  "parent_id": null,
+                  "primitive": "FieldZone",
+                  "surface_tag": "Reflective",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 900,
+                  "parent_id": "n1",
+                  "primitive": "StateShift",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Full Exposure",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "Long film-advance cranking and a rising flash charge whine, endi",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "Shutterhop plants its tripod legs and the lens aperture visibly "
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "combat_budget": {
+          "abilities_pts": 475,
+          "passive_id": "passive_exposure_meter",
+          "passive_pts": 150,
+          "stats": {
+            "capacity_rating": 74,
+            "coherence_max": 79,
+            "poise_max": 79,
+            "recovery_rating": 64,
+            "speed_rating": 54
+          },
+          "stats_pts": 350,
+          "total_pts": 975
+        },
+        "display_name": "Shutterhop",
+        "morphology": {
+          "blendshapes": {
+            "crest_prominence": 0.666,
+            "head_scale_ratio": 0.725,
+            "limb_length_ratio": 0.3711,
+            "tail_volume": 0.598,
+            "torso_elongation": 0.3583,
+            "torso_roundness": 0.7757
+          },
+          "height_m": 0.978,
+          "modular_parts": {
+            "back_shell": "shell:shutterhop_torso",
+            "eye_style": "eyes_diamond_spark",
+            "head_crest": "shell:shutterhop_crest",
+            "tail_tip": "tail_shutterhop_charm"
+          }
+        },
+        "origin_swatch_card": {
+          "contour_kind": "shutterhop_silhouette",
+          "generic_origin_label": "brushed metal compact film camera replica with b",
+          "material_tags": [
+            "metal_alloy",
+            "polymer_plastic"
+          ],
+          "swatch_hex_colors": [
+            "#4E5155",
+            "#6A6C6E",
+            "#D0D1D3",
+            "#8E9193"
+          ]
+        },
+        "personal_identity": {
+          "origin_quirk": "Brushed metallic sheen that hums softly on idle",
+          "temperament": "mischievous",
+          "voice_pitch_semitones": 1.02,
+          "voice_timbre": "metallic_ping"
+        },
+        "schema_version": "scanmon.blueprint.v1",
+        "shader_uniforms": {
+          "accent_rgb": [
+            0.8153,
+            0.8197,
+            0.8285
+          ],
+          "albedo_primary_rgb": [
+            0.3059,
+            0.3176,
+            0.3333
+          ],
+          "albedo_secondary_rgb": [
+            0.4157,
+            0.4236,
+            0.4314
+          ],
+          "iridescence_weight": 0.738,
+          "metallic": 0.6296,
+          "patina_wear": 0.08,
+          "pattern_kind": "banded",
+          "pattern_scale": 5.325,
+          "rim_strength": 0.342,
+          "roughness": 0.315,
+          "shader_variant": "metal_iridescent",
+          "sheen_weight": 0.0525,
+          "sss_weight": 0.12
+        },
+        "species_id": "species_shutterhop",
+        "specimen_id": "01a258fd-4ebc-70e5-9121-28989926b4e1",
+        "taxonomy": {
+          "chassis_form": "PRISM",
+          "discovery_rarity_tier": "artisanal",
+          "dominant_material": "metal_alloy",
+          "match_zone": "core_match",
+          "rig_archetype": "biped_hopper",
+          "taxonomic_order": "order_opticameriformes"
+        }
+      },
+      "fixture_key": "genesis_vintage_film_camera",
+      "m1_playable_rig": "biped_hopper",
+      "pioneer_metadata": {
+        "discovered_utc": "2026-12-09T04:08:45.453Z",
+        "discovery_count": 2,
+        "first_discoverer_player_id": "pioneer_maya",
+        "genesis_cost_micro_usd": 86479,
+        "genesis_model_id": "claude-opus-5-5",
+        "parent_species_id": null
+      },
+      "route_branch": "FIRST_DISCOVERY_GENESIS",
+      "species_template": {
+        "abilities_primary": [
+          {
+            "ability_id": "abl_shutterhop_shutterhop_shutter_snap",
+            "budget_audit": {
+              "computed_cost_pts": 109,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Shutter Snap",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 2500
+              },
+              "telegraph": {
+                "audio_cue": "Crisp mechanical shutter click followed by a ratcheting wind-on ",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "Lens barrel lunges forward as the iris blades snap shut in a tig"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_shutterhop_shutterhop_flashbulb_glare",
+            "budget_audit": {
+              "computed_cost_pts": 118,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Optical",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3300,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Reflective",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Flashbulb Glare",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 4500
+              },
+              "telegraph": {
+                "audio_cue": "Rising capacitor whine then a sharp flash pop",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "Flash dome pops a white burst that leaves a glossy mirror-sheen "
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_shutterhop_shutterhop_lens_cap_guard",
+            "budget_audit": {
+              "computed_cost_pts": 111,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Optical",
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3500,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1300,
+                  "parent_id": "n1",
+                  "primitive": "Redirect",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Lens Cap Guard",
+            "envelope": {
+              "bypass_channels": [
+                "Acoustic"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "Metallic cap clack with a hollow ringing resonance through the b",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "A disc-shaped brushed-metal lens cap shield spins out in front a"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_shutterhop_shutterhop_full_exposure",
+            "budget_audit": {
+              "computed_cost_pts": 137,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Optical",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 5500,
+                  "parent_id": null,
+                  "primitive": "FieldZone",
+                  "surface_tag": "Reflective",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 900,
+                  "parent_id": "n1",
+                  "primitive": "StateShift",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Full Exposure",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "Long film-advance cranking and a rising flash charge whine, endi",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "Shutterhop plants its tripod legs and the lens aperture visibly "
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "base_height_m": 0.94,
+        "base_stats": {
+          "capacity_rating": 75,
+          "coherence_max": 80,
+          "poise_max": 78,
+          "recovery_rating": 65,
+          "speed_rating": 52
+        },
+        "centroid_axes": {
+          "acoustic_resonance": 0.58,
+          "conductivity": 0.1769,
+          "elasticity": 0.1292,
+          "inertia_mass": 0.6038,
+          "optical_reflectivity": 0.64,
+          "rigidity": 0.8385,
+          "thermal_responsiveness": 0.7015
+        },
+        "chassis_form": "PRISM",
+        "contour_kind": "shutterhop_silhouette",
+        "core_2_sidegrade": {
+          "ability_id": "abl_shutterhop_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 111,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Optical",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Optical",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3500,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1300,
+                "parent_id": "n1",
+                "primitive": "Redirect",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Lens Cap Guard Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "Metallic cap clack with a hollow ringing resonance through the b",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "A disc-shaped brushed-metal lens cap shield spin_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        "counterplay_tips": [
+          "Lens Cap Guard blocks Optical and Kinetic hits but is bypassed by Acoustic. Hit it with sound-based attacks while the cap spins, then punish its 15-tick recovery.",
+          "Full Exposure telegraphs for 20+ ticks with a dilating aperture and a blue reticle. Break line of sight or dash out of the zone, and avoid fighting on its Reflective flash-glare surfaces, which amplify its Optical damage. Fluid attacks can "
+        ],
+        "display_name": "Shutterhop",
+        "dominant_material": "metal_alloy",
+        "lore": {
+          "field_notes": "Field notes: Shutterhop wanders sunlit plazas, winding its film-advance legs between bounces and snapping whatever catches its single great eye. Its brushed-metal shell stays cool even after a barrage of flash bursts, but the flash dome heats fast. Rivals report that its passive Exposure Meter lets it read ambient brightness and charge its flash quicker on Reflective ground. When threatened, it pops a spinning lens cap shield and waits for the perfect frame to retaliate.",
+          "tagline": "Every hop is a shot, every shot a memory burned in light."
+        },
+        "modular_parts": {
+          "back_shell": "shell:shutterhop_torso",
+          "eye_style": "eyes_diamond_spark",
+          "head_crest": "shell:shutterhop_crest",
+          "tail_tip": "tail_shutterhop_charm"
+        },
+        "object_archetype_key": "film_camera",
+        "object_to_anatomy_mapping": {
+          "head_crest": "Top plate with a rangefinder viewfinder window, a flash bulb dome and a shutter-release button. Together they form a crown, and the creature 'clicks' it when hopping.",
+          "limbs_locomotion": "Two stubby legs shaped like a tripod mount and the film-advance lever. Each hop is punctuated by a ratcheting wind-on lever kick.",
+          "material_contrast": "Cool, glossy brushed aluminum shell against a matte black polymer lens barrel that serves as the creature's single great eye. A thin blue enamel accent ring marks the focus band.",
+          "source_object_archetype": "compact film camera with brushed-metal body, black lens barrel, wrist-strap loop",
+          "tail_appendage": "Looped wrist strap that trails behind as a flexible braided tail. It is used for balance and to whip the strap's metal eyelet.",
+          "torso_shell": "Brushed-metal rectangular camera body forms a boxy, rigid back carapace. Banded grain stripes run horizontally around it, and a hollow film-chamber cavity sits beneath the plating."
+        },
+        "parametric_shell_spec": {
+          "accent_color_rgb": [
+            0.2,
+            0.42,
+            0.78
+          ],
+          "accent_feature_detail": "Top plate with a rangefinder viewfinder window, a flash bulb dome and a shutter-release button. Together they form a crown, and the creature 'clicks' it when hopping.",
+          "archetype_motif": "camera_rangefinder",
+          "bevel_ratio": 0.12,
+          "crest_style": "viewfinder_flash_crown",
+          "primary_color_rgb": [
+            0.8,
+            0.81,
+            0.83
+          ],
+          "primary_feature_detail": "Banded brushed-grain stripes (freq 0.45) wrap the torso. The front carries a protruding black lens barrel with knurled focus rings and a blue accent ring. The crown holds a viewfinder window",
+          "secondary_color_rgb": [
+            0.18,
+            0.19,
+            0.21
+          ],
+          "specular_zone": "lens_glass",
+          "torso_depth_scale": 0.85,
+          "torso_height_scale": 0.98,
+          "torso_width_scale": 1.18
+        },
+        "passive_id": "passive_exposure_meter",
+        "provenance": {
+          "discovered_utc": "2026-12-09T04:08:45.453Z",
+          "discovery_count": 1,
+          "first_discoverer_player_id": "pioneer_maya",
+          "genesis_cost_micro_usd": 86479,
+          "genesis_model_id": "claude-opus-5-5",
+          "is_canonical": false,
+          "origin_branch": "FIRST_DISCOVERY_GENESIS",
+          "parent_species_id": null
+        },
+        "rig_archetype": "biped_hopper",
+        "schema_version": "scanmon.species_template.v1",
+        "semantic_tokens": [
+          "camera",
+          "film",
+          "rangefinder",
+          "shutter",
+          "aperture",
+          "viewfinder",
+          "slr",
+          "35mm",
+          "optic",
+          "replica",
+          "barrel",
+          "accent"
+        ],
+        "shell_assets": {
+          "crest_shell_id": "shell:shutterhop_crest",
+          "crest_shell_relpath": "tools/creature-lab/outputs/shells/shutterhop_crest.glb",
+          "crest_shell_sha256": "87c032921dd7f4102daa2c5526e1ba3e97e833c91705f0534933ab6b4bee37e0",
+          "qa_passed": true,
+          "torso_shell_id": "shell:shutterhop_torso",
+          "torso_shell_relpath": "tools/creature-lab/outputs/shells/shutterhop_torso.glb",
+          "torso_shell_sha256": "7e3238473014ec7b6cf24148daace62b18bc15bcbd90b4a542e453b176d02083"
+        },
+        "species_id": "species_shutterhop",
+        "taxonomic_order": "order_opticameriformes",
+        "topology_signature": [
+          "hollow_vessel",
+          "monolithic_block",
+          "looped_handle"
+        ]
+      }
+    },
+    {
+      "blueprint": {
+        "abilities": [
+          {
+            "ability_id": "abl_lacelope_lacelope_heel_counter_kick",
+            "budget_audit": {
+              "computed_cost_pts": 118,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Heel-Counter Kick",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 11200
+              },
+              "telegraph": {
+                "audio_cue": "Crisp rubber squeak followed by a padded thwump",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "Lacelope pivots on its forelegs and snaps a rear heel pad outwar"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 8,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_lacelope_lacelope_fresh_tread_slick",
+            "budget_audit": {
+              "computed_cost_pts": 106,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Fluid"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3500,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "LowFriction",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 900,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Fresh-Tread Slick",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 3500
+              },
+              "telegraph": {
+                "audio_cue": "Rapid gym-floor squeak-squeak skid chirps",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "It scuffs its tread lugs across the floor in a fan, leaving glos"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 12,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_lacelope_alt_shift",
+            "budget_audit": {
+              "computed_cost_pts": 124,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 3600,
+                  "duration_ticks": 12,
+                  "id": "n1",
+                  "magnitude_milli": 3900,
+                  "parent_id": null,
+                  "primitive": "DashMod",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Spring-Sole Dash Shift",
+            "envelope": {
+              "bypass_channels": [
+                "Thermal"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "dash_vector",
+                "radius_mm": 1400,
+                "range_mm": 3800
+              },
+              "telegraph": {
+                "audio_cue": "Compressed-air whoosh with a bouncy spring boing",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Midsole cushions visibly compress then rebound, _alt"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_lacelope_lacelope_midsole_rebound_stomp",
+            "budget_audit": {
+              "computed_cost_pts": 127,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 6200,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1300,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Midsole Rebound Stomp",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 2800
+              },
+              "telegraph": {
+                "audio_cue": "Rising lace-tightening zip into a deep cushioned BOOM and rubber",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "Lacelope rears up, cinching its lace tail tight while its glowin"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "combat_budget": {
+          "abilities_pts": 475,
+          "passive_id": "passive_cushioned_stride_rebound",
+          "passive_pts": 150,
+          "stats": {
+            "capacity_rating": 59,
+            "coherence_max": 72,
+            "poise_max": 71,
+            "recovery_rating": 62,
+            "speed_rating": 86
+          },
+          "stats_pts": 350,
+          "total_pts": 975
+        },
+        "display_name": "Lacelope",
+        "morphology": {
+          "blendshapes": {
+            "crest_prominence": 0.4935,
+            "head_scale_ratio": 0.6099,
+            "limb_length_ratio": 0.5251,
+            "tail_volume": 0.442,
+            "torso_elongation": 0.697,
+            "torso_roundness": 0.7109
+          },
+          "height_m": 1.017,
+          "modular_parts": {
+            "back_shell": "shell:lacelope_torso",
+            "eye_style": "eyes_amber_visor",
+            "head_crest": "shell:lacelope_crest",
+            "tail_tip": "tail_lacelope_charm"
+          }
+        },
+        "origin_swatch_card": {
+          "contour_kind": "lacelope_silhouette",
+          "generic_origin_label": "stylized low-poly running sneaker toy model with",
+          "material_tags": [
+            "polymer_plastic",
+            "elastomer_rubber",
+            "composite_hybrid"
+          ],
+          "swatch_hex_colors": [
+            "#B4CAED",
+            "#E4E4E5",
+            "#8D8E91",
+            "#F1B7A9"
+          ]
+        },
+        "personal_identity": {
+          "origin_quirk": "Crisp studio-finish gleam with poised idle posture",
+          "temperament": "serene",
+          "voice_pitch_semitones": -1.08,
+          "voice_timbre": "wood_marimba"
+        },
+        "schema_version": "scanmon.blueprint.v1",
+        "shader_uniforms": {
+          "accent_rgb": [
+            0.5524,
+            0.5568,
+            0.57
+          ],
+          "albedo_primary_rgb": [
+            0.7059,
+            0.7921,
+            0.9294
+          ],
+          "albedo_secondary_rgb": [
+            0.8952,
+            0.8952,
+            0.8991
+          ],
+          "iridescence_weight": 0.02,
+          "metallic": 0.0714,
+          "patina_wear": 0.08,
+          "pattern_kind": "solid",
+          "pattern_scale": 2.775,
+          "rim_strength": 0.2624,
+          "roughness": 0.4575,
+          "shader_variant": "ceramic_mineral",
+          "sheen_weight": 0.045,
+          "sss_weight": 0.12
+        },
+        "species_id": "species_lacelope",
+        "specimen_id": "01a258fd-d5ae-7b95-8e33-7980b63f76d1",
+        "taxonomy": {
+          "chassis_form": "ARTICULON",
+          "discovery_rarity_tier": "tempered",
+          "dominant_material": "polymer_plastic",
+          "match_zone": "core_match",
+          "rig_archetype": "quadruped",
+          "taxonomic_order": "order_cursoria_calcea_stride_shell_runners"
+        }
+      },
+      "fixture_key": "genesis_running_sneaker",
+      "m1_playable_rig": "quadruped",
+      "pioneer_metadata": {
+        "discovered_utc": "2026-12-09T04:09:20.044Z",
+        "discovery_count": 1,
+        "first_discoverer_player_id": "pioneer_devon",
+        "genesis_cost_micro_usd": 59983,
+        "genesis_model_id": "claude-opus-5-5",
+        "parent_species_id": null
+      },
+      "route_branch": "FIRST_DISCOVERY_GENESIS",
+      "species_template": {
+        "abilities_primary": [
+          {
+            "ability_id": "abl_lacelope_lacelope_heel_counter_kick",
+            "budget_audit": {
+              "computed_cost_pts": 118,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3800,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Heel-Counter Kick",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 11200
+              },
+              "telegraph": {
+                "audio_cue": "Crisp rubber squeak followed by a padded thwump",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "Lacelope pivots on its forelegs and snaps a rear heel pad outwar"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 8,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_lacelope_lacelope_fresh_tread_slick",
+            "budget_audit": {
+              "computed_cost_pts": 106,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Fluid"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3500,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "LowFriction",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Fluid",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 900,
+                  "parent_id": "n1",
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Fresh-Tread Slick",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 3500
+              },
+              "telegraph": {
+                "audio_cue": "Rapid gym-floor squeak-squeak skid chirps",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "It scuffs its tread lugs across the floor in a fan, leaving glos"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 12,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_lacelope_lacelope_spring_sole_dash",
+            "budget_audit": {
+              "computed_cost_pts": 124,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 3600,
+                  "duration_ticks": 12,
+                  "id": "n1",
+                  "magnitude_milli": 3900,
+                  "parent_id": null,
+                  "primitive": "DashMod",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Spring-Sole Dash",
+            "envelope": {
+              "bypass_channels": [
+                "Electric"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "dash_vector",
+                "radius_mm": 1400,
+                "range_mm": 3800
+              },
+              "telegraph": {
+                "audio_cue": "Compressed-air whoosh with a bouncy spring boing",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Midsole cushions visibly compress then rebound, launching Lacelo"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_lacelope_lacelope_midsole_rebound_stomp",
+            "budget_audit": {
+              "computed_cost_pts": 127,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Acoustic"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 6200,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Acoustic",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1300,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Midsole Rebound Stomp",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 2800
+              },
+              "telegraph": {
+                "audio_cue": "Rising lace-tightening zip into a deep cushioned BOOM and rubber",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "Lacelope rears up, cinching its lace tail tight while its glowin"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "base_height_m": 0.94,
+        "base_stats": {
+          "capacity_rating": 60,
+          "coherence_max": 72,
+          "poise_max": 68,
+          "recovery_rating": 62,
+          "speed_rating": 88
+        },
+        "centroid_axes": {
+          "acoustic_resonance": 0.32,
+          "conductivity": 0.3569,
+          "elasticity": 0.4092,
+          "inertia_mass": 0.4692,
+          "optical_reflectivity": 0.3746,
+          "rigidity": 0.68,
+          "thermal_responsiveness": 0.4038
+        },
+        "chassis_form": "ARTICULON",
+        "contour_kind": "lacelope_silhouette",
+        "core_2_sidegrade": {
+          "ability_id": "abl_lacelope_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 124,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Thermal"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 3600,
+                "duration_ticks": 12,
+                "id": "n1",
+                "magnitude_milli": 3900,
+                "parent_id": null,
+                "primitive": "DashMod",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Thermal",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1200,
+                "parent_id": "n1",
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Spring-Sole Dash Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "dash_vector",
+              "radius_mm": 1400,
+              "range_mm": 3800
+            },
+            "telegraph": {
+              "audio_cue": "Compressed-air whoosh with a bouncy spring boing",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Midsole cushions visibly compress then rebound, _alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        "counterplay_tips": [
+          "Spring-Sole Dash's foam shimmer only softens Kinetic hits; punish its 15-tick landing recovery with an Electric attack, which bypasses the cushion entirely, or pre-place Wet or Electrified surfaces along its dash lane.",
+          "Midsole Rebound Stomp telegraphs with a lace-zip and pulsing coral stripes for over 20 ticks; step outside the ring or Redirect the Kinetic shockwave, and avoid fighting on its LowFriction skid streaks where you cannot stop to dodge."
+        ],
+        "display_name": "Lacelope",
+        "dominant_material": "polymer_plastic",
+        "lore": {
+          "field_notes": "Field notes: Lacelope herds gather wherever polished floors and running tracks meet, racing in looping laps at dawn. Pioneers report that a startled Lacelope will tighten its trailing lace-tail with an audible zip before bolting; its cushioned soles let it land drops that would crack stiffer shells, and it fusses over its tread lugs, scuffing them clean after every sprint.",
+          "tagline": "Laced up, wound tight, and always one stride ahead."
+        },
+        "modular_parts": {
+          "back_shell": "shell:lacelope_torso",
+          "eye_style": "eyes_amber_visor",
+          "head_crest": "shell:lacelope_crest",
+          "tail_tip": "tail_lacelope_charm"
+        },
+        "object_archetype_key": "running_sneaker",
+        "object_to_anatomy_mapping": {
+          "head_crest": "The padded tongue and heel collar fold up into a swept-back fin crest, with the coral pull-tab loop standing upright like an alert ear-tag.",
+          "limbs_locomotion": "Four springy legs end in thick off-white midsole pads with grey tread-lug soles; the flex grooves of the outsole act as hinged ankle joints, giving a darting, heel-to-toe sprint gait.",
+          "material_contrast": "Matte polymer-plastic upper panels against squishy elastomer midsole cushions and crisp beveled coral overlay stripes, finished with tiny glossy eyelet rivets.",
+          "source_object_archetype": "running_sneaker",
+          "tail_appendage": "A single trailing coral shoelace streams from the heel counter as a whip-thin tail with a hard plastic aglet tip that flicks for balance on sharp turns.",
+          "torso_shell": "The sky-blue mesh upper becomes a sleek arched back carapace, its lace-eyelet rows running down the spine like a pair of riveted dorsal ridges and its toe box sweeping forward into a rounded shoulder bumper."
+        },
+        "parametric_shell_spec": {
+          "accent_color_rgb": [
+            0.95,
+            0.68,
+            0.58
+          ],
+          "accent_feature_detail": "The padded tongue and heel collar fold up into a swept-back fin crest, with the coral pull-tab loop standing upright like an alert ear-tag.",
+          "archetype_motif": "sneaker_runner",
+          "bevel_ratio": 0.14,
+          "crest_style": "tongue_collar_fin",
+          "primary_color_rgb": [
+            0.7,
+            0.8,
+            0.95
+          ],
+          "primary_feature_detail": "Low-poly faceted upper with sharp-beveled coral swoop overlays along each flank, a double row of six small rivet eyelets on the spine, a stacked cushioned midsole skirt at the shell base, an",
+          "secondary_color_rgb": [
+            0.93,
+            0.93,
+            0.92
+          ],
+          "specular_zone": "eyelet_rivets",
+          "torso_depth_scale": 1.24,
+          "torso_height_scale": 0.86,
+          "torso_width_scale": 0.92
+        },
+        "passive_id": "passive_cushioned_stride_rebound",
+        "provenance": {
+          "discovered_utc": "2026-12-09T04:09:20.044Z",
+          "discovery_count": 1,
+          "first_discoverer_player_id": "pioneer_devon",
+          "genesis_cost_micro_usd": 59983,
+          "genesis_model_id": "claude-opus-5-5",
+          "is_canonical": false,
+          "origin_branch": "FIRST_DISCOVERY_GENESIS",
+          "parent_species_id": null
+        },
+        "rig_archetype": "quadruped",
+        "schema_version": "scanmon.species_template.v1",
+        "semantic_tokens": [
+          "sneaker",
+          "shoe",
+          "runner",
+          "running",
+          "trainer",
+          "footwear",
+          "midsole",
+          "tread",
+          "outsole",
+          "stylized",
+          "low",
+          "poly",
+          "toy",
+          "model",
+          "upper",
+          "accent"
+        ],
+        "shell_assets": {
+          "crest_shell_id": "shell:lacelope_crest",
+          "crest_shell_relpath": "tools/creature-lab/outputs/shells/lacelope_crest.glb",
+          "crest_shell_sha256": "02bb4d246dad99e20526ad1e62e3541e7f3449067bd01fd136cb8634f5643732",
+          "qa_passed": true,
+          "torso_shell_id": "shell:lacelope_torso",
+          "torso_shell_relpath": "tools/creature-lab/outputs/shells/lacelope_torso.glb",
+          "torso_shell_sha256": "489a87cb8f4a64e9c2a22d7bbd758aae3d8c016a9afbe604fef19d8b843f78d8"
+        },
+        "species_id": "species_lacelope",
+        "taxonomic_order": "order_cursoria_calcea_stride_shell_runners",
+        "topology_signature": [
+          "soft_cushioned",
+          "articulated_hinged",
+          "sharp_bevel"
+        ]
+      }
+    },
+    {
+      "blueprint": {
+        "abilities": [
+          {
+            "ability_id": "abl_verdelume_verdelume_pull_chain_flick",
+            "budget_audit": {
+              "computed_cost_pts": 107,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Electric"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3700,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Pull-Chain Flick",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 1800
+              },
+              "telegraph": {
+                "audio_cue": "Rapid bead-chain rattle ending in a crisp switch click",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "Beaded brass tail whips in a short arc; the bulb-eye flickers on"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_verdelume_verdelume_emerald_reading_glare",
+            "budget_audit": {
+              "computed_cost_pts": 117,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Optical",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3100,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Reflective",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Emerald Reading Glare",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 5000
+              },
+              "telegraph": {
+                "audio_cue": "Low warm hum swelling from the glass dome",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "Shade tilts forward and pours a green-tinted pool of light that "
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_verdelume_verdelume_hinge_crane_shade_duck",
+            "budget_audit": {
+              "computed_cost_pts": 108,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Optical"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3300,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1400,
+                  "parent_id": "n1",
+                  "primitive": "Absorb",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Hinge-Crane Shade Duck",
+            "envelope": {
+              "bypass_channels": [
+                "Acoustic"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "Creaking brass joint followed by a ringing glass tone",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Brass neck folds at the hinge and the glass dome tilts down over"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_verdelume_verdelume_filament_overload",
+            "budget_audit": {
+              "computed_cost_pts": 143,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Electric",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 5200,
+                  "parent_id": null,
+                  "primitive": "FieldZone",
+                  "surface_tag": "Superheated",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1800,
+                  "parent_id": "n1",
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Filament Overload",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "Escalating triple click and electric whine, then a resonant glas",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "Pull-chain yanked three times as the bulb-eye brightens to white"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "combat_budget": {
+          "abilities_pts": 475,
+          "passive_id": "passive_warm_filament_reserve",
+          "passive_pts": 150,
+          "stats": {
+            "capacity_rating": 84,
+            "coherence_max": 77,
+            "poise_max": 68,
+            "recovery_rating": 77,
+            "speed_rating": 44
+          },
+          "stats_pts": 350,
+          "total_pts": 975
+        },
+        "display_name": "Verdelume",
+        "morphology": {
+          "blendshapes": {
+            "crest_prominence": 0.737,
+            "head_scale_ratio": 0.6782,
+            "limb_length_ratio": 0.4197,
+            "tail_volume": 0.7554,
+            "torso_elongation": 0.1761,
+            "torso_roundness": 0.5607
+          },
+          "height_m": 1.029,
+          "modular_parts": {
+            "back_shell": "shell:verdelume_torso",
+            "eye_style": "eyes_crescent_bright",
+            "head_crest": "shell:verdelume_crest",
+            "tail_tip": "tail_verdelume_charm"
+          }
+        },
+        "origin_swatch_card": {
+          "contour_kind": "verdelume_silhouette",
+          "generic_origin_label": "green glass shade brass desk lamp",
+          "material_tags": [
+            "metal_alloy",
+            "glass_crystalline",
+            "composite_hybrid"
+          ],
+          "swatch_hex_colors": [
+            "#91CB99",
+            "#8E6D2B",
+            "#E9E4D9",
+            "#ECE4D4"
+          ]
+        },
+        "personal_identity": {
+          "origin_quirk": "Crisp studio-finish gleam with poised idle posture",
+          "temperament": "mischievous",
+          "voice_pitch_semitones": -1.72,
+          "voice_timbre": "metallic_ping"
+        },
+        "schema_version": "scanmon.blueprint.v1",
+        "shader_uniforms": {
+          "accent_rgb": [
+            0.9161,
+            0.8943,
+            0.8463
+          ],
+          "albedo_primary_rgb": [
+            0.5686,
+            0.7961,
+            0.6
+          ],
+          "albedo_secondary_rgb": [
+            0.5569,
+            0.4275,
+            0.1687
+          ],
+          "iridescence_weight": 0.7871,
+          "metallic": 0.91,
+          "patina_wear": 0.08,
+          "pattern_kind": "solid",
+          "pattern_scale": 2.775,
+          "rim_strength": 0.3748,
+          "roughness": 0.235,
+          "shader_variant": "metal_iridescent",
+          "sheen_weight": 0.03,
+          "sss_weight": 0.55
+        },
+        "species_id": "species_verdelume",
+        "specimen_id": "01a258fe-594f-71b7-a8e7-3a8b8308c723",
+        "taxonomy": {
+          "chassis_form": "PRISM",
+          "discovery_rarity_tier": "tempered",
+          "dominant_material": "metal_alloy",
+          "match_zone": "core_match",
+          "rig_archetype": "biped_hopper",
+          "taxonomic_order": "order_lumenidae_articulata_hinged_lantern_hoppers"
+        }
+      },
+      "fixture_key": "genesis_brass_desk_lamp",
+      "m1_playable_rig": "biped_hopper",
+      "pioneer_metadata": {
+        "discovered_utc": "2026-12-09T04:09:53.677Z",
+        "discovery_count": 1,
+        "first_discoverer_player_id": "pioneer_clara",
+        "genesis_cost_micro_usd": 60007,
+        "genesis_model_id": "claude-opus-5-5",
+        "parent_species_id": null
+      },
+      "route_branch": "FIRST_DISCOVERY_GENESIS",
+      "species_template": {
+        "abilities_primary": [
+          {
+            "ability_id": "abl_verdelume_verdelume_pull_chain_flick",
+            "budget_audit": {
+              "computed_cost_pts": 107,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Electric"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3700,
+                  "parent_id": null,
+                  "primitive": "Impulse",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 0,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1600,
+                  "parent_id": "n1",
+                  "primitive": "TriggerReaction",
+                  "surface_tag": null,
+                  "trigger_condition": "TARGET_PRIMED"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Pull-Chain Flick",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 12,
+              "targeting": {
+                "arc_deg": 120,
+                "mode": "melee_arc",
+                "radius_mm": 1200,
+                "range_mm": 1800
+              },
+              "telegraph": {
+                "audio_cue": "Rapid bead-chain rattle ending in a crisp switch click",
+                "min_telegraph_ticks": 9,
+                "visual_cue": "Beaded brass tail whips in a short arc; the bulb-eye flickers on"
+              },
+              "timing_ticks": {
+                "active": 6,
+                "cooldown": 50,
+                "recovery": 10,
+                "windup": 11
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "basic"
+          },
+          {
+            "ability_id": "abl_verdelume_verdelume_emerald_reading_glare",
+            "budget_audit": {
+              "computed_cost_pts": 117,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Optical",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 400,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 3100,
+                  "parent_id": null,
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": "Reflective",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 0,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1200,
+                  "parent_id": "n1",
+                  "primitive": "FieldZone",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Emerald Reading Glare",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 24,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "cone_ground",
+                "radius_mm": 2600,
+                "range_mm": 5000
+              },
+              "telegraph": {
+                "audio_cue": "Low warm hum swelling from the glass dome",
+                "min_telegraph_ticks": 14,
+                "visual_cue": "Shade tilts forward and pours a green-tinted pool of light that "
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 150,
+                "recovery": 14,
+                "windup": 16
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_1"
+          },
+          {
+            "ability_id": "abl_verdelume_verdelume_hinge_crane_shade_duck",
+            "budget_audit": {
+              "computed_cost_pts": 108,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Kinetic",
+              "Optical"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Kinetic",
+                  "displacement_mm": 400,
+                  "duration_ticks": 10,
+                  "id": "n1",
+                  "magnitude_milli": 3300,
+                  "parent_id": null,
+                  "primitive": "Barrier",
+                  "surface_tag": null,
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Optical",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 8,
+                  "id": "n2",
+                  "magnitude_milli": 1400,
+                  "parent_id": "n1",
+                  "primitive": "Absorb",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Hinge-Crane Shade Duck",
+            "envelope": {
+              "bypass_channels": [
+                "Acoustic"
+              ],
+              "stamina_cost": 20,
+              "targeting": {
+                "arc_deg": 75,
+                "mode": "self",
+                "radius_mm": 1400,
+                "range_mm": 0
+              },
+              "telegraph": {
+                "audio_cue": "Creaking brass joint followed by a ringing glass tone",
+                "min_telegraph_ticks": 11,
+                "visual_cue": "Brass neck folds at the hinge and the glass dome tilts down over"
+              },
+              "timing_ticks": {
+                "active": 10,
+                "cooldown": 160,
+                "recovery": 15,
+                "windup": 13
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "core_2"
+          },
+          {
+            "ability_id": "abl_verdelume_verdelume_filament_overload",
+            "budget_audit": {
+              "computed_cost_pts": 143,
+              "status": "APPROVED",
+              "validator_version": "scanmon.ability_validator.v1",
+              "violations": []
+            },
+            "channel_tags": [
+              "Electric",
+              "Thermal"
+            ],
+            "dag": {
+              "nodes": [
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Electric",
+                  "displacement_mm": 1600,
+                  "duration_ticks": 150,
+                  "id": "n1",
+                  "magnitude_milli": 5200,
+                  "parent_id": null,
+                  "primitive": "FieldZone",
+                  "surface_tag": "Superheated",
+                  "trigger_condition": null
+                },
+                {
+                  "applies_hard_cc": false,
+                  "channel": "Thermal",
+                  "displacement_mm": 1400,
+                  "duration_ticks": 90,
+                  "id": "n2",
+                  "magnitude_milli": 1800,
+                  "parent_id": "n1",
+                  "primitive": "SurfaceAlter",
+                  "surface_tag": null,
+                  "trigger_condition": "ALWAYS"
+                }
+              ],
+              "root_nodes": [
+                "n1"
+              ]
+            },
+            "display_name": "Filament Overload",
+            "envelope": {
+              "bypass_channels": [],
+              "stamina_cost": 36,
+              "targeting": {
+                "arc_deg": 360,
+                "mode": "point_aoe",
+                "radius_mm": 3400,
+                "range_mm": 6000
+              },
+              "telegraph": {
+                "audio_cue": "Escalating triple click and electric whine, then a resonant glas",
+                "min_telegraph_ticks": 22,
+                "visual_cue": "Pull-chain yanked three times as the bulb-eye brightens to white"
+              },
+              "timing_ticks": {
+                "active": 14,
+                "cooldown": 280,
+                "recovery": 19,
+                "windup": 24
+              }
+            },
+            "schema_version": "scanmon.ability.v1",
+            "slot": "signature"
+          }
+        ],
+        "base_height_m": 0.94,
+        "base_stats": {
+          "capacity_rating": 85,
+          "coherence_max": 75,
+          "poise_max": 70,
+          "recovery_rating": 75,
+          "speed_rating": 45
+        },
+        "centroid_axes": {
+          "acoustic_resonance": 0.8423,
+          "conductivity": 0.8,
+          "elasticity": 0.2177,
+          "inertia_mass": 0.5723,
+          "optical_reflectivity": 0.7492,
+          "rigidity": 0.8092,
+          "thermal_responsiveness": 0.5462
+        },
+        "chassis_form": "PRISM",
+        "contour_kind": "verdelume_silhouette",
+        "core_2_sidegrade": {
+          "ability_id": "abl_verdelume_alt_shift",
+          "budget_audit": {
+            "computed_cost_pts": 108,
+            "status": "APPROVED",
+            "validator_version": "scanmon.ability_validator.v1",
+            "violations": []
+          },
+          "channel_tags": [
+            "Kinetic",
+            "Acoustic"
+          ],
+          "dag": {
+            "nodes": [
+              {
+                "applies_hard_cc": false,
+                "channel": "Kinetic",
+                "displacement_mm": 400,
+                "duration_ticks": 10,
+                "id": "n1",
+                "magnitude_milli": 3300,
+                "parent_id": null,
+                "primitive": "Barrier",
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "applies_hard_cc": false,
+                "channel": "Acoustic",
+                "displacement_mm": 1400,
+                "duration_ticks": 8,
+                "id": "n2",
+                "magnitude_milli": 1400,
+                "parent_id": "n1",
+                "primitive": "Absorb",
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ],
+            "root_nodes": [
+              "n1"
+            ]
+          },
+          "display_name": "Hinge-Crane Shade Duck Shift",
+          "envelope": {
+            "bypass_channels": [
+              "Thermal"
+            ],
+            "stamina_cost": 20,
+            "targeting": {
+              "arc_deg": 75,
+              "mode": "self",
+              "radius_mm": 1400,
+              "range_mm": 0
+            },
+            "telegraph": {
+              "audio_cue": "Creaking brass joint followed by a ringing glass tone",
+              "min_telegraph_ticks": 11,
+              "visual_cue": "Brass neck folds at the hinge and the glass dome_alt"
+            },
+            "timing_ticks": {
+              "active": 10,
+              "cooldown": 160,
+              "recovery": 15,
+              "windup": 13
+            }
+          },
+          "schema_version": "scanmon.ability.v1",
+          "slot": "core_2"
+        },
+        "counterplay_tips": [
+          "Hinge-Crane Shade Duck blocks Kinetic and Optical attacks, but Acoustic vibration rings straight through the glass dome. Hit it with sound while it hides, then punish during its 15-tick recovery.",
+          "Filament Overload telegraphs with three chain clicks and a brightening bulb. Use that warning to leave the zone. Don't fight on the Reflective glare floor, where Optical beams bounce back at you; drown it with Fluid to spoil the surface and"
+        ],
+        "display_name": "Verdelume",
+        "dominant_material": "metal_alloy",
+        "lore": {
+          "field_notes": "Field notes: Verdelume gather wherever someone reads past midnight. They bob their hinged necks to angle a cool emerald pool of light onto whatever they guard. Their brass frames conduct current eagerly, and the glass domes ring like bells when struck. When startled, they fold at the hinge and hide beneath their shades. Pioneers report that a happy Verdelume hums at exactly the pitch of a warm filament.",
+          "tagline": "Verdelume: one tug of its tail, and the late-night study hall glows green."
+        },
+        "modular_parts": {
+          "back_shell": "shell:verdelume_torso",
+          "eye_style": "eyes_crescent_bright",
+          "head_crest": "shell:verdelume_crest",
+          "tail_tip": "tail_verdelume_charm"
+        },
+        "object_archetype_key": "desk_lamp",
+        "object_to_anatomy_mapping": {
+          "head_crest": "The brass shade-holder bracket and finial cap form a crown, with a glowing bulb-eye peeking beneath the rim.",
+          "limbs_locomotion": "The articulated brass hinge neck and weighted round base become springy jointed legs ending in a stout disc foot, so it bobs and cranes as it hops.",
+          "material_contrast": "Cool translucent green glass against warm polished brass, with a soft warm-white glow leaking from the internal bulb.",
+          "source_object_archetype": "desk_lamp (green glass shade, brass stand, pull-chain switch)",
+          "tail_appendage": "The beaded brass pull-chain dangles as a swinging tail tipped with a tiny bead-ball pendant.",
+          "torso_shell": "The half-cylinder green glass shade becomes a translucent emerald dome carapace on the back, cased white on its underside like the original opal lining."
+        },
+        "parametric_shell_spec": {
+          "accent_color_rgb": [
+            0.97,
+            0.94,
+            0.85
+          ],
+          "accent_feature_detail": "The brass shade-holder bracket and finial cap form a crown, with a glowing bulb-eye peeking beneath the rim.",
+          "archetype_motif": "desk_lamp_dome",
+          "bevel_ratio": 0.14,
+          "crest_style": "rotary_shade_finial",
+          "primary_color_rgb": [
+            0.36,
+            0.7,
+            0.45
+          ],
+          "primary_feature_detail": "Elongated half-barrel glass dome with subtle translucent depth and an opal-white inner lining. A thin polished brass rim band runs along the shade's lower edge. Clean factory finish with no ",
+          "secondary_color_rgb": [
+            0.62,
+            0.44,
+            0.15
+          ],
+          "specular_zone": "shade_hood",
+          "torso_depth_scale": 0.92,
+          "torso_height_scale": 0.86,
+          "torso_width_scale": 1.22
+        },
+        "passive_id": "passive_warm_filament_reserve",
+        "provenance": {
+          "discovered_utc": "2026-12-09T04:09:53.677Z",
+          "discovery_count": 1,
+          "first_discoverer_player_id": "pioneer_clara",
+          "genesis_cost_micro_usd": 60007,
+          "genesis_model_id": "claude-opus-5-5",
+          "is_canonical": false,
+          "origin_branch": "FIRST_DISCOVERY_GENESIS",
+          "parent_species_id": null
+        },
+        "rig_archetype": "biped_hopper",
+        "schema_version": "scanmon.species_template.v1",
+        "semantic_tokens": [
+          "lamp",
+          "desk",
+          "banker",
+          "architect",
+          "luminaire",
+          "fixture",
+          "illumination",
+          "lantern"
+        ],
+        "shell_assets": {
+          "crest_shell_id": "shell:verdelume_crest",
+          "crest_shell_relpath": "tools/creature-lab/outputs/shells/verdelume_crest.glb",
+          "crest_shell_sha256": "7d51d2461a31528bfbb1efb937e0345d06e4393bf41b47c20bd09b7f277ffcf2",
+          "qa_passed": true,
+          "torso_shell_id": "shell:verdelume_torso",
+          "torso_shell_relpath": "tools/creature-lab/outputs/shells/verdelume_torso.glb",
+          "torso_shell_sha256": "0a2a2009c1ca273ef950f9110a2d40774eb27d4c858462926193a0dc373a86f1"
+        },
+        "species_id": "species_verdelume",
+        "taxonomic_order": "order_lumenidae_articulata_hinged_lantern_hoppers",
+        "topology_signature": [
+          "hollow_bell_dome",
+          "articulated_hinged",
+          "looped_handle"
+        ]
+      }
+    }
+  ],
+  "generated_utc": "2026-12-09T04:09:57.406Z",
+  "schema_version": "scanmon.discovered_species_fixture.v1",
+  "species_count": 4
+}
