@@ -30,8 +30,28 @@ const POLL_TIMEOUT_S: float = 8.0
 const SCAN_DEADLINE_S: float = 180.0
 const MAX_POLL_FAILURES: int = 6
 
+## Where an install keeps its player id.
+const DEFAULT_IDENTITY_PATH: String = "user://scanmon_player_identity.json"
+## Makes one process another player, so two windows on one machine can share a room. The
+## command line form is `--player-id=<id>` after the `--` that ends the engine's own options.
+const PLAYER_ID_ENV: String = "SCANMON_PLAYER_ID"
+const PLAYER_ID_ARG: String = "--player-id"
+const PLAYER_ID_PREFIX: String = "ply_"
+const PLAYER_ID_RANDOM_BYTES: int = 8
+## The server keeps at most this much of an id. These characters need no escaping in a URL.
+const PLAYER_ID_MAX_LEN: int = 64
+const PLAYER_ID_CHARS: String = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+
 var gateway_url: String = DEFAULT_GATEWAY_URL
-var player_id: String = "player_local_dev"
+## Tests point this at their own file before the id is first read.
+var identity_path: String = DEFAULT_IDENTITY_PATH
+## Who this install is to the server: sent on every scan and used to join a room. Read on first
+## use: an override for this process if one is given, else the id saved for this install.
+var player_id: String = "":
+	get:
+		if player_id.is_empty():
+			player_id = resolve_player_id(identity_path)
+		return player_id
 var bearer_token: String = ""
 var last_enrichment: Dictionary = {}
 
@@ -62,6 +82,9 @@ func _ready() -> void:
 	var env_tok := OS.get_environment("SCANMON_LAN_TOKEN").strip_edges()
 	if not env_tok.is_empty():
 		bearer_token = env_tok
+	# Reading the id here makes and saves it on a first start, before any scan or room join.
+	if player_id.is_empty():
+		push_warning("PlatformBridge: this install has no player id")
 
 	_http = HTTPRequest.new()
 	_http.name = "GatewayHTTPRequest"
@@ -92,6 +115,84 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	release_ios_camera()
+
+
+static func resolve_player_id(path: String = DEFAULT_IDENTITY_PATH) -> String:
+	## The id this process plays as. An override is used for this process only and never saved.
+	var forced: String = player_id_from_args(OS.get_cmdline_user_args())
+	if forced.is_empty():
+		forced = player_id_from_args(OS.get_cmdline_args())
+	if forced.is_empty():
+		forced = clean_player_id(OS.get_environment(PLAYER_ID_ENV))
+	if not forced.is_empty():
+		return forced
+	var saved: String = load_player_id(path)
+	if not saved.is_empty():
+		return saved
+	var made: String = new_player_id()
+	save_player_id(path, made)
+	return made
+
+
+static func new_player_id() -> String:
+	## Random bytes only: the id leaves the machine, so it is not made from the machine name,
+	## the user name or any hardware id.
+	var bytes: PackedByteArray = Crypto.new().generate_random_bytes(PLAYER_ID_RANDOM_BYTES)
+	if bytes.size() != PLAYER_ID_RANDOM_BYTES:
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		bytes = PackedByteArray()
+		for _i in range(PLAYER_ID_RANDOM_BYTES):
+			bytes.append(rng.randi() & 0xFF)
+	return PLAYER_ID_PREFIX + bytes.hex_encode()
+
+
+static func clean_player_id(raw: String) -> String:
+	## What is left of `raw` once it is something the server keeps exactly as sent.
+	var out: String = ""
+	for i in range(raw.length()):
+		if PLAYER_ID_CHARS.contains(raw[i]):
+			out += raw[i]
+			if out.length() >= PLAYER_ID_MAX_LEN:
+				break
+	return out
+
+
+static func player_id_from_args(args: PackedStringArray) -> String:
+	## `--player-id=<id>` or `--player-id <id>`. Returns "" when no id is given.
+	for i in range(args.size()):
+		var arg: String = args[i]
+		if arg.begins_with(PLAYER_ID_ARG + "="):
+			return clean_player_id(arg.substr(PLAYER_ID_ARG.length() + 1))
+		if arg == PLAYER_ID_ARG and i + 1 < args.size() and not args[i + 1].begins_with("--"):
+			return clean_player_id(args[i + 1])
+	return ""
+
+
+static func load_player_id(path: String) -> String:
+	## The id saved at `path`. Returns "" for a missing or damaged file, or an id the server
+	## would not keep as it is.
+	if not FileAccess.file_exists(path):
+		return ""
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		return ""
+	var saved: String = str((json.data as Dictionary).get("player_id", ""))
+	return saved if saved == clean_player_id(saved) else ""
+
+
+static func save_player_id(path: String, id: String) -> bool:
+	## Written to a side file first and then moved into place, so a crash never leaves half a file.
+	var tmp_path: String = "%s.%d.tmp" % [path, OS.get_process_id()]
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if f == null:
+		push_warning("PlatformBridge: could not save the player id to %s, so it lasts for this run only" % path)
+		return false
+	f.store_string(JSON.stringify({"schema_version": "scanmon.player_identity.v1", "player_id": id}, "  ") + "\n")
+	f.close()
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	return DirAccess.rename_absolute(tmp_path, path) == OK
 
 
 func release_ios_camera() -> void:

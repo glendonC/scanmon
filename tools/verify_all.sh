@@ -180,6 +180,7 @@ echo "=========================================="
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_screens_studio_unified.gd
 # Scan experience: camera capture, waiting, analysis, reveal, save
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_scan_experience.gd
+/opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_player_identity.gd
 
 echo ""
 echo "=========================================="
