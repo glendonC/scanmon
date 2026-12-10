@@ -52,6 +52,29 @@ const CAMERA_BASE_FOV: float = 52.0
 const CAMERA_SPRINT_FOV: float = 55.5
 const CAMERA_PERFECT_DODGE_FOV: float = 58.0
 
+# Dialogue interaction focus: portrait close-up shot and depth-of-field tuning
+const FOCUS_PORTRAIT_FOV: float = 38.5
+const FOCUS_SHOT_DISTANCE_M: float = 2.45
+const FOCUS_SHOT_MIN_DISTANCE_M: float = 1.7
+const FOCUS_LOOK_HEIGHT_RATIO: float = 0.72
+const FOCUS_LENS_HEIGHT_RATIO: float = 0.80
+const FOCUS_SWING_RAD: float = 0.14
+const FOCUS_PATH_CLEARANCE_M: float = 0.95
+const FOCUS_CLEAR_PAD_MAX_M: float = 0.62
+const FOCUS_CLEAR_PAD_MIN_M: float = 0.30
+const FOCUS_PLAYER_BODY_RADIUS_M: float = 0.36
+const CAMERA_NEAR_M: float = 0.05
+const FOCUS_FILL_ENERGY: float = 0.85
+const FOCUS_FILL_CONE_DEG: float = 24.0
+const FOCUS_FILL_COLOR: Color = Color(1.0, 0.965, 0.91)
+const FOCUS_PULL_IN_S: float = 0.6
+const FOCUS_PULL_OUT_S: float = 0.5
+const FOCUS_DOF_FAR_PAD_M: float = 0.6
+const FOCUS_DOF_FAR_TRANSITION_M: float = 3.2
+const FOCUS_DOF_NEAR_PAD_M: float = 0.9
+const FOCUS_DOF_NEAR_TRANSITION_M: float = 0.7
+const FOCUS_DOF_AMOUNT: float = 0.14
+
 # Responsive Traversal Physics: Space = Jump, Shift = Sprint (+ Tap Evade) w/ Stamina Meter
 const JUMP_VELOCITY: float = 7.6
 const GRAVITY_RISE: float = 21.0
@@ -167,21 +190,31 @@ var _sprint_key_held: bool = false
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 
-# Spring-damped non-fighting camera orbit + FOV kick + AAA Multi-Input Camera
+# Spring-damped non-fighting camera orbit + FOV kick + AAA Multi-Input Camera.
+# Rig: CameraOrbitPivot -> CameraSpringArm -> CameraSpringTip. MainCamera is a sibling of the pivot on this
+# node and copies the settled tip each physics tick, so SpringArm3D never owns the camera transform.
 var _cam_pivot: Node3D = null
 var _cam_spring: SpringArm3D = null
+var _cam_tip: CameraSpringTip = null
 var _camera: Camera3D = null
 var _camera_attrs: CameraAttributesPractical = null
 var _cam_yaw: float = -0.55
+var _cam_rig_fov: float = CAMERA_BASE_FOV
 
-# Cinematic 3D Interaction Focus Pull + Real Metal 4.0 Depth-of-Field Bokeh state
+# Dialogue interaction focus: blend from the spring tip to a portrait close-up with depth of field.
 var _focus_active: bool = false
 var _focus_blend: float = 0.0
 var _focus_subject_pos: Vector3 = Vector3.ZERO
 var _focus_subject_height_m: float = 1.45
-var _focus_target_fov: float = 38.5
+var _focus_target_fov: float = FOCUS_PORTRAIT_FOV
 var _focus_cam_world_pos: Vector3 = Vector3.ZERO
 var _focus_look_world_pos: Vector3 = Vector3.ZERO
+var _focus_shot_player_pos: Vector3 = Vector3(1e6, 1e6, 1e6)
+var _focus_distance_m: float = 0.0
+var _focus_arc_offset: Vector3 = Vector3.ZERO
+var _focus_near_m: float = CAMERA_NEAR_M
+var _focus_fill: SpotLight3D = null
+var _focus_dof_applied_t: float = -1.0
 var _cam_pitch: float = -0.34
 var _cam_zoom_distance: float = CAM_ZOOM_DEFAULT_M
 var _cam_trauma: float = 0.0
@@ -568,7 +601,7 @@ func trigger_camera_fov_kick(target_fov: float, duration_s: float = 0.24) -> voi
 
 func trigger_camera_zoom_punch(fov_delta: float = -7.5, duration_s: float = 0.28, trauma: float = 0.36) -> void:
 	## Crisp Nintendo/HoYoverse dynamic camera zoom-punch + spring-back!
-	var base_fov: float = float(_camera.fov) if _camera != null else 54.0
+	var base_fov: float = _cam_rig_fov
 	var punch_fov: float = clampf(base_fov + fov_delta, 40.0, 66.0)
 	_last_zoom_punch_fov = punch_fov
 	trigger_camera_fov_kick(punch_fov, maxf(0.14, duration_s))
@@ -580,15 +613,15 @@ func get_last_zoom_punch_fov() -> float:
 	return _last_zoom_punch_fov
 
 
-func enter_interaction_focus(subject_world_pos: Vector3, subject_height_m: float = 1.48, portrait_fov: float = 38.5) -> void:
-	## Smoothly pulls the 3D camera into an intimate over-the-shoulder two-shot with
-	## shallow Depth-of-Field bokeh locked onto the NPC / prop / portal!
+func enter_interaction_focus(subject_world_pos: Vector3, subject_height_m: float = 1.48, portrait_fov: float = FOCUS_PORTRAIT_FOV) -> void:
+	## Pulls the camera from the spring tip into a portrait close-up of the NPC / prop / portal,
+	## subject dead-center and crisp, with depth of field melting everything behind it.
 	_focus_active = true
 	_focus_subject_pos = subject_world_pos
 	_focus_subject_height_m = clampf(subject_height_m, 0.4, 3.2)
 	_focus_target_fov = clampf(portrait_fov, 32.0, 50.0)
-	_recompute_focus_shot_transforms()
 	_ensure_camera_dof_attributes()
+	_solve_focus_shot()
 
 
 func exit_interaction_focus() -> void:
@@ -603,91 +636,187 @@ func get_interaction_focus_blend() -> float:
 	return _focus_blend
 
 
+func get_interaction_focus_distance() -> float:
+	## Lens-to-subject focus distance in metres while the pull is engaged (0.0 when depth of field is off).
+	return _focus_distance_m
+
+
 func set_interaction_focus_instant_for_test(active: bool, subject_world_pos: Vector3 = Vector3.ZERO, subject_height_m: float = 1.48) -> void:
 	if active:
-		enter_interaction_focus(subject_world_pos, subject_height_m, 38.5)
+		enter_interaction_focus(subject_world_pos, subject_height_m, FOCUS_PORTRAIT_FOV)
 		_focus_blend = 1.0
-		_apply_interaction_focus_camera(1.0)
+		_sync_camera_to_rig()
 	else:
 		_focus_active = false
-		_focus_blend = 0.0
-		if _camera_attrs != null:
-			_camera_attrs.dof_blur_far_enabled = false
-			_camera_attrs.dof_blur_amount = 0.0
-		if _camera != null:
-			_camera.top_level = false
-			_camera.position = Vector3.ZERO
-			_camera.rotation = Vector3.ZERO
-			_camera.fov = CAMERA_BASE_FOV
+		_snap_interaction_focus_off()
+
+
+func _snap_interaction_focus_off() -> void:
+	_focus_blend = 0.0
+	_disable_focus_dof()
+	_sync_camera_to_rig()
 
 
 func _ensure_camera_dof_attributes() -> void:
-	if _camera == null:
+	if _camera == null or _camera_attrs != null:
 		return
-	if _camera_attrs == null:
-		_camera_attrs = CameraAttributesPractical.new()
+	_camera_attrs = CameraAttributesPractical.new()
+	_camera_attrs.dof_blur_far_enabled = false
+	_camera_attrs.dof_blur_near_enabled = false
+	_camera_attrs.dof_blur_amount = 0.0
+	_camera.attributes = _camera_attrs
+	# Soft portrait fill riding on the lens: lifts a backlit face without flattening a sunlit one.
+	_focus_fill = SpotLight3D.new()
+	_focus_fill.name = "FocusPortraitFill"
+	_focus_fill.light_color = FOCUS_FILL_COLOR
+	_focus_fill.light_energy = 0.0
+	_focus_fill.light_specular = 0.15
+	_focus_fill.shadow_enabled = false
+	_focus_fill.spot_angle = FOCUS_FILL_CONE_DEG
+	_focus_fill.spot_angle_attenuation = 1.6
+	_focus_fill.spot_attenuation = 0.8
+	_focus_fill.position = Vector3(0.35, 0.3, 0.0)
+	_focus_fill.visible = false
+	_camera.add_child(_focus_fill)
+	# Round, high-sample bokeh on desktop GPUs; phones keep the project default (hexagon, medium).
+	if not touch_controls_active and DisplayServer.get_name() != "headless":
+		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_CIRCLE)
+		RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_HIGH, false)
+
+
+func _disable_focus_dof() -> void:
+	_focus_distance_m = 0.0
+	_focus_dof_applied_t = -1.0
+	if _focus_fill != null:
+		_focus_fill.visible = false
+	if _camera_attrs != null:
 		_camera_attrs.dof_blur_far_enabled = false
 		_camera_attrs.dof_blur_near_enabled = false
 		_camera_attrs.dof_blur_amount = 0.0
-		_camera.attributes = _camera_attrs
 
 
-func _recompute_focus_shot_transforms() -> void:
+func _solve_focus_shot() -> void:
+	## Solves the close-up once per focus (and again only if the player is displaced): a reverse single on
+	## the subject from the player's side at portrait distance, a touch off-axis toward whichever side has
+	## the clearer view. The near plane is pushed out to just in front of the subject, so the player's own
+	## avatar, squad and companion can never stand between the lens and the face.
+	_focus_shot_player_pos = global_position
 	var to_subj := Vector3(_focus_subject_pos.x - global_position.x, 0.0, _focus_subject_pos.z - global_position.z)
-	var dist := to_subj.length()
-	var fwd: Vector3
-	if dist > 0.15:
-		fwd = to_subj / dist
+	var player_dist: float = to_subj.length()
+	var toward_player: Vector3
+	if player_dist > 0.15:
+		toward_player = -to_subj / player_dist
 	else:
-		fwd = Vector3(sin(_facing_yaw), 0.0, cos(_facing_yaw)).normalized()
-	# Right-handed screen-right vector = fwd x UP!
-	var right_v := fwd.cross(Vector3.UP).normalized()
-	# Heroic cinematic portrait medium close-up: stand ~2.45m in front of the NPC with subtle over-shoulder offset,
-	# aiming right at upper chest (1.06m) so the NPC's face & shoulders sit squarely in the upper-center ABOVE the dialogue plate!
-	var cam_anchor: Vector3 = _focus_subject_pos - fwd * 2.45 + right_v * 0.34 + Vector3(0.0, 1.38, 0.0)
-	var look_anchor: Vector3 = _focus_subject_pos + Vector3(0.0, clampf(_focus_subject_height_m * 0.72, 0.85, 1.15), 0.0)
-	var world_3d := get_world_3d()
-	if world_3d != null:
-		var back_v := cam_anchor - look_anchor
-		var desired_d := back_v.length()
-		if desired_d > 0.5:
-			var safe_d := compute_occluded_camera_distance(world_3d.direct_space_state, look_anchor, back_v / desired_d, desired_d)
-			cam_anchor = look_anchor + (back_v / desired_d) * maxf(1.85, safe_d)
-	_focus_cam_world_pos = cam_anchor
+		toward_player = -Vector3(sin(_facing_yaw), 0.0, cos(_facing_yaw)).normalized()
+	var look_anchor: Vector3 = _focus_subject_pos + Vector3(0.0, _focus_subject_height_m * FOCUS_LOOK_HEIGHT_RATIO, 0.0)
+	var lens_rise: float = _focus_subject_height_m * (FOCUS_LENS_HEIGHT_RATIO - FOCUS_LOOK_HEIGHT_RATIO)
+	var swing: float = FOCUS_SWING_RAD
+
+	var world_3d := get_world_3d() if is_inside_tree() else null
+	var best_pos: Vector3 = look_anchor + toward_player * FOCUS_SHOT_DISTANCE_M
+	var best_dist: float = -1.0
+	var best_side: float = 1.0
+	for side: float in [1.0, -1.0]:
+		var dir_h: Vector3 = toward_player.rotated(Vector3.UP, swing * side)
+		var back_v: Vector3 = (dir_h * FOCUS_SHOT_DISTANCE_M + Vector3(0.0, lens_rise, 0.0))
+		var want_d: float = back_v.length()
+		var back_n: Vector3 = back_v / want_d
+		var safe_d: float = want_d
+		if world_3d != null:
+			safe_d = compute_occluded_camera_distance(world_3d.direct_space_state, look_anchor, back_n, want_d)
+		safe_d = maxf(FOCUS_SHOT_MIN_DISTANCE_M, safe_d)
+		if safe_d > best_dist + 0.05:
+			best_dist = safe_d
+			best_pos = look_anchor + back_n * safe_d
+			best_side = side
+	_focus_cam_world_pos = best_pos
 	_focus_look_world_pos = look_anchor
+	# Clear zone: everything nearer than the subject's front is clipped. The pad tightens when the player
+	# stands almost on top of the subject so their body is removed whole instead of being sliced.
+	var clear_pad: float = clampf(player_dist - FOCUS_PLAYER_BODY_RADIUS_M, FOCUS_CLEAR_PAD_MIN_M, FOCUS_CLEAR_PAD_MAX_M)
+	_focus_near_m = maxf(CAMERA_NEAR_M, best_dist - clear_pad)
+
+	# Arc the travel path sideways when the straight line from the spring tip would cut through the player.
+	_focus_arc_offset = Vector3.ZERO
+	if _cam_tip != null and _cam_tip.is_inside_tree():
+		var from_pos: Vector3 = _cam_tip.global_position
+		var seg: Vector3 = best_pos - from_pos
+		var seg_len_sq: float = seg.length_squared()
+		if seg_len_sq > 0.01:
+			var body_pt: Vector3 = global_position + Vector3(0.0, 1.1, 0.0)
+			var t_seg: float = clampf((body_pt - from_pos).dot(seg) / seg_len_sq, 0.0, 1.0)
+			var miss: float = body_pt.distance_to(from_pos + seg * t_seg)
+			if miss < FOCUS_PATH_CLEARANCE_M:
+				var side_dir: Vector3 = toward_player.rotated(Vector3.UP, PI * 0.5 * best_side)
+				_focus_arc_offset = side_dir * (FOCUS_PATH_CLEARANCE_M - miss) + Vector3(0.0, 0.25, 0.0)
+	_focus_dof_applied_t = -1.0
 
 
-func _apply_interaction_focus_camera(blend_t: float) -> void:
-	if _camera == null or _cam_spring == null or not _camera.is_inside_tree():
+func _step_interaction_focus(delta: float) -> void:
+	## Advances the pull on a fixed duration (eased in `_sync_camera_to_rig`), then shuts depth of field off.
+	if _focus_active:
+		if _focus_blend < 1.0:
+			_focus_blend = minf(1.0, _focus_blend + delta / FOCUS_PULL_IN_S)
+		if global_position.distance_squared_to(_focus_shot_player_pos) > 0.04:
+			_solve_focus_shot()
+	elif _focus_blend > 0.0:
+		_focus_blend = maxf(0.0, _focus_blend - delta / FOCUS_PULL_OUT_S)
+		if _focus_blend <= 0.0:
+			_disable_focus_dof()
+
+
+func _sync_camera_to_rig() -> void:
+	## Single writer of the camera transform, FOV and near plane. Runs once per physics tick right after
+	## SpringArm3D's internal pass (via CameraSpringTip), so the camera always shows the settled tip.
+	if _camera == null or _cam_tip == null or not _camera.is_inside_tree():
 		return
-	_recompute_focus_shot_transforms()
-	var rest_pos: Vector3 = _cam_spring.global_position + _cam_spring.global_transform.basis.z * _cam_spring.spring_length
-	var rest_basis: Basis = _cam_spring.global_transform.basis
-	var smooth_t: float = blend_t * blend_t * (3.0 - 2.0 * blend_t)
-	var target_pos: Vector3 = rest_pos.lerp(_focus_cam_world_pos, smooth_t)
-	var look_xform := Transform3D(Basis.IDENTITY, target_pos)
-	var dir_to_look := _focus_look_world_pos - target_pos
-	if dir_to_look.length_squared() > 0.01:
-		var safe_up := Vector3.FORWARD if absf(dir_to_look.normalized().dot(Vector3.UP)) > 0.96 else Vector3.UP
-		look_xform = look_xform.looking_at(_focus_look_world_pos, safe_up)
-	var blended_basis: Basis = rest_basis.orthonormalized().slerp(look_xform.basis.orthonormalized(), smooth_t)
-	# Detach from SpringArm3D while focused so Godot's SpringArm internal physics pass cannot snap camera position back!
-	if not _camera.top_level:
-		_camera.top_level = true
-	_camera.global_transform = Transform3D(blended_basis, target_pos)
-	_camera.fov = lerpf(CAMERA_BASE_FOV, _focus_target_fov, smooth_t)
+	var rest: Transform3D = _cam_tip.global_transform
+	if _focus_blend <= 0.0:
+		_camera.global_transform = rest
+		_set_camera_lens(_cam_rig_fov, CAMERA_NEAR_M)
+		return
+	var ease_t: float = _focus_blend * _focus_blend * (3.0 - 2.0 * _focus_blend)
+	var cam_pos: Vector3 = rest.origin.lerp(_focus_cam_world_pos, ease_t) + _focus_arc_offset * sin(PI * ease_t)
+	var look_basis: Basis = rest.basis
+	var to_look: Vector3 = _focus_look_world_pos - cam_pos
+	if to_look.length_squared() > 0.01:
+		var safe_up: Vector3 = Vector3.FORWARD if absf(to_look.normalized().dot(Vector3.UP)) > 0.96 else Vector3.UP
+		look_basis = Basis.looking_at(to_look, safe_up)
+	_camera.global_transform = Transform3D(rest.basis.orthonormalized().slerp(look_basis, ease_t), cam_pos)
+	_set_camera_lens(lerpf(_cam_rig_fov, _focus_target_fov, ease_t), lerpf(CAMERA_NEAR_M, _focus_near_m, ease_t))
+	if _camera_attrs != null and not is_equal_approx(ease_t, _focus_dof_applied_t):
+		# Property writes hit the RenderingServer, so they stop once the pull has settled.
+		_focus_dof_applied_t = ease_t
+		_focus_distance_m = cam_pos.distance_to(_focus_look_world_pos)
+		_camera_attrs.dof_blur_far_enabled = true
+		_camera_attrs.dof_blur_far_distance = _focus_distance_m + FOCUS_DOF_FAR_PAD_M
+		_camera_attrs.dof_blur_far_transition = FOCUS_DOF_FAR_TRANSITION_M
+		_camera_attrs.dof_blur_near_enabled = true
+		_camera_attrs.dof_blur_near_distance = maxf(0.25, _focus_distance_m - FOCUS_DOF_NEAR_PAD_M)
+		_camera_attrs.dof_blur_near_transition = FOCUS_DOF_NEAR_TRANSITION_M
+		_camera_attrs.dof_blur_amount = FOCUS_DOF_AMOUNT * ease_t
+		if _focus_fill != null:
+			_focus_fill.visible = true
+			_focus_fill.spot_range = _focus_distance_m + 3.0
+			_focus_fill.light_energy = FOCUS_FILL_ENERGY * ease_t
 
-	_ensure_camera_dof_attributes()
-	if _camera_attrs != null:
-		if smooth_t > 0.02:
-			var subj_dist: float = target_pos.distance_to(_focus_look_world_pos)
-			_camera_attrs.dof_blur_far_enabled = true
-			_camera_attrs.dof_blur_far_distance = maxf(2.2, subj_dist + 1.35)
-			_camera_attrs.dof_blur_far_transition = 4.8
-			_camera_attrs.dof_blur_amount = 0.16 * smooth_t
-		else:
-			_camera_attrs.dof_blur_far_enabled = false
-			_camera_attrs.dof_blur_amount = 0.0
+
+func _set_camera_lens(fov_deg: float, near_m: float) -> void:
+	# Both setters rebuild the projection on the RenderingServer, so skip them while nothing changes.
+	if not is_equal_approx(_camera.fov, fov_deg):
+		_camera.fov = fov_deg
+	if not is_equal_approx(_camera.near, near_m):
+		_camera.near = near_m
+
+
+class CameraSpringTip extends Node3D:
+	## Marker at the end of the SpringArm3D. As a child of the arm its `_physics_process` runs right after
+	## the arm's internal physics pass, which is the one moment the tip is settled for this tick.
+	var settled: Callable = Callable()
+
+	func _physics_process(_delta: float) -> void:
+		if settled.is_valid():
+			settled.call()
 
 
 func trigger_directional_hit_nudge(direction_world: Vector3, strength: float = 0.16) -> void:
@@ -1154,6 +1283,9 @@ var _last_cam_ray_rot: Vector2 = Vector2(1e6, 1e6)
 func set_world_simulation_active(active: bool) -> void:
 	_world_sim_active = active
 	set_physics_process(active)
+	if not active and not _focus_active and _focus_blend > 0.0:
+		# The pull-out cannot finish while paused: land it now so depth of field never lingers.
+		_snap_interaction_focus_off()
 
 
 func _physics_process(delta: float) -> void:
@@ -1746,12 +1878,18 @@ func _setup_camera_rig() -> void:
 	_cam_spring.add_excluded_object(get_rid())
 	_cam_pivot.add_child(_cam_spring)
 
+	_cam_tip = CameraSpringTip.new()
+	_cam_tip.name = "CameraSpringTip"
+	_cam_tip.settled = _sync_camera_to_rig
+	_cam_spring.add_child(_cam_tip)
+
 	_camera = Camera3D.new()
 	_camera.name = "MainCamera"
 	_camera.fov = CAMERA_BASE_FOV
 	_camera.far = 1400.0
 	_camera.current = true
-	_cam_spring.add_child(_camera)
+	add_child(_camera)
+	_camera.global_transform = _cam_tip.global_transform
 
 
 func _sample_continuous_camera_orbit(delta: float) -> void:
@@ -1862,13 +2000,12 @@ func _update_camera(delta: float) -> void:
 	_cam_spring.spring_length = lerpf(_cam_spring.spring_length, effective_len, 1.0 - exp(-len_rate * delta))
 
 	# Smooth dynamic FOV kick (Sprint 52 -> 55.5; Perfect Dodge 52 -> 58 -> 52; Finisher/Counter 52 -> 47 -> 52)
-	if _camera != null:
-		if _cam_fov_kick_timer > 0.0:
-			_cam_fov_kick_timer = maxf(0.0, _cam_fov_kick_timer - delta)
-			_camera.fov = lerpf(_camera.fov, _cam_fov_target, 1.0 - exp(-18.0 * delta))
-		else:
-			var rest_fov: float = CAMERA_SPRINT_FOV if is_sprinting else CAMERA_BASE_FOV
-			_camera.fov = lerpf(_camera.fov, rest_fov, 1.0 - exp(-8.5 * delta))
+	if _cam_fov_kick_timer > 0.0:
+		_cam_fov_kick_timer = maxf(0.0, _cam_fov_kick_timer - delta)
+		_cam_rig_fov = lerpf(_cam_rig_fov, _cam_fov_target, 1.0 - exp(-18.0 * delta))
+	else:
+		var rest_fov: float = CAMERA_SPRINT_FOV if is_sprinting else CAMERA_BASE_FOV
+		_cam_rig_fov = lerpf(_cam_rig_fov, rest_fov, 1.0 - exp(-8.5 * delta))
 
 	_cam_trauma = maxf(0.0, _cam_trauma - delta * 2.2)
 	var shake: float = _cam_trauma * _cam_trauma * 0.16
@@ -1885,18 +2022,5 @@ func _update_camera(delta: float) -> void:
 	_cam_pivot.rotation.y = lerp_angle(_cam_pivot.rotation.y, _cam_yaw, 1.0 - exp(-rot_damp * delta))
 	_cam_pivot.rotation.x = lerpf(_cam_pivot.rotation.x, target_pitch, 1.0 - exp(-rot_damp * delta))
 
-	# Smooth Cinematic Interaction Focus Pull + Metal 4.0 Depth-of-Field Bokeh!
-	var want_focus: float = 1.0 if _focus_active else 0.0
-	if absf(_focus_blend - want_focus) > 0.002 or _focus_blend > 0.002:
-		_focus_blend = lerpf(_focus_blend, want_focus, 1.0 - exp(-8.5 * delta))
-		if not _focus_active and _focus_blend < 0.01:
-			_focus_blend = 0.0
-			if _camera != null:
-				_camera.top_level = false
-				_camera.position = Vector3.ZERO
-				_camera.rotation = Vector3.ZERO
-			if _camera_attrs != null:
-				_camera_attrs.dof_blur_far_enabled = false
-				_camera_attrs.dof_blur_amount = 0.0
-		else:
-			_apply_interaction_focus_camera(_focus_blend)
+	# The camera itself is written once per tick by `_sync_camera_to_rig`, after the spring arm settles.
+	_step_interaction_focus(delta)

@@ -106,6 +106,7 @@ static func get_city_ground_elevation_y(city_id: String, pos_xz: Vector3) -> flo
 
 const AUTONOMOUS_SPAR_RANGE_M: float = 14.0
 const COMPANION_FOLLOW_DIST_M: float = 1.8
+const DEFAULT_TRAINER_HEIGHT_M: float = 1.72
 const NAMETAG_MAX_DIST_M: float = 32.0
 const NAMETAG_FADE_START_M: float = 24.0
 const SPAR_TOAST_HEARING_DIST_M: float = 30.0
@@ -351,6 +352,7 @@ func spawn_trainers(
 			"spar_focus_pos": start_pos,
 			"challenge_target_pos": start_pos,
 			"pos": Vector3(start_pos.x, 0.0, start_pos.z),
+			"height_m": target_h,
 			"vel": init_fwd * float(spec["walk_speed"]),
 			"yaw": init_yaw,
 			"comp_pos": Vector3(comp_start.x, 0.0, comp_start.z),
@@ -560,6 +562,7 @@ func get_trainer_dialogue_info(trainer_id: String) -> Dictionary:
 		"default_squad_size": def_squad_size,
 		"squad_size": def_squad_size,
 		"position": pos,
+		"height_m": float(live_tr.get("height_m", persona.get("height_m", DEFAULT_TRAINER_HEIGHT_M))),
 		"home_district": home_dist,
 		"beacon_color": beacon_col,
 	}
@@ -1495,6 +1498,7 @@ func get_nearest_interactable_trainer(player_pos: Vector3, max_dist_m: float = 8
 		"duel_active": bool(hit.get("duel_active", false)),
 		"state": _state_to_string(int(hit["state"])),
 		"pos": hit["pos"] as Vector3,
+		"height_m": float(hit.get("height_m", DEFAULT_TRAINER_HEIGHT_M)),
 	}
 
 

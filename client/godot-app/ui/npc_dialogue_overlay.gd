@@ -1207,6 +1207,13 @@ func get_current_npc_id() -> String:
 	return _current_npc_id
 
 
+func get_plate_rect() -> Rect2:
+	## Screen rect the dialogue UI occupies (plate plus anything breaking above it), in viewport pixels.
+	## The focus camera frames the speaker so the head and chest stay above this rect.
+	_ensure_ui_built()
+	return Rect2(position + _stage.position, _stage.size)
+
+
 func get_choice_buttons() -> Array:
 	_ensure_ui_built()
 	return _choice_buttons.duplicate()

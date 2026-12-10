@@ -465,7 +465,7 @@ func trigger_nearby_npc_interaction() -> void:
 			if frozen_p != Vector3.ZERO:
 				npc_pos = frozen_p
 		if mc.player != null and mc.player.has_method("enter_interaction_focus"):
-			mc.player.enter_interaction_focus(npc_pos, 1.48, 38.5)
+			mc.player.enter_interaction_focus(npc_pos, float(near_t.get("height_m", 1.72)), 38.5)
 		if mc.optical_companion_3d != null:
 			mc.optical_companion_3d.set_mood("listening")
 			mc.optical_companion_3d.set_look_target(npc_pos + Vector3(0.0, 1.42, 0.0), true)
