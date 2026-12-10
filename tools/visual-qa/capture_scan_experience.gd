@@ -15,6 +15,15 @@ extends SceneTree
 ##     -- --out <abs dir> --only <id,id,...> --res 1280x800,1720x720
 ##
 ## Exit code: 0 when every requested capture was written and checked, 1 otherwise, 2 on bad args.
+##
+## `--live` runs one real scan instead of the staged shots: it joins the room on the server named
+## by SCANMON_GATEWAY_URL (token in SCANMON_LAN_TOKEN), takes a photo from the synthetic camera
+## feed, lets the game send it, and saves a shot at every stage the server reports, at the facts,
+## at every beat of the reveal, in the world, and again after the game is rebuilt on the same
+## save. It keeps its save in a file of its own and removes it. Options: --room <code> (NYC1),
+## --name <player name> (Ada), --object mug|ball (mug). The picture is a drawing, not a
+## photograph: the mug is a kind of object the server already has a species for, the tennis
+## ball is not, so `--object ball` exercises a first discovery (slower, and it costs more).
 
 const SHOT_IDS: Array[String] = [
 	"scan_sample",
@@ -43,6 +52,8 @@ const WATCHDOG_MSEC: int = 60000
 const FEED_SIZE: Vector2i = Vector2i(1280, 720)
 ## Largest colour error allowed between the fed picture and the converted frame (0..1 per channel).
 const COLOR_TOLERANCE: float = 0.06
+const LIVE_TIMEOUT_MSEC: int = 240000
+const LIVE_BEAT_SHOT_DELAY_MSEC: int = 650
 
 var _main: Node = null
 var _out_dir: String = ""
@@ -57,6 +68,11 @@ var _feed_cbcr: Image = null
 var _feed_src: Image = null
 var _feeding: bool = false
 var _exit_code: int = 0
+var _live: bool = false
+var _live_room: String = "NYC1"
+var _live_name: String = "Ada"
+var _live_object: String = "mug"
+var _live_n: int = 0
 
 
 func _initialize() -> void:
@@ -67,11 +83,19 @@ func _initialize() -> void:
 	var i := 0
 	while i < argv.size():
 		var a := String(argv[i])
-		if (a == "--out" or a == "--only" or a == "--res") and i + 1 < argv.size():
+		if a == "--live":
+			_live = true
+		elif (a == "--out" or a == "--only" or a == "--res" or a == "--room" or a == "--name" or a == "--object") and i + 1 < argv.size():
 			var v := String(argv[i + 1]).strip_edges()
 			i += 1
 			if a == "--out":
 				out_dir = v.simplify_path()
+			elif a == "--room":
+				_live_room = v.to_upper()
+			elif a == "--name":
+				_live_name = v
+			elif a == "--object":
+				_live_object = v.to_lower()
 			elif a == "--only":
 				only = []
 				for part in v.split(",", false):
@@ -92,6 +116,9 @@ func _initialize() -> void:
 			quit(2)
 			return
 		i += 1
+	if _live:
+		res_list = [res_list[0]] if not res_list.is_empty() else [Vector2i(1280, 800)]
+		only = [SHOT_IDS[0]]
 	if res_list.is_empty() or only.is_empty():
 		print("[SCAN-CAP] BAD ARGS: nothing to capture")
 		quit(2)
@@ -135,11 +162,17 @@ func _run() -> void:
 		print("[SCAN-CAP] FATAL: cannot load %s" % MAIN_SCENE)
 		quit(1)
 		return
-	_main = packed.instantiate()
-	root.add_child(_main)
+	if _live:
+		await _boot_live_game(packed)
+	else:
+		_main = packed.instantiate()
+		root.add_child(_main)
 	_main.set_process_unhandled_input(false)
 	await _wait_frames(8)
 	_build_feed_picture()
+	if _live:
+		await _run_live(packed)
+		return
 
 	for idx in range(_jobs.size()):
 		_job_idx = idx
@@ -378,6 +411,174 @@ func _shot_world_landing() -> bool:
 	return true
 
 
+# ----------------------------------------------------------------------------------------------
+# One real scan, start to finish
+# ----------------------------------------------------------------------------------------------
+
+func _live_save_path() -> String:
+	return "user://scan_live_run_save.json"
+
+
+func _boot_live_game(packed: PackedScene) -> void:
+	## Builds the game on the live run's own save, so the player's save is never touched. The
+	## override stays set until the game has run its _ready (which waits for the first frame
+	## when this is called before the tree is running).
+	var cls: Variant = load("res://scenes/main_controller.gd")
+	cls.save_path_override = _live_save_path()
+	_main = packed.instantiate()
+	root.add_child(_main)
+	while not _main.is_node_ready():
+		await process_frame
+	cls.save_path_override = ""
+
+
+func _live_note(ok: bool, what: String) -> void:
+	print("[SCAN-LIVE] %s %s" % ["OK  " if ok else "FAIL", what])
+	_results.append({"id": "check", "status": "ok" if ok else "fail", "note": what})
+	if not ok:
+		_exit_code = 1
+
+
+func _live_shot(shot: String) -> void:
+	await process_frame
+	_draw_now()
+	_live_n += 1
+	var img := root.get_texture().get_image()
+	var path := _out_dir.path_join("live_%02d_%s.png" % [_live_n, shot])
+	if img == null or img.is_empty() or img.save_png(path) != OK:
+		_live_note(false, "shot %s could not be saved" % shot)
+		return
+	_results.append({"id": "live_" + shot, "status": "ok", "path": path})
+	print("[SCAN-LIVE] shot %s" % path.get_file())
+
+
+func _live_lead_id() -> String:
+	var bps: Array = _main.get("golden_blueprints")
+	return String((bps[0] as Dictionary).get("specimen_id", "")) if not bps.is_empty() else ""
+
+
+func _run_live(packed: PackedScene) -> void:
+	var gw := OS.get_environment("SCANMON_GATEWAY_URL").strip_edges()
+	if gw.is_empty():
+		print("[SCAN-LIVE] FATAL: set SCANMON_GATEWAY_URL and SCANMON_LAN_TOKEN to the running server")
+		quit(2)
+		return
+	_jobs = []
+	for p in [_live_save_path(), "%s_creatures.json" % _live_save_path().get_basename()]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	var bridge: Node = _main.get("platform_bridge")
+	var em := _emergence()
+	var state: Dictionary = {"t0": 0, "sent": false, "stages": [], "beats": [], "queue": [], "reply": {}, "failure": "", "object": "?"}
+	bridge.connect("scan_seen", func(seen: Dictionary) -> void: state["object"] = String(seen.get("object_label", "?")))
+	bridge.connect("scan_progress", func(job: Dictionary) -> void:
+		var st := String(job.get("stage", ""))
+		var stages: Array = state["stages"]
+		if not st.is_empty() and (stages.is_empty() or String(stages[stages.size() - 1]) != st):
+			stages.append(st)
+			print("[SCAN-LIVE] %6.1f s  server stage: %s" % [(Time.get_ticks_msec() - int(state["t0"])) / 1000.0, st])
+			(state["queue"] as Array).append({"shot": "wait_" + st, "due": Time.get_ticks_msec() + 250}))
+	bridge.connect("gateway_scan_completed", func(r: Dictionary) -> void: state["reply"] = r)
+	bridge.connect("gateway_scan_failed", func(msg: String) -> void: state["failure"] = msg)
+	em.connect("reveal_beat", func(id: String, _info: Dictionary) -> void:
+		(state["beats"] as Array).append(id)
+		if id != "stat" and id != "move":
+			print("[SCAN-LIVE] %6.1f s  reveal beat: %s" % [(Time.get_ticks_msec() - int(state["t0"])) / 1000.0, id])
+			(state["queue"] as Array).append({"shot": "reveal_" + id, "due": Time.get_ticks_msec() + LIVE_BEAT_SHOT_DELAY_MSEC}))
+
+	# Join the room, as a player would from the lobby.
+	var room: Node = _main.get("room_client")
+	(_main.get("room_coord") as RefCounted).call("on_join_room_requested", gw, _live_room, _live_name)
+	var join_deadline := Time.get_ticks_msec() + 10000
+	while Time.get_ticks_msec() < join_deadline and not bool(room.call("is_connected_to_room")):
+		await process_frame
+	_live_note(bool(room.call("is_connected_to_room")), "joined room %s on the server as %s" % [_live_room, _live_name])
+
+	# The camera, one press of the shutter, and the game sends the photo on its own.
+	var scan := _open_scan_clean()
+	var idx := _ensure_feed()
+	scan.call("enter_camera_mode", idx)
+	_feeding = true
+	await _settle(1.0)
+	await _live_shot("camera")
+	scan.connect("camera_photo_scan_requested", func(_img: Image) -> void:
+		state["sent"] = true
+		state["t0"] = Time.get_ticks_msec())
+	_live_note(bool(scan.call("take_photo")), "one press of the shutter froze the camera picture")
+	await _settle(0.4)
+	await _live_shot("review")
+
+	var deadline := Time.get_ticks_msec() + LIVE_TIMEOUT_MSEC
+	var facts_shot := false
+	while Time.get_ticks_msec() < deadline and String(state["failure"]).is_empty() and not (state["beats"] as Array).has("done"):
+		await process_frame
+		var queue: Array = state["queue"]
+		while not queue.is_empty() and Time.get_ticks_msec() >= int((queue[0] as Dictionary)["due"]):
+			await _live_shot(String((queue.pop_front() as Dictionary)["shot"]))
+		var facts: Array = em.call("get_facts")
+		if not facts_shot and not facts.is_empty() and int(em.call("get_facts_shown")) >= facts.size():
+			facts_shot = true
+			print("[SCAN-LIVE] %6.1f s  all %d facts on screen" % [(Time.get_ticks_msec() - int(state["t0"])) / 1000.0, facts.size()])
+			await _live_shot("facts")
+	_stop_feeding()
+	if not String(state["failure"]).is_empty():
+		await _settle(0.6)
+		await _live_shot("failed")
+		_live_note(false, "the scan failed: %s" % String(state["failure"]))
+		_finish()
+		return
+	_live_note(bool(state["sent"]), "the game sent the photo on its own after the review hold")
+	_live_note((state["beats"] as Array).has("done"), "the reveal played to its end (%s)" % ", ".join(PackedStringArray(state["beats"] as Array)))
+	await _settle(0.8)
+	await _live_shot("reveal_end")
+	var reply: Dictionary = state["reply"]
+	var bp: Dictionary = reply.get("blueprint", {})
+	var sid: String = String(bp.get("specimen_id", ""))
+	var reply_file := FileAccess.open(_out_dir.path_join("live_reply.json"), FileAccess.WRITE)
+	if reply_file != null:
+		reply_file.store_string(JSON.stringify(reply, "  "))
+		reply_file.close()
+	var store: RefCounted = _main.get("progression_store")
+	var creatures_path := "%s_creatures.json" % _live_save_path().get_basename()
+	_live_note(bool(_main.get("scan_persistence_enabled")) and String(store.get("save_path")) == _live_save_path(), "the game keeps its scans in the live run's own save (%s)" % String(store.get("save_path")))
+	_live_note(FileAccess.file_exists(creatures_path) and FileAccess.get_file_as_string(creatures_path).contains(sid), "the creature was saved before the player took it (%d kept)" % (store.call("get_scanned_creatures") as Array).size())
+	var stages_seen: Array = state["stages"]
+	_live_note(stages_seen.size() >= 2 and String(stages_seen[stages_seen.size() - 1]) == "done", "the server reported its stages: %s (cache hit: %s)" % [", ".join(PackedStringArray(stages_seen)), str(reply.get("cache_hit", false))])
+	_live_note(not sid.is_empty(), "the server made %s (%s, %s, first discovery: %s, object read as: %s)" % [String(bp.get("display_name", "?")), String((bp.get("taxonomy", {}) as Dictionary).get("rarity_tier", "?")), String(bp.get("species_id", "?")), str(reply.get("first_discovery", false)), String(state["object"])])
+	_live_note(facts_shot, "the facts read off the photo were shown before the creature")
+
+	# Into the world.
+	em.call("enter_world")
+	await _settle(2.5)
+	await _live_shot("world")
+	_live_note(String(_main.get("current_ui_screen")) == "PLAY", "Enter the world lands in the world (%s)" % String(_main.get("current_ui_screen")))
+	_live_note(not sid.is_empty() and _live_lead_id() == sid, "the scanned creature leads the roster")
+	var saved_text := FileAccess.get_file_as_string(creatures_path)
+	_live_note(not sid.is_empty() and saved_text.contains(sid), "the creature is in the save file (%d bytes)" % saved_text.length())
+
+	# A restart: the game is torn down and built again on the same save.
+	_scan().call("show_sample", 0)
+	if _feed != null:
+		CameraServer.remove_feed(_feed)
+		_feed = null
+	root.remove_child(_main)
+	_main.free()
+	await _wait_frames(6)
+	await _boot_live_game(packed)
+	_main.set_process_unhandled_input(false)
+	await _wait_frames(8)
+	await _apply_resolution(root.size)
+	_main.call("set_ui_screen", "PLAY", false)
+	(_main.get("player") as Node).call("recenter_camera_behind_character")
+	await _settle(2.5)
+	await _live_shot("world_after_restart")
+	_live_note(not sid.is_empty() and _live_lead_id() == sid, "after a restart the creature is still there, leading the roster")
+	for p in [_live_save_path(), "%s_creatures.json" % _live_save_path().get_basename()]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	_finish()
+
+
 func _shot_reveal(bp_index: int, beat: int, into_s: float, tier: String, first: bool) -> bool:
 	## Holds the reveal `into_s` seconds into a beat, for one of the sample creatures at a tier.
 	_stop_feeding()
@@ -414,7 +615,9 @@ func _build_feed_picture() -> void:
 		var row := Color(0.80, 0.76, 0.70).lerp(Color(0.52, 0.46, 0.40), t)
 		for x in range(w):
 			img.set_pixel(x, y, row)
-	var cx := w * 0.5
+	# A live run moves the mug a little each time, so the server cannot answer from its cache of
+	# an earlier identical picture and has to look again.
+	var cx := w * 0.5 + (float(int(Time.get_unix_time_from_system()) % 41) - 20.0 if _live else 0.0)
 	var cy := h * 0.54
 	for y in range(h):
 		for x in range(w):
@@ -424,7 +627,19 @@ func _build_feed_picture() -> void:
 			var hx := (float(x) - (cx + 185.0)) / 70.0
 			var hy := (float(y) - cy) / 95.0
 			var ring := hx * hx + hy * hy
-			if body:
+			if _live_object == "ball":
+				# A tennis ball: a lit yellow-green sphere with two pale seams.
+				var bx := float(x) - cx
+				var by := float(y) - cy
+				var dist := sqrt(bx * bx + by * by)
+				if dist <= 175.0:
+					var lit := 0.62 + 0.38 * clampf(1.0 - Vector2(bx + 60.0, by + 70.0).length() / 260.0, 0.0, 1.0)
+					var seam_l := absf(Vector2(bx + 255.0, by).length() - 215.0) < 5.0
+					var seam_r := absf(Vector2(bx - 255.0, by).length() - 215.0) < 5.0
+					img.set_pixel(x, y, Color(0.93, 0.93, 0.86) * lit if (seam_l or seam_r) else Color(0.78, 0.86, 0.16) * lit)
+				elif by > 150.0 and absf(bx) < 190.0 - (by - 150.0) * 2.4:
+					img.set_pixel(x, y, Color(0.36, 0.32, 0.28))
+			elif body:
 				var shade := 0.72 + 0.28 * (1.0 - absf(dx + 0.35))
 				img.set_pixel(x, y, Color(0.80 * shade, 0.33 * shade, 0.22 * shade))
 			elif ring <= 1.0 and ring >= 0.42 and float(x) > cx + 150.0:
@@ -568,5 +783,5 @@ func _finish() -> void:
 	if f != null:
 		f.store_string(JSON.stringify({"captures": _results}, "  "))
 		f.close()
-	print("[SCAN-CAP] DONE: %d of %d captures, exit %d, out %s" % [_results.filter(func(r: Dictionary) -> bool: return String(r["status"]) == "ok").size(), _jobs.size(), _exit_code, _out_dir])
+	print("[SCAN-CAP] DONE: %d of %d captures, exit %d, out %s" % [_results.filter(func(r: Dictionary) -> bool: return String(r["status"]) == "ok" and String(r["id"]) != "check").size(), _live_n if _live else _jobs.size(), _exit_code, _out_dir])
 	quit(_exit_code)
