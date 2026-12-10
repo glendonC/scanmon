@@ -1,0 +1,271 @@
+{
+  "schema_version": "scanmon.species_enrichments_pack.v1",
+  "generated_utc": "2026-12-09T03:48:40Z",
+  "model_id": "claude-opus-5-5",
+  "prompt_version": "species_enricher_opus_v1.0",
+  "species_count": 6,
+  "total_generation_cost_micro_usd": 240898,
+  "total_generation_cost_usd": 0.240898,
+  "generation_telemetry": [
+    {
+      "species_id": "species_kilnmug",
+      "model_id": "claude-opus-5-5",
+      "latency_ms": 16110,
+      "input_tokens": 2360,
+      "output_tokens": 1401,
+      "cache_creation_tokens": 2635,
+      "cache_read_tokens": 0,
+      "cost_micro_usd": 50635,
+      "request_id": "msg_011ChqU1gYeuEdwFzYtFcptZ"
+    },
+    {
+      "species_id": "species_voltcoil",
+      "model_id": "claude-opus-5-5",
+      "latency_ms": 15828,
+      "input_tokens": 2330,
+      "output_tokens": 1436,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 2635,
+      "cost_micro_usd": 38567,
+      "request_id": "msg_011ChqU2s3huwRXmqRGAPdxq"
+    },
+    {
+      "species_id": "species_lumenfacet",
+      "model_id": "claude-opus-5-5",
+      "latency_ms": 16272,
+      "input_tokens": 2323,
+      "output_tokens": 1475,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 2635,
+      "cost_micro_usd": 39319,
+      "request_id": "msg_011ChqU42iQZmeyRe3RWrmk3"
+    },
+    {
+      "species_id": "species_chimebell",
+      "model_id": "claude-opus-5-5",
+      "latency_ms": 14032,
+      "input_tokens": 2310,
+      "output_tokens": 1315,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 2635,
+      "cost_micro_usd": 36067,
+      "request_id": "msg_011ChqU5Ejjq5Mea9L8yju9P"
+    },
+    {
+      "species_id": "species_plushdamper",
+      "model_id": "claude-opus-5-5",
+      "latency_ms": 17024,
+      "input_tokens": 2337,
+      "output_tokens": 1466,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 2635,
+      "cost_micro_usd": 39195,
+      "request_id": "msg_011ChqU6GdsRTdtFziUfUChg"
+    },
+    {
+      "species_id": "species_stonebulwark",
+      "model_id": "claude-opus-5-5",
+      "latency_ms": 16632,
+      "input_tokens": 2307,
+      "output_tokens": 1368,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 2635,
+      "cost_micro_usd": 37115,
+      "request_id": "msg_011ChqU7X7HqD4S9FsUWJer5"
+    }
+  ],
+  "enrichments": {
+    "species_kilnmug": {
+      "schema_version": "scanmon.species_enrichment.v1",
+      "species_id": "species_kilnmug",
+      "tagline": "Kiln-Fired Plaza Thermal Hopper",
+      "field_notes": "Kilnmug hops the warm cobbles around Washington Square's fountain plaza, sloshing scalding brew from its glazed rim to slick the stones before a mischievous shoulder-first bash, and its kiln-speckled glaze freckles shimmer whenever a rival steps into the puddle. It soaks up afternoon heat from sun-baked brick stoops and steam-venting manhole grates, then shies away from icy hydrant spray, because a sudden chill threatens hairline crazing across its fired shell.",
+      "silhouette_design_cues": [
+        "Squat rounded terracotta barrel body with a flared glossy cream rim",
+        "Single looped mug-handle tail arcing behind like a question mark",
+        "Stubby unglazed clay-foot legs coiled for short springy hops"
+      ],
+      "counterplay_tips": [
+        "Watch for the 24-tick glaze core glow before Kiln Surge and sidestep out of the superheated zone, then hit back with Kinetic strikes while its shell cools from the thermal-shock delta.",
+        "Scald Pour and Rim Bash cannot fully pay off unless the ground is wet or you are flagged brittle, so stay on dry cobblestones under SoHo awnings. Bait its Acoustic-bypassing hops into the open and punish the landing during its poise stagger window."
+      ],
+      "ability_flavor": {
+        "abl_kilnmug_rim_bash": "Kilnmug tilts its glossy rim forward with a telltale ceramic clack, then swings a double-impulse Kinetic melee arc that hits hardest against brittle targets caught within close range.",
+        "abl_kilnmug_scald_splash": "Steam rises off its brim for a long 16-tick windup before it tips forward and pours a hissing Fluid-Thermal cone across the ground, leaving a Wet scald zone that punishes anyone loitering in plaza puddles.",
+        "abl_kilnmug_handle_hop": "Crouching low on its clay feet with a dull thump, Kilnmug flings itself forward along a Kinetic dash vector, swinging its handle loop for momentum, and the impulse slips past Acoustic dampening.",
+        "abl_kilnmug_kiln_surge": "Its glaze core glows furnace-orange through a slow 24-tick kiln rumble before it erupts in a point AoE of Thermal-Fluid force, superheating the ground in a signature blast that exploits thermal-shock deltas.",
+        "abl_kilnmug_steam_hop": "A sharp steam puff vents from its brim as Kilnmug skims forward on a Thermal-Kinetic dash vector, a scalding reposition whose impulse bypasses Acoustic dampening."
+      },
+      "object_to_anatomy_mapping": {
+        "source_object_archetype": "glazed terracotta ceramic mug",
+        "torso_shell": "The mug's round hollow vessel becomes a plump barrel torso, its kiln-vessel back shell holding a warm reservoir of brew that sloshes visibly as it breathes and hops.",
+        "head_crest": "The flared, slightly chipped glaze rim crowns the vessel as an expressive lip-crest that tilts to emote and telegraph attacks, with warm bead eyes set just beneath the glossy drip line.",
+        "limbs_locomotion": "The unglazed foot ring splits into two short, sturdy clay legs suited to a biped hopper, giving it a springy, slightly top-heavy cadence that rattles faintly on each landing.",
+        "tail_appendage": "The curved mug handle loops off its back as a sturdy tail-loop, which it uses as a counterweight during hops and as a swinging lever for Handle Vault.",
+        "material_contrast": "Matte, rough speckled terracotta body in burnt orange contrasts with a selectively glossy cream rim glaze and dark raw-clay accents at the foot, keeping metallic sheen near zero with a soft rim light and slight subsurface warmth."
+      },
+      "model_id": "claude-opus-5-5",
+      "prompt_version": "species_enricher_opus_v1.0"
+    },
+    "species_voltcoil": {
+      "schema_version": "scanmon.species_enrichment.v1",
+      "species_id": "species_voltcoil",
+      "tagline": "Helix-Wound Hydrant Spark Sprinter",
+      "field_notes": "Voltcoil prowls the wet cobblestones of SoHo and the misted rim of the Washington Square fountain, compressing its copper-steel helix with a soft idle hum before springing between cast-iron lampposts in mischievous, zig-zagging bursts. It treats fire hydrant spray and storefront puddles as personal batteries, sniffing out conductive targets with its copper antenna and snapping playful sparks at anything that dares to stand in standing water.",
+      "silhouette_design_cues": [
+        "Rounded helical coil torso with tightly ribbed copper-steel windings",
+        "Twin copper antenna prongs flaring above an amber wraparound visor",
+        "Short springy quadruped legs ending in a crackling spark-prong tail"
+      ],
+      "counterplay_tips": [
+        "Stay off puddles and hydrant spray: Spark Snap needs a wet target and Arc Lance only electrifies wet surfaces, so dry ground near brick stoops and under fabric awnings blunts its chain damage.",
+        "Watch for the 24-tick corona helix flare telegraphing Galvanic Discharge and dash clear of the point zone, then punish its limited 59 poise during the recovery window while it re-coils after Magnetic Vault or Spring Bound."
+      ],
+      "ability_flavor": {
+        "abl_voltcoil_spark_snap": "With a sharp coil-compress flash and a springy zapp, Voltcoil whips its helix forward in a close melee arc, delivering a double Electric-Kinetic impulse that bites hardest against rivals already drenched by puddles or hydrant spray.",
+        "abl_voltcoil_arc_lance": "A helix charge ring winds up around its body to a rising capacitor whine before a straight-line Electric bolt lances up to nine meters, leaving wet cobblestones crackling with an Electrified surface that zones enemies out of the fountain plaza.",
+        "abl_voltcoil_magnetic_vault": "A ferrous glint pulls along its windings as Voltcoil magnet-snaps along a dash vector, bypassing Fluid resistance to slingshot through wet ground and arrive with a Kinetic-Electric shove.",
+        "abl_voltcoil_galvanic_discharge": "Its signature corona helix flare builds for a long, readable windup before a tesla crack detonates an Electrified field at a chosen point, punishing conductive targets caught near lampposts, hydrants, or iron railings.",
+        "abl_voltcoil_spring_bound": "Crouching into a tight coil arc with a ringing steel twang, Voltcoil launches along a dash vector that ignores Fluid drag, using its stored spring tension as a Kinetic-Electric repositioning pounce."
+      },
+      "object_to_anatomy_mapping": {
+        "source_object_archetype": "coiled copper-steel tension spring",
+        "torso_shell": "The spring's barrel of stacked helical windings curls into a plump, highly rounded torso with a short body length, its ribbed coils forming the helical back shell that visibly compresses and expands with each breath.",
+        "head_crest": "The spring's bent end-hook rises above the body as a compact head capped by twin copper antenna prongs acting as a spark crest, framing an amber visor band that reads like a soldered terminal plate.",
+        "limbs_locomotion": "Four short spring-leg stubs, each a tightly wound mini-coil with flattened end-ring paws, give the quadruped a bouncing, compress-and-release gait that makes its high-speed sprints look like rapid spring recoils.",
+        "tail_appendage": "The trailing loose end of the wire unwinds into a coiled tension snap-tail tipped with a forked spark prong that crackles and twitches as it builds charge.",
+        "material_contrast": "Highly metallic, low-roughness polished copper windings with a strong oil-slick iridescent shimmer along the ribbed coils, contrasted against cooler steel-blue secondary bands, light patina wear in the coil grooves, and a pale yellow-green accent glow at the antenna tips and spark prong."
+      },
+      "model_id": "claude-opus-5-5",
+      "prompt_version": "species_enricher_opus_v1.0"
+    },
+    "species_lumenfacet": {
+      "schema_version": "scanmon.species_enrichment.v1",
+      "species_id": "species_lumenfacet",
+      "tagline": "Prism-Born Plaza Optical Skirmisher",
+      "field_notes": "Lumenfacet drifts a hand's width above the Washington Square fountain plaza, angling its faceted borosilicate body to catch noon glare and scatter violet-gold rainbows across the wet flagstones and cast-iron lampposts. When SoHo glass storefronts flood it with reflected light it grows bold and restless, darting between awning shadows to keep its prism crown fed and flashing warning glints at anything that crowds its pendulum lens.",
+      "silhouette_design_cues": [
+        "Tall faceted prism crown jutting sharply above a rounded crystal torso",
+        "Orbiting lens pendulum tail swinging below like a hanging plumb-bob",
+        "Diamond-spark eyes casting tiny rainbow flecks across nearby pavement"
+      ],
+      "counterplay_tips": [
+        "Watch for the triple prism alignment on Solar Lens; its long 24-tick windup gives you a clear window to step out of the ground cone before the Superheated surface forms, then punish its recovery while the crown is still realigning.",
+        "Fight it under fabric awnings or in building shadow where Optical glare and Reflective patches lose their bite, and bait its dash vectors early so its short-range Mirror Slip and Refract Glide repositioning is spent before you commit to a poise-stagger combo."
+      ],
+      "ability_flavor": {
+        "abl_lumenfacet_glint_beam": "A sharp facet-focus flash and a crystal tink telegraph a straight Optical line projectile that snaps a brief impulse into primed targets, making it Lumenfacet's reliable long-lane poke.",
+        "abl_lumenfacet_caustic_patch": "With a low glass hum and a shimmering prism caustic ring, Lumenfacet lenses a point-targeted Optical and Thermal field onto the ground, turning cobbles into a Reflective zone that controls space for its follow-ups.",
+        "abl_lumenfacet_mirror_slip": "A mirror-edge flash and bright glass chime mark a quick dash vector that leaves a trailing Optical shard and slips past Kinetic defenses, ideal for escaping brawlers pinning it against a lamppost.",
+        "abl_lumenfacet_solar_lens": "Its crown and body snap into a triple prism alignment under a rising crystal crescendo before it projects a ground cone of focused Optical and Thermal light that leaves the pavement Superheated, its signature area-denial finisher.",
+        "abl_lumenfacet_refract_glide": "A prism shimmer and spectral split blur scatter Lumenfacet into a rainbow-smeared dash vector that fires an Optical sliver past Acoustic dampening, letting it reposition through noisy, echo-heavy SoHo storefront corridors."
+      },
+      "object_to_anatomy_mapping": {
+        "source_object_archetype": "faceted borosilicate glass prism",
+        "torso_shell": "The prism's heavy central block is softened into a rounded, slightly squat crystal torso whose faceted crystal back shell keeps the beveled planes, so light pools inside it like a living, breathing core of pale cyan glass.",
+        "head_crest": "The prism's pointed apex rises into a tall, prominent prism crown above a compact head, its cut edges forming a jagged rainbow-catching crest set above diamond-spark eyes that flicker with the creature's dancing brow glint.",
+        "limbs_locomotion": "As a floating construct it has no true legs; small refractive facet stabilizers hover beneath its torso and tilt like trim fins, giving it a smooth gliding drift punctuated by crisp, angular dashes when light bends its course.",
+        "tail_appendage": "A polished lens pendulum hangs from the rear base like a cut crystal drop on a light tether, swinging behind it as a counterweight and flaring into prismatic sparkles at the peak of each arc.",
+        "material_contrast": "Crisp, low-roughness refractive bevels with strong iridescence and subsurface glow in the pale cyan body read against softly frosted, lightly worn lavender facet planes and warm champagne-gold accent edges, with almost no metallic sheen so the glass reads clean, luminous, and translucent."
+      },
+      "model_id": "claude-opus-5-5",
+      "prompt_version": "species_enricher_opus_v1.0"
+    },
+    "species_chimebell": {
+      "schema_version": "scanmon.species_enrichment.v1",
+      "species_id": "species_chimebell",
+      "tagline": "Brass-Domed Plaza Acoustic Hopper",
+      "field_notes": "Chimebell hops the cast-iron lampposts of Washington Square Park, tapping each post with its clapper tail to sample the metal's resonance before settling into a soft idle hum beneath its brushed brass dome. When rain slicks the fountain plaza it grows curious rather than cautious, skipping across puddles in ringing harmonic steps while its banded patina shimmers green-gold under SoHo's glass storefront reflections.",
+      "silhouette_design_cues": [
+        "Wide flared bell-dome torso tapering into a rounded crown",
+        "Upright cast-brass finial crest topping a compact resonant head",
+        "Weighted clapper-chime tail swinging low behind short hopping legs"
+      ],
+      "counterplay_tips": [
+        "Bait Cathedral Toll's long 26-tick golden sonic crown windup, then dash out of its point zone or punish the recovery during the poise stagger window afterward.",
+        "Fight Chimebell away from cast-iron lampposts, hydrants, and metal gallery facades so Harmonic Ring loses its metallic-surface trigger, and duck under fabric awnings to dampen its Acoustic ripples."
+      ],
+      "ability_flavor": {
+        "abl_chimebell_clapper_peal": "Chimebell rocks its dome backward in a telltale swing, then snaps forward to deliver a double brass-tap clapper strike across a close melee arc, ringing hardest against brittle targets with combined Acoustic-Kinetic force.",
+        "abl_chimebell_harmonic_ring": "A swelling bronze ripple halo blooms at the chosen point, laying down an Acoustic resonance zone that pulses an outward impulse and amplifies when planted on metallic lampposts, hydrants, or cast-iron facades.",
+        "abl_chimebell_cadence_hop": "The bell lip visibly compresses like a loaded spring before Chimebell launches along a dash vector with a bright chime ping, knocking aside foes in its path while slipping clean through Thermal hazards.",
+        "abl_chimebell_cathedral_toll": "Chimebell's signature crowns the target area in a golden sonic halo over a long, unmistakable windup before a deep bronze toll detonates an Acoustic field that shatters brittle defenses.",
+        "abl_chimebell_echo_skip": "Leaving a glowing harmonic step-ring on the cobbles, Chimebell skips forward with a brass echo, shoving through enemies on its dash vector and gliding past Fluid puddle hazards untouched."
+      },
+      "object_to_anatomy_mapping": {
+        "source_object_archetype": "cast brass resonant handbell",
+        "torso_shell": "The handbell's flared bronze-brass dome becomes a rounded, slightly squat living torso, its hollow resonant cavity doubling as a chest that visibly vibrates and hums while idle.",
+        "head_crest": "The bell's cast-brass handle finial rises into a polished upright crest above a compact head, framed by bright crescent eyes set just beneath the dome's shoulder band.",
+        "limbs_locomotion": "Short stubby legs emerge from the inner bell lip, letting the biped hopper compress its flared rim like a spring and bounce in rhythmic, metronome-timed hops that chime on each landing.",
+        "tail_appendage": "The internal clapper swings out as a weighted pendulum tail ending in a brass chime ball, acting as a counterbalance during hops and a striking mallet in melee.",
+        "material_contrast": "Highly metallic, low-roughness brushed golden brass with iridescent sheen across the dome contrasts against matte verdigris-green banded patina rings and a dark bronze-brown accent along the lip and clapper."
+      },
+      "model_id": "claude-opus-5-5",
+      "prompt_version": "species_enricher_opus_v1.0"
+    },
+    "species_plushdamper": {
+      "schema_version": "scanmon.species_enrichment.v1",
+      "species_id": "species_plushdamper",
+      "tagline": "Quilted Stoop-Side Kinetic Damper",
+      "field_notes": "Plushdamper pads along SoHo cobblestones and brick stoops with a serene felt-thump gait, its cozy tufted stitch-seam fluffing outward every time it lands to soak up stray Kinetic shock. After a hydrant flush or summer rain it rolls through Washington Square puddles until its woven wool hide goes heavy and damp, then settles under fabric awnings to wring itself out against the cast-iron lampposts.",
+      "silhouette_design_cues": [
+        "Fully round quilted bolster torso with soft stitched channel seams",
+        "Short stitched wool tuft crest above warm button eyes",
+        "Small bobbing yarn pom tail trailing a low four-legged body"
+      ],
+      "counterplay_tips": [
+        "Watch for the 22-tick plush_inflate_glow windup before Muffle Bounce and step clear of the zone, then punish the long recovery as the Wet surface it leaves can chain your Electric hits across the soaked cobbles.",
+        "Bait Loft Pounce or Tumble Roll near fountain plaza walls, since both dash_vector lunges commit along a fixed line, and exploit the poise stagger window right after the cushion tuck spin unwinds."
+      ],
+      "ability_flavor": {
+        "abl_plushdamper_felt_boop": "After a 10-tick tuft puff lean, Plushdamper delivers a double soft-thump Kinetic melee_arc boop that lands its paired impulses only when the ground is wet, making it a reliable close-range shove on hydrant-soaked pavement.",
+        "abl_plushdamper_cushion_pad": "A quilted puff ring blooms after 14 ticks with a fabric whoosh, laying a Kinetic-Fluid point_aoe LowFriction zone that sends rivals skidding across the cobblestones while Plushdamper holds the field.",
+        "abl_plushdamper_loft_pounce": "Plush ears flatten for 12 ticks before a felt-spring dash_vector pounce slams a Kinetic impulse home, bypassing Optical defenses so glare and refraction screens cannot blunt the landing.",
+        "abl_plushdamper_muffle_bounce": "Its bolster swells with a 22-tick plush inflate glow before a bass pillow thud drops a Kinetic-Fluid point_aoe field that soaks the ground Wet, primes Felt Boop, and controls a wide stretch of the plaza.",
+        "abl_plushdamper_tumble_roll": "Plushdamper tucks into a 12-tick cushion spin and wool-rolls down a dash_vector line, bowling over targets with a Kinetic impulse that bypasses Thermal shielding as it pushes through heat-warded opponents."
+      },
+      "object_to_anatomy_mapping": {
+        "source_object_archetype": "knitted wool plush bolster cushion",
+        "torso_shell": "The cylindrical bolster becomes a perfectly round, slightly elongated torso, with the shell_quilted_bolster's sewn channels reading as soft rib-like segments that compress and rebound as it breathes.",
+        "head_crest": "A gathered drawstring end of the bolster forms the compact head, topped by the crest_stitched_tuft, a short fluffy yarn tuft that perks up when alert, while eyes_button_warm sit as two sewn buttons for a gentle expression.",
+        "limbs_locomotion": "Four short stuffed corner nubs act as quadruped paws with felted soles, giving a padded, springy trot whose cadence pauses on each landing as the stitch-seam fluffs to absorb impact.",
+        "tail_appendage": "The bolster's tasseled end-cap shrinks into the tail_pom_bob, a dense round yarn pom-pom that bobs behind it as a soft counterbalance during pounces and rolls.",
+        "material_contrast": "High-roughness matte woven knit in sage green (albedo primary) and cream seams (secondary) carries a strong velvety sheen and warm subsurface glow, set against the near-zero metallic, slightly smoother dusty-rose button eyes and pom accents, with light patina pilling along worn seams and only a faint rim light."
+      },
+      "model_id": "claude-opus-5-5",
+      "prompt_version": "species_enricher_opus_v1.0"
+    },
+    "species_stonebulwark": {
+      "schema_version": "scanmon.species_enrichment.v1",
+      "species_id": "species_stonebulwark",
+      "tagline": "Moss-Flanked Cobblestone Kinetic Bulwark",
+      "field_notes": "Stonebulwark plants itself on SoHo's Belgian-block cobblestones like a misplaced curb slab, its slate-steady eyes tracking every rival while puddle runoff beads harmlessly off its speckled basalt hide and pools in the moss along its weathered flanks. When a delivery truck rumbles past or a hydrant cap is wrenched open, it lowers its chiseled ridge and braces against the vibration, often wedging its granite shoulder against a cast-iron lamppost to guard the plaza until the street settles.",
+      "silhouette_design_cues": [
+        "Squat monolithic block torso with rounded, weathered slab corners",
+        "Low chiseled ridge crest running brow-to-shoulder like carved coping",
+        "Short pillar legs trailing a heavy cobble-club tail counterweight"
+      ],
+      "counterplay_tips": [
+        "Watch for the granite brace drop and slab forward lean telegraphs, then sidestep perpendicular to its 4.5-meter dash vectors to punish the long recovery of its slow, low-speed frame.",
+        "Its kit is almost purely Kinetic, so pressure its middling recovery with Electric, Optical, or Fluid chip from range, and stand on soft awning-shaded ground to blunt the Acoustic half of Seismic Anchor during its 26-tick windup instead of trading blows into its towering poise."
+      ],
+      "ability_flavor": {
+        "abl_stonebulwark_slab_ram": "With a scraping granite brace drop, Stonebulwark slams its slab shoulders through a short melee arc in a double Kinetic impulse that hits hardest when a target has already turned brittle.",
+        "abl_stonebulwark_cobble_heave": "Locking its masonry shoulders with a gravel grind, it hurls a cobblestone down a long 7.5-meter line that shatters on impact into a lingering rubble field zone for lane control.",
+        "abl_stonebulwark_masonry_lunge": "Telegraphed by a deliberate slab forward lean, it barrels along a dash vector and ends with a granite-thud Kinetic impulse that bypasses Thermal defenses entirely.",
+        "abl_stonebulwark_seismic_anchor": "After a long 26-tick windup it drives its body into the ground, splitting a monolith crack ring at a target point that booms with combined Kinetic and Acoustic force across the zone.",
+        "abl_stonebulwark_curb_charge": "Planting its keystone feet in a puff of curb dust, it stomps forward along a dash vector and delivers a basalt Kinetic impulse that bypasses Acoustic dampening."
+      },
+      "object_to_anatomy_mapping": {
+        "source_object_archetype": "carved basalt stone block",
+        "torso_shell": "The rounded-off monolithic block becomes a broad, barrel-heavy torso whose granite-slab back shell reads as a weathered paving stone, giving a low, compact bulwark silhouette.",
+        "head_crest": "A chiseled ridge, cut like masonry coping along the block's top edge, rises into a modest brow crest framing steady slate-dark eyes set deep beneath it.",
+        "limbs_locomotion": "Short squared pillar legs, carved like stubby plinth footings, drive a deliberate quadruped plod, with each foot planting flat and slightly grinding before weight transfers.",
+        "tail_appendage": "A rounded cobblestone knob fused at the end of a thick stone tail forms a heavy cobble club that counterbalances charges and drags with a gravel scrape at rest.",
+        "material_contrast": "Matte, high-roughness speckled basalt in warm grey-brown dominates, contrasted by soft velvety sage moss sheen on the flanks and darker weathered accent seams, with only a faint rim catch and slight subsurface warmth on polished chisel edges."
+      },
+      "model_id": "claude-opus-5-5",
+      "prompt_version": "species_enricher_opus_v1.0"
+    }
+  }
+}

@@ -1,0 +1,1622 @@
+{
+  "schema_version": "scanmon.golden_blueprints.v1",
+  "compiler_version": "scanmon.compiler.v1",
+  "blueprints": [
+    {
+      "schema_version": "scanmon.blueprint.v1",
+      "specimen_id": "spc_golden_kilnmug_0001",
+      "species_id": "species_kilnmug",
+      "display_name": "Kilnmug",
+      "taxonomy": {
+        "rig_archetype": "biped_hopper",
+        "chassis_form": "VESSEL",
+        "taxonomic_order": "order_kiln_vessels",
+        "dominant_material": "ceramic_mineral",
+        "match_zone": "core_match",
+        "discovery_rarity_tier": "iconic",
+        "rarity_tier": "common",
+        "rarity_score": 22,
+        "rarity_breakdown": {
+          "real_world_scarcity": 16,
+          "craftsmanship_complexity": 26,
+          "material_preciousness": 24,
+          "specimen_uniqueness": 22,
+          "rationale": "Everyday glazed terracotta coffee mug with rapid 0.75x evolution growth."
+        },
+        "is_first_discovery": false,
+        "evolution_stage": 1
+      },
+      "morphology": {
+        "height_m": 0.897,
+        "blendshapes": {
+          "torso_roundness": 0.793,
+          "torso_elongation": 0.3545,
+          "limb_length_ratio": 0.3605,
+          "head_scale_ratio": 0.694,
+          "crest_prominence": 0.5425,
+          "tail_volume": 0.6098
+        },
+        "modular_parts": {
+          "head_crest": "shell:kilnmug_crest",
+          "back_shell": "shell:kilnmug_torso",
+          "tail_tip": "tail_loop_handle",
+          "eye_style": "eyes_warm_bead"
+        },
+        "body_mode": "object_chassis",
+        "face_archetype": "carved_ceramic_eyes",
+        "face_mount": {
+          "offset": [
+            0.0,
+            0.015,
+            0.148
+          ],
+          "scale": 1.02,
+          "rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "limb_kit": "ceramic_pot_feet",
+        "chassis_scale": 2.48,
+        "shell_hashes": {
+          "torso_sha256": "39d5028094131eca9b029508931e611f9a7030b9d7cb8569e9b6b7425b1c21a7",
+          "crest_sha256": "afe576313aa4d15e379f2a4e6aa2c97ce9a548bab23f125e7600154d74486bf8"
+        }
+      },
+      "shader_uniforms": {
+        "shader_variant": "ceramic_mineral",
+        "albedo_primary_rgb": [
+          0.793,
+          0.4256,
+          0.2871
+        ],
+        "albedo_secondary_rgb": [
+          0.8933,
+          0.8081,
+          0.7194
+        ],
+        "accent_rgb": [
+          0.4489,
+          0.2964,
+          0.2055
+        ],
+        "roughness": 0.415,
+        "metallic": 0.018,
+        "rim_strength": 0.285,
+        "sheen_weight": 0.057,
+        "iridescence_weight": 0.0416,
+        "sss_weight": 0.12,
+        "patina_wear": 0.28,
+        "pattern_kind": "speckled",
+        "pattern_scale": 6.77
+      },
+      "personal_identity": {
+        "temperament": "curious",
+        "voice_timbre": "ceramic_chime",
+        "voice_pitch_semitones": 0.58,
+        "origin_quirk": "Kiln-speckled glaze freckles that shimmer when excited"
+      },
+      "combat_budget": {
+        "total_pts": 888,
+        "stats_pts": 300,
+        "passive_pts": 100,
+        "abilities_pts": 488,
+        "stats": {
+          "coherence_max": 64,
+          "poise_max": 63,
+          "speed_rating": 56,
+          "recovery_rating": 61,
+          "capacity_rating": 56
+        },
+        "passive_id": "passive_thermal_glaze_reservoir",
+        "rarity_tier": "common",
+        "xp_curve_mult": 0.75,
+        "evolution_stage": 1,
+        "evolution_stat_mult": 1.0,
+        "evolution_applied": false,
+        "rarity_passive_id": null,
+        "rarity_passive_label": null,
+        "rarity_passive_desc": null
+      },
+      "abilities": [
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_kilnmug_rim_bash",
+          "slot": "basic",
+          "display_name": "Rim Bash",
+          "channel_tags": [
+            "Kinetic"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "melee_arc",
+              "range_mm": 2400,
+              "radius_mm": 1200,
+              "arc_deg": 120
+            },
+            "timing_ticks": {
+              "windup": 10,
+              "active": 6,
+              "recovery": 12,
+              "cooldown": 45
+            },
+            "telegraph": {
+              "visual_cue": "glaze_rim_tilt",
+              "audio_cue": "ceramic_clack",
+              "min_telegraph_ticks": 8
+            },
+            "stamina_cost": 12,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "Impulse",
+                "channel": "Kinetic",
+                "magnitude_milli": 3400,
+                "displacement_mm": 1800,
+                "duration_ticks": 6,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "channel": "Thermal",
+                "magnitude_milli": 1400,
+                "displacement_mm": 0,
+                "duration_ticks": 6,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "TARGET_BRITTLE"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 107,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_kilnmug_scald_splash",
+          "slot": "core_1",
+          "display_name": "Scald Pour",
+          "channel_tags": [
+            "Fluid",
+            "Thermal"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "cone_ground",
+              "range_mm": 5500,
+              "radius_mm": 2500,
+              "arc_deg": 90
+            },
+            "timing_ticks": {
+              "windup": 16,
+              "active": 10,
+              "recovery": 14,
+              "cooldown": 150
+            },
+            "telegraph": {
+              "visual_cue": "steam_brim_rise",
+              "audio_cue": "kettle_hiss",
+              "min_telegraph_ticks": 14
+            },
+            "stamina_cost": 24,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "channel": "Fluid",
+                "magnitude_milli": 1800,
+                "displacement_mm": 500,
+                "duration_ticks": 180,
+                "applies_hard_cc": false,
+                "surface_tag": "Wet",
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "channel": "Thermal",
+                "magnitude_milli": 3200,
+                "displacement_mm": 0,
+                "duration_ticks": 120,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "SURFACE_WET"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 121,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_kilnmug_handle_hop",
+          "slot": "core_2",
+          "display_name": "Handle Vault",
+          "channel_tags": [
+            "Kinetic"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "dash_vector",
+              "range_mm": 4000,
+              "radius_mm": 1200,
+              "arc_deg": 60
+            },
+            "timing_ticks": {
+              "windup": 12,
+              "active": 10,
+              "recovery": 14,
+              "cooldown": 160
+            },
+            "telegraph": {
+              "visual_cue": "ceramic_crouch_spring",
+              "audio_cue": "clay_thump",
+              "min_telegraph_ticks": 10
+            },
+            "stamina_cost": 20,
+            "bypass_channels": [
+              "Acoustic"
+            ]
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "DashMod",
+                "channel": "Kinetic",
+                "magnitude_milli": 2000,
+                "displacement_mm": 3800,
+                "duration_ticks": 10,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "channel": "Kinetic",
+                "magnitude_milli": 2200,
+                "displacement_mm": 2200,
+                "duration_ticks": 8,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 115,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_kilnmug_kiln_surge",
+          "slot": "signature",
+          "display_name": "Kiln Surge",
+          "channel_tags": [
+            "Thermal",
+            "Fluid"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "point_aoe",
+              "range_mm": 6000,
+              "radius_mm": 3500,
+              "arc_deg": 360
+            },
+            "timing_ticks": {
+              "windup": 24,
+              "active": 14,
+              "recovery": 18,
+              "cooldown": 270
+            },
+            "telegraph": {
+              "visual_cue": "glaze_core_glow",
+              "audio_cue": "kiln_rumble",
+              "min_telegraph_ticks": 20
+            },
+            "stamina_cost": 36,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "FieldZone",
+                "channel": "Thermal",
+                "magnitude_milli": 4800,
+                "displacement_mm": 2000,
+                "duration_ticks": 150,
+                "applies_hard_cc": false,
+                "surface_tag": "Superheated",
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "channel": "Fluid",
+                "magnitude_milli": 3200,
+                "displacement_mm": 2600,
+                "duration_ticks": 12,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "THERMAL_SHOCK_DELTA"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 145,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        }
+      ],
+      "origin_swatch_card": {
+        "generic_origin_label": "glazed terracotta ceramic mug",
+        "material_tags": [
+          "ceramic_mineral"
+        ],
+        "swatch_hex_colors": [
+          "#CA6D49",
+          "#E4CEB7",
+          "#704D38"
+        ],
+        "contour_kind": "hollow_vessel_silhouette"
+      }
+    },
+    {
+      "schema_version": "scanmon.blueprint.v1",
+      "specimen_id": "spc_golden_voltcoil_0002",
+      "species_id": "species_voltcoil",
+      "display_name": "Voltcoil",
+      "taxonomy": {
+        "rig_archetype": "quadruped",
+        "chassis_form": "COIL",
+        "taxonomic_order": "order_voltaic_coils",
+        "dominant_material": "metal_alloy",
+        "match_zone": "core_match",
+        "discovery_rarity_tier": "iconic",
+        "rarity_tier": "uncommon",
+        "rarity_score": 48,
+        "rarity_breakdown": {
+          "real_world_scarcity": 44,
+          "craftsmanship_complexity": 54,
+          "material_preciousness": 48,
+          "specimen_uniqueness": 46,
+          "rationale": "Precision-wound copper-steel induction spring with engineered torque."
+        },
+        "is_first_discovery": false,
+        "evolution_stage": 1
+      },
+      "morphology": {
+        "height_m": 0.951,
+        "blendshapes": {
+          "torso_roundness": 0.6768,
+          "torso_elongation": 0.6136,
+          "limb_length_ratio": 0.784,
+          "head_scale_ratio": 0.714,
+          "crest_prominence": 0.718,
+          "tail_volume": 0.466
+        },
+        "modular_parts": {
+          "head_crest": "shell:voltcoil_crest",
+          "back_shell": "shell:voltcoil_torso",
+          "tail_tip": "tail_spark_prong",
+          "eye_style": "eyes_amber_visor"
+        },
+        "body_mode": "object_chassis",
+        "face_archetype": "glowing_slot_eyes",
+        "face_mount": {
+          "offset": [
+            0.0,
+            0.01,
+            0.142
+          ],
+          "scale": 1.04,
+          "rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "limb_kit": "floating_orbit_parts",
+        "chassis_scale": 2.52,
+        "shell_hashes": {
+          "torso_sha256": "5ab0adc7db224d96f1da39743751f11cc86e2e3941b32dd5f15cc23338b40798",
+          "crest_sha256": "fa26585d8050f98599a19acf032a27a1688ab26f5c92942f7e7293b2ede27d08"
+        }
+      },
+      "shader_uniforms": {
+        "shader_variant": "metal_iridescent",
+        "albedo_primary_rgb": [
+          0.8225,
+          0.5119,
+          0.327
+        ],
+        "albedo_secondary_rgb": [
+          0.4788,
+          0.6737,
+          0.8033
+        ],
+        "accent_rgb": [
+          0.8074,
+          0.8237,
+          0.4388
+        ],
+        "roughness": 0.199,
+        "metallic": 0.973,
+        "rim_strength": 0.366,
+        "sheen_weight": 0.033,
+        "iridescence_weight": 0.774,
+        "sss_weight": 0.12,
+        "patina_wear": 0.24,
+        "pattern_kind": "ribbed",
+        "pattern_scale": 8.13
+      },
+      "personal_identity": {
+        "temperament": "vigilant",
+        "voice_timbre": "metallic_ping",
+        "voice_pitch_semitones": 0.57,
+        "origin_quirk": "Brushed metallic sheen that hums softly on idle"
+      },
+      "combat_budget": {
+        "total_pts": 988,
+        "stats_pts": 350,
+        "passive_pts": 150,
+        "abilities_pts": 488,
+        "stats": {
+          "coherence_max": 63,
+          "poise_max": 60,
+          "speed_rating": 86,
+          "recovery_rating": 68,
+          "capacity_rating": 73
+        },
+        "passive_id": "passive_inductive_spring_surge",
+        "rarity_tier": "uncommon",
+        "xp_curve_mult": 1.0,
+        "evolution_stage": 1,
+        "evolution_stat_mult": 1.0,
+        "evolution_applied": false,
+        "rarity_passive_id": null,
+        "rarity_passive_label": null,
+        "rarity_passive_desc": null
+      },
+      "abilities": [
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_voltcoil_spark_snap",
+          "slot": "basic",
+          "display_name": "Spark Snap",
+          "channel_tags": [
+            "Electric",
+            "Kinetic"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "melee_arc",
+              "range_mm": 2800,
+              "radius_mm": 1400,
+              "arc_deg": 120
+            },
+            "timing_ticks": {
+              "windup": 10,
+              "active": 6,
+              "recovery": 12,
+              "cooldown": 45
+            },
+            "telegraph": {
+              "visual_cue": "coil_compress_flash",
+              "audio_cue": "spring_zapp",
+              "min_telegraph_ticks": 8
+            },
+            "stamina_cost": 12,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "Impulse",
+                "channel": "Electric",
+                "magnitude_milli": 3300,
+                "displacement_mm": 1500,
+                "duration_ticks": 6,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "channel": "Electric",
+                "magnitude_milli": 1600,
+                "displacement_mm": 500,
+                "duration_ticks": 6,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "TARGET_WET"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 108,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_voltcoil_arc_lance",
+          "slot": "core_1",
+          "display_name": "Arc Lance",
+          "channel_tags": [
+            "Electric"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "line_projectile",
+              "range_mm": 9000,
+              "radius_mm": 900,
+              "arc_deg": 30
+            },
+            "timing_ticks": {
+              "windup": 14,
+              "active": 8,
+              "recovery": 14,
+              "cooldown": 140
+            },
+            "telegraph": {
+              "visual_cue": "helix_charge_ring",
+              "audio_cue": "capacitor_whine",
+              "min_telegraph_ticks": 12
+            },
+            "stamina_cost": 24,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "Projectile",
+                "channel": "Electric",
+                "magnitude_milli": 3500,
+                "displacement_mm": 1200,
+                "duration_ticks": 20,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "SurfaceAlter",
+                "channel": "Electric",
+                "magnitude_milli": 1600,
+                "displacement_mm": 0,
+                "duration_ticks": 150,
+                "applies_hard_cc": false,
+                "surface_tag": "Electrified",
+                "trigger_condition": "SURFACE_WET"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 118,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_voltcoil_spring_bound",
+          "slot": "core_2",
+          "display_name": "Spring Bound",
+          "channel_tags": [
+            "Kinetic",
+            "Electric"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "dash_vector",
+              "range_mm": 5000,
+              "radius_mm": 1200,
+              "arc_deg": 45
+            },
+            "timing_ticks": {
+              "windup": 12,
+              "active": 10,
+              "recovery": 14,
+              "cooldown": 150
+            },
+            "telegraph": {
+              "visual_cue": "coil_crouch_arc",
+              "audio_cue": "steel_twang",
+              "min_telegraph_ticks": 10
+            },
+            "stamina_cost": 20,
+            "bypass_channels": [
+              "Fluid"
+            ]
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "DashMod",
+                "channel": "Kinetic",
+                "magnitude_milli": 1900,
+                "displacement_mm": 3800,
+                "duration_ticks": 10,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "channel": "Electric",
+                "magnitude_milli": 2200,
+                "displacement_mm": 1800,
+                "duration_ticks": 8,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 115,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_voltcoil_galvanic_discharge",
+          "slot": "signature",
+          "display_name": "Galvanic Discharge",
+          "channel_tags": [
+            "Electric"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "point_aoe",
+              "range_mm": 6500,
+              "radius_mm": 3500,
+              "arc_deg": 360
+            },
+            "timing_ticks": {
+              "windup": 24,
+              "active": 12,
+              "recovery": 18,
+              "cooldown": 270
+            },
+            "telegraph": {
+              "visual_cue": "corona_helix_flare",
+              "audio_cue": "tesla_crack",
+              "min_telegraph_ticks": 20
+            },
+            "stamina_cost": 36,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "FieldZone",
+                "channel": "Electric",
+                "magnitude_milli": 4800,
+                "displacement_mm": 2200,
+                "duration_ticks": 120,
+                "applies_hard_cc": false,
+                "surface_tag": "Electrified",
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "channel": "Electric",
+                "magnitude_milli": 3400,
+                "displacement_mm": 2400,
+                "duration_ticks": 12,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "TARGET_CONDUCTIVE"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 147,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        }
+      ],
+      "origin_swatch_card": {
+        "generic_origin_label": "coiled copper-steel tension spring",
+        "material_tags": [
+          "metal_alloy"
+        ],
+        "swatch_hex_colors": [
+          "#D28353",
+          "#7AACCD",
+          "#CDD17C"
+        ],
+        "contour_kind": "helical_coil_silhouette"
+      }
+    },
+    {
+      "schema_version": "scanmon.blueprint.v1",
+      "specimen_id": "spc_golden_plushdamper_0003",
+      "species_id": "species_plushdamper",
+      "display_name": "Plushdamper",
+      "taxonomy": {
+        "rig_archetype": "quadruped",
+        "chassis_form": "DAMPER",
+        "taxonomic_order": "order_fibrous_dampers",
+        "dominant_material": "organic_fibrous",
+        "match_zone": "core_match",
+        "discovery_rarity_tier": "artisanal",
+        "rarity_tier": "common",
+        "rarity_score": 20,
+        "rarity_breakdown": {
+          "real_world_scarcity": 18,
+          "craftsmanship_complexity": 24,
+          "material_preciousness": 20,
+          "specimen_uniqueness": 20,
+          "rationale": "Everyday quilted wool bolster cushion with swift 0.75x evolution curve."
+        },
+        "is_first_discovery": false,
+        "evolution_stage": 1
+      },
+      "morphology": {
+        "height_m": 0.887,
+        "blendshapes": {
+          "torso_roundness": 1.0,
+          "torso_elongation": 0.4182,
+          "limb_length_ratio": 0.729,
+          "head_scale_ratio": 0.71,
+          "crest_prominence": 0.3085,
+          "tail_volume": 0.292
+        },
+        "modular_parts": {
+          "head_crest": "shell:plushdamper_crest",
+          "back_shell": "shell:plushdamper_torso",
+          "tail_tip": "tail_pom_bob",
+          "eye_style": "eyes_button_warm"
+        },
+        "body_mode": "object_chassis",
+        "face_archetype": "button_stitch_eyes",
+        "face_mount": {
+          "offset": [
+            0.0,
+            0.025,
+            0.146
+          ],
+          "scale": 1.04,
+          "rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "limb_kit": "braided_cord_limbs",
+        "chassis_scale": 2.48,
+        "shell_hashes": {
+          "torso_sha256": "77e5c360951f202c3c58de4a5db8e3626ff65204a1f65bed769f6ea8245bd4f3",
+          "crest_sha256": "efdf547f4295577e2e5bc6ac281bcc32eafffcf17f74d6e79ca2d47a227b28be"
+        }
+      },
+      "shader_uniforms": {
+        "shader_variant": "organic_fibrous",
+        "albedo_primary_rgb": [
+          0.5274,
+          0.6905,
+          0.534
+        ],
+        "albedo_secondary_rgb": [
+          0.94,
+          0.824,
+          0.7117
+        ],
+        "accent_rgb": [
+          0.7758,
+          0.4571,
+          0.4431
+        ],
+        "roughness": 0.907,
+        "metallic": 0.006,
+        "rim_strength": 0.177,
+        "sheen_weight": 0.89,
+        "iridescence_weight": 0.0064,
+        "sss_weight": 0.65,
+        "patina_wear": 0.15,
+        "pattern_kind": "woven",
+        "pattern_scale": 7.96
+      },
+      "personal_identity": {
+        "temperament": "curious",
+        "voice_timbre": "felt_thump",
+        "voice_pitch_semitones": -0.47,
+        "origin_quirk": "Cozy tufted stitch-seam that fluffs on landing"
+      },
+      "combat_budget": {
+        "total_pts": 888,
+        "stats_pts": 300,
+        "passive_pts": 100,
+        "abilities_pts": 488,
+        "stats": {
+          "coherence_max": 70,
+          "poise_max": 64,
+          "speed_rating": 56,
+          "recovery_rating": 66,
+          "capacity_rating": 44
+        },
+        "passive_id": "passive_kinetic_wool_baffle",
+        "rarity_tier": "common",
+        "xp_curve_mult": 0.75,
+        "evolution_stage": 1,
+        "evolution_stat_mult": 1.0,
+        "evolution_applied": false,
+        "rarity_passive_id": null,
+        "rarity_passive_label": null,
+        "rarity_passive_desc": null
+      },
+      "abilities": [
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_plushdamper_felt_boop",
+          "slot": "basic",
+          "display_name": "Felt Boop",
+          "channel_tags": [
+            "Kinetic"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "melee_arc",
+              "range_mm": 2400,
+              "radius_mm": 1400,
+              "arc_deg": 135
+            },
+            "timing_ticks": {
+              "windup": 10,
+              "active": 6,
+              "recovery": 12,
+              "cooldown": 45
+            },
+            "telegraph": {
+              "visual_cue": "tuft_puff_lean",
+              "audio_cue": "soft_thump",
+              "min_telegraph_ticks": 8
+            },
+            "stamina_cost": 10,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "Impulse",
+                "channel": "Kinetic",
+                "magnitude_milli": 2400,
+                "displacement_mm": 2400,
+                "duration_ticks": 8,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "channel": "Fluid",
+                "magnitude_milli": 1600,
+                "displacement_mm": 800,
+                "duration_ticks": 8,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "SURFACE_WET"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 104,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_plushdamper_cushion_pad",
+          "slot": "core_1",
+          "display_name": "Cushion Pad",
+          "channel_tags": [
+            "Kinetic",
+            "Fluid"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "point_aoe",
+              "range_mm": 4500,
+              "radius_mm": 2800,
+              "arc_deg": 360
+            },
+            "timing_ticks": {
+              "windup": 14,
+              "active": 10,
+              "recovery": 14,
+              "cooldown": 150
+            },
+            "telegraph": {
+              "visual_cue": "quilted_puff_ring",
+              "audio_cue": "fabric_whoosh",
+              "min_telegraph_ticks": 12
+            },
+            "stamina_cost": 22,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "channel": "Kinetic",
+                "magnitude_milli": 1800,
+                "displacement_mm": 1200,
+                "duration_ticks": 180,
+                "applies_hard_cc": false,
+                "surface_tag": "LowFriction",
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "channel": "Acoustic",
+                "magnitude_milli": 1800,
+                "displacement_mm": 0,
+                "duration_ticks": 90,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 126,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_plushdamper_loft_pounce",
+          "slot": "core_2",
+          "display_name": "Loft Pounce",
+          "channel_tags": [
+            "Kinetic"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "dash_vector",
+              "range_mm": 5000,
+              "radius_mm": 1500,
+              "arc_deg": 90
+            },
+            "timing_ticks": {
+              "windup": 12,
+              "active": 12,
+              "recovery": 14,
+              "cooldown": 150
+            },
+            "telegraph": {
+              "visual_cue": "plush_ear_flatten",
+              "audio_cue": "felt_spring",
+              "min_telegraph_ticks": 10
+            },
+            "stamina_cost": 18,
+            "bypass_channels": [
+              "Optical"
+            ]
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "DashMod",
+                "channel": "Kinetic",
+                "magnitude_milli": 1900,
+                "displacement_mm": 3900,
+                "duration_ticks": 12,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "channel": "Kinetic",
+                "magnitude_milli": 2100,
+                "displacement_mm": 2600,
+                "duration_ticks": 8,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 119,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_plushdamper_muffle_bounce",
+          "slot": "signature",
+          "display_name": "Muffle Bounce",
+          "channel_tags": [
+            "Kinetic",
+            "Fluid"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "point_aoe",
+              "range_mm": 5000,
+              "radius_mm": 3500,
+              "arc_deg": 360
+            },
+            "timing_ticks": {
+              "windup": 22,
+              "active": 14,
+              "recovery": 18,
+              "cooldown": 260
+            },
+            "telegraph": {
+              "visual_cue": "plush_inflate_glow",
+              "audio_cue": "bass_pillow_thud",
+              "min_telegraph_ticks": 18
+            },
+            "stamina_cost": 34,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "FieldZone",
+                "channel": "Kinetic",
+                "magnitude_milli": 4000,
+                "displacement_mm": 4200,
+                "duration_ticks": 120,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "SurfaceAlter",
+                "channel": "Fluid",
+                "magnitude_milli": 1700,
+                "displacement_mm": 1200,
+                "duration_ticks": 90,
+                "applies_hard_cc": false,
+                "surface_tag": "Wet",
+                "trigger_condition": "ALWAYS"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 139,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        }
+      ],
+      "origin_swatch_card": {
+        "generic_origin_label": "knitted wool cushion bolster",
+        "material_tags": [
+          "organic_fibrous"
+        ],
+        "swatch_hex_colors": [
+          "#86B088",
+          "#F0D2B5",
+          "#C17874"
+        ],
+        "contour_kind": "cushioned_plush_silhouette"
+      }
+    },
+    {
+      "schema_version": "scanmon.blueprint.v1",
+      "specimen_id": "spc_golden_lumenfacet_0004",
+      "species_id": "species_lumenfacet",
+      "display_name": "Lumenfacet",
+      "taxonomy": {
+        "rig_archetype": "floating_construct",
+        "chassis_form": "PRISM",
+        "taxonomic_order": "order_prismatic_facets",
+        "dominant_material": "glass_crystalline",
+        "match_zone": "core_match",
+        "discovery_rarity_tier": "artisanal",
+        "rarity_tier": "epic",
+        "rarity_score": 78,
+        "rarity_breakdown": {
+          "real_world_scarcity": 76,
+          "craftsmanship_complexity": 80,
+          "material_preciousness": 82,
+          "specimen_uniqueness": 76,
+          "rationale": "Hand-cut borosilicate optical prism with dual-channel refraction craft."
+        },
+        "is_first_discovery": false,
+        "evolution_stage": 1
+      },
+      "morphology": {
+        "height_m": 1.082,
+        "blendshapes": {
+          "torso_roundness": 0.776,
+          "torso_elongation": 0.4,
+          "limb_length_ratio": 0.344,
+          "head_scale_ratio": 0.726,
+          "crest_prominence": 0.874,
+          "tail_volume": 0.502
+        },
+        "modular_parts": {
+          "head_crest": "shell:lumenfacet_crest",
+          "back_shell": "shell:lumenfacet_torso",
+          "tail_tip": "tail_lens_pendulum",
+          "eye_style": "eyes_diamond_spark"
+        },
+        "body_mode": "object_chassis",
+        "face_archetype": "aperture_lens_iris",
+        "face_mount": {
+          "offset": [
+            0.0,
+            0.015,
+            0.125
+          ],
+          "scale": 1.02,
+          "rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "limb_kit": "floating_orbit_parts",
+        "chassis_scale": 2.55,
+        "shell_hashes": {
+          "torso_sha256": "4ac10bdcbe89d46b57620444a3ed8e91a869e90e1e0f229bed915be8e5dce137",
+          "crest_sha256": "f4565ab784f42fdbb83e886d08bf018c8a9ac898cbb1238396e086db830b3ab8"
+        }
+      },
+      "shader_uniforms": {
+        "shader_variant": "glass_resonant",
+        "albedo_primary_rgb": [
+          0.6155,
+          0.8804,
+          1.0
+        ],
+        "albedo_secondary_rgb": [
+          0.8208,
+          0.7179,
+          0.9023
+        ],
+        "accent_rgb": [
+          0.9335,
+          0.8911,
+          0.685
+        ],
+        "roughness": 0.086,
+        "metallic": 0.0132,
+        "rim_strength": 0.438,
+        "sheen_weight": 0.015,
+        "iridescence_weight": 0.882,
+        "sss_weight": 0.55,
+        "patina_wear": 0.12,
+        "pattern_kind": "faceted",
+        "pattern_scale": 3.2
+      },
+      "personal_identity": {
+        "temperament": "vigilant",
+        "voice_timbre": "glass_harmonic",
+        "voice_pitch_semitones": 1.53,
+        "origin_quirk": "Dancing prismatic glint across its brow crest"
+      },
+      "combat_budget": {
+        "total_pts": 1288,
+        "stats_pts": 500,
+        "passive_pts": 300,
+        "abilities_pts": 488,
+        "stats": {
+          "coherence_max": 82,
+          "poise_max": 79,
+          "speed_rating": 116,
+          "recovery_rating": 107,
+          "capacity_rating": 116
+        },
+        "passive_id": "passive_chromatic_refraction",
+        "rarity_tier": "epic",
+        "xp_curve_mult": 1.5,
+        "evolution_stage": 1,
+        "evolution_stat_mult": 1.0,
+        "evolution_applied": false,
+        "rarity_passive_id": "trait_prismatic_synergy",
+        "rarity_passive_label": "Prismatic Synergy",
+        "rarity_passive_desc": "Dual-Channel Synergy (Optical + Thermal): Refracted beams ignite Superheated surfaces for +18% burn."
+      },
+      "abilities": [
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_lumenfacet_glint_beam",
+          "slot": "basic",
+          "display_name": "Glint Beam",
+          "channel_tags": [
+            "Optical"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "line_projectile",
+              "range_mm": 7500,
+              "radius_mm": 600,
+              "arc_deg": 20
+            },
+            "timing_ticks": {
+              "windup": 10,
+              "active": 6,
+              "recovery": 12,
+              "cooldown": 45
+            },
+            "telegraph": {
+              "visual_cue": "facet_focus_flash",
+              "audio_cue": "crystal_tink",
+              "min_telegraph_ticks": 8
+            },
+            "stamina_cost": 12,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "Projectile",
+                "channel": "Optical",
+                "magnitude_milli": 3200,
+                "displacement_mm": 800,
+                "duration_ticks": 16,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "Impulse",
+                "channel": "Thermal",
+                "magnitude_milli": 1500,
+                "displacement_mm": 0,
+                "duration_ticks": 8,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "TARGET_PRIMED"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 108,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_lumenfacet_caustic_patch",
+          "slot": "core_1",
+          "display_name": "Caustic Patch",
+          "channel_tags": [
+            "Optical",
+            "Thermal"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "point_aoe",
+              "range_mm": 7000,
+              "radius_mm": 2500,
+              "arc_deg": 360
+            },
+            "timing_ticks": {
+              "windup": 16,
+              "active": 10,
+              "recovery": 14,
+              "cooldown": 150
+            },
+            "telegraph": {
+              "visual_cue": "prism_caustic_ring",
+              "audio_cue": "glass_hum",
+              "min_telegraph_ticks": 14
+            },
+            "stamina_cost": 24,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "SurfaceAlter",
+                "channel": "Optical",
+                "magnitude_milli": 1800,
+                "displacement_mm": 0,
+                "duration_ticks": 180,
+                "applies_hard_cc": false,
+                "surface_tag": "Reflective",
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "channel": "Thermal",
+                "magnitude_milli": 2200,
+                "displacement_mm": 0,
+                "duration_ticks": 120,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 126,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_lumenfacet_mirror_slip",
+          "slot": "core_2",
+          "display_name": "Mirror Slip",
+          "channel_tags": [
+            "Optical"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "dash_vector",
+              "range_mm": 4800,
+              "radius_mm": 1200,
+              "arc_deg": 60
+            },
+            "timing_ticks": {
+              "windup": 12,
+              "active": 10,
+              "recovery": 14,
+              "cooldown": 155
+            },
+            "telegraph": {
+              "visual_cue": "mirror_edge_flash",
+              "audio_cue": "glass_chime",
+              "min_telegraph_ticks": 10
+            },
+            "stamina_cost": 20,
+            "bypass_channels": [
+              "Kinetic"
+            ]
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "DashMod",
+                "channel": "Optical",
+                "magnitude_milli": 1800,
+                "displacement_mm": 3800,
+                "duration_ticks": 10,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "Projectile",
+                "channel": "Optical",
+                "magnitude_milli": 2200,
+                "displacement_mm": 1000,
+                "duration_ticks": 14,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": "ALWAYS"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 114,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        },
+        {
+          "schema_version": "scanmon.ability.v1",
+          "ability_id": "abl_lumenfacet_solar_lens",
+          "slot": "signature",
+          "display_name": "Solar Lens",
+          "channel_tags": [
+            "Optical",
+            "Thermal"
+          ],
+          "envelope": {
+            "targeting": {
+              "mode": "cone_ground",
+              "range_mm": 8000,
+              "radius_mm": 3000,
+              "arc_deg": 75
+            },
+            "timing_ticks": {
+              "windup": 24,
+              "active": 14,
+              "recovery": 18,
+              "cooldown": 270
+            },
+            "telegraph": {
+              "visual_cue": "triple_prism_align",
+              "audio_cue": "crystal_crescendo",
+              "min_telegraph_ticks": 20
+            },
+            "stamina_cost": 36,
+            "bypass_channels": []
+          },
+          "dag": {
+            "root_nodes": [
+              "n1"
+            ],
+            "nodes": [
+              {
+                "id": "n1",
+                "parent_id": null,
+                "primitive": "Projectile",
+                "channel": "Optical",
+                "magnitude_milli": 4800,
+                "displacement_mm": 1600,
+                "duration_ticks": 20,
+                "applies_hard_cc": false,
+                "surface_tag": null,
+                "trigger_condition": null
+              },
+              {
+                "id": "n2",
+                "parent_id": "n1",
+                "primitive": "FieldZone",
+                "channel": "Thermal",
+                "magnitude_milli": 3000,
+                "displacement_mm": 0,
+                "duration_ticks": 120,
+                "applies_hard_cc": false,
+                "surface_tag": "Superheated",
+                "trigger_condition": "ALWAYS"
+              }
+            ]
+          },
+          "budget_audit": {
+            "computed_cost_pts": 140,
+            "validator_version": "scanmon.ability_validator.v1",
+            "status": "APPROVED",
+            "violations": []
+          }
+        }
+      ],
+      "origin_swatch_card": {
+        "generic_origin_label": "faceted borosilicate glass prism",
+        "material_tags": [
+          "glass_crystalline"
+        ],
+        "swatch_hex_colors": [
+          "#9DE1FF",
+          "#D1B7E6",
+          "#EDE3B5"
+        ],
+        "contour_kind": "faceted_prism_silhouette"
+      }
+    }
+  ]
+}
