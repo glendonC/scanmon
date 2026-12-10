@@ -38,8 +38,8 @@ func wire_room_and_pvp_signals() -> void:
 				mc.hud.show_priority_banner(
 					"pvp_invite",
 					"pvp",
-					"PvP DUEL CHALLENGE · %s" % cname,
-					"Accept to enter the city Battle Court 1v1 arena",
+					"DUEL CHALLENGE · %s" % cname,
+					"Battle Court 1 v 1",
 					"Y",
 					"ACCEPT",
 					"X",

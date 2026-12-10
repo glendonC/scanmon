@@ -53,18 +53,16 @@ signal layout_changed
 
 # --- Layout metrics. Component sizes come from ScanmonDS; these are the gaps between them. ---
 const ZONE_GAP: float = 24.0
-const DOCK_COMPANION_MIN_GAP: float = 24.0
 const BOSS_HEADER_MAX_H: float = 88.0
 const RESERVE_VISIBLE_ROWS: int = 4
 const DRAWER_PAD: float = 4.0
 const STAMINA_SIZE: Vector2 = Vector2(168.0, 12.0)
 const STAMINA_GAP: float = 8.0
-const COMPANION_GAP: float = 8.0
-const PROMPT_MIN_W: float = 176.0
-const PROMPT_PAD: float = 12.0
 const TICKER_MIN_W: float = 120.0
 const TOUCH_DOCK_BOTTOM: float = 16.0
-const TOUCH_TICKER_BOTTOM: float = 148.0
+# Touch play: the stick owns bottom-left, so the ticker sits beside it on the stick's baseline
+# (see set_touch_stick_rect). Until the touch layer reports its stick, the ticker stays above it.
+const TOUCH_TICKER_BOTTOM: float = 220.0
 const SWATCH_SIZE: Vector2 = Vector2(304.0, 152.0)
 const ELLIPSIS: String = "…"
 const DOCK_GLYPHS: Array[String] = ["target", "recall", "arrow_up", "team", "swap"]
@@ -538,17 +536,11 @@ class AlertBanner extends Control:
 
 	var _prim_rect: Rect2 = Rect2()
 	var _sec_rect: Rect2 = Rect2()
-	var _hov_prim: bool = false
-	var _hov_sec: bool = false
+	var show_keys: bool = true
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
-		mouse_exited.connect(func():
-			_hov_prim = false
-			_hov_sec = false
-			mouse_default_cursor_shape = Control.CURSOR_ARROW
-			queue_redraw()
-		)
+		mouse_exited.connect(func(): mouse_default_cursor_shape = Control.CURSOR_ARROW)
 
 	func is_active() -> bool:
 		return not title_text.is_empty()
@@ -609,13 +601,8 @@ class AlertBanner extends Control:
 			return
 		if event is InputEventMouseMotion:
 			var pt := (event as InputEventMouseMotion).position
-			var hp := _prim_rect.has_point(pt)
-			var hs := _sec_rect.has_point(pt)
-			if hp != _hov_prim or hs != _hov_sec:
-				_hov_prim = hp
-				_hov_sec = hs
-				mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if (hp or hs) else Control.CURSOR_ARROW
-				queue_redraw()
+			var over: bool = _prim_rect.has_point(pt) or _sec_rect.has_point(pt)
+			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if over else Control.CURSOR_ARROW
 		elif event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
@@ -626,45 +613,52 @@ class AlertBanner extends Control:
 					action_clicked.emit(banner_id, "secondary", payload)
 					accept_event()
 
-	func _draw_action(right_x: float, key: String, label: String, hovered: bool, primary: bool) -> Rect2:
-		## Keycap plus verb, right aligned. Returns its hit rect.
-		var key_sz: Vector2 = DS.keycap_size(key) if not key.is_empty() else Vector2.ZERO
-		var lw: float = DS.text_size(label, DS.Type.LABEL).x
-		var w: float = 8.0 + key_sz.x + (8.0 if key_sz.x > 0.0 else 0.0) + lw + 8.0
-		var r := Rect2(right_x - w, 8.0, w, size.y - 16.0)
-		if hovered:
-			DS.draw_plate(self, r, DS.PLATE_HI, DS.HAIRLINE_HI)
-		var x: float = r.position.x + 8.0
-		if key_sz.x > 0.0:
-			DS.draw_keycap(self, Rect2(x, (size.y - key_sz.y) * 0.5, key_sz.x, key_sz.y), key, DS.Tone.SIGNAL if primary else DS.Tone.NEUTRAL)
-			x += key_sz.x + 8.0
-		DS.draw_text(self, Rect2(x, r.position.y, lw + 2.0, r.size.y), label, DS.Type.LABEL, DS.INK)
-		return r
+	func set_show_keys(on: bool) -> void:
+		## Touch play has no keyboard: the actions become plain tap plates.
+		if show_keys != on:
+			show_keys = on
+			queue_redraw()
+
+	func _action_rect(right_x: float, key: String, label: String) -> Rect2:
+		## Hit rect of one action ending at right_x: the same geometry DS.draw_alert lays out.
+		var w: float = 0.0 if label.is_empty() else DS.text_size(label, DS.Type.LABEL).x + 8.0
+		if show_keys and not key.is_empty():
+			w += DS.keycap_size(key).x
+		elif not label.is_empty():
+			w += 8.0
+		return Rect2(right_x - w, 8.0, w, size.y - 16.0)
 
 	func _draw() -> void:
 		if not is_active() or size.x < 160.0:
 			return
 		var r := Rect2(Vector2.ZERO, size)
-		DS.draw_plate(self, r)
-		var tile := Rect2(8.0, 8.0, 32.0, 32.0)
-		DS.draw_plate(self, tile, DS.tone_color(get_tone()), DS.CLEAR)
-		DS.draw_glyph(self, get_glyph(), tile, DS.INK_ON_SIGNAL, 2.0)
+		var keyed: bool = show_keys and not primary_key.is_empty()
+		var keyed2: bool = show_keys and not secondary_key.is_empty() and keyed
 		_prim_rect = Rect2()
 		_sec_rect = Rect2()
-		var right_x: float = size.x - 4.0
-		if not secondary_label.is_empty():
-			_sec_rect = _draw_action(right_x, secondary_key, secondary_label, _hov_sec, false)
-			right_x = _sec_rect.position.x
-		if not primary_label.is_empty():
-			_prim_rect = _draw_action(right_x, primary_key, primary_label, _hov_prim, true)
-			right_x = _prim_rect.position.x
-		var x0: float = tile.end.x + 12.0
-		var text_w: float = maxf(60.0, right_x - 8.0 - x0)
-		if subtitle_text.is_empty():
-			DS.draw_text(self, Rect2(x0, 0.0, text_w, size.y), ScanmonHUD.fit_text(title_text, DS.Type.LABEL, text_w), DS.Type.LABEL, DS.INK)
-		else:
-			DS.draw_text(self, Rect2(x0, 6.0, text_w, 18.0), ScanmonHUD.fit_text(title_text, DS.Type.LABEL, text_w), DS.Type.LABEL, DS.INK)
-			DS.draw_text(self, Rect2(x0, 24.0, text_w, 18.0), ScanmonHUD.fit_text(subtitle_text, DS.Type.BODY, text_w), DS.Type.BODY, DS.INK_2)
+		var right_x: float = size.x - 12.0
+		if (keyed2 or not show_keys) and not secondary_label.is_empty():
+			_sec_rect = _action_rect(right_x, secondary_key, secondary_label)
+			right_x = _sec_rect.position.x - 16.0
+		if (keyed or not show_keys) and not primary_label.is_empty():
+			_prim_rect = _action_rect(right_x, primary_key, primary_label)
+			right_x = _prim_rect.position.x - 16.0
+		var text_w: float = maxf(60.0, right_x - 52.0)
+		DS.draw_alert(
+			self, r,
+			ScanmonHUD.fit_text(title_text, DS.Type.LABEL, text_w),
+			ScanmonHUD.fit_text(subtitle_text, DS.Type.BODY, text_w),
+			get_tone(),
+			primary_key if keyed else "", primary_label if keyed else "",
+			get_glyph(),
+			secondary_key if keyed2 else "", secondary_label if keyed2 else ""
+		)
+		if not show_keys:
+			for pair in [[_prim_rect, primary_label], [_sec_rect, secondary_label]]:
+				var hit: Rect2 = pair[0]
+				if hit.has_area():
+					DS.draw_plate(self, hit, DS.PLATE_HI, DS.HAIRLINE_HI)
+					DS.draw_text(self, hit, String(pair[1]), DS.Type.LABEL, DS.INK, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # =============================================================================
@@ -1120,6 +1114,9 @@ class DockTile extends Control:
 			return
 		DS.draw_dock_tile(self, r, key_s, _band_text, state, cooldown_ratio, cooldown_text)
 		var icon_rect: Rect2 = DS.dock_tile_icon_rect(r)
+		if not key_s.is_empty():
+			# A keycap wider than one character takes its extra width from the icon's left margin.
+			icon_rect.position.x = maxf(4.0, icon_rect.position.x - maxf(0.0, DS.keycap_size(key_s).x - float(DS.KEYCAP)))
 		var col: Color = DS.dock_icon_color(state, cooldown_ratio)
 		if ScanmonHUD.DOCK_GLYPHS.has(icon_kind):
 			DS.draw_glyph(self, icon_kind, icon_rect, col, 2.0)
@@ -1226,92 +1223,6 @@ class StaminaMeter extends Control:
 
 
 # =============================================================================
-# Bottom-right: the one contextual prompt, beside the companion
-# =============================================================================
-class ContextPrompt extends Control:
-	signal prompt_clicked(action_id: String)
-
-	const SPEAKER_H: float = 16.0
-
-	var prompt_text: String = ""
-	var keycap_text: String = ""
-	var action_id: String = ""
-	var speaker_text: String = ""
-	var _shown_text: String = ""
-	var _text_w: float = 0.0
-	var _lines: int = 1
-	var _hovered: bool = false
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		visible = false
-		mouse_entered.connect(func():
-			_hovered = true
-			queue_redraw()
-		)
-		mouse_exited.connect(func():
-			_hovered = false
-			queue_redraw()
-		)
-
-	func configure_prompt(p_text: String, p_keycap: String, p_action: String, p_speaker: String = "") -> void:
-		prompt_text = p_text.strip_edges()
-		keycap_text = p_keycap.strip_edges().to_upper()
-		action_id = p_action
-		speaker_text = p_speaker.strip_edges().to_upper()
-		modulate.a = 1.0
-		queue_redraw()
-
-	func get_text_left() -> float:
-		if keycap_text.is_empty():
-			return ScanmonHUD.PROMPT_PAD
-		return ScanmonHUD.PROMPT_PAD + DS.keycap_size(keycap_text).x + ScanmonHUD.PROMPT_PAD
-
-	func measure(max_w: float) -> Vector2:
-		## Wanted size within max_w: one line when it fits, else wrapped to two lines at most.
-		var f: Font = DS.type_font(DS.Type.LABEL)
-		var line_h: float = ceilf(f.get_height(DS.type_size(DS.Type.LABEL)))
-		var left: float = get_text_left()
-		var avail: float = maxf(40.0, max_w - left - ScanmonHUD.PROMPT_PAD)
-		var one_w: float = DS.text_size(prompt_text, DS.Type.LABEL).x
-		_lines = 1 if one_w <= avail else 2
-		_text_w = minf(one_w, avail) if _lines == 1 else avail
-		_shown_text = prompt_text if _lines == 1 else ScanmonHUD.clamp_lines(prompt_text, DS.Type.LABEL, _text_w, 2)
-		var h: float = 16.0 + float(_lines) * line_h + (SPEAKER_H if not speaker_text.is_empty() else 0.0)
-		return Vector2(ScanmonHUD.snap4(left + _text_w + ScanmonHUD.PROMPT_PAD), minf(DS.PROMPT_MAX.y, ScanmonHUD.snap4(maxf(h, 36.0))))
-
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
-				prompt_clicked.emit(action_id)
-				accept_event()
-
-	func _draw() -> void:
-		if prompt_text.is_empty() or size.x < 60.0:
-			return
-		var r := Rect2(Vector2.ZERO, size)
-		DS.draw_plate(self, r, DS.PLATE_HI if _hovered else DS.PLATE, DS.HAIRLINE_HI if _hovered else DS.HAIRLINE)
-		if not keycap_text.is_empty():
-			var key_sz: Vector2 = DS.keycap_size(keycap_text)
-			DS.draw_keycap(self, Rect2(ScanmonHUD.PROMPT_PAD, (size.y - key_sz.y) * 0.5, key_sz.x, key_sz.y), keycap_text)
-		var left: float = get_text_left()
-		var f: Font = DS.type_font(DS.Type.LABEL)
-		var px: int = DS.type_size(DS.Type.LABEL)
-		var line_h: float = ceilf(f.get_height(px))
-		var block_h: float = float(_lines) * line_h + (SPEAKER_H if not speaker_text.is_empty() else 0.0)
-		var y: float = roundf((size.y - block_h) * 0.5)
-		if not speaker_text.is_empty():
-			DS.draw_text(self, Rect2(left, y, size.x - left - ScanmonHUD.PROMPT_PAD, SPEAKER_H), speaker_text, DS.Type.CAPTION, DS.SIGNAL)
-			y += SPEAKER_H
-		if _lines == 1:
-			DS.draw_text(self, Rect2(left, y, size.x - left - ScanmonHUD.PROMPT_PAD + 2.0, line_h), _shown_text, DS.Type.LABEL, DS.INK)
-		else:
-			draw_multiline_string(f, Vector2(left, y + f.get_ascent(px)), _shown_text, HORIZONTAL_ALIGNMENT_LEFT, _text_w + 2.0, px, 2, DS.INK)
-
-
-# =============================================================================
 # On-demand panel: origin swatch card (inspect toggle)
 # =============================================================================
 class OriginSwatchPanel extends Control:
@@ -1359,6 +1270,7 @@ var _room_code_label: String = ""
 var _time_label: String = "NOON"
 var _desktop_hints_allowed: bool = true
 var _touch_mode: bool = false
+var _touch_stick_rect: Rect2 = Rect2()
 var _reserve_open: bool = false
 
 var _roster_blueprints: Array = []
@@ -1412,7 +1324,7 @@ var _combat_engaged: bool = false
 # Bottom-right
 var _companion_zone: Control = null
 var _lumi_widget: CompanionWidgetCls = null
-var _prompt: ContextPrompt = null
+var _prompt_shown: Dictionary = {}
 var _prompt_interact: Dictionary = {}
 var _prompt_interact_raw: String = ""
 var _prompt_lumi: Dictionary = {}
@@ -1524,19 +1436,16 @@ func _build_ui() -> void:
 	_companion_zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_companion_zone)
 
-	_prompt = ContextPrompt.new()
-	_prompt.name = "ContextPrompt"
-	_prompt.prompt_clicked.connect(func(aid: String):
+	# Lumi's widget (owner: lane focus) draws herself and the one prompt plate beside her.
+	_lumi_widget = CompanionWidgetCls.new()
+	_lumi_widget.name = "LumiOpticalCompanion"
+	_lumi_widget.companion_clicked.connect(func(): open_director_pressed.emit("activities"))
+	_lumi_widget.prompt_activated.connect(func(aid: String):
 		if not aid.is_empty():
 			companion_whisper_action.emit(aid)
 		else:
 			open_director_pressed.emit("activities")
 	)
-	_companion_zone.add_child(_prompt)
-
-	_lumi_widget = CompanionWidgetCls.new()
-	_lumi_widget.name = "LumiOpticalCompanion"
-	_lumi_widget.companion_clicked.connect(func(): open_director_pressed.emit("activities"))
 	_companion_zone.add_child(_lumi_widget)
 
 	# --- On-demand: origin swatch card ---
@@ -1636,7 +1545,7 @@ func _relayout() -> void:
 	# --- Bottom row: ticker, dock, companion ---
 	var tiles: Array = _dock.get_visible_tiles()
 	var dock_w: float = _dock.get_wanted_width()
-	var bottom: Dictionary = compute_bottom_layout(vp, dock_w, _touch_mode, _wanted_prompt_size(vp, dock_w))
+	var bottom: Dictionary = compute_bottom_layout(vp, dock_w, _touch_mode, _touch_stick_rect)
 	var r_dock: Rect2 = bottom["dock"]
 	_place(_dock, r_dock)
 	var tile_x: float = 0.0
@@ -1646,7 +1555,8 @@ func _relayout() -> void:
 		_place(tile, Rect2(tile_x, 0.0, t_size.x, t_size.y))
 		tile_x += t_size.x + float(DS.DOCK_GAP)
 	if not tiles.is_empty():
-		zones["bottom_center"].append(r_dock)
+		# Touch play moves the dock into the corner the touch controls leave free.
+		zones["bottom_right" if _touch_mode else "bottom_center"].append(r_dock)
 	var r_stam := Rect2(roundf(r_dock.get_center().x - STAMINA_SIZE.x * 0.5), r_dock.position.y - STAMINA_SIZE.y - STAMINA_GAP, STAMINA_SIZE.x, STAMINA_SIZE.y)
 	_place(_stamina_meter, r_stam)
 	_stamina_meter.visible = not _touch_mode
@@ -1659,13 +1569,6 @@ func _relayout() -> void:
 	_place(_lumi_widget, r_comp)
 	if _companion_zone.visible:
 		zones["bottom_right"].append_array(_get_companion_rects(r_comp))
-		var r_prompt: Rect2 = bottom["prompt"]
-		if _prompt.visible and r_prompt.size.x > 1.0:
-			_place(_prompt, r_prompt)
-			zones["bottom_right"].append(r_prompt)
-		else:
-			# No room for a plate at this width: it draws nothing rather than crowd the dock.
-			_place(_prompt, Rect2(r_comp.position, Vector2.ZERO))
 
 	var r_ticker: Rect2 = bottom["ticker"]
 	if _ticker.visible and r_ticker.size.x >= TICKER_MIN_W:
@@ -1683,19 +1586,9 @@ func _relayout() -> void:
 	layout_changed.emit()
 
 
-func _wanted_prompt_size(vp: Vector2, dock_w: float) -> Vector2:
-	if _prompt == null or not _prompt.visible:
-		return Vector2.ZERO
-	var avail: float = float(compute_bottom_layout(vp, dock_w, _touch_mode, Vector2.ZERO)["prompt_max_w"])
-	if avail < PROMPT_MIN_W:
-		return Vector2.ZERO
-	return _prompt.measure(avail)
-
-
-static func compute_bottom_layout(vp: Vector2, dock_w: float, touch: bool, prompt_size: Vector2) -> Dictionary:
-	## Pure geometry for the bottom row. The dock is always centered on the viewport; the prompt
-	## plate takes what is left between the dock (plus DOCK_COMPANION_MIN_GAP) and the companion,
-	## and wraps or steps aside when that is too narrow. All three sit on one baseline.
+static func compute_bottom_layout(vp: Vector2, dock_w: float, touch: bool, touch_stick: Rect2 = Rect2()) -> Dictionary:
+	## Pure geometry for the bottom row: ticker left, dock centered on the viewport, Lumi's slot in
+	## the right corner (her widget lays its prompt plate out to her left). One baseline.
 	var mx: float = safe_margin_x(vp.x)
 	var my: float = float(DS.MARGIN)
 	var band_h: float = DS.DOCK_TILE.y
@@ -1703,25 +1596,21 @@ static func compute_bottom_layout(vp: Vector2, dock_w: float, touch: bool, promp
 	if touch:
 		# Touch: the same tiles sit in the bottom-right slot the touch controls leave free.
 		var r_touch := Rect2(vp.x - mx - dock_w, vp.y - TOUCH_DOCK_BOTTOM - band_h, dock_w, band_h)
+		var tick_x: float = mx
+		var tick_y: float = vp.y - TOUCH_TICKER_BOTTOM
+		if touch_stick.has_area():
+			tick_x = touch_stick.end.x + float(DS.SPACE_MD)
+			tick_y = touch_stick.end.y - DS.TICKER_MAX.y
 		return {
 			"dock": r_touch, "companion": Rect2(vp.x - mx, base_y, 0.0, 0.0),
-			"prompt": Rect2(), "prompt_max_w": 0.0,
-			"ticker": Rect2(mx, vp.y - TOUCH_TICKER_BOTTOM, maxf(0.0, minf(DS.TICKER_MAX.x, r_touch.position.x - ZONE_GAP - mx)), DS.TICKER_MAX.y),
+			"ticker": Rect2(tick_x, tick_y, maxf(0.0, minf(DS.TICKER_MAX.x, r_touch.position.x - ZONE_GAP - tick_x)), DS.TICKER_MAX.y),
 		}
 
 	var lumi: float = float(DS.LUMI_SIZE)
 	var r_dock := Rect2(roundf((vp.x - dock_w) * 0.5), base_y - band_h, dock_w, band_h)
 	var r_comp := Rect2(vp.x - mx - lumi, base_y - lumi, lumi, lumi)
-	var prompt_right: float = r_comp.position.x - COMPANION_GAP
-	var zone_w: float = float(DS.hud_zone_rects(vp)["bottom_right"].size.x)
-	var prompt_max_w: float = clampf(prompt_right - (r_dock.end.x + DOCK_COMPANION_MIN_GAP), 0.0, minf(DS.PROMPT_MAX.x, zone_w - lumi - COMPANION_GAP))
-	var r_prompt := Rect2()
-	if prompt_size.x > 1.0 and prompt_max_w >= PROMPT_MIN_W:
-		var pw: float = minf(prompt_size.x, prompt_max_w)
-		var ph: float = minf(prompt_size.y, band_h)
-		r_prompt = Rect2(prompt_right - pw, base_y - ph, pw, ph)
 	return {
-		"dock": r_dock, "companion": r_comp, "prompt": r_prompt, "prompt_max_w": prompt_max_w,
+		"dock": r_dock, "companion": r_comp,
 		"ticker": Rect2(mx, base_y - DS.TICKER_MAX.y, maxf(0.0, minf(DS.TICKER_MAX.x, r_dock.position.x - ZONE_GAP - mx)), DS.TICKER_MAX.y),
 	}
 
@@ -1844,7 +1733,7 @@ func show_priority_banner(
 ) -> void:
 	if _alert == null:
 		return
-	_alert.configure_banner(banner_id, mode_kind, title, subtitle, primary_key, primary_label, secondary_key, secondary_label, payload)
+	_alert.configure_banner(banner_id, mode_kind, clean_line(title), clean_line(subtitle), primary_key, primary_label, secondary_key, secondary_label, payload)
 	_alert_timer = duration_s
 	set_process(true)
 	_arbitrate_top_center()
@@ -1852,6 +1741,16 @@ func show_priority_banner(
 	# so its keys stay discoverable. A raid alert under its own boss header says nothing new.
 	if _top_occupant != "alert" and _alert.is_active() and not (_boss_active and banner_id == "kaiju_raid"):
 		push_ticker_event(_alert.title_text, _alert.get_action_line(), 4.0)
+
+
+func set_priority_banner_detail(banner_id: String, subtitle: String) -> void:
+	## Updates the detail line of the live alert (a countdown) without restarting the alert.
+	if _alert == null or not _alert.is_active() or _alert.banner_id != banner_id:
+		return
+	var line: String = clean_line(subtitle)
+	if line != _alert.subtitle_text:
+		_alert.subtitle_text = line
+		_alert.queue_redraw()
 
 
 func clear_priority_banner(banner_id: String = "") -> void:
@@ -2024,7 +1923,7 @@ func _apply_control_mode_tiles() -> void:
 	else:
 		var m: Array[Dictionary] = _cached_synchro_moves
 		var slots: Array[DockTile] = [_tile_basic, _tile_core1, _tile_core2, _tile_sig]
-		var keys: Array[String] = ["LMB", "Q", "E", "R"]
+		var keys: Array[String] = ["M1", "Q", "E", "R"]
 		for i in range(4):
 			slots[i].configure_tile("action", String(m[i].get("name", "MOVE")), keys[i], String(m[i].get("channel", "Kinetic")), "", null, false, "", String(m[i].get("name", "")).capitalize())
 		_tile_switch.configure_tile("mode_switch", "TRAINER", "V", "swap", "", null, false, "", "Switch back to the trainer")
@@ -2064,7 +1963,13 @@ func get_action_dock() -> ActionDock:
 
 func update_cooldowns(ratios: Dictionary) -> void:
 	## ratios: {basic, core_1, core_2, signature} in 0..1. Optional {<slot>_s} adds the seconds left.
+	## These are the lead's moves, so they show only while the dock holds move tiles; the trainer's
+	## squad commands carry no cooldown.
 	if _tile_basic == null:
+		return
+	if _control_mode != "synchro":
+		for tile in [_tile_basic, _tile_core1, _tile_core2, _tile_sig]:
+			tile.set_cooldown_ratio(0.0)
 		return
 	if ratios.has("basic"):
 		_tile_basic.set_cooldown_ratio(float(ratios["basic"]), float(ratios.get("basic_s", -1.0)))
@@ -2266,6 +2171,8 @@ func set_touch_mode(enabled: bool) -> void:
 	_desktop_hints_allowed = not enabled
 	if _dock != null:
 		_dock.set_touch_mode(enabled)
+	if _alert != null:
+		_alert.set_show_keys(not enabled)
 	for card in _squad_cards:
 		card.set_show_hotkey(not enabled)
 	_apply_control_mode_tiles()
@@ -2275,6 +2182,16 @@ func set_touch_mode(enabled: bool) -> void:
 
 func set_desktop_hints_visible(show_hints: bool) -> void:
 	set_touch_mode(not show_hints)
+
+
+func set_touch_stick_rect(rect: Rect2) -> void:
+	## Where the touch stick sits, in viewport pixels (an empty rect when it is not shown). The
+	## stick owns bottom-left in touch play, so the ticker steps beside it.
+	if rect == _touch_stick_rect:
+		return
+	_touch_stick_rect = rect
+	if _touch_mode:
+		_relayout()
 
 
 func is_touch_mode() -> bool:
@@ -2326,6 +2243,15 @@ static func split_key_hint(text: String) -> Dictionary:
 	return {"key": "", "text": clean}
 
 
+static func clean_line(text: String) -> String:
+	## One HUD line from any caller: bracket keys become plain key names, a long dash becomes a
+	## middle dot, runs of spaces collapse.
+	var out: String = strip_key_brackets(text).replace(char(0x2014), "·")
+	while out.contains("  "):
+		out = out.replace("  ", " ")
+	return out.strip_edges()
+
+
 static func strip_key_brackets(text: String) -> String:
 	## Removes square brackets around short key names inside a sentence, keeping the key word.
 	var out: String = text
@@ -2347,7 +2273,7 @@ static func strip_key_brackets(text: String) -> String:
 
 func show_companion_whisper(text: String, keycap: String = "", mood: String = "curious", duration_s: float = 5.5, action_id: String = "") -> void:
 	set_companion_mood(mood)
-	_prompt_lumi = {"text": strip_key_brackets(text.strip_edges()), "keycap": keycap.strip_edges().to_upper(), "action_id": action_id, "speaker": "LUMI"}
+	_prompt_lumi = {"text": clean_line(text), "keycap": keycap.strip_edges().to_upper(), "action_id": action_id, "speaker": "LUMI"}
 	_prompt_lumi_timer = maxf(duration_s, 0.6)
 	set_process(true)
 	_refresh_prompt()
@@ -2359,15 +2285,19 @@ func clear_companion_whisper() -> void:
 	_refresh_prompt()
 
 
-func show_interact_prompt(text: String) -> void:
+func show_interact_prompt(text: String, key_text: String = "") -> void:
 	## Contextual interaction line. It shares the single prompt slot and outranks Lumi lines.
+	## The key comes in `key_text`; a bracket hint at the start of `text` is still understood.
 	var clean := text.strip_edges()
-	if clean == _prompt_interact_raw:
+	var raw_id: String = key_text + "|" + clean
+	if raw_id == _prompt_interact_raw:
 		return
-	_prompt_interact_raw = clean
+	_prompt_interact_raw = raw_id
 	var parts: Dictionary = split_key_hint(clean)
-	var key: String = String(parts["key"]) if not String(parts["key"]).is_empty() else "F"
-	var line: String = strip_key_brackets(String(parts["text"]))
+	var key: String = key_text.strip_edges().to_upper()
+	if key.is_empty():
+		key = String(parts["key"]) if not String(parts["key"]).is_empty() else "F"
+	var line: String = clean_line(String(parts["text"]))
 	if line.is_empty():
 		hide_interact_prompt()
 		return
@@ -2400,36 +2330,39 @@ func _prompt_is_suppressed(p: Dictionary) -> bool:
 
 
 func _refresh_prompt() -> void:
-	if _prompt == null:
+	## Picks the one contextual prompt (an interaction outranks a Lumi line) and hands it to
+	## Lumi's widget, which draws the plate.
+	if _lumi_widget == null:
 		return
 	var pick: Dictionary = {}
 	if not _prompt_is_suppressed(_prompt_interact):
 		pick = _prompt_interact
 	elif _prompt_lumi_timer > 0.0 and not _prompt_is_suppressed(_prompt_lumi):
 		pick = _prompt_lumi
-	var was_visible: bool = _prompt.visible
-	var prev_text: String = _prompt.prompt_text
-	_prompt.visible = not pick.is_empty()
+	var shown: Dictionary = {}
 	if not pick.is_empty():
-		_prompt.configure_prompt(String(pick["text"]), String(pick.get("keycap", "")), String(pick.get("action_id", "")), String(pick.get("speaker", "")))
-	else:
-		_prompt.prompt_text = ""
-	# When the companion widget draws the prompt itself, hand it the line and step aside.
-	if _lumi_widget != null and _lumi_widget.has_method("set_prompt"):
-		var handoff: Dictionary = {}
-		if not pick.is_empty():
-			handoff = {"key": String(pick.get("keycap", "")), "text": String(pick["text"]), "speaker": String(pick.get("speaker", ""))}
-		_lumi_widget.call("set_prompt", handoff)
-		_prompt.visible = false
-	if was_visible != _prompt.visible or prev_text != _prompt.prompt_text:
-		_relayout()
+		shown = {
+			"text": String(pick["text"]), "keycap": String(pick.get("keycap", "")),
+			"action_id": String(pick.get("action_id", "")), "speaker": String(pick.get("speaker", "")),
+		}
+	if shown == _prompt_shown:
+		return
+	_prompt_shown = shown
+	var handoff: Dictionary = {}
+	if not shown.is_empty():
+		handoff = {"key": shown["keycap"], "text": shown["text"], "speaker": shown["speaker"], "action_id": shown["action_id"]}
+	_lumi_widget.set_prompt(handoff)
+	_relayout()
+	# The widget's plate settles its wrapped size a frame later: report that rect too.
+	if is_inside_tree() and not get_tree().process_frame.is_connected(_relayout):
+		get_tree().process_frame.connect(_relayout, CONNECT_ONE_SHOT)
 
 
 func get_contextual_prompt() -> Dictionary:
 	## The one contextual prompt as shown right now.
-	if _prompt == null or _prompt.prompt_text.is_empty():
+	if _prompt_shown.is_empty():
 		return {"visible": false, "text": "", "keycap": "", "action_id": "", "speaker": ""}
-	return {"visible": true, "text": _prompt.prompt_text, "keycap": _prompt.keycap_text, "action_id": _prompt.action_id, "speaker": _prompt.speaker_text}
+	return {"visible": true, "text": _prompt_shown["text"], "keycap": _prompt_shown["keycap"], "action_id": _prompt_shown["action_id"], "speaker": _prompt_shown["speaker"]}
 
 
 # =============================================================================
@@ -2458,7 +2391,7 @@ func push_ticker_event(title: String, value: String = "", duration: float = 3.2)
 		return
 	var was_visible: bool = _ticker.visible
 	var prev_w: float = _ticker.get_wanted_width()
-	_ticker.show_message(strip_key_brackets(title), strip_key_brackets(value))
+	_ticker.show_message(clean_line(title), clean_line(value))
 	_ticker_timer = maxf(duration, 0.5)
 	set_process(true)
 	if not was_visible or absf(prev_w - _ticker.get_wanted_width()) > 0.5:
@@ -2582,8 +2515,6 @@ func _process(delta: float) -> void:
 			_refresh_prompt()
 		else:
 			busy = true
-			if _prompt_lumi_timer < DS.T_SLOW and _prompt.visible and _prompt_interact.is_empty():
-				_prompt.modulate.a = _prompt_lumi_timer / DS.T_SLOW
 	if not busy:
 		set_process(false)
 
@@ -2605,7 +2536,7 @@ func get_hud_style_audit() -> Dictionary:
 		"has_permanent_wasd_hint": false,
 		"has_desktop_bottom_right_circle_arc": false,
 		"has_director_hint": _companion_zone != null,
-		"has_3tier_notifications": _alert != null and _ticker != null and _prompt != null,
+		"has_3tier_notifications": _alert != null and _ticker != null and _lumi_widget != null,
 		"desktop_action_dock_centered": not _touch_mode,
 		"uses_live_3d_squad_portraits": true,
 		"dock_tile_count": _dock.tiles.size() if _dock != null else 0,

@@ -62,9 +62,7 @@ const CONTACT_SHADOW_RADIUS_M: float = 4.6
 const VICTORY_BANNER_DURATION_S: float = 12.0
 const WEAKPOINT_BREAK_ANIM_HOLD_S: float = 0.85
 
-# The raid header itself is drawn by the Play HUD (ui/hud.gd). This anchor is kept only because
-# combat/community_event_controller.gd positions its rally panel from it.
-const HUD_PANEL_TOP_Y: float = 114.0
+# The raid header is drawn by the Play HUD (ui/hud.gd) from get_boss_header_state().
 
 const VALID_CHANNELS: PackedStringArray = ["Kinetic", "Electric", "Thermal", "Fluid", "Acoustic", "Optical"]
 

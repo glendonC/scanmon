@@ -110,7 +110,7 @@ func setup_world_builders_and_crowds() -> void:
 	)
 	mc.city_portal_ring.portal_destination_changed.connect(func(_cid: String, title_s: String, _sc: int):
 		if mc != null and mc.combat_overlay != null:
-			var short_city: String = title_s.split("—")[0].split("-")[0].strip_edges()
+			var short_city: String = title_s.split(char(0x2014))[0].split("-")[0].strip_edges()
 			mc.combat_overlay.push_side_event_feed("Portal · %s" % short_city.left(18), "Optical", "READY")
 	)
 
@@ -396,7 +396,7 @@ func switch_active_city(city_id: String) -> Dictionary:
 		if mc.hud != null:
 			mc.hud.set_rival_panel_visible(false)
 			mc.hud.set_district_label(String(spec_d.get("display_title", target_city)).to_upper())
-			mc.hud.show_toast("%s  ·  %s" % [String(spec_d.get("display_title", target_city)).to_upper(), String(spec_d.get("country", "")).to_upper()], 3.6)
+			mc.hud.show_toast("%s · %s" % [String(spec_d.get("display_title", target_city)).to_upper(), String(spec_d.get("country", "")).to_upper()], 3.6)
 		return {
 			"city_id": mc.active_city_id,
 			"props": rb.get_world_props().size() if rb != null else 0,
@@ -454,7 +454,7 @@ func switch_active_city(city_id: String) -> Dictionary:
 		if mc.hud != null:
 			mc.hud.set_rival_panel_visible(false)
 			mc.hud.set_district_label("TOKYO · SHIBUYA SCRAMBLE")
-			mc.hud.show_toast("TOKYO — SHIBUYA SCRAMBLE  ·  TALK TO KENJI & HANA [F]", 3.8)
+			mc.hud.show_toast("TOKYO · SHIBUYA SCRAMBLE", 3.8)
 		reposition_portal_for_city(CitySwitcherCls.CITY_TOKYO)
 		return {"city_id": mc.active_city_id, "props": mc.city_switcher.get_world_props().size(), "trainers": mc.tokyo_trainers.get_trainer_count()}
 
@@ -504,7 +504,7 @@ func switch_active_city(city_id: String) -> Dictionary:
 		if mc.hud != null:
 			mc.hud.set_rival_panel_visible(false)
 			mc.hud.set_district_label("LONDON · SOHO & CHINATOWN")
-			mc.hud.show_toast("LONDON — SOHO & CHINATOWN  ·  TALK TO ARTHUR & PRIYA [F]", 3.8)
+			mc.hud.show_toast("LONDON · SOHO & CHINATOWN", 3.8)
 		reposition_portal_for_city(CITY_LONDON)
 		return {"city_id": mc.active_city_id, "props": mc.london_builder.get_world_props().size(), "trainers": mc.london_trainers.get_trainer_count()}
 
@@ -554,7 +554,7 @@ func switch_active_city(city_id: String) -> Dictionary:
 		if mc.hud != null:
 			mc.hud.set_rival_panel_visible(false)
 			mc.hud.set_district_label("SEOUL · HONGDAE & HANOK")
-			mc.hud.show_toast("SEOUL — HONGDAE & HANOK  ·  TALK TO MINJUN & SORA [F]", 3.8)
+			mc.hud.show_toast("SEOUL · HONGDAE & HANOK", 3.8)
 		reposition_portal_for_city(CITY_SEOUL)
 		return {"city_id": mc.active_city_id, "props": mc.seoul_builder.get_world_props().size(), "trainers": mc.seoul_trainers.get_trainer_count()}
 

@@ -14,6 +14,7 @@ const CityRegistryCls = preload("res://world/global_city_registry.gd")
 const CommunityEventCls = preload("res://combat/community_event_controller.gd")
 const RemotePeerCls = preload("res://net/remote_peer_avatar.gd")
 const UIKit = preload("res://ui/ui_theme_kit.gd")
+const DS = preload("res://ui/design_system.gd")
 
 var mc: Node = null
 
@@ -24,6 +25,12 @@ func _init(controller: Node) -> void:
 
 func dispose() -> void:
 	mc = null
+
+
+func _rally_detail() -> String:
+	## Detail line of the rally alert: the countdown the community event publishes.
+	var st: Dictionary = mc.community_event.get_rally_hud_state() if (mc != null and mc.community_event != null) else {}
+	return "Kaiju inbound · rally in %d s" % int(st.get("seconds_left", 0))
 
 
 func wire_combat_signals() -> void:
@@ -83,7 +90,7 @@ func wire_combat_signals() -> void:
 				mc.hud.update_rival_stats(display_title, float(coh), float(coh_max), float(poi), float(poi_max), false)
 				mc.hud.update_rival_status_tags([])
 				mc.hud.hide_interact_prompt()
-				mc.hud.show_toast("BATTLE COURT DUEL — %s!" % display_title.to_upper(), 2.8)
+				mc.hud.show_toast("BATTLE COURT DUEL · %s" % display_title.to_upper(), 2.8)
 			if mc.player != null and opp != null:
 				mc.player.set_lock_on_target(opp)
 			if mc.audio_engine != null:
@@ -166,14 +173,14 @@ func wire_combat_signals() -> void:
 				if mc.title_screen != null:
 					mc.title_screen.set_stats_subtitle(mc.golden_blueprints.size() + UIKit.load_discovered_species().size(), CityRegistryCls.ALL_CITY_SPECS.size(), mc.progression_store.defeated_trainers.size())
 				if mc.hud != null:
-					mc.hud.show_toast("VICTORY! +%d XP (%s)  ·  DEFEATED %s & %s!" % [
+					mc.hud.show_toast("VICTORY · +%d XP (%s) · %s & %s" % [
 						int(xp_r.get("xp_gained", 80)),
 						String(xp_r.get("rank_title", "SCOUT")),
 						t_name.to_upper(),
 						sp_name.to_upper(),
 					], 4.2)
 			elif mc.hud != null:
-				mc.hud.show_toast("VICTORY! DEFEATED %s & %s IN %.1fS!" % [t_name.to_upper(), sp_name.to_upper(), dur_s], 4.0)
+				mc.hud.show_toast("VICTORY · %s & %s · %.1f S" % [t_name.to_upper(), sp_name.to_upper(), dur_s], 4.0)
 		)
 		mc.trainer_duel.duel_ended.connect(func(_tid: String, _won: bool):
 			if mc == null:
@@ -241,7 +248,7 @@ func wire_combat_signals() -> void:
 					"kaiju_raid",
 					"raid",
 					"KAIJU RAID · %s" % b_disp,
-					"Co-op World Boss emerged in the main plaza — shatter weakpoints!",
+					"In the main plaza. Shatter its weakpoints.",
 					"G",
 					"TRACK",
 					"",
@@ -259,8 +266,9 @@ func wire_combat_signals() -> void:
 				mc.player.notify_rival_attack_incoming(origin, radius_m, windup_s)
 			if mc.audio_engine != null:
 				mc.audio_engine.play_reaction_sfx("ability_windup", -2.0)
-			if mc.hud != null and mc.current_ui_screen == mc.SCREEN_PLAY:
-				mc.hud.show_toast("BOSS %s SHOCKWAVE — DODGE [SPACE] FOR WITCH-TIME!" % channel.to_upper(), 1.2)
+			# The dodge call sits in the feedback slot over the dock, with its key, for the windup.
+			if mc.combat_overlay != null and mc.current_ui_screen == mc.SCREEN_PLAY:
+				mc.combat_overlay.show_action_prompt("%s SHOCKWAVE · DODGE" % channel.to_upper(), "SPACE", maxf(windup_s, 1.0))
 		)
 		mc.coop_boss.boss_shockwave_executed.connect(func(origin: Vector3, radius_m: float, dmg_c: float, dmg_p: float, channel: String):
 			if mc == null:
@@ -285,8 +293,9 @@ func wire_combat_signals() -> void:
 				mc.combat_overlay.register_style_bonus(180.0, "CO-OP BOSS BREAK!")
 			if mc.audio_engine != null:
 				mc.audio_engine.play_reaction_sfx("stagger_break")
-			if mc.hud != null:
-				mc.hud.show_toast("%s STAGGERED — 2X CO-OP DAMAGE WINDOW!" % String(st.get("display_name", "BOSS")).to_upper(), 3.2)
+			# The boss header already reads BREAK 2X with the time left; one callout marks the moment.
+			if mc.combat_overlay != null:
+				mc.combat_overlay.push_callout("BOSS STAGGERED", "2X", DS.Tone.BREAK)
 		)
 		mc.coop_boss.boss_defeated.connect(func(summary: Dictionary):
 			if mc == null:
@@ -314,13 +323,13 @@ func wire_combat_signals() -> void:
 					if not active_sid.is_empty() and mc.progression_store.has_method("add_species_xp"):
 						mc.progression_store.add_species_xp(active_sid, int(xp_r.get("xp_gained", reward_xp)))
 				if mc.hud != null:
-					mc.hud.show_toast("KAIJU RAID CLEARED! +%d XP (%s)  ·  %s DEFEATED!" % [
+					mc.hud.show_toast("RAID CLEARED · +%d XP (%s) · %s" % [
 						int(xp_r.get("xp_gained", reward_xp)),
 						String(xp_r.get("rank_title", "SCOUT")),
 						bname.to_upper(),
 					], 4.5)
 			elif mc.hud != null:
-				mc.hud.show_toast("KAIJU RAID CLEARED! %s DEFEATED (+%d XP)!" % [bname.to_upper(), reward_xp], 4.2)
+				mc.hud.show_toast("RAID CLEARED · %s · +%d XP" % [bname.to_upper(), reward_xp], 4.2)
 		)
 		mc.coop_boss.boss_weakpoint_broken.connect(func(wp_info: Dictionary, _bst: Dictionary):
 			if mc == null:
@@ -339,8 +348,8 @@ func wire_combat_signals() -> void:
 				mc.audio_engine.set_raid_music_phase(3)
 			if mc.quest_store != null:
 				mc.quest_store.record_world_event("weakpoint_break", {"city_id": mc.active_city_id, "weakpoint_id": String(wp_info.get("id", ""))})
-			if mc.hud != null:
-				mc.hud.show_toast("WEAKPOINT SHATTERED: %s! 2X BREAK WINDOW!" % String(wp_info.get("label", "ARMOR")).to_upper(), 3.6)
+			if mc.combat_overlay != null:
+				mc.combat_overlay.push_callout("%s SHATTERED" % String(wp_info.get("label", "ARMOR")).to_upper(), "2X", DS.Tone.BREAK)
 		)
 		mc.coop_boss.raid_group_photo_requested.connect(mc._enter_raid_group_photo_mode)
 
@@ -375,18 +384,23 @@ func wire_combat_signals() -> void:
 					mc.hud.show_priority_banner(
 						"kaiju_raid",
 						"raid",
-						"WORLD EVENT · %s INBOUND" % bname.to_upper(),
-						"City Scouts & allies are rallying at the plaza anomaly",
+						bname.to_upper(),
+						_rally_detail(),
 						"G",
 						"TRACK",
-						"",
-						"",
-						12.0,
+						"X",
+						"ENGAGE",
+						maxf(12.0, float(mc.community_event.get_rally_hud_state().get("seconds_left", 12)) + 1.0),
 						{"id": "raid_rally", "title": bname.to_upper(), "mode_kind": "raid", "world_pos": b_pos_r, "active": true}
 					)
 				mc._update_camera_framing_for_state()
 			elif phase_name == "ACTIVE_RAID":
 				mc._update_camera_framing_for_state()
+		)
+		mc.community_event.rally_hud_changed.connect(func():
+			# The event publishes its countdown; the HUD alert draws it. No panel of its own.
+			if mc != null and mc.hud != null and bool(mc.community_event.get_rally_hud_state().get("active", false)):
+				mc.hud.set_priority_banner_detail("kaiju_raid", _rally_detail())
 		)
 		mc.community_event.group_photo_mode_requested.connect(func(_center: Vector3):
 			if mc != null:
@@ -842,7 +856,7 @@ func process_reaction_events(tick_result: RG.ReactionTickResult) -> void:
 					mc.combat_overlay.register_combo_hit(float(b_disp), 45.0, "")
 
 	if not headlines.is_empty():
-		mc.hud.show_toast(" • ".join(headlines), 2.8)
+		mc.hud.show_toast(" · ".join(headlines), 2.8)
 
 
 func collect_live_combat_targets() -> Array:
@@ -1017,7 +1031,7 @@ func on_dialogue_recruit_ally(trainer_id: String) -> void:
 	if mc.audio_engine != null:
 		mc.audio_engine.play_quest_complete()
 	if mc.hud != null:
-		mc.hud.show_toast("RAID ALLY RECRUITED — WILL RALLY ON NEXT KAIJU EVENT!", 3.2)
+		mc.hud.show_toast("RAID ALLY RECRUITED · JOINS THE NEXT KAIJU EVENT", 3.2)
 
 
 func on_field_quest_completed(quest: Dictionary) -> void:
@@ -1042,7 +1056,7 @@ func on_field_quest_completed(quest: Dictionary) -> void:
 	if mc.trainer_ctrl != null:
 		mc.trainer_ctrl.trigger_cheer()
 	if mc.hud != null:
-		mc.hud.show_toast("FIELD QUEST COMPLETE! +%d XP · %s" % [xp, String(quest.get("title", "")).to_upper()], 4.2)
+		mc.hud.show_toast("QUEST COMPLETE · +%d XP · %s" % [xp, String(quest.get("title", "")).to_upper()], 4.2)
 
 
 func collect_spatial_combatants() -> Array[Dictionary]:

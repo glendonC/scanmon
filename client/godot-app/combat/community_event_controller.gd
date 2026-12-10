@@ -34,6 +34,9 @@ signal raid_audio_phase_requested(phase: int)
 signal raid_alarm_horn_requested
 signal group_photo_mode_requested(center_pos: Vector3)
 signal event_completed(summary: Dictionary)
+## The rally countdown changed by a whole second, or the rally began or ended. The Play HUD
+## alert draws it from get_rally_hud_state(); this controller owns no widgets.
+signal rally_hud_changed
 
 # -----------------------------------------------------------------------------
 # Spectacle Tuning Constants
@@ -98,17 +101,12 @@ var _shatter_shards: Array[Dictionary] = []
 var _confetti_root: Node3D = null
 var _confetti_particles: Array[Dictionary] = []
 
-# Compact Design System v2 Phase 1 Rally Alert Strip (y = 114..152 centered)
-var _rally_hud_layer: CanvasLayer = null
-var _rally_panel: PanelContainer = null
-var _rally_title_lbl: Label = null
-var _rally_sub_lbl: Label = null
-var _rally_skip_btn: Button = null
+# Whole seconds last published to the Play HUD (-1 while no rally runs)
+var _rally_hud_seconds: int = -1
 
 
 func _ready() -> void:
 	_ensure_vfx_built()
-	_ensure_rally_hud_built()
 	_set_all_vfx_hidden()
 
 
@@ -148,7 +146,6 @@ func start_community_event(
 	sync_network: bool = true
 ) -> Dictionary:
 	_ensure_vfx_built()
-	_ensure_rally_hud_built()
 
 	# Cleanly reset any prior event while preserving original sky snapshot
 	if _phase != EventPhase.IDLE:
@@ -210,7 +207,6 @@ func trigger_raid_now(sync_network: bool = true) -> void:
 
 func trigger_celebration(summary: Dictionary = {}) -> void:
 	_ensure_vfx_built()
-	_ensure_rally_hud_built()
 
 	if not summary.is_empty():
 		_last_summary = summary.duplicate(true)
@@ -230,8 +226,7 @@ func trigger_celebration(summary: Dictionary = {}) -> void:
 
 	if _pillar_root != null:
 		_pillar_root.visible = false
-	if _rally_panel != null:
-		_rally_panel.visible = false
+	_refresh_rally_hud()
 
 	_start_confetti_shower(_event_center_pos)
 	_set_audio_raid_phase(0)
@@ -249,8 +244,7 @@ func cancel_event() -> void:
 
 	_restore_world_environment()
 	_set_all_vfx_hidden()
-	if _rally_panel != null:
-		_rally_panel.visible = false
+	_refresh_rally_hud()
 	_set_audio_raid_phase(0)
 
 	if _boss_controller != null and is_instance_valid(_boss_controller):
@@ -417,8 +411,7 @@ func _enter_active_raid_phase() -> void:
 	_sky_shift_blend = 1.0
 	_apply_anomaly_sky_blend(1.0)
 
-	if _rally_panel != null:
-		_rally_panel.visible = false
+	_refresh_rally_hud()
 	if _collapse_flash_mi != null:
 		_collapse_flash_mi.visible = true
 		_animate_pillar_collapse()
@@ -1033,92 +1026,26 @@ func _set_all_vfx_hidden() -> void:
 
 
 # -----------------------------------------------------------------------------
-# Compact Design System v2 Phase 1 Rally Alert Strip (y = 114..158 centered)
+# Rally state for the Play HUD: this controller publishes, the HUD alert draws
 # -----------------------------------------------------------------------------
 
-func _ensure_rally_hud_built() -> void:
-	if _rally_hud_layer != null and is_instance_valid(_rally_hud_layer):
-		return
+func get_rally_hud_state() -> Dictionary:
+	## What the Play HUD alert shows during the rally: whole seconds left and the boss name.
+	return {
+		"active": _phase == EventPhase.RALLY,
+		"seconds_left": int(ceil(_rally_remaining_s)),
+		"boss_name": _boss_name,
+	}
 
-	_rally_hud_layer = CanvasLayer.new()
-	_rally_hud_layer.name = "CommunityEventHUDLayer"
-	_rally_hud_layer.layer = 13
-	add_child(_rally_hud_layer)
 
-	var root_ctrl := Control.new()
-	root_ctrl.name = "CommunityEventHUDRoot"
-	root_ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rally_hud_layer.add_child(root_ctrl)
-
-	_rally_panel = PanelContainer.new()
-	_rally_panel.name = "CommunityRallyAlertPanel"
-	_rally_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_rally_panel.offset_left = -236.0
-	_rally_panel.offset_right = 236.0
-	_rally_panel.offset_top = CoopBossCls.HUD_PANEL_TOP_Y
-	_rally_panel.offset_bottom = CoopBossCls.HUD_PANEL_TOP_Y + 46.0
-	_rally_panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	_rally_panel.visible = false
-	_rally_panel.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_mitered_box(
-			Color(UIKit.INK_OBSIDIAN.r, UIKit.INK_OBSIDIAN.g, UIKit.INK_OBSIDIAN.b, 0.92),
-			UIKit.SHATTER_CRIMSON,
-			1,
-			3,
-			12,
-			6,
-			8,
-			Color(0.0, 0.0, 0.0, 0.36)
-		)
-	)
-	root_ctrl.add_child(_rally_panel)
-
-	var h := HBoxContainer.new()
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_theme_constant_override("separation", 10)
-	_rally_panel.add_child(h)
-
-	var txt_v := VBoxContainer.new()
-	txt_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	txt_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	txt_v.add_theme_constant_override("separation", 2)
-	h.add_child(txt_v)
-
-	_rally_title_lbl = UIKit.make_mono_label("CITY ANOMALY ALERT · RALLY IN 20.0s", 10, UIKit.SHATTER_CRIMSON.lightened(0.28), true)
-	txt_v.add_child(_rally_title_lbl)
-
-	_rally_sub_lbl = UIKit.make_mono_label("BOILER-HYDRANT LEVIATHAN EMERGING · ALLIES CONVERGING", 8, UIKit.PAPER_PARCHMENT, false)
-	_rally_sub_lbl.clip_text = true
-	txt_v.add_child(_rally_sub_lbl)
-
-	_rally_skip_btn = Button.new()
-	_rally_skip_btn.name = "TriggerRaidNowButton"
-	_rally_skip_btn.text = "ENGAGE NOW"
-	_rally_skip_btn.custom_minimum_size = Vector2(94.0, 26.0)
-	_rally_skip_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_rally_skip_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_rally_skip_btn.add_theme_font_override("font", UIKit.font_mono_med())
-	_rally_skip_btn.add_theme_font_size_override("font_size", 9)
-	_rally_skip_btn.add_theme_color_override("font_color", Color.WHITE)
-	_rally_skip_btn.add_theme_stylebox_override(
-		"normal",
-		UIKit.make_mitered_box(UIKit.SHATTER_CRIMSON, UIKit.HAIRLINE_IVORY, 1, 2, 8, 3)
-	)
-	_rally_skip_btn.add_theme_stylebox_override(
-		"hover",
-		UIKit.make_mitered_box(UIKit.SHATTER_CRIMSON.lightened(0.14), Color.WHITE, 1, 2, 8, 3)
-	)
-	_rally_skip_btn.pressed.connect(func(): trigger_raid_now(_sync_network))
-	h.add_child(_rally_skip_btn)
+func engage_now() -> void:
+	## The alert's second action: skip the rest of the rally and start the raid.
+	trigger_raid_now(_sync_network)
 
 
 func _refresh_rally_hud() -> void:
-	if _rally_panel == null:
-		return
-	var show_rally: bool = (_phase == EventPhase.RALLY)
-	_rally_panel.visible = show_rally
-	if show_rally:
-		_rally_title_lbl.text = "CITY ANOMALY ALERT · RALLY IN %.1fs" % _rally_remaining_s
-		_rally_sub_lbl.text = "%s EMERGING · ALLIES CONVERGING ON BEACON" % _boss_name.to_upper()
+	## Publishes the countdown when the whole second or the phase changes, not every frame.
+	var secs: int = int(ceil(_rally_remaining_s)) if _phase == EventPhase.RALLY else -1
+	if secs != _rally_hud_seconds:
+		_rally_hud_seconds = secs
+		rally_hud_changed.emit()

@@ -105,7 +105,7 @@ var _tag_in_color: Color = DS.CLEAR
 
 var _elapsed: float = 0.0
 var _was_drawing_anything: bool = false
-var _show_keys: bool = true
+var _touch_mode: bool = false
 var _combat_engaged: bool = false
 
 # World markers: trainers, portals and props, then allies, enemies and wild Scanmon
@@ -170,11 +170,16 @@ func set_camera(cam: Camera3D) -> void:
 	_camera_override = cam
 
 
-func set_show_keys(show: bool) -> void:
-	## Touch play shows no keyboard keycaps on the interact cue or the feedback slot.
-	if _show_keys != show:
-		_show_keys = show
+func set_touch_mode(enabled: bool) -> void:
+	## Touch play: no keyboard keycaps. The world interact cue is a plain name plate and the
+	## touch layer's interact button is the action.
+	if _touch_mode != enabled:
+		_touch_mode = enabled
 		queue_redraw()
+
+
+func is_touch_mode() -> bool:
+	return _touch_mode
 
 
 func set_combat_engaged(engaged: bool) -> void:
@@ -580,7 +585,7 @@ func get_interact_focus_target() -> Dictionary:
 
 func get_interact_cue_count(vp_sz_override: Vector2 = Vector2.ZERO) -> int:
 	## How many world interact cues are on screen right now: one at most, zero when the target
-	## is off screen or a fight is on.
+	## is off screen, a fight is on or touch controls carry the prompt.
 	if _interact_focus_target.is_empty():
 		return 0
 	return 1 if bool(_compute_interact_cue(_resolve_vp(vp_sz_override))["visible"]) else 0
@@ -777,7 +782,7 @@ func _slot_text(kind: int) -> String:
 
 
 func _slot_key(kind: int) -> String:
-	if not _show_keys:
+	if _touch_mode:
 		return ""
 	if kind == SLOT_COUNTER:
 		return "J"
@@ -859,13 +864,17 @@ func _layout_numbers(vp_sz: Vector2) -> Array[Dictionary]:
 		var proj := _project_world_to_screen(p["world_pos"] as Vector3, vp_sz)
 		if not bool(proj["visible"]):
 			continue
+		var hit_pt: Vector2 = proj["pos"] as Vector2
+		if hit_pt.x < -40.0 or hit_pt.x > vp_sz.x + 40.0 or hit_pt.y < -40.0 or hit_pt.y > vp_sz.y + 40.0:
+			# A hit off screen shows no number: nothing gets parked at the screen edge.
+			continue
 		var big: bool = bool(p["big"])
 		var role: int = DS.Type.NUM_LG if big else DS.Type.NUM
 		var h: float = 28.0 if big else 20.0
 		var w: float = ScanmonHUD.snap4(DS.text_size(String(p["text"]), role).x + 14.0)
 		var t: float = clampf(float(p["age"]) / maxf(float(p["duration"]), 0.1), 0.0, 1.0)
 		var rise: float = NUMBER_RISE_PX * (1.0 - (1.0 - t) * (1.0 - t))
-		var c: Vector2 = (proj["pos"] as Vector2) + (p["offset_xy"] as Vector2) - Vector2(0.0, rise)
+		var c: Vector2 = hit_pt + (p["offset_xy"] as Vector2) - Vector2(0.0, rise)
 		var r := Rect2(roundf(c.x - w * 0.5), roundf(c.y - h * 0.5), w, h)
 		r.position.x = clampf(r.position.x, EDGE_PAD, maxf(EDGE_PAD, vp_sz.x - w - EDGE_PAD))
 		r.position.y = clampf(r.position.y, NUMBER_MIN_Y, maxf(NUMBER_MIN_Y, max_bottom - h))
@@ -918,7 +927,7 @@ func _draw_lock_on_reticle(vp_sz: Vector2) -> void:
 	if lock_state["telegraphing"]:
 		col = DS.SEM_DANGER
 		tag = "EVADE"
-		key = "SHIFT" if _show_keys else ""
+		key = "" if _touch_mode else "SHIFT"
 	elif lock_state["staggered"]:
 		col = DS.SEM_BREAK
 		tag = "BREAK"
@@ -1073,7 +1082,7 @@ func _draw_objective_marker(vp_sz: Vector2) -> void:
 
 func _compute_interact_cue(vp_sz: Vector2) -> Dictionary:
 	## Geometry of the one world interact cue. Not visible during a fight, or while its target is
-	## behind the camera, far off screen or boxed in by HUD zones.
+	## behind the camera, far off screen or boxed in by HUD zones. Touch play draws it without a key.
 	if _combat_engaged:
 		return {"visible": false}
 	var wpos: Vector3 = _interact_focus_target.get("world_pos", Vector3.ZERO) as Vector3
@@ -1084,13 +1093,19 @@ func _compute_interact_cue(vp_sz: Vector2) -> Dictionary:
 	var anchor: Vector2 = proj["pos"] as Vector2
 	if anchor.x < -80.0 or anchor.x > vp_sz.x + 80.0 or anchor.y < -80.0 or anchor.y > vp_sz.y + 80.0:
 		return {"visible": false}
-	var key_s: String = String(_interact_focus_target.get("action_key", "F")).to_upper() if _show_keys else ""
+	var key_s: String = String(_interact_focus_target.get("action_key", "F")).strip_edges().to_upper()
+	if key_s.is_empty():
+		key_s = "F"
 	var raw_title: String = String(_interact_focus_target.get("title", "Interact")).strip_edges()
-	if raw_title == raw_title.to_upper():
-		# Labels are sentence case in the system; callers still hand over capitals.
-		raw_title = raw_title.capitalize()
-	var title_s: String = _fit(raw_title, DS.Type.LABEL, CUE_LABEL_MAX_W)
-	var sz: Vector2 = DS.interact_chip_size(key_s, title_s) if not key_s.is_empty() else Vector2(ScanmonHUD.snap4(DS.text_size(title_s, DS.Type.LABEL).x + 20.0), float(DS.INTERACT_H))
+	if _touch_mode:
+		# No key, and the verb lives on the touch layer's button: the plate names the target.
+		key_s = ""
+		raw_title = raw_title.split(" · ")[-1].strip_edges()
+	var title_s: String = _fit(_sentence(raw_title), DS.Type.LABEL, CUE_LABEL_MAX_W)
+	var sz: Vector2 = DS.interact_chip_size(key_s, title_s)
+	if key_s.is_empty():
+		# No keycap: the verb plate alone.
+		sz.x -= DS.keycap_size("", float(DS.INTERACT_H)).x + 2.0
 	var r := Rect2(roundf(anchor.x - sz.x * 0.5), roundf(anchor.y - sz.y - 10.0), sz.x, sz.y)
 	r.position.x = clampf(r.position.x, EDGE_PAD, maxf(EDGE_PAD, vp_sz.x - sz.x - EDGE_PAD))
 	r.position.y = clampf(r.position.y, EDGE_PAD, maxf(EDGE_PAD, vp_sz.y - sz.y - EDGE_PAD))
@@ -1106,7 +1121,7 @@ func _draw_interact_cue(vp_sz: Vector2) -> void:
 		return
 	var r: Rect2 = cue["rect"] as Rect2
 	if String(cue["key"]).is_empty():
-		DS.draw_plate(self, r, DS.PLATE, DS.HAIRLINE_HI)
+		DS.draw_plate(self, r)
 		DS.draw_text(self, r.grow_individual(-10.0, 0.0, -8.0, 0.0), String(cue["title"]), DS.Type.LABEL, DS.INK)
 	else:
 		DS.draw_interact_chip(self, r, String(cue["key"]), String(cue["title"]))
@@ -1117,6 +1132,11 @@ func _draw_interact_cue(vp_sz: Vector2) -> void:
 # World markers: one nametag component for allies, enemies, wild Scanmon, trainers, portals and
 # props. Three tiers by distance, hard caps per tier, nearest first, nothing under a HUD zone.
 # =============================================================================
+
+static func _sentence(text: String) -> String:
+	## Labels are sentence case in the system; world data still hands over capitals.
+	return text.capitalize() if text == text.to_upper() else text
+
 
 func _fit(text: String, role: int, max_w: float) -> String:
 	## Ellipsis fitting with a small cache, so marker names are measured once, not every frame.
@@ -1208,15 +1228,30 @@ func _collect_marker_candidates(vp_sz: Vector2) -> Array[Dictionary]:
 				kind = "trainer"
 		var name_s: String = title_s
 		var short_s: String = title_s
+		var w_faction: int = DS.Faction.NEUTRAL
+		var done: bool = false
 		if kind == "portal":
 			var place: String = title_s.to_upper().trim_prefix("3D PORTAL -> ").split(" · ")[0].strip_edges()
 			name_s = "Portal · %s" % place.capitalize()
-			short_s = name_s
+			short_s = place
 		elif kind == "trainer":
-			short_s = title_s.split(" · ")[0].strip_edges()
+			# Trainer descriptors (owner: lane focus): name, species, state. The near tag reads
+			# "Name · Species", the mid tag the name alone. Ally and duel opponent take their
+			# faction pip; a beaten trainer shows a check in ink.
+			var parts: PackedStringArray = title_s.split(" · ")
+			var t_species: String = String(raw.get("species", parts[1] if parts.size() > 1 else "")).strip_edges()
+			short_s = _sentence(String(raw.get("name", parts[0])).strip_edges())
+			name_s = short_s if t_species.is_empty() else "%s · %s" % [short_s, _sentence(t_species)]
+			match String(raw.get("state", "idle")):
+				"ally":
+					w_faction = DS.Faction.ALLY
+				"dueling":
+					w_faction = DS.Faction.ENEMY
+				"defeated":
+					done = true
 		out.append({
 			"id": rid, "kind": kind, "tier": tier, "dist": dist, "anchor": anchor,
-			"name": name_s, "short": short_s, "faction": DS.Faction.NEUTRAL,
+			"name": name_s, "short": short_s, "faction": w_faction, "done": done,
 			"fighter": false, "hp_ratio": -1.0, "staggered": false, "locked": false,
 		})
 
@@ -1253,7 +1288,7 @@ func _collect_marker_candidates(vp_sz: Vector2) -> Array[Dictionary]:
 			faction = DS.Faction.NEUTRAL
 		out.append({
 			"id": rid, "kind": kind, "tier": tier, "dist": dist, "anchor": anchor,
-			"name": name_s, "short": name_s, "faction": faction,
+			"name": name_s, "short": name_s, "faction": faction, "done": false,
 			"fighter": true, "hp_ratio": clampf(float(raw.get("hp_ratio", 1.0)), 0.0, 1.0),
 			"staggered": bool(raw.get("staggered", false)), "locked": locked,
 		})
@@ -1356,7 +1391,13 @@ func _layout_world_markers(vp_sz: Vector2) -> Array[Dictionary]:
 func _draw_world_markers(vp_sz: Vector2) -> void:
 	for m in _layout_world_markers(vp_sz):
 		var r: Rect2 = m["rect"] as Rect2
-		DS.draw_nametag(self, r, int(m["tier_id"]), String(m["label"]), int(m["faction"]), float(m["hp_ratio"]))
+		var tier_id: int = int(m["tier_id"])
+		DS.draw_nametag(self, r, tier_id, String(m["label"]), int(m["faction"]), float(m["hp_ratio"]))
+		if bool(m["done"]) and tier_id != DS.TagTier.FAR:
+			# A beaten trainer: the pip gives way to a check, in ink.
+			var pip_c := Vector2(r.position.x + 12.0, r.position.y + 12.0) if tier_id == DS.TagTier.NEAR else Vector2(r.position.x + 10.0, r.position.y + r.size.y * 0.5)
+			DS.draw_pip(self, pip_c, 10.0, DS.alpha(DS.PLATE, 1.0))
+			DS.draw_glyph(self, "check", Rect2(pip_c - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), DS.INK, 1.5)
 		_marker_rects.append(r)
 
 

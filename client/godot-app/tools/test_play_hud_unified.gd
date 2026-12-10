@@ -351,6 +351,42 @@ func _test_standalone_hud_arbiter_and_dock() -> void:
 	hud.show_interact_prompt("[F] TALK · MAYA")
 	_assert(bool(hud.get_contextual_prompt().get("visible", false)) and String(hud.get_contextual_prompt().get("keycap", "")) == "F", "Without a world cue, the [F] prompt uses the one contextual slot")
 	hud.hide_interact_prompt()
+	hud.show_interact_prompt("Talk · Maya", "F")
+	var p_key: Dictionary = hud.get_contextual_prompt()
+	_assert(bool(p_key.get("visible", false)) and String(p_key.get("keycap", "")) == "F" and String(p_key.get("text", "")) == "Talk · Maya", "show_interact_prompt takes the key as its own argument (%s)" % str(p_key))
+	hud.hide_interact_prompt()
+
+	# --- One line cleaner for every caller: no bracket keys, no long dash, no double spaces ---
+	var dirty: String = "BOSS SHOCKWAVE %s DODGE [SPACE]  NOW" % char(0x2014)
+	_assert(HUDCls.clean_line(dirty) == "BOSS SHOCKWAVE · DODGE SPACE NOW", "clean_line normalizes a legacy line ('%s')" % HUDCls.clean_line(dirty))
+
+	# --- A countdown updates the live alert without restarting it ---
+	hud.show_priority_banner("kaiju_raid", "raid", "WORLD EVENT · LEVIATHAN INBOUND", "Rally in 20 s · allies converging", "G", "TRACK", "X", "ENGAGE", 21.0, {})
+	hud.set_priority_banner_detail("kaiju_raid", "Rally in 19 s · allies converging")
+	var alert_w: Variant = hud.find_child("AlertBanner", true, false)
+	_assert(alert_w != null and String(alert_w.subtitle_text) == "Rally in 19 s · allies converging" and String(hud.get_active_priority_banner().get("secondary_key", "")) == "X", "set_priority_banner_detail updates the live alert's detail line and keeps both actions")
+	hud.set_priority_banner_detail("some_other_alert", "ignored")
+	_assert(alert_w != null and String(alert_w.subtitle_text) == "Rally in 19 s · allies converging", "A detail update for another alert id is ignored")
+	hud.clear_priority_banner()
+
+	# --- Touch play: the dock moves to the bottom-right corner and is reported there ---
+	hud.set_touch_mode(true)
+	var touch_zones: Dictionary = hud.get_zone_rects()
+	_assert((touch_zones["bottom_center"] as Array).is_empty() and (touch_zones["bottom_right"] as Array).size() == 1, "Touch: the dock is reported in the bottom-right zone it is drawn in (%s)" % str(touch_zones["bottom_right"]))
+	_assert(_count_cross_zone_intersections(touch_zones).is_empty(), "Touch: zero rect intersections across zones")
+	hud.show_toast("SUN-LANTERN CHAIN 3", 4.0)
+	var touch_tick: Array = hud.get_zone_rects()["bottom_left"]
+	var touch_vp: Vector2 = RESOLUTIONS[0]
+	var stick_r := Rect2(24.0, touch_vp.y - 24.0 - float(DS.TOUCH_STICK), float(DS.TOUCH_STICK), float(DS.TOUCH_STICK))
+	_assert(touch_tick.size() == 1 and not (touch_tick[0] as Rect2).intersects(stick_r), "Touch: with no stick reported the ticker stays clear above it (%s)" % str(touch_tick))
+	hud.set_touch_stick_rect(stick_r)
+	touch_tick = hud.get_zone_rects()["bottom_left"]
+	var tick_r: Rect2 = touch_tick[0] as Rect2
+	_assert(touch_tick.size() == 1 and not tick_r.intersects(stick_r) and tick_r.position.x >= stick_r.end.x and is_equal_approx(tick_r.end.y, stick_r.end.y), "Touch: the ticker sits beside the stick on its baseline (%s)" % str(tick_r))
+	_assert(_count_cross_zone_intersections(hud.get_zone_rects()).is_empty(), "Touch: the ticker beside the stick intersects no other zone")
+	hud.set_touch_stick_rect(Rect2())
+	hud.set_touch_mode(false)
+	_assert((hud.get_zone_rects()["bottom_center"] as Array).size() >= 1, "Desktop: the dock returns to bottom-center")
 
 	root.remove_child(hud)
 	hud.free()
@@ -531,6 +567,30 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 	_assert(long_lays.size() == 1 and String(long_lays[0]["label"]).ends_with("…") and (long_lays[0]["rect"] as Rect2).size.x <= 200.5, "An over-long world label is fitted with an ellipsis inside the 200 px plate")
 	ov.set_world_label_targets([], Vector3.ZERO)
 
+	# --- Trainer tags come from lane focus's descriptors (name, species, state, faction) ---
+	var trainer_descs: Array[Dictionary] = [
+		{"id": "t_idle", "kind": "trainer", "name": "MAYA", "species": "SHUTTERHOP", "title": "MAYA · SHUTTERHOP", "state": "idle", "faction": "rival", "status": "BATTLE COURT", "world_pos": Vector3.ZERO, "distance_m": 5.0, "tier": DS.TagTier.NEAR, "screen_pos_override": Vector2(300.0, 420.0)},
+		{"id": "t_ally", "kind": "trainer", "name": "DEVON", "species": "LACELOPE", "title": "DEVON · LACELOPE", "state": "ally", "faction": "ally", "status": "", "world_pos": Vector3.ZERO, "distance_m": 6.0, "tier": DS.TagTier.NEAR, "screen_pos_override": Vector2(640.0, 420.0)},
+		{"id": "t_duel", "kind": "trainer", "name": "KENJI", "species": "SONACUSH", "title": "KENJI · SONACUSH", "state": "dueling", "faction": "rival", "status": "SPARRING", "world_pos": Vector3.ZERO, "distance_m": 7.0, "tier": DS.TagTier.NEAR, "screen_pos_override": Vector2(980.0, 420.0)},
+		{"id": "t_done", "kind": "trainer", "name": "CLARA", "species": "VERDELUME", "title": "CLARA · VERDELUME", "state": "defeated", "faction": "rival", "status": "", "world_pos": Vector3.ZERO, "distance_m": 20.0, "tier": DS.TagTier.MID, "screen_pos_override": Vector2(640.0, 300.0)},
+	]
+	ov.set_world_label_targets(trainer_descs, Vector3.ZERO)
+	var t_lay: Dictionary = {}
+	for lay in ov.get_world_marker_layouts(vp):
+		t_lay[String(lay["id"])] = lay
+	_assert(t_lay.size() == 4, "Trainer descriptors: all four trainers get a tag (%d)" % t_lay.size())
+	if t_lay.size() == 4:
+		_assert(String(t_lay["t_idle"]["label"]) == "Maya · Shutterhop" and int(t_lay["t_idle"]["faction"]) == DS.Faction.NEUTRAL and not bool(t_lay["t_idle"]["done"]), "Trainer near tag reads 'Maya · Shutterhop' with a neutral pip (got '%s')" % String(t_lay["t_idle"]["label"]))
+		_assert(int(t_lay["t_ally"]["faction"]) == DS.Faction.ALLY, "A recruited trainer carries the ally pip")
+		_assert(int(t_lay["t_duel"]["faction"]) == DS.Faction.ENEMY, "A trainer in a duel carries the enemy pip")
+		_assert(bool(t_lay["t_done"]["done"]) and String(t_lay["t_done"]["tier"]) == "mid" and String(t_lay["t_done"]["label"]) == "CLARA", "A beaten trainer is marked done and its mid tag is the name alone (got '%s')" % String(t_lay["t_done"]["label"]))
+	var no_text_leak: bool = true
+	for tid in t_lay.keys():
+		var lbl_s: String = String(t_lay[tid]["label"])
+		no_text_leak = no_text_leak and not lbl_s.contains("BATTLE COURT") and not lbl_s.contains("[") and not lbl_s.contains("TRAINER")
+	_assert(no_text_leak, "Trainer tags carry the name only: no status word, badge or bracket text")
+	ov.set_world_label_targets([], Vector3.ZERO)
+
 	# One feedback slot: callouts queue behind each other, a timed prompt outranks them.
 	ov.reset_combat_state()
 	for i in range(6):
@@ -573,6 +633,17 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 	_assert(fight_ids.has("maya"), "With the cue suppressed, the target keeps its nametag")
 	ov.set_combat_engaged(false)
 	_assert(ov.get_interact_cue_count() == 1, "The interact cue returns when the fight ends")
+	# Touch play: the world cue is a plain name plate (the touch layer's button is the action).
+	ov.set_touch_mode(true)
+	var touch_cue: Dictionary = ov._compute_interact_cue(vp)
+	_assert(ov.get_interact_cue_count() == 1 and String(touch_cue.get("key", "?")) == "", "Touch: the world interact cue shows without a keycap")
+	var desk_w: float = DS.interact_chip_size("F", String(touch_cue.get("title", ""))).x
+	_assert((touch_cue["rect"] as Rect2).size.x < desk_w, "Touch: the cue plate is narrower than the keyed chip (%.0f < %.0f)" % [(touch_cue["rect"] as Rect2).size.x, desk_w])
+	ov.trigger_perfect_dodge_flash(2.2)
+	_assert(ov._slot_key(ov._slot_kind()) == "", "Touch: the feedback slot shows no keyboard key")
+	ov.set_touch_mode(false)
+	_assert(ov.get_interact_cue_count() == 1 and ov._slot_key(ov._slot_kind()) == "J", "Desktop: the cue and the counter key return")
+	ov.reset_combat_state()
 	ov.clear_interact_focus_target()
 
 	root.remove_child(ov)
@@ -742,6 +813,27 @@ func _test_main_integration() -> void:
 	_assert(not main.hud.visible and not main.combat_overlay_layer.visible and main.combat_overlay.is_processing() == main.is_play_hud_visible(), "Photo: closing photo mode keeps the HUD hidden while another reason holds it")
 	main.set_play_hud_visible(true, &"test")
 	_assert(main.hud.visible and main.combat_overlay.is_processing(), "Photo: the HUD returns once that reason is released")
+	# Photo mode keeps HUD-like 3D markers out of the frame and puts them back on exit.
+	var marker_nodes: Array[VisualInstance3D] = []
+	for marker_name in main.PHOTO_HIDDEN_MARKER_NODES:
+		for found in main.find_children(String(marker_name), "", true, false):
+			if found is VisualInstance3D:
+				marker_nodes.append(found as VisualInstance3D)
+			for sub in (found as Node).find_children("*", "VisualInstance3D", true, false):
+				marker_nodes.append(sub as VisualInstance3D)
+	var layers_before: Array[int] = []
+	for mn in marker_nodes:
+		layers_before.append(int(mn.layers))
+	main._set_photo_mode_active(true)
+	var parked_all: bool = not marker_nodes.is_empty()
+	for mn in marker_nodes:
+		parked_all = parked_all and int(mn.layers) == 0
+	_assert(parked_all and main.get_photo_parked_marker_count() == marker_nodes.size(), "Photo: all %d world marker visuals leave the frame (parked %d)" % [marker_nodes.size(), main.get_photo_parked_marker_count()])
+	main.photo_mode_ctrl.close_photo_mode()
+	var restored_all: bool = main.get_photo_parked_marker_count() == 0
+	for i in range(marker_nodes.size()):
+		restored_all = restored_all and int(marker_nodes[i].layers) == layers_before[i] and layers_before[i] != 0
+	_assert(restored_all, "Photo: every world marker returns with its own render layers on exit")
 
 	# --- Raid victory alert: its primary action reaches the boss controller's group photo ---
 	var photo_reqs: Array = []
@@ -758,6 +850,52 @@ func _test_main_integration() -> void:
 	main.coop_boss.raid_group_photo_requested.disconnect(on_photo)
 	if main.photo_mode_active:
 		main._set_photo_mode_active(false)
+
+	# --- Rally: the community event owns no widgets; the HUD alert carries the countdown ---
+	main.hud.clear_priority_banner()
+	main.community_event.start_community_event("nyc_manhattan_lower", false, false)
+	_assert(main.community_event.get_phase_name() == "RALLY", "Community event starts in RALLY")
+	_assert(_count_controls(main.community_event) == 0, "CommunityEventController mounts zero Control or CanvasLayer nodes (got %d)" % _count_controls(main.community_event))
+	var rally: Dictionary = main.community_event.get_rally_hud_state()
+	_assert(bool(rally.get("active", false)) and int(rally.get("seconds_left", 0)) > 0, "Rally state is published for the HUD (%s)" % str(rally))
+	var rally_alert: Dictionary = main.hud.get_active_priority_banner()
+	_assert(String(rally_alert.get("id", "")) == "kaiju_raid" and String(rally_alert.get("secondary_key", "")) == "X", "Rally: the HUD alert is the rally notice with ENGAGE as second action (%s)" % str(rally_alert.get("id", "")))
+	_assert(main.hud.get_top_center_occupant() == "alert" and (main.get_play_hud_zone_rects(RESOLUTIONS[0])["top_center"] as Array).size() == 1, "Rally: the alert is the one top-center occupant")
+	var rally_w: Variant = main.hud.find_child("AlertBanner", true, false)
+	var detail_before: String = String(rally_w.subtitle_text) if rally_w != null else ""
+	for _i in range(6):
+		main.community_event.step_event(0.25)
+	_assert(rally_w != null and String(rally_w.subtitle_text) != detail_before and String(rally_w.subtitle_text).contains("rally in "), "Rally: the countdown updates the alert's detail line ('%s' then '%s')" % [detail_before, String(rally_w.subtitle_text) if rally_w != null else ""])
+	main.hud.priority_banner_action.emit("kaiju_raid", "secondary", {})
+	_assert(main.community_event.get_phase_name() == "ACTIVE_RAID", "Rally: the alert's second action starts the raid (phase %s)" % main.community_event.get_phase_name())
+	_assert(not bool(main.community_event.get_rally_hud_state().get("active", true)), "Rally state clears when the raid starts")
+	main.community_event.cancel_event()
+	if main.coop_boss.is_boss_active():
+		main.coop_boss.despawn_boss()
+	main.hud.set_boss_header_state({"active": false})
+	main.hud.clear_priority_banner()
+
+	# --- Copy rules for every HUD string in the coordination files (S8) ---
+	var banned_chars: Array[String] = [char(0x2014), char(0x2726), char(0x00D7), char(0x25B8), char(0x2713), char(0x25CF), char(0x2605), char(0x2022)]
+	var key_hint := RegEx.new()
+	key_hint.compile("\"[^\"]*\\[[A-Z0-9]{1,6}\\][^\"]*\"")
+	for rel in ["scenes/main_controller.gd", "scenes/combat_encounter_coordinator.gd", "scenes/world_city_coordinator.gd", "scenes/room_multiplayer_coordinator.gd", "combat/coop_boss_controller.gd", "combat/community_event_controller.gd"]:
+		var src: String = FileAccess.get_file_as_string("res://" + rel)
+		_assert(not src.is_empty(), "%s is readable" % rel)
+		var bad: Array[String] = []
+		var line_no: int = 0
+		for line in src.split("\n"):
+			line_no += 1
+			var code: String = line.strip_edges()
+			if code.begins_with("#"):
+				continue
+			var hit: bool = key_hint.search(code) != null
+			for ch in banned_chars:
+				if code.contains(ch):
+					hit = true
+			if hit:
+				bad.append("L%d" % line_no)
+		_assert(bad.is_empty(), "%s: no long dash, symbol icon or bracket key in a string (%s)" % [rel, ", ".join(PackedStringArray(bad))])
 
 	# --- [TAB] navigation overlay hides the Play HUD and restores it on close ---
 	main.open_director("activities")

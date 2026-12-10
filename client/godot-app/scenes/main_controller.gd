@@ -165,6 +165,10 @@ var _screen_fade_tween: Tween = null
 
 var sim_tick: int = 0
 var _combat_activity_timer: float = 0.0
+const PHOTO_HIDDEN_MARKER_NODES: Array[StringName] = [&"AllyGroundRing", &"InteractHalo", &"StreetSpeechBubble", &"PlazaSunLanternsMMI"]
+var _photo_markers_parked: bool = false
+var _photo_parked_layers: Array = []
+const HUD_COOLDOWN_SECONDS_KEYS: Dictionary = {"basic": "basic_s", "core_1": "core_1_s", "core_2": "core_2_s", "signature": "signature_s"}
 var _combat_focus_pos: Vector3 = Vector3(13.0, 0.0, -11.0)
 var _hitstop_timer: float = 0.0
 var _hitstop_light_s: float = 0.036
@@ -428,6 +432,8 @@ func _setup_world_and_actors() -> void:
 	mobile_touch_layer.add_child(mobile_touch_controls)
 	mobile_touch_controls.set_active_city(active_city_id)
 	mobile_touch_controls.bind_hud(hud)
+	mobile_touch_controls.touch_mode_changed.connect(func(_on: bool): _sync_touch_hud_layout.call_deferred())
+	mobile_touch_controls.resized.connect(func(): _sync_touch_hud_layout.call_deferred())
 
 	# 10C. Interactive Leica M-Style Photo Mode (layer 5)
 	photo_mode_ctrl = PhotoModeCls.new()
@@ -852,7 +858,7 @@ func _wire_signals() -> void:
 			hud.set_specimen_roster(golden_blueprints, player.active_index if player != null else spec_idx)
 			if player != null and player.active_index == spec_idx:
 				hud.update_player_blueprint(updated_bp, spec_idx)
-			hud.show_toast("✦ EVOLVED: %s ATTUNED!" % ab_name.to_upper(), 3.0)
+			hud.show_toast("EVOLVED · %s ATTUNED" % ab_name.to_upper(), 3.0)
 		if audio_engine != null:
 			audio_engine.play_evolution_attune()
 		if platform_bridge != null:
@@ -1001,7 +1007,7 @@ func set_ui_screen(screen_name: String, animate: bool = true) -> void:
 	_apply_play_hud_visibility()
 	if hud != null and is_play and not _has_shown_lumi_welcome:
 		_has_shown_lumi_welcome = true
-		hud.show_companion_whisper("Every command lives here. Map [M], Scanner [C], Party [R].", "TAB", "guide", 7.5, "open_director")
+		hud.show_companion_whisper("Every command lives here: map, scanner, party.", "TAB", "guide", 7.5, "open_director")
 	if player != null:
 		_sync_player_controls_for_modals()
 		if mobile_touch_controls != null:
@@ -1009,6 +1015,7 @@ func set_ui_screen(screen_name: String, animate: bool = true) -> void:
 			player.set_touch_controls_active(touch_on)
 			if hud != null:
 				hud.set_desktop_hints_visible(not touch_on)
+				_sync_touch_hud_layout()
 	if audio_engine != null:
 		audio_engine.set_nyc_ambience_active(is_play)
 		if is_play:
@@ -1201,6 +1208,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif k.keycode == KEY_X and current_ui_screen == SCREEN_PLAY and pvp_match != null and pvp_match.has_incoming_challenge():
 				pvp_match.decline_incoming_challenge()
 				get_viewport().set_input_as_handled()
+			elif k.keycode == KEY_X and current_ui_screen == SCREEN_PLAY and hud != null and String(hud.get_active_priority_banner().get("secondary_key", "")) == "X":
+				var x_banner: Dictionary = hud.get_active_priority_banner()
+				_on_hud_priority_banner_action(String(x_banner.get("id", "")), "secondary", x_banner.get("payload", {}))
+				get_viewport().set_input_as_handled()
 			elif k.keycode == KEY_V and current_ui_screen == SCREEN_PLAY:
 				toggle_control_mode()
 				get_viewport().set_input_as_handled()
@@ -1368,7 +1379,7 @@ func _physics_process(delta: float) -> void:
 				active_trainers.set_use_2d_repulsion_labels(true)
 			active_trainers.step_trainers(delta, player.global_position)
 			if combat_overlay != null and active_trainers.has_method("get_world_label_descriptors"):
-				var w_labels: Array[Dictionary] = active_trainers.get_world_label_descriptors()
+				var w_labels: Array[Dictionary] = active_trainers.get_world_label_descriptors(player.global_position)
 				if city_portal_ring != null and is_instance_valid(city_portal_ring) and city_portal_ring.visible:
 					w_labels.append(city_portal_ring.get_world_label_descriptor())
 				if city_curiosity_props != null and is_instance_valid(city_curiosity_props):
@@ -1397,7 +1408,6 @@ func _physics_process(delta: float) -> void:
 					"title": c_name,
 					"subtitle": "CURIOSITY PROP",
 					"action_key": "F",
-					"accent": Color("#D9141E"),
 				}
 			elif not dlg_open and not pvp_busy and near_peer != null:
 				var p_txt_peer := "DUEL LIVE · %s (%s)" % [near_peer.player_name.to_upper(), near_peer.species_name.to_upper()]
@@ -1410,7 +1420,6 @@ func _physics_process(delta: float) -> void:
 					"title": "DUEL · %s" % near_peer.player_name.to_upper(),
 					"subtitle": "FIRETEAM SCOUT",
 					"action_key": "F",
-					"accent": Color("#D9141E"),
 				}
 			elif not near_t.is_empty() and not dlg_open:
 				var tn := String(near_t.get("trainer_name", "TRAINER")).to_upper()
@@ -1425,13 +1434,19 @@ func _physics_process(delta: float) -> void:
 					"title": "TALK · %s" % tn,
 					"subtitle": "QUEST · DUEL",
 					"action_key": "F",
-					"accent": Color("#D9141E"),
 				}
 			elif mobile_touch_controls != null:
 				mobile_touch_controls.set_interact_action("")
 
-			# One [F] prompt, in one place: the world cue on the target while it is on screen,
-			# else the HUD's contextual prompt. Never both.
+			# One interact prompt, in one place: the world cue on the target while it is on screen,
+			# else the HUD's contextual prompt. Never both, none during a fight, and in touch play
+			# the touch layer's interact button is the prompt.
+			var fight_on: bool = _combat_activity_timer > 0.35 or (coop_boss != null and coop_boss.is_boss_active()) or pvp_busy
+			var touch_play: bool = mobile_touch_controls != null and mobile_touch_controls.visible
+			hud.set_combat_engaged(fight_on)
+			if combat_overlay != null:
+				combat_overlay.set_combat_engaged(fight_on)
+				combat_overlay.set_touch_mode(touch_play)
 			var cue_on_screen: bool = false
 			if combat_overlay != null:
 				if not focus_target_info.is_empty() and not modal_blocking_combat:
@@ -1440,10 +1455,10 @@ func _physics_process(delta: float) -> void:
 				else:
 					combat_overlay.clear_interact_focus_target()
 			hud.set_interact_focus_active(cue_on_screen)
-			if focus_target_info.is_empty() or cue_on_screen or modal_blocking_combat:
+			if focus_target_info.is_empty() or cue_on_screen or modal_blocking_combat or fight_on or touch_play:
 				hud.hide_interact_prompt()
 			else:
-				hud.show_interact_prompt("[F] %s" % String(focus_target_info.get("title", "INTERACT")))
+				hud.show_interact_prompt(String(focus_target_info.get("title", "INTERACT")), "F")
 			_sync_lumi_play_reactivity(focus_target_info, dlg_open)
 		else:
 			hud.hide_interact_prompt()
@@ -1494,7 +1509,13 @@ func _physics_process(delta: float) -> void:
 						break
 
 		if hud != null and player != null:
-			hud.update_cooldowns(player.get_cooldown_ratios())
+			var cd_ratios: Dictionary = player.get_cooldown_ratios()
+			if player.dag_executor != null:
+				# Seconds left per move, so a tile on cooldown shows a countdown, not only a sweep.
+				var tick_s: float = 1.0 / float(maxi(1, Engine.physics_ticks_per_second))
+				for cd_slot in HUD_COOLDOWN_SECONDS_KEYS:
+					cd_ratios[HUD_COOLDOWN_SECONDS_KEYS[cd_slot]] = float(player.dag_executor.get_cooldown_remaining_ticks(cd_slot)) * tick_s
+			hud.update_cooldowns(cd_ratios)
 			if hud.has_method("update_stamina"):
 				hud.update_stamina(player.stamina, player.stamina_max, player.is_sprinting, player.stamina_exhausted)
 			hud.set_compass_yaw(player._cam_yaw)
@@ -1622,7 +1643,7 @@ func _on_player_switched(bp: Dictionary) -> void:
 	if room_client != null and room_client.is_connected_to_room():
 		room_client.send_blueprint_update(bp)
 	var pretty_mat: String = String(bp.get("taxonomy", {}).get("material_family", "ceramic_mineral")).replace("_", " ").to_upper()
-	hud.show_toast("%s%s  ·  %s" % [
+	hud.show_toast("%s%s · %s" % [
 		"QUICK ASSIST: " if is_mid_combat else "ACTIVE: ",
 		String(bp.get("display_name", "")).to_upper(),
 		pretty_mat,
@@ -1648,7 +1669,6 @@ func _on_player_perfect_dodge(world_pos: Vector3) -> void:
 	if audio_engine != null:
 		audio_engine.play_reaction_sfx("perfect_dodge")
 	platform_bridge.trigger_haptic("medium")
-	hud.show_toast("PERFECT DODGE! PRESS [J] FOR COUNTER-SHATTER!", 2.2)
 
 
 func _on_rival_telegraph_started(r_name: String, _kind: String, center: Vector3, radius_m: float, dur_s: float) -> void:
@@ -1657,8 +1677,8 @@ func _on_rival_telegraph_started(r_name: String, _kind: String, center: Vector3,
 		player.notify_rival_attack_incoming(center, radius_m, dur_s)
 	if audio_engine != null:
 		audio_engine.play_reaction_sfx("ability_windup", -4.0)
-	if current_ui_screen == SCREEN_PLAY:
-		hud.show_toast("%s CHARGING ATTACK — TAP [SHIFT] TO EVADE!" % r_name.to_upper(), 1.3)
+	if current_ui_screen == SCREEN_PLAY and combat_overlay != null:
+		combat_overlay.show_action_prompt("%s ATTACK · EVADE" % r_name.to_upper(), "SHIFT", maxf(dur_s, 1.0))
 
 
 func _on_rival_attacked_player(dmg_c: float, dmg_p: float, kb: Vector3) -> void:
@@ -1684,7 +1704,6 @@ func _on_rival_staggered(r_name: String) -> void:
 		combat_overlay.register_style_bonus(160.0, "COHERENCE BREAK!")
 	if audio_engine != null:
 		audio_engine.play_reaction_sfx("stagger_break")
-	hud.show_toast("%s COHERENCE BREAK — 1.5x STAGGER WINDOW!" % r_name.to_upper(), 3.0)
 
 
 # =============================================================================
@@ -1952,7 +1971,7 @@ func _on_gateway_scan_completed(resp: Dictionary) -> void:
 
 func _on_gateway_scan_failed(err: String) -> void:
 	if scan_screen != null:
-		scan_screen.set_status_message("GATEWAY OFFLINE (%s) — TAP CAPTURE SPECIMEN FOR LOCAL COMPILER" % err.left(38).to_upper())
+		scan_screen.set_status_message("GATEWAY OFFLINE (%s) · TAP CAPTURE SPECIMEN FOR LOCAL COMPILER" % err.left(38).to_upper())
 	hud.show_toast("Gateway: %s" % err)
 
 
@@ -2085,7 +2104,7 @@ func issue_trainer_order(command_kind: String) -> void:
 			if audio_engine != null:
 				audio_engine.play_squad_sfx("recall")
 			if hud != null and current_ui_screen == SCREEN_PLAY:
-				hud.show_toast("RECALLED SCANMON TO SCANNER · PRESS [Q] TO SEND OUT", 2.0)
+				hud.show_toast("SQUAD RECALLED", 2.0)
 		elif player != null:
 			var send_n: int = clampi(_last_recalled_squad_count, 1, mini(3, maxi(1, golden_blueprints.size())))
 			squad_ai.set_deployed_count(send_n, p_pos, p_yaw)
@@ -2095,7 +2114,7 @@ func issue_trainer_order(command_kind: String) -> void:
 			if audio_engine != null:
 				audio_engine.play_squad_sfx("deploy")
 			if hud != null and current_ui_screen == SCREEN_PLAY:
-				hud.show_toast("SENT OUT SCANMON!", 1.8)
+				hud.show_toast("SQUAD SENT OUT", 1.8)
 		_sync_hud_squad_state()
 		return
 
@@ -2375,7 +2394,7 @@ func _sync_evolved_blueprint_everywhere(updated_bp: Dictionary, new_stage: int, 
 		if player != null and player.active_index == matched_idx:
 			hud.update_player_blueprint(updated_bp, matched_idx)
 		_sync_hud_squad_state()
-		hud.show_toast("✦ STAGE %d %s · %s EVOLVED!" % [new_stage, stage_title.to_upper(), String(updated_bp.get("display_name", "SCANMON")).to_upper()], 3.2)
+		hud.show_toast("STAGE %d %s · %s EVOLVED" % [new_stage, stage_title.to_upper(), String(updated_bp.get("display_name", "SCANMON")).to_upper()], 3.2)
 	if audio_engine != null:
 		audio_engine.play_evolution_attune()
 	if platform_bridge != null:
@@ -2504,7 +2523,40 @@ func _apply_play_hud_visibility() -> void:
 	if mobile_touch_layer != null:
 		# The touch layer carries the photo shutter, so photo mode alone does not hide it.
 		mobile_touch_layer.visible = shown or (photo_mode_active and current_ui_screen == SCREEN_PLAY and _play_hud_hide_reasons.is_empty())
+	_sync_photo_world_markers()
 	sync_play_hud_layout()
+
+
+func _sync_photo_world_markers() -> void:
+	## Photo mode keeps HUD-like 3D markers (squad ground rings, interact halos, street speech
+	## lines, sun-lantern pickups) out of the frame. Their render layers are parked at 0 and put
+	## back on exit, so each owner's own show and hide logic is left alone. Runs on the toggle only.
+	if photo_mode_active == _photo_markers_parked:
+		return
+	_photo_markers_parked = photo_mode_active
+	if photo_mode_active:
+		_park_photo_marker_layers(self, false)
+		return
+	for pair in _photo_parked_layers:
+		var vi: Object = (pair[0] as WeakRef).get_ref()
+		if vi != null:
+			(vi as VisualInstance3D).layers = int(pair[1])
+	_photo_parked_layers.clear()
+
+
+func _park_photo_marker_layers(node: Node, inside: bool) -> void:
+	if node is CanvasLayer or node is CanvasItem:
+		return
+	var hit: bool = inside or PHOTO_HIDDEN_MARKER_NODES.has(node.name)
+	if hit and node is VisualInstance3D:
+		_photo_parked_layers.append([weakref(node), (node as VisualInstance3D).layers])
+		(node as VisualInstance3D).layers = 0
+	for child in node.get_children():
+		_park_photo_marker_layers(child, hit)
+
+
+func get_photo_parked_marker_count() -> int:
+	return _photo_parked_layers.size()
 
 
 func sync_play_hud_layout() -> void:
@@ -2536,7 +2588,31 @@ func get_play_hud_zone_rects(vp_size: Vector2 = Vector2.ZERO) -> Dictionary:
 		for k in ov_zones.keys():
 			if out.has(k):
 				(out[k] as Array).append_array(ov_zones[k] as Array)
+	# The touch layer reports its own parts (owner: screens lane). Keys outside the Play HUD
+	# zones, such as its top-right city plate, pass through as they are.
+	if mobile_touch_controls != null and mobile_touch_controls.is_visible_in_tree() and mobile_touch_controls.has_method("get_zone_rects"):
+		var touch_zones: Variant = mobile_touch_controls.call("get_zone_rects")
+		if typeof(touch_zones) == TYPE_DICTIONARY:
+			for k in (touch_zones as Dictionary).keys():
+				var touch_list: Array = (touch_zones as Dictionary)[k] as Array
+				if out.has(k):
+					(out[k] as Array).append_array(touch_list)
+				elif not touch_list.is_empty():
+					out[k] = touch_list.duplicate()
 	return out
+
+
+func _sync_touch_hud_layout() -> void:
+	## Touch play: the stick owns bottom-left, so the HUD ticker steps beside it. Runs when the
+	## touch layer shows, hides or resizes, never per frame.
+	if hud == null or mobile_touch_controls == null:
+		return
+	var stick := Rect2()
+	if mobile_touch_controls.visible and mobile_touch_controls.has_method("get_zone_rects"):
+		var bl: Array = (mobile_touch_controls.call("get_zone_rects") as Dictionary).get("bottom_left", []) as Array
+		if not bl.is_empty():
+			stick = bl[0] as Rect2
+	hud.set_touch_stick_rect(stick)
 
 
 func _on_boss_hud_changed() -> void:
@@ -2681,6 +2757,11 @@ func _on_hud_priority_banner_action(banner_id: String, action_slot: String, payl
 		if hud != null:
 			hud.clear_priority_banner("pvp_invite")
 		return
+	if banner_id == "kaiju_raid" and action_slot == "secondary":
+		# The rally alert's second action starts the raid now.
+		if community_event != null:
+			community_event.engage_now()
+		return
 	if banner_id == "kaiju_victory":
 		if hud != null:
 			hud.clear_priority_banner("kaiju_victory")
@@ -2758,7 +2839,7 @@ func _build_director_context() -> Dictionary:
 		"portal_pos": city_portal_ring.global_position if (city_portal_ring != null and is_instance_valid(city_portal_ring)) else Vector3(0.0, 0.0, -9.0),
 		"raid_activity": {
 			"title": raid_name,
-			"subtitle": "Towering 12m city anomaly — coordinate 1–4 Scouts & shatter weakpoints.",
+			"subtitle": "Towering 12 m city anomaly. Coordinate 1 to 4 Scouts and shatter weakpoints.",
 			"world_pos": raid_pos,
 			"is_active": coop_boss != null and coop_boss.is_boss_active(),
 		},
@@ -2828,8 +2909,8 @@ func _on_plaza_lantern_collected(
 				progression_store.add_species_xp(sp_id, xp_awarded)
 		_sync_hud_squad_state()
 	if combat_overlay != null:
-		var msg := "PLAZA CIRCUIT COMPLETE! +%d XP" % xp_awarded if circuit_completed else "SUN-LANTERN ×%d · +%d XP" % [chain_count, xp_awarded]
-		combat_overlay.push_side_event_feed(msg, "Optical", "CHAIN" if not circuit_completed else "12/12")
+		var msg := "PLAZA CIRCUIT COMPLETE · +%d XP" % xp_awarded if circuit_completed else "SUN-LANTERN CHAIN %d · +%d XP" % [chain_count, xp_awarded]
+		combat_overlay.push_side_event_feed(msg, "Optical", "")
 
 
 func try_interact_nearest_curiosity_prop(world_pos: Vector3, hit_channel: String = "", max_dist_m: float = 4.4) -> Dictionary:
@@ -2877,11 +2958,10 @@ func try_interact_nearest_curiosity_prop(world_pos: Vector3, hit_channel: String
 			if not active_sid.is_empty():
 				progression_store.add_species_xp(active_sid, xp_gain, true)
 	if hud != null and current_ui_screen == SCREEN_PLAY:
-		var bonus_tag := " · %s RESONANCE!" % ch.to_upper() if bool(res.get("channel_matched", false)) else ""
-		hud.show_toast("✦ %s (+%d XP%s) — %s" % [
-			String(res.get("prop_name", "CURIOSITY")).to_upper(),
-			xp_gain,
-			bonus_tag,
-			String(res.get("lore_line", "")),
-		], 3.6)
+		var bonus_tag := " · %s RESONANCE" % ch.to_upper() if bool(res.get("channel_matched", false)) else ""
+		hud.show_toast("%s · +%d XP%s" % [String(res.get("prop_name", "CURIOSITY")).to_upper(), xp_gain, bonus_tag], 3.6)
+		# The lore line is a sentence, so Lumi says it; the ticker keeps the reward.
+		var lore: String = String(res.get("lore_line", "")).strip_edges()
+		if not lore.is_empty():
+			hud.show_companion_whisper(lore, "", "curious", 5.0, "")
 	return res
