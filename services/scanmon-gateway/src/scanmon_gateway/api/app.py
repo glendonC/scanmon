@@ -132,6 +132,8 @@ class _ScanSpeciesDesigner:
     ) -> None:
         self._inner = inner
         self._on_restart = on_restart
+        # True while a name from the reply in progress is being shown as the new species.
+        self.shared_name = False
         self._on_mark = on_mark if on_mark is not None else (lambda *_args, **_kwargs: 0)
         self._on_paid = on_paid
         self._on_species_preview = on_species_preview
@@ -158,6 +160,7 @@ class _ScanSpeciesDesigner:
                 nonlocal named, body_started
                 named = None
                 body_started = False
+                self.shared_name = False
                 if self._on_restart is not None:
                     self._on_restart()
 
@@ -178,6 +181,7 @@ class _ScanSpeciesDesigner:
                     species_id, slug = unique_species_id(proposal.species_slug, taken)
                     named = (species_id, slug, proposal.display_name)
                     if self._on_species_preview is not None:
+                        self.shared_name = True
                         self._on_species_preview(
                             {
                                 "first_discovery": True,
@@ -1233,7 +1237,18 @@ def create_app(
                                 # The reply was started again and no longer picks that kind.
                                 on_species_preview(None)
 
+                    def _on_vision_restart() -> None:
+                        # The read was started again: what the broken one shared is taken back
+                        # and the new one is shared from its first field on.
+                        nonlocal preview_said, preview_named
+                        preview_said = False
+                        preview_named = False
+                        if on_stream_restart is not None:
+                            on_stream_restart("vision")
+
                     extra_kwargs["on_partial"] = _on_partial
+                    if getattr(vision_provider, "supports_restart", False):
+                        extra_kwargs["on_restart"] = _on_vision_restart
                 try:
                     vision_result = await vision_provider.extract_ir(
                         precheck.exif_stripped_bytes,
@@ -1378,6 +1393,15 @@ def create_app(
                     )
             except ValueError:
                 # Offline fixture mode or budget-capped genesis gracefully falls back
+                if (
+                    on_species_preview is not None
+                    and isinstance(effective_genesis_provider, _ScanSpeciesDesigner)
+                    and effective_genesis_provider.shared_name
+                ):
+                    # The name was shared while the design was still being written, and the
+                    # finished design was rejected: the creature will be another, so the name
+                    # is taken back now and not only when the result lands.
+                    on_species_preview(None)
                 _stage("building_body")
                 compiled = compile_creature_blueprint(
                     ir,

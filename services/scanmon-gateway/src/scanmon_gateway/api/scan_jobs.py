@@ -315,10 +315,13 @@ class ScanJob:
         What the broken reply gave is taken back at once. Unlike a contradiction, this is not
         for good: the new reply is shared as it arrives.
         """
-        if self.status != "running" or self.species_preview is None:
+        if self.status != "running":
             return
-        self.species_preview = None
-        self.mark("species_preview_withdrawn")
+        if which == "vision" and not any(s["id"] == "seen" for s in self.stages):
+            self.seen = None
+        if self.species_preview is not None:
+            self.species_preview = None
+            self.mark("species_preview_withdrawn")
 
     def set_species_body(self, body: dict[str, Any]) -> None:
         """The new species' own body is saved. The same words go to the room as an event.

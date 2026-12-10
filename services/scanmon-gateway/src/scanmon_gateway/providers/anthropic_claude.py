@@ -1236,6 +1236,9 @@ class AnthropicClaudeVisionProvider:
     # `known_kinds` to have the model say which known kind of object this is.
     supports_partial: bool = True
     supports_known_kinds: bool = True
+    # `extract_ir` takes `on_restart`: told when a reply that had begun is started again, so
+    # everything `on_partial` said before it is void.
+    supports_restart: bool = True
 
     async def extract_ir(
         self,
@@ -1248,6 +1251,7 @@ class AnthropicClaudeVisionProvider:
         origin_h3_cell: str | None = None,
         on_partial: Callable[[dict[str, Any]], None] | None = None,
         known_kinds: list[tuple[str, str]] | None = None,
+        on_restart: Callable[[], None] | None = None,
     ) -> VisionToIRResult:
         if not self._api_key:
             raise ProviderAuthError(
@@ -1275,6 +1279,14 @@ class AnthropicClaudeVisionProvider:
                 reported = len(fields)
                 on_partial(fields)
 
+        def _restarted() -> None:
+            # The new reply is reported from its first whole field on, not only once it has
+            # more fields than the broken one had.
+            nonlocal reported
+            reported = 0
+            if on_restart is not None:
+                on_restart()
+
         timing: dict[str, int] = {}
         body_json, req_id, latency_ms = await _post_anthropic_messages(
             api_key=self._api_key,
@@ -1293,6 +1305,7 @@ class AnthropicClaudeVisionProvider:
             request_timeout_seconds=self._timeout_seconds,
             on_unreturned_usage=lambda cut: report_unreturned_spend(self._spent(cut)),
             interrupted_output_tokens=VISION_INTERRUPTED_OUTPUT_TOKENS,
+            on_restart=_restarted,
         )
         usage_now = body_json.get("usage", {}) or {}
         meta = self._spent(usage_now, latency_ms=latency_ms, request_id=req_id)

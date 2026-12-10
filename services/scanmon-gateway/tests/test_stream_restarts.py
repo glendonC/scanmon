@@ -194,3 +194,212 @@ async def test_a_read_that_keeps_failing_after_naming_a_species_shows_nothing(tm
     assert len(seen) == 4
     assert done["status"] == "failed" and done["error"]["status_code"] == 503
     assert done["species_preview"] is None and done["seen"] is None
+
+
+# ---------------------------------------------------------------------------
+# The photo read is started again: taken back at once, shared afresh from the new read
+# ---------------------------------------------------------------------------
+
+from tests.test_species_design_timing import sse  # noqa: E402
+
+
+class HeldStream(httpx.AsyncByteStream):
+    """A reply that pauses after `head` until the test lets it go on."""
+
+    def __init__(self, head: list[dict], tail: list[dict]) -> None:
+        self._head, self._tail = head, tail
+        self.reached = asyncio.Event()
+        self.go_on = asyncio.Event()
+
+    async def __aiter__(self):
+        yield sse(self._head)
+        self.reached.set()
+        await self.go_on.wait()
+        yield sse(self._tail)
+
+
+@pytest.mark.asyncio
+async def test_a_photo_read_started_again_takes_back_what_the_first_read_shared(tmp_path):
+    held = HeldRetry()
+    seen: list[dict] = []
+    app = vision_app(tmp_path, [CUT_AFTER_NAMING, vision_reply()], seen, sleep_fn=held.sleep)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url=BASE_URL) as client:
+        started = await client.post("/v1/scans", content=make_test_webp(), headers=JOB_HEADERS)
+        job_id = started.json()["job_id"]
+        await asyncio.wait_for(held.waiting.wait(), timeout=5)
+
+        # Before: the species and the facts of the broken read stayed up for the whole retry.
+        between = await job_now(client, job_id)
+        assert between["status"] == "running"
+        assert between["species_preview"] is None
+        assert between["seen"] is None
+        assert "species_preview_withdrawn" in between["timing"]
+
+        held.go_on.set()
+        done = await poll_until(client, job_id, lambda b: b["status"] != "running")
+
+    assert done["status"] == "done", done["error"]
+    assert len(seen) == 2
+    # Built again from the second read, and in agreement with the creature.
+    assert done["species_preview"]["species_id"] == done["result"]["blueprint"]["species_id"]
+    assert done["seen"]["object_label"] == "glazed stoneware coffee mug"
+
+
+@pytest.mark.asyncio
+async def test_the_second_read_is_shared_from_its_first_fields_on(tmp_path):
+    relabelled = {**STREAM_WIRE, "object_category_generic": "enamel camping mug"}
+    text = json.dumps(relabelled)
+    whole = _stream_events(text)
+    # Held once the kind is picked: fewer whole fields than the broken read had reached.
+    upto = 2 + len(text[: text.index('"specular_proxy"')]) // 37
+    second = HeldStream(whole[:upto], whole[upto:])
+    requests = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        headers = {"content-type": "text/event-stream"}
+        if requests == 1:
+            return httpx.Response(200, content=sse(CUT_AFTER_NAMING), headers=headers)
+        return httpx.Response(200, stream=second, headers=headers)
+
+    vision = AnthropicClaudeVisionProvider(
+        api_key="sk-ant-test-key", transport=httpx.MockTransport(handler), sleep_fn=_no_wait
+    )
+    app = create_app(settings=make_settings(tmp_path), provider=vision)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url=BASE_URL) as client:
+        started = await client.post("/v1/scans", content=make_test_webp(), headers=JOB_HEADERS)
+        job_id = started.json()["job_id"]
+        await asyncio.wait_for(second.reached.wait(), timeout=5)
+
+        # Before: silent until the new read had more whole fields than the broken one, so the
+        # first read's label and species were still shown here.
+        during = await job_now(client, job_id)
+        assert during["status"] == "running"
+        assert during["seen"]["object_label"] == "enamel camping mug"
+        assert during["species_preview"] == {
+            "first_discovery": False,
+            "object_kind": "coffee_mug",
+            "species_id": None,
+            "display_name": None,
+            "body_family": None,
+        }
+
+        second.go_on.set()
+        done = await poll_until(client, job_id, lambda b: b["status"] != "running")
+
+    assert done["status"] == "done", done["error"]
+    assert done["seen"]["object_label"] == "enamel camping mug"
+    assert done["species_preview"]["species_id"] == done["result"]["blueprint"]["species_id"]
+
+
+METAL = {
+    "ceramic_mineral": 0.02, "metal_alloy": 0.9, "glass_crystalline": 0.04, "polymer_plastic": 0.01,
+    "elastomer_rubber": 0.01, "organic_fibrous": 0.01, "composite_hybrid": 0.01,
+}  # fmt: skip
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first", [CUT_BEFORE_NAMING, CUT_AFTER_NAMING], ids=["before", "after"])
+@pytest.mark.parametrize(
+    "second",
+    [
+        {"known_kind": "none", "object_category_generic": "enamel camping mug"},
+        {"material_family_dist": METAL},
+    ],
+    ids=["another_kind", "another_material"],
+)
+async def test_a_second_read_that_differs_never_leaves_the_first_reads_species(
+    tmp_path, first, second
+):
+    done = await run_job(vision_app(tmp_path, [first, vision_reply(**second)]))
+    assert done["status"] == "done", done["error"]
+    preview = done["species_preview"]
+    final_id = done["result"]["blueprint"]["species_id"]
+    # Whatever the second read led to, the preview is its own: nothing, or the same species.
+    assert preview is None or preview["species_id"] in (None, final_id)
+    if "known_kind" in second:
+        assert preview is None
+        assert done["seen"]["object_label"] == "enamel camping mug"
+
+
+# ---------------------------------------------------------------------------
+# A new species' name is shared early; a design that is then rejected takes it back
+# ---------------------------------------------------------------------------
+
+from scanmon_gateway.api import app as app_module  # noqa: E402
+
+
+@pytest.mark.asyncio
+async def test_a_design_rejected_after_its_name_was_shared_takes_the_name_back_at_once(
+    tmp_path, monkeypatch
+):
+    rejected = asyncio.Event()
+    real_compile = app_module.compile_creature_blueprint
+
+    async def rejecting_route(*, ir, genesis_provider, **_kwargs):
+        await genesis_provider.synthesize_species(
+            ir=ir,
+            object_archetype_key="acoustic_guitar",
+            shrunk_axes={},
+            existing_species_names=[],
+        )
+        raise ValueError("Ability kit budget failed to converge")
+
+    def held_compile(*args, **kwargs):
+        # The plain creature the scan falls back to. Runs right after the rejection.
+        rejected.set()
+        return real_compile(*args, **kwargs)
+
+    monkeypatch.setattr(app_module, "route_and_compile_species", rejecting_route)
+    monkeypatch.setattr(app_module, "compile_creature_blueprint", held_compile)
+    app = create_app(
+        settings=make_settings(tmp_path),
+        provider=GuitarVision(),
+        genesis_provider=OpusGenesisSynthesizer(
+            api_key="sk-ant-test-key",
+            transport=scripted_transport([], [design_stream_events(WHOLE_REPLY)]),
+        ),
+        shell_synthesizer=make_mock_shell_synthesizer(tmp_path / "shells"),
+    )
+    job = None
+    real_finish = app_module.ScanJob.finish
+
+    def watched_finish(self, result):
+        # What a poll would have shown between the rejection and the result.
+        nonlocal job
+        job = dict(self.to_public())
+        return real_finish(self, result)
+
+    monkeypatch.setattr(app_module.ScanJob, "finish", watched_finish)
+    done = await run_job(app)
+    assert rejected.is_set()
+    assert done["status"] == "done", done["error"]
+    assert "Strumhollow" not in json.dumps(done["result"])
+    # Before: the name stayed up until the result landed, and only then was it cleared.
+    assert job is not None and job["status"] == "running"
+    assert job["species_preview"] is None
+    assert "species_preview_withdrawn" in job["timing"]
+    assert done["species_preview"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_design_call_that_fails_after_its_name_was_shared_shows_no_name(tmp_path):
+    seen: list[dict] = []
+    app = create_app(
+        settings=make_settings(tmp_path),
+        provider=GuitarVision(),
+        genesis_provider=OpusGenesisSynthesizer(
+            api_key="sk-ant-test-key",
+            transport=scripted_transport(seen, [CUT_AFTER_NAME, CUT_AFTER_NAME]),
+            sleep_fn=_no_wait,
+        ),
+        shell_synthesizer=make_mock_shell_synthesizer(tmp_path / "shells"),
+    )
+    done = await run_job(app)
+    assert len(seen) == 2
+    assert done["status"] == "failed"
+    assert done["species_preview"] is None and done["seen"] is None
+    assert "species_preview_withdrawn" in done["timing"]
