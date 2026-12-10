@@ -1198,6 +1198,7 @@ def create_app(
                     species_cache: dict[tuple[str, str], dict[str, Any] | None] = {}
                     preview_said = False
                     preview_named = False
+                    preview_skipped = False
 
                     def _species_of_kind(kind: str, material: str) -> dict[str, Any] | None:
                         # The species an exact kind and material match will compile from. Read
@@ -1220,15 +1221,34 @@ def create_app(
                         return species_cache[(kind, material)]
 
                     def _on_partial(fields: dict[str, Any]) -> None:
-                        nonlocal preview_said, preview_named
+                        nonlocal preview_said, preview_named, preview_skipped
                         if on_partial_seen is not None:
                             early = partial_seen_from_wire(fields, precheck)
                             if early is not None:
                                 on_partial_seen(early)
-                        if on_species_preview is not None and shown_kinds and not preview_named:
-                            preview = known_species_preview(
-                                fields, known_kinds=shown_kinds, species_of_kind=_species_of_kind
-                            )
+                        if (
+                            on_species_preview is not None
+                            and shown_kinds
+                            and not preview_named
+                            and not preview_skipped
+                        ):
+                            try:
+                                preview = known_species_preview(
+                                    fields,
+                                    known_kinds=shown_kinds,
+                                    species_of_kind=_species_of_kind,
+                                )
+                            except Exception:  # noqa: BLE001 - the preview is a nicety
+                                # A lookup failed in the middle of the read. The scan goes on
+                                # without naming the species early; the result still does.
+                                preview_skipped = True
+                                logging.getLogger("scanmon_gateway.scan_jobs").warning(
+                                    "scan %s: the species preview was skipped after a lookup "
+                                    "failed",
+                                    scan_id,
+                                    exc_info=True,
+                                )
+                                return
                             if preview is not None:
                                 preview_said = True
                                 preview_named = preview["species_id"] is not None
@@ -1240,9 +1260,10 @@ def create_app(
                     def _on_vision_restart() -> None:
                         # The read was started again: what the broken one shared is taken back
                         # and the new one is shared from its first field on.
-                        nonlocal preview_said, preview_named
+                        nonlocal preview_said, preview_named, preview_skipped
                         preview_said = False
                         preview_named = False
+                        preview_skipped = False
                         if on_stream_restart is not None:
                             on_stream_restart("vision")
 

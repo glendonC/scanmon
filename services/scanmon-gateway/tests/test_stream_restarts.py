@@ -432,3 +432,52 @@ def test_a_preview_that_disagrees_with_the_result_is_logged_without_what_was_rea
     assert "species_id" in line and "first_discovery" in line
     for value in ("coffee", "kilnmug", "Kilnmug", "voltcoil"):
         assert value not in line
+
+
+# ---------------------------------------------------------------------------
+# The preview is a nicety: a lookup that fails inside the stream does not fail the scan
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_species_lookup_that_fails_while_the_photo_is_read_only_costs_the_preview(
+    tmp_path, caplog
+):
+    reading = False
+
+    class WatchedVision(AnthropicClaudeVisionProvider):
+        async def extract_ir(self, *args, **kwargs):
+            nonlocal reading
+            reading = True
+            try:
+                return await super().extract_ir(*args, **kwargs)
+            finally:
+                reading = False
+
+    vision = WatchedVision(
+        api_key="sk-ant-test-key", transport=scripted_transport([], [vision_reply()])
+    )
+    app = create_app(settings=make_settings(tmp_path), provider=vision)
+    repo = app.state.growth_repo
+    real_lookup = repo.get_species_template
+    failed_lookups = 0
+
+    def lookup(species_id):
+        nonlocal failed_lookups
+        if reading:
+            failed_lookups += 1
+            raise RuntimeError("database is locked")
+        return real_lookup(species_id)
+
+    repo.get_species_template = lookup
+    with caplog.at_level("WARNING", logger="scanmon_gateway.scan_jobs"):
+        done = await run_job(app)
+
+    # Before: 500, the scan failed for the sake of a preview.
+    assert done["status"] == "done", done["error"]
+    assert failed_lookups == 1  # not asked again for the rest of the read
+    # The kind had been shared before the lookup; the species was never named early.
+    assert done["species_preview"]["object_kind"] == "coffee_mug"
+    assert done["species_preview"]["species_id"] is None
+    skipped = [r.getMessage() for r in caplog.records if "preview" in r.getMessage()]
+    assert len(skipped) == 1 and "Kilnmug" not in skipped[0] and "coffee" not in skipped[0]
