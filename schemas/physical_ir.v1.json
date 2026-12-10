@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scanmon.internal/schemas/physical_ir.v1.json",
+  "title": "Scanmon Uncertainty-Aware Physical Property IR v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "scan_id",
+    "pipeline_versions",
+    "integrity_attestation",
+    "observed",
+    "inferred",
+    "unknown_flags"
+  ],
+  "properties": {
+    "schema_version": { "const": "scanmon.ir.v1" },
+    "scan_id": { "type": "string", "minLength": 8, "maxLength": 64 },
+    "pipeline_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vision_extractor", "prompt_version", "calibrator"],
+      "properties": {
+        "vision_extractor": { "type": "string" },
+        "prompt_version": { "type": "string" },
+        "calibrator": { "type": "string" }
+      }
+    },
+    "integrity_attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "on_device_privacy_passed",
+        "safety_verdict",
+        "ip_risk_level",
+        "screen_recapture_risk",
+        "sensor_depth_available",
+        "pdq_hash_hex"
+      ],
+      "properties": {
+        "on_device_privacy_passed": { "type": "boolean" },
+        "safety_verdict": {
+          "type": "string",
+          "enum": ["safe", "reject_human_minor", "reject_pet", "reject_pii", "reject_unsafe"]
+        },
+        "ip_risk_level": {
+          "type": "string",
+          "enum": ["none", "brand_logo", "protected_character"]
+        },
+        "screen_recapture_risk": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "sensor_depth_available": { "type": "boolean" },
+        "pdq_hash_hex": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+        "origin_h3_cell": { "type": ["string", "null"] }
+      }
+    },
+    "observed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "object_category_generic",
+        "silhouette",
+        "structural_topology",
+        "surface_appearance",
+        "palette_cielab",
+        "procedural_motif",
+        "scale_cues"
+      ],
+      "properties": {
+        "object_category_generic": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "silhouette": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aspect_ratio", "solidity", "symmetry_score"],
+          "properties": {
+            "aspect_ratio": { "type": "number", "minimum": 0.1, "maximum": 10.0 },
+            "solidity": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "symmetry_score": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+          }
+        },
+        "structural_topology": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tag", "confidence"],
+            "properties": {
+              "tag": {
+                "type": "string",
+                "enum": [
+                  "hollow_vessel",
+                  "looped_handle",
+                  "helical_coiled",
+                  "elongated_filament",
+                  "faceted_polyhedron",
+                  "sharp_bevel",
+                  "hollow_bell_dome",
+                  "aerodynamic_vane",
+                  "articulated_hinged",
+                  "monolithic_block",
+                  "soft_cushioned",
+                  "porous_mesh",
+                  "stringed"
+                ]
+              },
+              "confidence": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+            }
+          }
+        },
+        "surface_appearance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["specular_proxy", "micro_roughness_proxy", "translucency_class", "patina_wear_cues"],
+          "properties": {
+            "specular_proxy": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "micro_roughness_proxy": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "translucency_class": {
+              "type": "string",
+              "enum": ["opaque", "translucent", "transparent"]
+            },
+            "patina_wear_cues": {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "clean_factory",
+                  "rim_chip",
+                  "kiln_speckle",
+                  "brushed_grain",
+                  "verdigris_oxidation",
+                  "surface_scratches",
+                  "knitted_pile",
+                  "caustic_prism",
+                  "weathered_moss"
+                ]
+              }
+            }
+          }
+        },
+        "palette_cielab": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["L", "a", "b", "area_weight"],
+            "properties": {
+              "L": { "type": "number", "minimum": 0.0, "maximum": 100.0 },
+              "a": { "type": "number", "minimum": -128.0, "maximum": 127.0 },
+              "b": { "type": "number", "minimum": -128.0, "maximum": 127.0 },
+              "area_weight": { "type": "number", "minimum": 0.01, "maximum": 1.0 }
+            }
+          }
+        },
+        "procedural_motif": {
+          "type": "object",
+          "description": "Strictly non-photographic procedural pattern stats (zero source pixels stored).",
+          "additionalProperties": false,
+          "required": ["pattern_kind", "stripe_freq", "speckle_density", "weave_scale", "wear_intensity"],
+          "properties": {
+            "pattern_kind": {
+              "type": "string",
+              "enum": ["solid", "banded", "speckled", "woven", "ribbed", "faceted"]
+            },
+            "stripe_freq": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "speckle_density": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "weave_scale": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "wear_intensity": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+          }
+        },
+        "scale_cues": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estimated_longest_axis_cm", "scale_confidence", "reference_basis"],
+          "properties": {
+            "estimated_longest_axis_cm": { "type": "number", "minimum": 1.0, "maximum": 500.0 },
+            "scale_confidence": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "reference_basis": {
+              "type": "string",
+              "enum": ["depth_sensor_fused", "monocular_prior", "unknown"]
+            }
+          }
+        }
+      }
+    },
+    "inferred": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["material_family_dist", "physical_axes"],
+      "properties": {
+        "material_family_dist": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ceramic_mineral",
+            "metal_alloy",
+            "glass_crystalline",
+            "polymer_plastic",
+            "elastomer_rubber",
+            "organic_fibrous",
+            "composite_hybrid"
+          ],
+          "properties": {
+            "ceramic_mineral": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "metal_alloy": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "glass_crystalline": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "polymer_plastic": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "elastomer_rubber": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "organic_fibrous": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "composite_hybrid": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+          }
+        },
+        "physical_axes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rigidity",
+            "elasticity",
+            "inertia_mass",
+            "conductivity",
+            "thermal_responsiveness",
+            "optical_reflectivity",
+            "acoustic_resonance"
+          ],
+          "properties": {
+            "rigidity": { "$ref": "#/$defs/axis_estimate" },
+            "elasticity": { "$ref": "#/$defs/axis_estimate" },
+            "inertia_mass": { "$ref": "#/$defs/axis_estimate" },
+            "conductivity": { "$ref": "#/$defs/axis_estimate" },
+            "thermal_responsiveness": { "$ref": "#/$defs/axis_estimate" },
+            "optical_reflectivity": { "$ref": "#/$defs/axis_estimate" },
+            "acoustic_resonance": { "$ref": "#/$defs/axis_estimate" }
+          }
+        },
+        "rarity_assessment": {
+          "type": ["object", "null"],
+          "description": "Vision-driven intrinsic object rarity assessment (independent of First Discovery status).",
+          "additionalProperties": false,
+          "required": [
+            "real_world_scarcity",
+            "craftsmanship_complexity",
+            "material_preciousness",
+            "specimen_uniqueness"
+          ],
+          "properties": {
+            "real_world_scarcity": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "craftsmanship_complexity": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "material_preciousness": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "specimen_uniqueness": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "suggested_tier": {
+              "type": ["string", "null"],
+              "enum": ["common", "uncommon", "rare", "epic", "mythic", null]
+            },
+            "rationale": { "type": ["string", "null"], "maxLength": 200 }
+          }
+        }
+      }
+    },
+    "unknown_flags": {
+      "type": "array",
+      "maxItems": 12,
+      "items": { "type": "string", "pattern": "^[A-Z0-9_]{3,64}$" }
+    }
+  },
+  "$defs": {
+    "axis_estimate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "ci", "confidence", "evidence_basis", "cues"],
+      "properties": {
+        "value": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "ci": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+        },
+        "confidence": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "evidence_basis": {
+          "type": "string",
+          "enum": [
+            "observed_visual",
+            "sensor_fused",
+            "inferred_from_object_class",
+            "prior_default",
+            "unknown"
+          ]
+        },
+        "cues": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

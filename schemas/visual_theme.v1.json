@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scanmon.internal/schemas/visual_theme.v1.json",
+  "title": "Scanmon Hot-Swappable Visual Theme Profile v1 (Provisional)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "theme_id",
+    "status",
+    "display_name",
+    "style_stylization_curve",
+    "palette",
+    "typography",
+    "lighting",
+    "combat_feel"
+  ],
+  "properties": {
+    "schema_version": { "const": "scanmon.visual_theme.v1" },
+    "theme_id": { "type": "string", "enum": ["direction_a_sunlit_sculpture", "direction_b_editorial_field_guide", "direction_c_luminous_atelier"] },
+    "status": { "type": "string", "enum": ["PROVISIONAL", "LOCKED"] },
+    "display_name": { "type": "string" },
+    "style_stylization_curve": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ui_surface_hex", "ui_ink_hex", "ui_accent_hex", "world_fog_hex", "world_stone_hex", "world_iron_hex", "world_foliage_hex"],
+      "properties": {
+        "ui_surface_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "ui_ink_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "ui_accent_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "world_fog_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "world_stone_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "world_iron_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "world_foliage_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["display_family", "body_family", "mono_family", "license"],
+      "properties": {
+        "display_family": { "type": "string" },
+        "body_family": { "type": "string" },
+        "mono_family": { "type": "string" },
+        "license": { "const": "SIL OFL 1.1" }
+      }
+    },
+    "lighting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sun_tint_hex", "shadow_fill_hex", "rim_tint_hex", "fog_density"],
+      "properties": {
+        "sun_tint_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "shadow_fill_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "rim_tint_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "fog_density": { "type": "number", "minimum": 0.0, "maximum": 0.05 }
+      }
+    },
+    "combat_feel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hitstop_light_ms", "hitstop_heavy_ms", "camera_trauma_scale"],
+      "properties": {
+        "hitstop_light_ms": { "type": "integer", "minimum": 16, "maximum": 80 },
+        "hitstop_heavy_ms": { "type": "integer", "minimum": 40, "maximum": 140 },
+        "camera_trauma_scale": { "type": "number", "minimum": 0.0, "maximum": 1.5 }
+      }
+    }
+  }
+}

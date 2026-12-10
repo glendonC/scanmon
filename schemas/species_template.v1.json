@@ -1,0 +1,592 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scanmon.internal/schemas/species_template.v1.json",
+  "title": "Scanmon Compounding Global Species Template Contract v1 (ADR-008)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "species_id",
+    "display_name",
+    "object_archetype_key",
+    "semantic_tokens",
+    "topology_signature",
+    "dominant_material",
+    "rig_archetype",
+    "chassis_form",
+    "taxonomic_order",
+    "centroid_axes",
+    "base_stats",
+    "passive_id",
+    "base_height_m",
+    "modular_parts",
+    "abilities_primary",
+    "core_2_sidegrade",
+    "contour_kind",
+    "object_to_anatomy_mapping",
+    "parametric_shell_spec",
+    "lore",
+    "counterplay_tips",
+    "shell_assets",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "scanmon.species_template.v1"
+    },
+    "species_id": {
+      "type": "string",
+      "pattern": "^species_[a-z0-9_]{2,64}$"
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 48
+    },
+    "object_archetype_key": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]{2,48}$",
+      "description": "Canonical material-stripped Space A object archetype key (e.g., coffee_mug, film_camera, running_sneaker)."
+    },
+    "semantic_tokens": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 32
+      }
+    },
+    "topology_signature": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "string",
+        "enum": [
+          "hollow_vessel",
+          "looped_handle",
+          "helical_coiled",
+          "elongated_filament",
+          "faceted_polyhedron",
+          "sharp_bevel",
+          "hollow_bell_dome",
+          "aerodynamic_vane",
+          "articulated_hinged",
+          "monolithic_block",
+          "soft_cushioned",
+          "porous_mesh",
+          "stringed"
+        ]
+      }
+    },
+    "dominant_material": {
+      "type": "string",
+      "enum": [
+        "ceramic_mineral",
+        "metal_alloy",
+        "glass_crystalline",
+        "polymer_plastic",
+        "elastomer_rubber",
+        "organic_fibrous",
+        "composite_hybrid"
+      ]
+    },
+    "rig_archetype": {
+      "type": "string",
+      "enum": [
+        "biped_hopper",
+        "quadruped",
+        "avian_winged",
+        "serpentine",
+        "arachnid_multi",
+        "floating_construct"
+      ]
+    },
+    "chassis_form": {
+      "type": "string",
+      "enum": [
+        "VESSEL",
+        "COIL",
+        "PRISM",
+        "RESONATOR",
+        "VANE",
+        "ARTICULON",
+        "BULWARK",
+        "DAMPER"
+      ]
+    },
+    "taxonomic_order": {
+      "type": "string",
+      "pattern": "^order_[a-z0-9_]{2,56}$"
+    },
+    "centroid_axes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rigidity",
+        "elasticity",
+        "inertia_mass",
+        "conductivity",
+        "thermal_responsiveness",
+        "optical_reflectivity",
+        "acoustic_resonance"
+      ],
+      "properties": {
+        "rigidity": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "elasticity": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "inertia_mass": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "conductivity": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "thermal_responsiveness": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "optical_reflectivity": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "acoustic_resonance": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+      }
+    },
+    "base_stats": {
+      "type": "object",
+      "description": "Strict 350-point base combat stat allocation across 5 stats.",
+      "additionalProperties": false,
+      "required": [
+        "coherence_max",
+        "poise_max",
+        "speed_rating",
+        "recovery_rating",
+        "capacity_rating"
+      ],
+      "properties": {
+        "coherence_max": { "type": "integer", "minimum": 35, "maximum": 120 },
+        "poise_max": { "type": "integer", "minimum": 35, "maximum": 120 },
+        "speed_rating": { "type": "integer", "minimum": 35, "maximum": 120 },
+        "recovery_rating": { "type": "integer", "minimum": 35, "maximum": 120 },
+        "capacity_rating": { "type": "integer", "minimum": 35, "maximum": 120 }
+      }
+    },
+    "passive_id": {
+      "type": "string",
+      "pattern": "^passive_[a-z0-9_]{3,60}$"
+    },
+    "rarity_tier": {
+      "type": "string",
+      "enum": ["common", "uncommon", "rare", "epic", "mythic"],
+      "default": "uncommon"
+    },
+    "rarity_passive_id": {
+      "type": ["string", "null"]
+    },
+    "evolution_stage_names": {
+      "type": ["array", "null"],
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "string", "minLength": 2, "maxLength": 48 }
+    },
+    "base_height_m": {
+      "type": "number",
+      "minimum": 0.4,
+      "maximum": 2.4
+    },
+    "modular_parts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["head_crest", "back_shell", "tail_tip", "eye_style"],
+      "properties": {
+        "head_crest": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "back_shell": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "tail_tip": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "eye_style": { "type": "string", "minLength": 2, "maxLength": 80 }
+      }
+    },
+    "abilities_primary": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": { "$ref": "ability_dag.v1.json" }
+    },
+    "core_2_sidegrade": {
+      "$ref": "ability_dag.v1.json"
+    },
+    "contour_kind": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64
+    },
+    "object_to_anatomy_mapping": {
+      "type": "object",
+      "description": "Explicit Object-DNA traceability mapping real physical object features onto creature anatomy.",
+      "additionalProperties": false,
+      "required": [
+        "source_object_archetype",
+        "torso_shell",
+        "head_crest",
+        "limbs_locomotion",
+        "tail_appendage",
+        "material_contrast"
+      ],
+      "properties": {
+        "source_object_archetype": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "torso_shell": { "type": "string", "minLength": 8, "maxLength": 280 },
+        "head_crest": { "type": "string", "minLength": 8, "maxLength": 280 },
+        "limbs_locomotion": { "type": "string", "minLength": 8, "maxLength": 280 },
+        "tail_appendage": { "type": "string", "minLength": 8, "maxLength": 280 },
+        "material_contrast": { "type": "string", "minLength": 8, "maxLength": 320 }
+      }
+    },
+    "parametric_shell_spec": {
+      "type": ["object", "null"],
+      "description": "Parametric geometry blueprint consumed by Blender 5.2 synthesize_object_shell.py.",
+      "additionalProperties": false,
+      "required": [
+        "archetype_motif",
+        "torso_width_scale",
+        "torso_height_scale",
+        "torso_depth_scale",
+        "bevel_ratio",
+        "crest_style",
+        "primary_feature_detail",
+        "accent_feature_detail",
+        "specular_zone",
+        "primary_color_rgb",
+        "secondary_color_rgb",
+        "accent_color_rgb"
+      ],
+      "properties": {
+        "archetype_motif": {
+          "type": "string",
+          "enum": [
+            "compositional_part_graph",
+            "camera_rangefinder",
+            "sneaker_runner",
+            "desk_lamp_dome",
+            "headphone_cans",
+            "hardcover_tome",
+            "umbrella_canopy",
+            "musical_instrument",
+            "wheeled_deck",
+            "vessel_flask",
+            "generic_sculpted_carapace"
+          ]
+        },
+        "torso_width_scale": { "type": "number", "minimum": 0.65, "maximum": 1.45 },
+        "torso_height_scale": { "type": "number", "minimum": 0.65, "maximum": 1.45 },
+        "torso_depth_scale": { "type": "number", "minimum": 0.65, "maximum": 1.45 },
+        "bevel_ratio": { "type": "number", "minimum": 0.04, "maximum": 0.35 },
+        "crest_style": {
+          "type": "string",
+          "enum": [
+            "viewfinder_flash_crown",
+            "tongue_collar_fin",
+            "rotary_shade_finial",
+            "headband_arch",
+            "bookmark_ribbon_crest",
+            "ferrule_spire",
+            "tuning_peg_crown",
+            "sculpted_ridge_crest"
+          ]
+        },
+        "primary_feature_detail": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "accent_feature_detail": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "specular_zone": {
+          "type": "string",
+          "enum": [
+            "lens_glass",
+            "metallic_rim",
+            "shade_hood",
+            "eyelet_rivets",
+            "faceted_core",
+            "polished_trim"
+          ]
+        },
+        "primary_color_rgb": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+        },
+        "secondary_color_rgb": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+        },
+        "accent_color_rgb": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+        },
+        "part_graph": {
+          "type": ["object", "null"],
+          "description": "Compositional 3D Part-Graph Grammar (40 watertight parametric BMesh sub-parts) composed freely for any real-world object.",
+          "additionalProperties": false,
+          "required": ["torso_parts", "crest_parts"],
+          "properties": {
+            "torso_parts": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 18,
+              "items": { "$ref": "#/$defs/shell_part_node" }
+            },
+            "crest_parts": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "items": { "$ref": "#/$defs/shell_part_node" }
+            }
+          }
+        },
+        "body_mode": {
+          "type": "string",
+          "enum": ["host_rig", "object_chassis"],
+          "default": "object_chassis"
+        },
+        "face_archetype": {
+          "type": ["string", "null"],
+          "enum": [
+            "aperture_lens_iris",
+            "led_pixel_visor",
+            "glowing_slot_eyes",
+            "acoustic_fhole_eyes",
+            "carved_ceramic_eyes",
+            "watch_dial_eyes",
+            "button_stitch_eyes",
+            "sticker_decal_eyes",
+            null
+          ]
+        },
+        "face_mount": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "offset": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": { "type": "number", "minimum": -0.6, "maximum": 0.6 }
+            },
+            "scale": { "type": "number", "minimum": 0.3, "maximum": 2.4 },
+            "rot_deg": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": { "type": "number", "minimum": -90.0, "maximum": 90.0 }
+            }
+          }
+        },
+        "limb_kit": {
+          "type": ["string", "null"],
+          "enum": [
+            "stubby_mechanical_feet",
+            "wheel_truck_legs",
+            "braided_cord_limbs",
+            "ceramic_pot_feet",
+            "floating_orbit_parts",
+            null
+          ]
+        },
+        "chassis_scale": {
+          "type": ["number", "null"],
+          "minimum": 1.0,
+          "maximum": 3.4
+        }
+      }
+    },
+    "lore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tagline", "field_notes"],
+      "properties": {
+        "tagline": { "type": "string", "minLength": 4, "maxLength": 96 },
+        "field_notes": { "type": "string", "minLength": 16, "maxLength": 600 }
+      }
+    },
+    "counterplay_tips": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "string", "minLength": 8, "maxLength": 240 }
+    },
+    "shell_assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "torso_shell_id",
+        "torso_shell_sha256",
+        "torso_shell_relpath",
+        "crest_shell_id",
+        "crest_shell_sha256",
+        "crest_shell_relpath",
+        "qa_passed"
+      ],
+      "properties": {
+        "torso_shell_id": { "type": ["string", "null"] },
+        "torso_shell_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "torso_shell_relpath": { "type": ["string", "null"] },
+        "crest_shell_id": { "type": ["string", "null"] },
+        "crest_shell_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "crest_shell_relpath": { "type": ["string", "null"] },
+        "qa_passed": { "type": "boolean" }
+      }
+    },
+    "audio_timbre": {
+      "type": ["object", "null"],
+      "description": "Optional parametric vocal synthesis recipe for infinite AI-discovered species.",
+      "additionalProperties": false,
+      "required": [
+        "base_freq_hz",
+        "harmonic_ratios",
+        "attack_ms",
+        "decay_ms",
+        "resonance_q",
+        "chirp_semitones",
+        "transient_kind"
+      ],
+      "properties": {
+        "base_freq_hz": { "type": "number", "minimum": 110.0, "maximum": 1200.0 },
+        "harmonic_ratios": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 5,
+          "items": { "type": "number", "minimum": 1.0, "maximum": 9.0 }
+        },
+        "attack_ms": { "type": "number", "minimum": 2.0, "maximum": 80.0 },
+        "decay_ms": { "type": "number", "minimum": 60.0, "maximum": 900.0 },
+        "resonance_q": { "type": "number", "minimum": 1.0, "maximum": 24.0 },
+        "chirp_semitones": { "type": "number", "minimum": -12.0, "maximum": 12.0 },
+        "transient_kind": {
+          "type": "string",
+          "enum": [
+            "ceramic_tap",
+            "metal_ring",
+            "wood_knock",
+            "glass_ping",
+            "spring_twang",
+            "felt_puff",
+            "mechanical_click"
+          ]
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin_branch",
+        "is_canonical",
+        "parent_species_id",
+        "first_discoverer_player_id",
+        "discovered_utc",
+        "discovery_count",
+        "genesis_model_id",
+        "genesis_cost_micro_usd"
+      ],
+      "properties": {
+        "origin_branch": {
+          "type": "string",
+          "enum": [
+            "CANONICAL_SEED",
+            "MATERIAL_FORM_VARIANT",
+            "FIRST_DISCOVERY_GENESIS"
+          ]
+        },
+        "is_canonical": { "type": "boolean" },
+        "parent_species_id": { "type": ["string", "null"] },
+        "first_discoverer_player_id": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "discovered_utc": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "discovery_count": { "type": "integer", "minimum": 0 },
+        "genesis_model_id": { "type": ["string", "null"] },
+        "genesis_cost_micro_usd": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "shell_part_node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part", "loc", "rot_deg", "scale", "zone", "specular"],
+      "properties": {
+        "part": {
+          "type": "string",
+          "enum": [
+            "rounded_housing",
+            "retro_dome_housing",
+            "hourglass_soundbox",
+            "tapered_pot",
+            "ergonomic_grip_shell",
+            "kicktail_deck",
+            "faceted_carapace",
+            "stepped_lens_barrel",
+            "convex_glass_dome",
+            "bezel_ring",
+            "toaster_slot_bay",
+            "viewfinder_prism",
+            "arched_handle",
+            "toggled_lever",
+            "headband_arch",
+            "scroll_handle",
+            "ribbed_grip_horn",
+            "tapered_spout",
+            "fretted_neck",
+            "tensioned_strings",
+            "violin_scroll_headstock",
+            "chamfered_blade",
+            "gooseneck_tube",
+            "parabolic_shade",
+            "fluted_canopy",
+            "gnarled_trunk",
+            "foliage_pad",
+            "folded_leaf",
+            "bread_slice_crest",
+            "axle_truck",
+            "beveled_wheel",
+            "claw_foot_pad",
+            "aero_fin",
+            "tail_bow_loop",
+            "knurled_dial",
+            "dpad_cross",
+            "thumbstick_cap",
+            "button_cluster",
+            "louver_vent_grille",
+            "decorative_band_trim"
+          ]
+        },
+        "loc": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "number", "minimum": -0.35, "maximum": 0.35 }
+        },
+        "rot_deg": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "number", "minimum": -180.0, "maximum": 180.0 }
+        },
+        "scale": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "number", "minimum": 0.12, "maximum": 2.6 }
+        },
+        "mirror_x": {
+          "type": "boolean",
+          "default": false
+        },
+        "zone": {
+          "type": "string",
+          "enum": ["primary", "secondary", "accent"]
+        },
+        "specular": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1.0
+        }
+      }
+    }
+  }
+}

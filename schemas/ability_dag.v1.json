@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scanmon.internal/schemas/ability_dag.v1.json",
+  "title": "Scanmon Deterministic Composable Ability DAG v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ability_id",
+    "slot",
+    "display_name",
+    "channel_tags",
+    "envelope",
+    "dag",
+    "budget_audit"
+  ],
+  "properties": {
+    "schema_version": { "const": "scanmon.ability.v1" },
+    "ability_id": { "type": "string", "pattern": "^abl_[a-z0-9_]{3,60}$" },
+    "slot": { "type": "string", "enum": ["basic", "core_1", "core_2", "signature"] },
+    "display_name": { "type": "string", "minLength": 2, "maxLength": 40 },
+    "channel_tags": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+        "type": "string",
+        "enum": ["Kinetic", "Electric", "Thermal", "Acoustic", "Optical", "Fluid"]
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targeting", "timing_ticks", "telegraph", "stamina_cost", "bypass_channels"],
+      "properties": {
+        "targeting": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "range_mm", "radius_mm", "arc_deg"],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": ["self", "melee_arc", "line_projectile", "cone_ground", "point_aoe", "dash_vector"]
+            },
+            "range_mm": { "type": "integer", "minimum": 0, "maximum": 20000 },
+            "radius_mm": { "type": "integer", "minimum": 0, "maximum": 8000 },
+            "arc_deg": { "type": "integer", "minimum": 0, "maximum": 360 }
+          }
+        },
+        "timing_ticks": {
+          "type": "object",
+          "description": "60 Hz fixed-timestep integer ticks (16.67 ms/tick).",
+          "additionalProperties": false,
+          "required": ["windup", "active", "recovery", "cooldown"],
+          "properties": {
+            "windup": { "type": "integer", "minimum": 6, "maximum": 60 },
+            "active": { "type": "integer", "minimum": 2, "maximum": 60 },
+            "recovery": { "type": "integer", "minimum": 6, "maximum": 60 },
+            "cooldown": { "type": "integer", "minimum": 30, "maximum": 900 }
+          }
+        },
+        "telegraph": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["visual_cue", "audio_cue", "min_telegraph_ticks"],
+          "properties": {
+            "visual_cue": { "type": "string" },
+            "audio_cue": { "type": "string" },
+            "min_telegraph_ticks": { "type": "integer", "minimum": 4, "maximum": 60 }
+          }
+        },
+        "stamina_cost": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "bypass_channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["Kinetic", "Electric", "Thermal", "Acoustic", "Optical", "Fluid"]
+          }
+        }
+      }
+    },
+    "dag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["root_nodes", "nodes"],
+      "properties": {
+        "root_nodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": { "type": "string" }
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "primitive", "channel", "magnitude_milli", "duration_ticks"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^n[1-6]$" },
+              "parent_id": { "type": ["string", "null"] },
+              "primitive": {
+                "type": "string",
+                "enum": [
+                  "Impulse",
+                  "Projectile",
+                  "FieldZone",
+                  "SurfaceAlter",
+                  "DashMod",
+                  "Redirect",
+                  "Absorb",
+                  "Transfer",
+                  "ObjectManipulate",
+                  "StateShift",
+                  "Barrier",
+                  "TriggerReaction"
+                ]
+              },
+              "channel": {
+                "type": "string",
+                "enum": ["Kinetic", "Electric", "Thermal", "Acoustic", "Optical", "Fluid"]
+              },
+              "magnitude_milli": { "type": "integer", "minimum": 0, "maximum": 10000 },
+              "displacement_mm": { "type": "integer", "minimum": 0, "maximum": 12000 },
+              "duration_ticks": { "type": "integer", "minimum": 0, "maximum": 600 },
+              "applies_hard_cc": { "type": "boolean" },
+              "surface_tag": {
+                "type": ["string", "null"],
+                "enum": [null, "Wet", "Electrified", "Superheated", "Reflective", "LowFriction"]
+              },
+              "trigger_condition": {
+                "type": ["string", "null"],
+                "description": "Closed typed enum predicate (zero string expression DSL).",
+                "enum": [
+                  null,
+                  "ALWAYS",
+                  "TARGET_BRITTLE",
+                  "TARGET_CONDUCTIVE",
+                  "TARGET_WET",
+                  "TARGET_HEATED",
+                  "TARGET_PRIMED",
+                  "SURFACE_WET",
+                  "SURFACE_METALLIC",
+                  "THERMAL_SHOCK_DELTA"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "budget_audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["computed_cost_pts", "validator_version", "status", "violations"],
+      "properties": {
+        "computed_cost_pts": { "type": "integer", "minimum": 1, "maximum": 300 },
+        "validator_version": { "type": "string" },
+        "status": { "type": "string", "enum": ["APPROVED", "REJECTED"] },
+        "violations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "vfx_recipe": {
+      "type": ["object", "null"],
+      "description": "Optional data-driven VFX recipe rendered by ReactionVFXPool without per-move code.",
+      "additionalProperties": false,
+      "required": ["profile", "palette_hex", "scale", "trail_density", "hit_stop_ms"],
+      "properties": {
+        "profile": {
+          "type": "string",
+          "enum": ["beam", "orb_volley", "cone_sweep", "ground_geyser", "shock_ring", "orbit_shards"]
+        },
+        "palette_hex": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+        },
+        "scale": { "type": "number", "minimum": 0.5, "maximum": 2.5 },
+        "trail_density": { "type": "number", "minimum": 0.1, "maximum": 1.0 },
+        "hit_stop_ms": { "type": "integer", "minimum": 0, "maximum": 140 }
+      }
+    }
+  }
+}

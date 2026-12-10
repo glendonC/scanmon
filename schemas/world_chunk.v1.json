@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scanmon.internal/schemas/world_chunk.v1.json",
+  "title": "Scanmon Pure-NYC World Chunk & Semantic Material Tag Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "chunk_id",
+    "district",
+    "provenance",
+    "origin_wgs84",
+    "chunk_size_m",
+    "visual_subchunk_size_m",
+    "material_tag_bits",
+    "buildings",
+    "parks",
+    "props",
+    "walkable_zones"
+  ],
+  "properties": {
+    "schema_version": { "const": "scanmon.world_chunk.v1" },
+    "chunk_id": { "type": "string" },
+    "district": { "type": "string" },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["license_mode", "sources", "generated_utc"],
+      "properties": {
+        "license_mode": { "enum": ["NYC_OPEN_DATA_ONLY", "CURATED_GLOBAL_CITY_PILOT"] },
+        "sources": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "generated_utc": { "type": "string" }
+      }
+    },
+    "origin_wgs84": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lat", "lon"],
+      "properties": {
+        "lat": { "type": "number" },
+        "lon": { "type": "number" }
+      }
+    },
+    "chunk_size_m": { "const": 256 },
+    "visual_subchunk_size_m": { "const": 64 },
+    "material_tag_bits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "MAT_FERROUS",
+        "MAT_CONDUCTIVE_WET",
+        "MAT_BRITTLE",
+        "MAT_ELASTIC_TENSION",
+        "MAT_RESONANT",
+        "MAT_THERMAL_IGNITABLE",
+        "MAT_MOVABLE_PROP",
+        "MAT_CLIMBABLE_LAUNCH",
+        "MAT_PRESSURIZED_WATER"
+      ],
+      "properties": {
+        "MAT_FERROUS": { "const": 1 },
+        "MAT_CONDUCTIVE_WET": { "const": 2 },
+        "MAT_BRITTLE": { "const": 4 },
+        "MAT_ELASTIC_TENSION": { "const": 8 },
+        "MAT_RESONANT": { "const": 16 },
+        "MAT_THERMAL_IGNITABLE": { "const": 32 },
+        "MAT_MOVABLE_PROP": { "const": 64 },
+        "MAT_CLIMBABLE_LAUNCH": { "const": 128 },
+        "MAT_PRESSURIZED_WATER": { "const": 256 }
+      }
+    },
+    "buildings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "subchunk_xy", "footprint_xz", "height_m", "style_archetype", "material_mask"],
+        "properties": {
+          "id": { "type": "string" },
+          "bin": { "type": ["string", "null"] },
+          "subchunk_xy": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0, "maximum": 3 } },
+          "footprint_xz": {
+            "type": "array",
+            "minItems": 3,
+            "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } }
+          },
+          "height_m": { "type": "number", "minimum": 2.0, "maximum": 450.0 },
+          "construction_year": { "type": ["integer", "null"] },
+          "style_archetype": {
+            "type": "string",
+            "enum": ["soho_cast_iron", "village_brownstone", "limestone_civic", "modern_midrise", "landmark_override"]
+          },
+          "material_mask": { "type": "integer", "minimum": 0, "maximum": 511 }
+        }
+      }
+    },
+    "parks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "polygon_xz"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "polygon_xz": {
+            "type": "array",
+            "minItems": 3,
+            "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } }
+          }
+        }
+      }
+    },
+    "props": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "pos_xz", "radius_m", "height_m", "material_mask", "initial_state"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": ["dep_hydrant", "street_tree", "cast_iron_lamp", "stone_planter", "bronze_bell_pylon", "park_bench", "arch_landmark"]
+          },
+          "pos_xz": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } },
+          "radius_m": { "type": "number", "minimum": 0.1, "maximum": 20.0 },
+          "height_m": { "type": "number", "minimum": 0.2, "maximum": 40.0 },
+          "material_mask": { "type": "integer", "minimum": 1, "maximum": 511 },
+          "initial_state": { "type": "string", "enum": ["NORMAL", "CHARGED", "HEATED", "CRACKED", "SHATTERED"] }
+        }
+      }
+    },
+    "walkable_zones": {
+      "type": "array",
+      "description": "Data-driven walkable plaza/sidewalk polygons for NavigationRegion3D (never baked from visual building GLBs).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "bounds_xz"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string", "enum": ["park_plaza", "sidewalk", "crosswalk"] },
+          "bounds_xz": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number" } }
+        }
+      }
+    }
+  }
+}
