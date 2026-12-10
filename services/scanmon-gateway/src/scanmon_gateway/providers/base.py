@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import math
+import os
 import warnings
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
@@ -24,6 +25,22 @@ from scanmon_gateway.domain.models import LabColorEntry, PhysicalIR
 
 # Enforce Pillow decompression bomb ceiling globally at module import
 Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+
+
+DEFAULT_ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
+# Names another URL for every model call (a local stand-in for the model in a load test).
+# The API key is sent to whatever URL this names, so it is set only by whoever runs the server.
+MODEL_URL_ENV = "SCANMON_ANTHROPIC_MESSAGES_URL"
+
+
+def anthropic_messages_url() -> str:
+    """Where model calls are sent: the real Messages API unless the environment names another URL."""
+    override = (os.getenv(MODEL_URL_ENV) or "").strip()
+    if not override:
+        return DEFAULT_ANTHROPIC_MESSAGES_URL
+    if not override.startswith(("http://", "https://")):
+        raise ValueError(f"{MODEL_URL_ENV} must be an http or https URL, got {override!r}")
+    return override
 
 
 class GatewayProviderError(Exception):

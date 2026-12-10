@@ -36,6 +36,7 @@ from scanmon_gateway.domain.models import (
     SpeciesEnrichment,
 )
 from scanmon_gateway.providers.base import (
+    DEFAULT_ANTHROPIC_MESSAGES_URL,
     ImagePrecheckResult,
     ProviderAuthError,
     ProviderMeta,
@@ -43,10 +44,13 @@ from scanmon_gateway.providers.base import (
     ProviderTransientError,
     SpendLimitReachedError,
     VisionToIRResult,
+    anthropic_messages_url,
     complete_text_or_raise,
 )
 
-ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
+# The default. A provider built without an explicit URL asks `anthropic_messages_url()`, which
+# honours the SCANMON_ANTHROPIC_MESSAGES_URL override.
+ANTHROPIC_MESSAGES_URL = DEFAULT_ANTHROPIC_MESSAGES_URL
 ANTHROPIC_API_VERSION = "2023-06-01"
 DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
 DEFAULT_ENRICHER_MODEL = "claude-opus-5-5"
@@ -926,7 +930,7 @@ class AnthropicClaudeVisionProvider:
         *,
         api_key: str | None = None,
         model_id: str = DEFAULT_CLAUDE_MODEL,
-        endpoint_url: str = ANTHROPIC_MESSAGES_URL,
+        endpoint_url: str | None = None,
         timeout_seconds: float = 25.0,
         max_retries: int = 3,
         max_tokens: int = VISION_MAX_TOKENS,
@@ -942,7 +946,7 @@ class AnthropicClaudeVisionProvider:
         self.model_id = model_id
         # The long prompt stays cached for an hour, so a scan after a quiet spell is not slow.
         self._cache_ttl_1h = cache_ttl_1h
-        self._endpoint_url = endpoint_url
+        self._endpoint_url = endpoint_url or anthropic_messages_url()
         self._timeout_seconds = timeout_seconds
         self._max_retries = max_retries
         self._max_tokens = max_tokens
@@ -1244,7 +1248,7 @@ class AnthropicSpeciesEnricher:
         *,
         api_key: str | None = None,
         model_id: str = DEFAULT_ENRICHER_MODEL,
-        endpoint_url: str = ANTHROPIC_MESSAGES_URL,
+        endpoint_url: str | None = None,
         timeout_seconds: float = 45.0,
         max_retries: int = 3,
         max_tokens: int = ENRICHER_MAX_TOKENS,
@@ -1255,7 +1259,7 @@ class AnthropicSpeciesEnricher:
     ) -> None:
         self._api_key = api_key if api_key is not None else os.getenv("ANTHROPIC_API_KEY")
         self.model_id = model_id
-        self._endpoint_url = endpoint_url
+        self._endpoint_url = endpoint_url or anthropic_messages_url()
         self._timeout_seconds = timeout_seconds
         self._max_retries = max_retries
         self._max_tokens = max_tokens

@@ -56,15 +56,18 @@ from scanmon_gateway.domain.models import (
     TriggerCondition,
 )
 from scanmon_gateway.providers.base import (
+    DEFAULT_ANTHROPIC_MESSAGES_URL,
     ProviderAuthError,
     ProviderMeta,
     ProviderSchemaError,
     ProviderTransientError,
     SpendLimitReachedError,
+    anthropic_messages_url,
     complete_text_or_raise,
 )
 
-ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
+# The default; see `anthropic_messages_url()` for the environment override.
+ANTHROPIC_MESSAGES_URL = DEFAULT_ANTHROPIC_MESSAGES_URL
 ANTHROPIC_API_VERSION = "2023-06-01"
 DEFAULT_OPUS_MODEL = "claude-opus-5-5"
 # max_tokens caps thinking plus the visible reply, so this leaves room for both.
@@ -1235,7 +1238,7 @@ class OpusGenesisSynthesizer:
         *,
         api_key: str | None = None,
         model_id: str = DEFAULT_OPUS_MODEL,
-        endpoint_url: str = ANTHROPIC_MESSAGES_URL,
+        endpoint_url: str | None = None,
         timeout_seconds: float = 45.0,
         max_retries: int = 3,
         transport: httpx.AsyncBaseTransport | None = None,
@@ -1244,7 +1247,7 @@ class OpusGenesisSynthesizer:
     ) -> None:
         self._api_key = api_key if api_key is not None else os.getenv("ANTHROPIC_API_KEY")
         self.model_id = model_id
-        self._endpoint_url = endpoint_url
+        self._endpoint_url = endpoint_url or anthropic_messages_url()
         self._timeout_seconds = timeout_seconds
         self._max_retries = max_retries
         self._transport = transport
