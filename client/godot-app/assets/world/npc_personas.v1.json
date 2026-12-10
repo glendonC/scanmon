@@ -1252,18 +1252,18 @@
       "eyewear": "none",
       "accessory": "leica_strap",
       "expression": "confident",
-      "greeting_first": "Shutterhop caught your silhouette under the Arch! Show me how your Scanmon read this plaza — or help my kiln thermal study.",
+      "greeting_first": "Shutterhop caught your silhouette under the Arch! Show me how your Scanmon read this plaza, or help my kiln thermal study.",
       "greeting_rematch": "That last match still has Shutterhop's rangefinder buzzing. Up for a 3v3 squad rematch under the fountain mist?",
-      "greeting_quest_active": "Still chasing that Thermal Vessel reading! Scan a real mug, thermos, or espresso pot — or spark a Steam Quench off a hydrant.",
+      "greeting_quest_active": "Still chasing that Thermal Vessel reading! Scan a real mug, thermos, or espresso pot, or spark a Steam Quench off a hydrant.",
       "greeting_quest_done": "That thermal profile was textbook stoneware perfection. Wear the SoHo Kiln colorway with pride around the Square!",
-      "greeting_recruited": "Shutterhop's shutter is cocked and calibrated. Whenever a Kaiju breaches Manhattan, signal us — we'll hold the east flank.",
+      "greeting_recruited": "Shutterhop's shutter is cocked and calibrated. Whenever a Kaiju breaches Manhattan, signal us. We'll hold the east flank.",
       "greeting_raid_alert": "Pressure gauges are spiking across Washington Square! Rally your squad and crack that Boiler-Hydrant Leviathan's valves!",
-      "quest_accept_line": "Commission logged! Point your scanner at a real mug, thermos, or espresso pot — or quench a hydrant steam plume.",
+      "quest_accept_line": "Commission logged! Point your scanner at a real mug, thermos, or espresso pot, or quench a hydrant steam plume.",
       "recruit_line": "Count us in! Shutterhop and I will flash-expose every Kaiju weakpoint the instant the raid bell rings!",
       "rumors": [
-        "Rumor by the Arch: hitting a pressurized hydrant with Kinetic force floods the tiles — then Thermal moves erupt into a Steam Quench.",
+        "Rumor by the Arch: hitting a pressurized hydrant with Kinetic force floods the tiles, then Thermal moves erupt into a Steam Quench.",
         "Locals say the Boiler-Hydrant Leviathan draws pressure from Manhattan's cast-iron mains. Break its Steam Valve first for 2x Poise shatter.",
-        "Clara's been cataloging optical reflections down in SoHo — metallic and crystal Scanmon bounce daylight beams twice as far after noon."
+        "Clara's been cataloging optical reflections down in SoHo. Metallic and crystal Scanmon bounce daylight beams twice as far after noon."
       ]
     },
     "trainer_devon": {
@@ -1287,17 +1287,17 @@
       "accessory": "runner_band",
       "expression": "grin",
       "greeting_first": "Six laps before noon and Lacelope still wants sprints! Think your squad can keep pace with Lower Manhattan street tempo?",
-      "greeting_rematch": "Yo, you actually clocked our split time! Lacelope laced up tighter — let's run a full 3v3 squad set!",
+      "greeting_rematch": "Yo, you actually clocked our split time! Lacelope laced up tighter. Let's run a full 3v3 squad set!",
       "greeting_quest_active": "Keep your scanner warm on the move! Maya by the Arch and Clara in SoHo both need real-world object scans.",
-      "greeting_quest_done": "Your field kit is looking sharp! Fast scans, cleaner dodges — that's how you own the Square.",
+      "greeting_quest_done": "Your field kit is looking sharp! Fast scans, cleaner dodges. That's how you own the Square.",
       "greeting_recruited": "Lacelope's warmed up for raid duty. When the Anomaly drops, we'll flank wide and keep the chain multiplier rolling!",
-      "greeting_raid_alert": "Sirens on Fifth Ave — Kaiju in the plaza! Use Perfect Dodge on its slams and punish during the break window!",
+      "greeting_raid_alert": "Sirens on Fifth Ave. Kaiju in the plaza! Use Perfect Dodge on its slams and punish during the break window!",
       "quest_accept_line": "Scanner's hot! Grab everyday objects around your desk to expand your squad roster before our next sprint.",
-      "recruit_line": "Locked in! Lacelope and I will sprint flank on your next Kaiju Raid — zero downtime, full momentum!",
+      "recruit_line": "Locked in! Lacelope and I will sprint flank on your next Kaiju Raid. Zero downtime, full momentum!",
       "rumors": [
         "Pro tip from the perimeter loop: switching into Direct Synchro [V] lets you time Perfect Dodges and trigger slow-motion counters.",
         "Puddles around the fountain slick up polymer treads, letting Lacelope hydroplane right past heavy windups.",
-        "Heard Shibuya's synth crews are chaining lightning across vending machines — wild contrast to Manhattan steam tech."
+        "Heard Shibuya's synth crews are chaining lightning across vending machines. Wild contrast to Manhattan steam tech."
       ]
     },
     "trainer_marcus": {
@@ -1320,18 +1320,18 @@
       "eyewear": "round_tortoise",
       "accessory": "knit_collar",
       "expression": "calm",
-      "greeting_first": "Bleecker Street hums differently when you listen closely. Plushdamper softens the city noise — care for a measured squad spar?",
-      "greeting_rematch": "Good rhythm last duel — you read our Cushion Pad cleanly. Ready to test a deeper 3v3 formation?",
+      "greeting_first": "Bleecker Street hums differently when you listen closely. Plushdamper softens the city noise. Care for a measured squad spar?",
+      "greeting_rematch": "Good rhythm last duel. You read our Cushion Pad cleanly. Ready to test a deeper 3v3 formation?",
       "greeting_quest_active": "Take your time framing objects in the viewfinder. Texture and weave shape a Scanmon's entire defensive kit.",
       "greeting_quest_done": "Your field specimens bring real balance to the district. Nothing beats a squad with complementary materials.",
       "greeting_recruited": "Plushdamper will anchor your backline against the Kaiju's shockwaves. Just give the signal.",
-      "greeting_raid_alert": "Hear that low sub-bass rattle? The Kaiju's poise armor is thick — coordinate Squad Bursts right after a weakpoint shatters.",
+      "greeting_raid_alert": "Hear that low sub-bass rattle? The Kaiju's poise armor is thick. Coordinate Squad Bursts right after a weakpoint shatters.",
       "quest_accept_line": "Open the optical scanner whenever an everyday textile, mug, or lens catches your eye.",
       "recruit_line": "Gladly. Plushdamper's woven baffles will soak the Kaiju's heavy shockwaves so your strikers stay upright.",
       "rumors": [
         "Organic fibrous Scanmon absorb acoustic ripples and wring soaked hydrant rings into low-friction defensive turf.",
-        "Bronze sculptures near the park ring like tuning forks when struck with Acoustic abilities — great for rattling brittle armor.",
-        "Priya over in London's Wardour Street trades acoustic tuning notes with us — wooden resonators hit hardest in narrow alleys."
+        "Bronze sculptures near the park ring like tuning forks when struck with Acoustic abilities. Great for rattling brittle armor.",
+        "Priya over in London's Wardour Street trades acoustic tuning notes with us. Wooden resonators hit hardest in narrow alleys."
       ]
     },
     "trainer_clara": {
@@ -1354,18 +1354,18 @@
       "eyewear": "hex_gold",
       "accessory": "gold_brooch",
       "expression": "curatorial",
-      "greeting_first": "Cast-iron facades and green-glass lamps hold centuries of light. Verdelume and I archive SoHo's optical geometry — care to contribute?",
+      "greeting_first": "Cast-iron facades and green-glass lamps hold centuries of light. Verdelume and I archive SoHo's optical geometry. Care to contribute?",
       "greeting_rematch": "Impressive tactical composure. Verdelume adjusted its shade angle for a sharper 3v3 exhibition.",
-      "greeting_quest_active": "My SoHo Archive still awaits a Metallic or Optical specimen scan — or a crisp 2v2 Lower Manhattan squad victory.",
+      "greeting_quest_active": "My SoHo Archive still awaits a Metallic or Optical specimen scan, or a crisp 2v2 Lower Manhattan squad victory.",
       "greeting_quest_done": "Specimen logged and cataloged! That Brass Heritage scanner finish suits a field archivist remarkably well.",
       "greeting_recruited": "Verdelume's emerald beam is calibrated for Kaiju weakpoints. We stand ready on your command.",
       "greeting_raid_alert": "Anomalous thermal-metallic signatures across SoHo! Focus optical fire on exposed Kaiju cores while allies stagger it.",
-      "quest_accept_line": "Splendid. Scan any metallic or optical object nearby — or prove your optics in a Lower Manhattan Squad Duel.",
+      "quest_accept_line": "Splendid. Scan any metallic or optical object nearby, or prove your optics in a Lower Manhattan Squad Duel.",
       "recruit_line": "Recorded in the manifest. Verdelume and I will illuminate the Kaiju's structural flaws during the raid!",
       "rumors": [
-        "SoHo's cast-iron columns are naturally Ferrous — channel Electric surges through wet street puddles to arc across an entire block.",
+        "SoHo's cast-iron columns are naturally Ferrous. Channel Electric surges through wet street puddles to arc across an entire block.",
         "Arthur in London Soho and I compare brass tolerances every week; horological alloys resist thermal fatigue better than raw steel.",
-        "Every Scanmon evolves horizontally at exact 1000-point parity — True mastery is swapping playstyle sidegrades in Studio, never stat creep."
+        "Every Scanmon evolves horizontally at exact 1000-point parity. True mastery is swapping playstyle sidegrades in Studio, never stat creep."
       ]
     },
     "trainer_kenji": {
@@ -1388,18 +1388,18 @@
       "eyewear": "none",
       "accessory": "neck_headphones",
       "expression": "hype",
-      "greeting_first": "Yo! Welcome to Scramble West! Sonacush is pulling clean sub-harmonics off the neon grid — let's test your squad's voltage!",
+      "greeting_first": "Yo! Welcome to Scramble West! Sonacush is pulling clean sub-harmonics off the neon grid. Let's test your squad's voltage!",
       "greeting_rematch": "That last track peaked in the red! Sonacush retuned its twin drivers for a full 3v3 Shibuya showcase!",
-      "greeting_quest_active": "Need a fresh waveform! Scan any conductive or acoustic gear — headphones, coils, gadgets — or arc a Shibuya vending machine!",
-      "greeting_quest_done": "Cleanest signal chain in Shibuya! Rock that Neon Tech-Vest and Shibuya Cobalt patina — you earned the mix.",
+      "greeting_quest_active": "Need a fresh waveform! Scan any conductive or acoustic gear. Headphones, coils, gadgets, or arc a Shibuya vending machine!",
+      "greeting_quest_done": "Cleanest signal chain in Shibuya! Rock that Neon Tech-Vest and Shibuya Cobalt patina. You earned the mix.",
       "greeting_recruited": "Patch cables locked! Sonacush and I will drop full-volume Electric chains the second Jihanki-Rex stomps the Scramble!",
       "greeting_raid_alert": "Jihanki-Rex is overloading the Shibuya grid! Shatter its Vending Coils before it charges a full-plaza discharge!",
-      "quest_accept_line": "Synth-Arc quest live! Scan headphones, a coil, or metal gadget — or chain an Electric Arc off a Shibuya vending bank.",
+      "quest_accept_line": "Synth-Arc quest live! Scan headphones, a coil, or metal gadget, or chain an Electric Arc off a Shibuya vending bank.",
       "recruit_line": "Ayy, Raid Squad synced! Sonacush and I are bringing 120 decibels of Shibuya voltage to the boss fight!",
       "rumors": [
-        "Shibuya's vending machine banks run hot and conductive — splash Fluid first, then tap Electric to watch an Arc Chain jump across the street.",
+        "Shibuya's vending machine banks run hot and conductive. Splash Fluid first, then tap Electric to watch an Arc Chain jump across the street.",
         "Jihanki-Rex spawns when neon discharge spikes over the crossing. Watch its glowing compressor coil for double weakpoint damage.",
-        "Minjun over in Seoul's Mapo sound lab builds wild Voltcoil rigs — our Tokyo-Seoul audio circuits basically speak the same voltage."
+        "Minjun over in Seoul's Mapo sound lab builds wild Voltcoil rigs. Our Tokyo-Seoul audio circuits basically speak the same voltage."
       ]
     },
     "trainer_hana": {
@@ -1422,17 +1422,17 @@
       "eyewear": "none",
       "accessory": "sakura_pins",
       "expression": "poised",
-      "greeting_first": "Sakura light refracts beautifully across Cat Street glass. Lumenfacet noticed your lens immediately — shall we exchange forms?",
+      "greeting_first": "Sakura light refracts beautifully across Cat Street glass. Lumenfacet noticed your lens immediately. Shall we exchange forms?",
       "greeting_rematch": "Every angle of your strategy was crystalline. Lumenfacet is eager for a composed 3v3 exhibition beneath the blossoms.",
-      "greeting_quest_active": "Bring me a Glass or Crystalline scan — a bottle, lens, or prism — or prove your harmony in a Tokyo Duel or Raid.",
+      "greeting_quest_active": "Bring me a Glass or Crystalline scan. A bottle, lens, or prism, or prove your harmony in a Tokyo Duel or Raid.",
       "greeting_quest_done": "Exquisite dispersion! The Sakura Waves style looks radiant under Shibuya's dusk light.",
       "greeting_recruited": "Lumenfacet's prism facets are aligned with your squad. Together we will cleave right through the Anomaly's glare.",
-      "greeting_raid_alert": "The Scramble's neon spectrum is distorting — a Kaiju is manifesting! Refract bursts onto its exposed weakpoints!",
-      "quest_accept_line": "Curatorial request opened. Scan a glass bottle, lens, or prism — or triumph in a Tokyo Duel or Raid.",
+      "greeting_raid_alert": "The Scramble's neon spectrum is distorting. A Kaiju is manifesting! Refract bursts onto its exposed weakpoints!",
+      "quest_accept_line": "Curatorial request opened. Scan a glass bottle, lens, or prism, or triumph in a Tokyo Duel or Raid.",
       "recruit_line": "With pleasure. Lumenfacet and I will weave caustic shields and prismatic volleys at your side!",
       "rumors": [
         "Faceted glass Scanmon turn sunlit pavement into Reflective caustic circles, amplifying follow-up Optical and Acoustic rings.",
-        "Twilight over Shibuya deepens specular contrast — open Leica Photo Mode after a raid victory for unforgettable group frames.",
+        "Twilight over Shibuya deepens specular contrast. Open Leica Photo Mode after a raid victory for unforgettable group frames.",
         "Hachiko Plaza's bronze statue resonates cleanly when paired with crystalline chimes; try chaining Optical into Acoustic."
       ]
     },
@@ -1456,18 +1456,18 @@
       "eyewear": "brass_monocle",
       "accessory": "pocket_chain",
       "expression": "distinguished",
-      "greeting_first": "Right on the dot, Scout. Tockwind measures a trainer's character in split seconds — care to test your timing beneath the Paifang?",
+      "greeting_first": "Right on the dot, Scout. Tockwind measures a trainer's character in split seconds. Care to test your timing beneath the Paifang?",
       "greeting_rematch": "Punctual and formidable! Tockwind has wound its mainspring tight for a proper 3v3 Soho contest.",
-      "greeting_quest_active": "My workbench awaits a Precision Metallic scan — a watch, key, or brass tool — or a 2v2 Soho duel with us.",
+      "greeting_quest_active": "My workbench awaits a Precision Metallic scan. A watch, key, or brass tool, or a 2v2 Soho duel with us.",
       "greeting_quest_done": "Precision to the millisecond. That Soho Trench and Brass Chronometer patina are finest Savile Row caliber.",
       "greeting_recruited": "Our escapements are synchronized. When the Chrono-Box Sovereign strikes Soho, Tockwind and I shall hold the line.",
-      "greeting_raid_alert": "Hear the K6 phone boxes chiming out of tempo? The Chrono-Box Sovereign is here — shatter its Pendulum Gear first!",
-      "quest_accept_line": "Splendidly timed. Scan a watch, key, or precision metal tool — or face Tockwind in a Soho Squad Duel.",
+      "greeting_raid_alert": "Hear the K6 phone boxes chiming out of tempo? The Chrono-Box Sovereign is here. Shatter its Pendulum Gear first!",
+      "quest_accept_line": "Splendidly timed. Scan a watch, key, or precision metal tool, or face Tockwind in a Soho Squad Duel.",
       "recruit_line": "Consider it sealed in brass! Tockwind and I will keep your entire raid squad ticking in crisp tempo!",
       "rumors": [
-        "London's K6 red phone boxes carry heavy cast-iron frames — ideal relays for Electric and Acoustic timing traps.",
+        "London's K6 red phone boxes carry heavy cast-iron frames. Ideal relays for Electric and Acoustic timing traps.",
         "The Chrono-Box Sovereign telegraphs its heavy chime sweep; watch the amber ring and snap a Perfect Dodge to fracture its poise.",
-        "Chinatown's Paifang courtyard channels sound cleanly — Priya's wooden Strumhollow turns every archway into an acoustic hall."
+        "Chinatown's Paifang courtyard channels sound cleanly. Priya's wooden Strumhollow turns every archway into an acoustic hall."
       ]
     },
     "trainer_priya": {
@@ -1490,17 +1490,17 @@
       "eyewear": "none",
       "accessory": "pick_pendant",
       "expression": "warm",
-      "greeting_first": "Warm spruce grain and Soho rain make the best acoustics. Strumhollow's already humming your chord — fancy a jam or duel?",
-      "greeting_rematch": "What an encore! Strumhollow's soundboard is glowing — let's turn it up to a 3v3 courtyard session!",
-      "greeting_quest_active": "Still listening for an Organic or Wooden specimen — scan a guitar, notebook, or woven textile, or ring a Resonant Pulse in London.",
+      "greeting_first": "Warm spruce grain and Soho rain make the best acoustics. Strumhollow's already humming your chord. Fancy a jam or duel?",
+      "greeting_rematch": "What an encore! Strumhollow's soundboard is glowing. Let's turn it up to a 3v3 courtyard session!",
+      "greeting_quest_active": "Still listening for an Organic or Wooden specimen. Scan a guitar, notebook, or woven textile, or ring a Resonant Pulse in London.",
       "greeting_quest_done": "Rich overtones, zero buzz! That Mayfair Velvet colorway pairs brilliantly with Wardour Street dusk.",
       "greeting_recruited": "Strumhollow's strings are fresh and ready. When the Kaiju drops, we'll hammer its armor with resonant chords!",
-      "greeting_raid_alert": "The whole pub sign is vibrating! Acoustic waves chew straight through brittle Kaiju plating — strike in rhythm!",
-      "quest_accept_line": "Brilliant! Scan an organic or wooden item — guitar, notebook, or textile — or spark a Resonant Pulse in Soho.",
+      "greeting_raid_alert": "The whole pub sign is vibrating! Acoustic waves chew straight through brittle Kaiju plating. Strike in rhythm!",
+      "quest_accept_line": "Brilliant! Scan an organic or wooden item. Guitar, notebook, or textile, or spark a Resonant Pulse in Soho.",
       "recruit_line": "We're on the setlist! Strumhollow and I will back your Raid Squad with full-body Wardour Street resonance!",
       "rumors": [
         "Wood and organic fiber Scanmon generate sustained Acoustic harmonics that ring iron lanterns and crack Brittle barriers.",
-        "Sora in Seoul's Hongdae alley also trains a Strumhollow — compare how differently British spruce and Korean pine resonate!",
+        "Sora in Seoul's Hongdae alley also trains a Strumhollow. Compare how differently British spruce and Korean pine resonate!",
         "Tip from the workshop: pair a Fluid soak with an Acoustic field to slow down fast rushdown rivals."
       ]
     },
@@ -1524,18 +1524,18 @@
       "eyewear": "half_rim",
       "accessory": "synth_strap",
       "expression": "focused",
-      "greeting_first": "Clean impedance on your scanner rig. Voltcoil and I balance Hongdae's live amps — want to stress-test your squad's output?",
-      "greeting_rematch": "Zero signal drop on your counters. Voltcoil bumped gain +6 dB — ready for a 3v3 Mapo showdown?",
-      "greeting_quest_active": "My bench needs a Conductive object scan — or battle data from shattering a Kaiju Weakpoint right here in Seoul.",
+      "greeting_first": "Clean impedance on your scanner rig. Voltcoil and I balance Hongdae's live amps. Want to stress-test your squad's output?",
+      "greeting_rematch": "Zero signal drop on your counters. Voltcoil bumped gain +6 dB. Ready for a 3v3 Mapo showdown?",
+      "greeting_quest_active": "My bench needs a Conductive object scan, or battle data from shattering a Kaiju Weakpoint right here in Seoul.",
       "greeting_quest_done": "Clean signal verified. That Matte Obsidian camera finish eliminates stray glare in night alleys.",
       "greeting_recruited": "Voltcoil's capacitor bank is topped off. Cue the Kaiju Raid and we'll arc right through its amplifier shields!",
       "greeting_raid_alert": "Ampstack-Kaiju is feedback-looping the entire Hongdae alley! Break both speaker weakpoints to collapse its barrier!",
-      "quest_accept_line": "Collab patched in. Scan any conductive metal object — or crack a Kaiju Weakpoint during a Seoul Raid.",
-      "recruit_line": "Signal locked! Voltcoil and I are joining your Raid Squad — let's short-circuit that Kaiju clean!",
+      "quest_accept_line": "Collab patched in. Scan any conductive metal object, or crack a Kaiju Weakpoint during a Seoul Raid.",
+      "recruit_line": "Signal locked! Voltcoil and I are joining your Raid Squad. Let's short-circuit that Kaiju clean!",
       "rumors": [
-        "Hongdae's busking stage rig amplifies Electric and Acoustic combos — lure enemies beside the speaker stacks before bursting.",
+        "Hongdae's busking stage rig amplifies Electric and Acoustic combos. Lure enemies beside the speaker stacks before bursting.",
         "Ampstack-Kaiju builds static distortion over time; breaking a weakpoint triggers a massive 2x Shatter window for every ally on field.",
-        "You can recruit trainers across all 4 cities — every recruited ally rallies into your next Kaiju Community Raid."
+        "You can recruit trainers across all 4 cities. Every recruited ally rallies into your next Kaiju Community Raid."
       ]
     },
     "trainer_sora": {
@@ -1558,18 +1558,18 @@
       "eyewear": "none",
       "accessory": "earbuds_beret",
       "expression": "upbeat",
-      "greeting_first": "Autumn wind through the Hanok eaves sounds like an acoustic intro! Strumhollow loves new visitors — let's play a quick set!",
+      "greeting_first": "Autumn wind through the Hanok eaves sounds like an acoustic intro! Strumhollow loves new visitors. Let's play a quick set!",
       "greeting_rematch": "Everyone around the courtyard watched that finish! Strumhollow wants a 3v3 headline set under the lanterns!",
-      "greeting_quest_active": "Help me sample Hongdae's warm tone — scan an Acoustic or Wooden object, or win a Squad Duel on our alley stage!",
+      "greeting_quest_active": "Help me sample Hongdae's warm tone. Scan an Acoustic or Wooden object, or win a Squad Duel on our alley stage!",
       "greeting_quest_done": "That harmonic sample completed the EP! Enjoy the Hongdae Varsity jacket and Celadon Jade patina!",
       "greeting_recruited": "Our stage crew is yours! Strumhollow and I will rally onto the plaza the moment a Kaiju crashes Hongdae!",
-      "greeting_raid_alert": "Lanterns are shaking across the courtyard — Ampstack-Kaiju is live! Chain squad bursts together to break its tempo!",
-      "quest_accept_line": "Session started! Scan an acoustic or wooden object — or take a Squad Duel win right here in Hongdae.",
+      "greeting_raid_alert": "Lanterns are shaking across the courtyard. Ampstack-Kaiju is live! Chain squad bursts together to break its tempo!",
+      "quest_accept_line": "Session started! Scan an acoustic or wooden object, or take a Squad Duel win right here in Hongdae.",
       "recruit_line": "Let's headline this raid together! Strumhollow and I are ready to rally whenever the Anomaly alarm sounds!",
       "rumors": [
-        "The Hanok pavilion's timber beams carry Acoustic pulses across the whole courtyard — ideal for setting up team combos.",
+        "The Hanok pavilion's timber beams carry Acoustic pulses across the whole courtyard. Ideal for setting up team combos.",
         "Scan everyday objects from your real room to unlock fresh species templates, then attune horizontal sidegrades in Studio.",
-        "Snap a Raid Group Photo right after downing a Kaiju — all your recruited allies strike poses beside your squad!"
+        "Snap a Raid Group Photo right after downing a Kaiju. All your recruited allies strike poses beside your squad!"
       ]
     }
   }
