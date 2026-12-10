@@ -554,15 +554,41 @@ func _test_stage(res: Vector2) -> void:
 	_assert(view.get_tag_text() == "SEARCHING" and view.get_prompt_text() == "Hold your object up to the camera", "%s: searching says so (%s, %s)" % [tag, view.get_tag_text(), view.get_prompt_text()])
 	var rest_box: Rect2 = view.get_box_rect()
 	var live_local: Rect2 = view.get_live_rect()
-	_assert(live_local.encloses(rest_box) and rest_box.size.x >= live_local.size.x - 60.0, "%s: while searching the brackets rest on the frame (%s)" % [tag, str(rest_box)])
+	_assert(live_local.encloses(rest_box) and rest_box.size.x >= live_local.size.x - 100.0, "%s: while searching the brackets rest on the frame (%s)" % [tag, str(rest_box)])
 	_assert(live_local.encloses(view.get_tag_rect()) and live_local.encloses(view.get_prompt_rect()) and not view.get_tag_rect().intersects(view.get_prompt_rect()), "%s: the state plate and the prompt plate sit inside the picture and apart" % tag)
-	_assert(view.get_tag_rect().size.y >= 24.0 and view.get_prompt_rect().size.y >= 28.0, "%s: both plates are tall enough for their text" % tag)
+	_assert(view.get_tag_rect().size.y >= 40.0 and view.get_prompt_rect().size.y >= 36.0, "%s: both plates are large type, tall enough to read from across a room" % tag)
+	_assert(view.get_percent_text().is_empty() and view.get_percent_rect().size.x <= 0.0, "%s: no numerals while nothing is locking" % tag)
+	# The resting brackets breathe in and out: at both ends no bracket leg runs behind a plate.
+	var legs_clear: bool = true
+	for breath in [0.0, ViewCls.BREATH_PX]:
+		var bb: Rect2 = view.get_rest_rect().grow(-float(breath))
+		var leg: float = view.get_rest_leg()
+		for sx in [0.0, 1.0]:
+			for sy in [0.0, 1.0]:
+				var corner := Vector2(bb.position.x + sx * bb.size.x, bb.position.y + sy * bb.size.y)
+				var hx: float = corner.x if sx == 0.0 else corner.x - leg
+				var vy: float = corner.y if sy == 0.0 else corner.y - leg
+				for leg_rect in [Rect2(hx, corner.y - 4.0, leg, 8.0), Rect2(corner.x - 4.0, vy, 8.0, leg)]:
+					if (leg_rect as Rect2).intersects(view.get_tag_rect().grow(4.0)) or (leg_rect as Rect2).intersects(view.get_prompt_rect().grow(4.0)):
+						legs_clear = false
+	_assert(legs_clear and view.get_rest_leg() >= ViewCls.LEG_MIN, "%s: no bracket leg runs behind the state plate or the prompt plate (legs %d px)" % [tag, int(view.get_rest_leg())])
 
 	# Found: the object comes in and keeps moving. The brackets close on it and follow it.
 	feed.set_scene(FeedCls.Scene.MOVING)
 	var found_s: float = _tick_until(scan, func() -> bool: return scan.get_capture_state() == ScanCls.CaptureState.FOUND, 3.0)
 	_assert(found_s >= 0.0 and found_s <= 1.0, "%s: a moving object is found within a second of coming in (%.2f s)" % [tag, found_s])
-	_tick(scan, 1.2)
+	# The catch: the brackets fly in from the frame, go past the object once, then settle.
+	_assert(view.is_catching(), "%s: finding the object starts the catch" % tag)
+	var catch_frames: int = 0
+	var overshoot_px: float = 0.0
+	while view.is_catching() and catch_frames < 60:
+		scan.capture_tick(STEP)
+		catch_frames += 1
+		overshoot_px = maxf(overshoot_px, view.get_subject_px().size.x - view.get_box_rect().size.x)
+	var catch_s: float = float(catch_frames) * STEP
+	_assert(catch_s >= 0.2 and catch_s <= ViewCls.CATCH_S + 0.05, "%s: the brackets reach the object in about a third of a second (%.2f s)" % [tag, catch_s])
+	_assert(overshoot_px >= 6.0 and overshoot_px <= 80.0, "%s: they overshoot the object once, visibly, before settling (%.0f px inside it)" % [tag, overshoot_px])
+	_tick(scan, 1.2 - catch_s)
 	_assert(scan.get_capture_state() == ScanCls.CaptureState.FOUND and view.get_tag_text() == "FOUND" and view.get_prompt_text() == "Hold it steady", "%s: found says hold it steady (%s, %s)" % [tag, view.get_tag_text(), view.get_prompt_text()])
 	_assert(sig.lock_progress < 0.25 and sent.is_empty(), "%s: a moving object does not fill the ring (%.2f)" % [tag, sig.lock_progress])
 	var obj: Rect2 = feed.get_object_rect()
@@ -577,6 +603,7 @@ func _test_stage(res: Vector2) -> void:
 	var progress_seen: Array[float] = []
 	var t: float = 0.0
 	var locking_s: float = -1.0
+	var pct_bad: int = 0
 	while sent.is_empty() and t < 5.0:
 		scan.capture_tick(STEP)
 		t += STEP
@@ -584,11 +611,20 @@ func _test_stage(res: Vector2) -> void:
 			if locking_s < 0.0:
 				locking_s = t
 			progress_seen.append(sig.lock_progress)
+			var pct_rect: Rect2 = view.get_percent_rect()
+			var pct_text: String = view.get_percent_text()
+			if not (pct_text.ends_with("%") and pct_text.trim_suffix("%").is_valid_int() and int(pct_text.trim_suffix("%")) == int(sig.lock_progress * 100.0)):
+				pct_bad += 1
+			if not (live_local.encloses(pct_rect) and pct_rect.size.y >= 48.0 and not pct_rect.intersects(view.get_tag_rect()) and not pct_rect.intersects(view.get_prompt_rect()) and not pct_rect.intersects(view.get_subject_px().grow(-10.0))):
+				pct_bad += 1
+			if view.get_tag_text() != "LOCKING":
+				pct_bad += 1
 	var rising: bool = progress_seen.size() >= 10
 	for i in range(1, progress_seen.size()):
 		if progress_seen[i] < progress_seen[i - 1] - 0.001:
 			rising = false
 	_assert(locking_s >= 0.0 and rising, "%s: holding steady fills the ring without a step back (%d frames of locking)" % [tag, progress_seen.size()])
+	_assert(pct_bad == 0, "%s: while locking the tag says LOCKING and the percentage counts in large numerals beside the box, inside the picture, clear of the object and of both plates (%d bad frames)" % [tag, pct_bad])
 	_assert(sent.size() == 1 and shutters[0] == 1 and scan.was_last_shot_auto(), "%s: the photo is taken on its own when the ring completes (%d sent, %d shutters)" % [tag, sent.size(), shutters[0]])
 	_assert(t <= 2.4, "%s: a steady object is captured within 2.4 s of being told to rest (%.2f s)" % [tag, t])
 	print("  measured: object told to rest to photo sent %.2f s (ring began filling at %.2f s)" % [t, locking_s])
@@ -626,7 +662,7 @@ func _test_stage(res: Vector2) -> void:
 	_assert(finished[0] == 1 and not scan.is_handoff_active() and is_equal_approx(handoff.get_elapsed(), HandoffCls.TOTAL_S) or absf(handoff.get_elapsed() - HandoffCls.TOTAL_S) < 0.02, "%s: the hand-off ends after %.2f s (%.2f)" % [tag, HandoffCls.TOTAL_S, handoff.get_elapsed()])
 	_assert(scan.get_capture_state() == ScanCls.CaptureState.IDLE and not view.visible and not overlay.picture_hidden and overlay.picture_texture == scan.get_staged_photo_texture(), "%s: after the hand-off the photo rests in the photo frame" % tag)
 	_assert(scan.get_subject_rect().is_equal_approx(Rect2(crop.position + region.position, crop.size)), "%s: the subject rect is the photo frame again" % tag)
-	_plain_words(tag, [view.get_tag_text(), view.get_prompt_text(), "SEARCHING", "FOUND", "LOCKING 50%", "TOO DARK", "CAPTURED"])
+	_plain_words(tag, [view.get_tag_text(), view.get_prompt_text(), "SEARCHING", "FOUND", "LOCKING", "TOO DARK", "CAPTURED", HandoffCls.STAMP_TEXT])
 
 	# Dark: an object in a dark room asks for light and is not captured.
 	scan.set_busy(false)
