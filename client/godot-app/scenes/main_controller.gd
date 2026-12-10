@@ -2207,6 +2207,9 @@ func _on_gateway_scan_completed(resp: Dictionary) -> void:
 			meta["is_first_discovery"] = true
 			meta["first_discoverer_name"] = _local_player_name
 			merged_bp["is_first_discovery"] = true
+			# Kept with the creature so its discoverer is shown by name, never by player id.
+			# The room is never sent this field (`blueprint_for_room` leaves it out).
+			merged_bp["first_discoverer_name"] = _local_player_name
 		if resp.has("pioneer_player_id"):
 			meta["first_discoverer_player_id"] = String(resp["pioneer_player_id"])
 			merged_bp["first_discoverer_player_id"] = String(resp["pioneer_player_id"])

@@ -15,6 +15,7 @@ const PhotoFxCls = preload("res://ui/scan_reveal_photo_fx.gd")
 const ScanCls = preload("res://ui/scan_screen.gd")
 const AudioCls = preload("res://audio/scanmon_audio_engine.gd")
 const StoreCls = preload("res://sim_core/progression_store.gd")
+const RoomClientCls = preload("res://net/room_sync_client.gd")
 
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
 const TIERS: PackedStringArray = ["common", "uncommon", "rare", "epic", "mythic"]
@@ -61,6 +62,7 @@ func _run() -> void:
 		await _test_analysis_on_photo(res)
 	for res in RESOLUTIONS:
 		await _test_handoff(res)
+	_test_discoverer_name()
 	_test_long_wait_rows()
 	for res in RESOLUTIONS:
 		await _test_long_wait(res)
@@ -1044,3 +1046,39 @@ func _test_long_wait(res: Vector2) -> void:
 	_free_host(sv, host)
 	await _settle(2)
 	_assert(_orphans() == before, "%s: nothing is left behind (%d orphans before, %d after)" % [tag, before, _orphans()])
+
+
+# =============================================================================
+# 10. The discoverer's name is kept with the creature and never sent to a room
+# =============================================================================
+func _test_discoverer_name() -> void:
+	print("\n[10] the discoverer's name")
+	var bp: Dictionary = (_blueprints[0] as Dictionary).duplicate(true)
+	bp["is_first_discovery"] = true
+	bp["first_discoverer_name"] = "Ada"
+	var sent: Dictionary = RoomClientCls.blueprint_for_room(bp)
+	var extra: PackedStringArray = PackedStringArray()
+	for key in sent.keys():
+		if not RoomClientCls.ROOM_BLUEPRINT_KEYS.has(String(key)):
+			extra.append(String(key))
+	_assert(not sent.is_empty() and extra.is_empty() and not sent.has("first_discoverer_name"), "a creature that carries its discoverer's name is sent to a room without it (%s)" % ", ".join(extra))
+	_assert(bool((sent.get("taxonomy", {}) as Dictionary).get("is_first_discovery", false)) and String(bp["first_discoverer_name"]) == "Ada", "the room still hears it is a first discovery, and the game's own copy keeps the name")
+	# The room's check on the server refuses a creature over one top-level field it does not
+	# know. The fields the game sends must be exactly the ones that check allows.
+	var path: String = ProjectSettings.globalize_path("res://").path_join("../../services/scanmon-gateway/src/scanmon_gateway/api/rooms_models.py").simplify_path()
+	var src: String = FileAccess.get_file_as_string(path)
+	var from: int = src.find("ALLOWED_BLUEPRINT_TOP_KEYS: frozenset[str] = frozenset(")
+	var to: int = src.find(")", from + 60)
+	var server_keys: Array = []
+	if from >= 0 and to > from:
+		var rx := RegEx.new()
+		rx.compile("\"([a-z_]+)\"")
+		for m in rx.search_all(src.substr(from, to - from)):
+			server_keys.append(m.get_string(1))
+	var client_keys: Array = []
+	for key in RoomClientCls.ROOM_BLUEPRINT_KEYS:
+		client_keys.append(String(key))
+	server_keys.sort()
+	client_keys.sort()
+	_assert(server_keys.size() == 13 and ",".join(PackedStringArray(server_keys)) == ",".join(PackedStringArray(client_keys)) and not server_keys.has("first_discoverer_name"), "the fields sent to a room are exactly the ones the server's room check allows (server %s; game %s)" % [",".join(PackedStringArray(server_keys)), ",".join(PackedStringArray(client_keys))])
+

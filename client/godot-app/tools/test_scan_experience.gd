@@ -1232,7 +1232,7 @@ func _test_scan_to_world_and_restart() -> void:
 	var em: Control = game.emergence_screen
 	_assert(jpeg.size() > 0 and em.get_phase() == EmergeCls.Phase.WAITING and em.has_pending_reveal(), "the reply arrives while the facts are on screen")
 	var kept: Array[Dictionary] = StoreCls.new(path).get_scanned_creatures()
-	_assert(kept.size() == 1 and String(kept[0].get("specimen_id", "")) == "spc_scan_live_0001" and bool(kept[0].get("is_first_discovery", false)), "the creature is saved as soon as the server sends it, before its reveal")
+	_assert(kept.size() == 1 and String(kept[0].get("specimen_id", "")) == "spc_scan_live_0001" and bool(kept[0].get("is_first_discovery", false)) and String(kept[0].get("first_discoverer_name", "")) == String(game.get("_local_player_name")), "the creature is saved as soon as the server sends it, before its reveal, with its discoverer's name")
 	_assert(game.current_ui_screen == "EMERGENCE" and game.golden_blueprints.size() == samples, "nothing enters the roster before the player takes it")
 
 	var beats: Array[String] = []
