@@ -257,10 +257,14 @@ class ScanJob:
     def mark(self, name: str, at_ms: int | None = None) -> int:
         """Record a named moment once and return it; a second mark of the same name is ignored.
 
-        Without `at_ms` the moment is now.
+        Without `at_ms` the moment is now. A job that failed records nothing more; the moment
+        is still returned, for a caller that counts from it.
         """
+        moment = int(at_ms) if at_ms is not None else self.now_ms()
+        if self.status == "failed":
+            return self.marks.get(name, moment)
         if name not in self.marks:
-            self.marks[name] = int(at_ms) if at_ms is not None else self.now_ms()
+            self.marks[name] = moment
         return self.marks[name]
 
     def enter_stage(self, stage_id: str) -> None:
@@ -279,6 +283,8 @@ class ScanJob:
             self.seen = seen
 
     def set_seen(self, seen: dict[str, Any]) -> None:
+        if self.status != "running":
+            return
         self.seen = seen
         self.enter_stage("seen")
 
@@ -339,6 +345,9 @@ class ScanJob:
         self.mark("species_preview_withdrawn")
 
     def finish(self, result: dict[str, Any]) -> None:
+        if self.status != "running":
+            # Already failed (stopped for running too long, say): it stays failed.
+            return
         preview = self.species_preview
         if preview is not None:
             final_id = (result.get("blueprint") or {}).get("species_id")
@@ -371,7 +380,10 @@ class ScanJob:
 
     def fail(self, status_code: int, detail: Any) -> None:
         """A job that failed shows nothing that was read from the photo: the photo may be one
-        that was refused, on this read or on a later one."""
+        that was refused, on this read or on a later one. Only a running job can fail: a
+        failure keeps its first reason, and a finished job keeps its creature."""
+        if self.status != "running":
+            return
         self.seen = None
         self.species_preview = None
         self.species_body = None

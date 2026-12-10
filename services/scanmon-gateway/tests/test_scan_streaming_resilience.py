@@ -407,3 +407,40 @@ async def test_a_photo_read_that_stalls_on_keep_alives_ends_by_its_own_limit():
     # Before: no limit by the clock at all, so this never came back.
     assert time.monotonic() - started < 2.0
     assert len(seen) == 2
+
+
+# ---------------------------------------------------------------------------
+# 7. A job that failed stays failed, and nothing is added to it
+# ---------------------------------------------------------------------------
+
+from scanmon_gateway.api.scan_jobs import ScanJobStore  # noqa: E402
+
+
+def test_a_job_failed_by_the_backstop_is_not_turned_into_a_finished_one():
+    store = ScanJobStore(ttl_s=600.0, running_limit_s=30.0)
+    job = store.create("p1")
+    job.set_partial_seen({"partial": True, "object_label": "glazed stoneware coffee mug"})
+    store.prune(now=job.created_monotonic + 31.0)
+    assert job.status == "failed" and job.error["status_code"] == 504
+    before = job.to_public()
+
+    # The scan it belonged to was still running and now reports in, piece by piece.
+    job.enter_stage("designing_species")
+    job.mark("body_start")
+    job.set_partial_seen({"partial": True, "object_label": "glazed stoneware coffee mug"})
+    job.set_seen({"object_label": "glazed stoneware coffee mug"})
+    job.set_species_preview({"first_discovery": True, "species_id": "species_kilnmug"})
+    job.set_species_body({"species_id": "species_kilnmug"})
+    job.restart_stream("vision")
+    job.finish({"blueprint": {"species_id": "species_kilnmug"}})  # before: status "done"
+
+    after = job.to_public()
+    assert after["status"] == "failed"
+    assert after["result"] is None and after["seen"] is None
+    assert after["species_preview"] is None and after["species_body"] is None
+    assert after["error"] == before["error"]
+    assert after["stages"] == before["stages"] and after["timing"] == before["timing"]
+
+    # And a second failure does not replace the first one's reason.
+    job.fail(500, "Internal Server Error")
+    assert job.to_public()["error"] == before["error"]
