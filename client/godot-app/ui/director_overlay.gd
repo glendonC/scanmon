@@ -143,6 +143,7 @@ var _close_btn: DS.DSButton = null
 var _list_plate: PanelContainer = null
 var _list_title: Label = null
 var _list_note: Label = null
+var _list_rule: Control = null
 var _rows_scroll: DS.FadedScroll = null
 var _rows_col: VBoxContainer = null
 var _list_keys: HBoxContainer = null
@@ -202,6 +203,8 @@ func set_active_tab(tab_id: String) -> void:
 		_tab_bar.set_active_tab(norm)
 	_rebuild_active_tab()
 	_sync_lumi_commentary()
+	# A tab change while the plates still slide in ends the slide: the new layout owns the positions.
+	_kill_enter_tween()
 	_layout()
 
 
@@ -246,7 +249,8 @@ func get_plate_rects() -> Dictionary:
 	if not visible:
 		return out
 	out["header"] = _header.get_global_rect()
-	out["list"] = Rect2(global_position + _rest_list.position, _rest_list.size)
+	var list_rest: Rect2 = _rest_list.grow(-float(DS.SPACE_LG)) if _active_tab == TAB_SOCIAL else _rest_list
+	out["list"] = Rect2(global_position + list_rest.position, list_rest.size)
 	if _command_plate.visible:
 		out["commands"] = Rect2(global_position + _rest_commands.position, _rest_commands.size)
 	out["lumi"] = _lumi_hero.get_lumi_rect()
@@ -328,7 +332,8 @@ func _build_ui() -> void:
 	_list_note.clip_text = true
 	_list_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	list_col.add_child(_list_note)
-	list_col.add_child(DS.make_hairline(true))
+	_list_rule = DS.make_hairline(true)
+	list_col.add_child(_list_rule)
 	_rows_scroll = DS.make_faded_scroll()
 	_rows_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_rows_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -488,7 +493,8 @@ func _layout() -> void:
 	if is_fireteam:
 		# The wide lobby plate reaches under Lumi's prompt, so it stops above her zone.
 		_rows_scroll.custom_minimum_size = Vector2.ZERO
-		_place(_list_plate, Rect2(mx, top, list_w, max_h - DS.PROMPT_MAX.y - gap))
+		# The unframed plate grows by its own padding, so the lobby panel sits on the screen margin.
+		_place(_list_plate, Rect2(mx, top, list_w, max_h - DS.PROMPT_MAX.y - gap).grow(float(DS.SPACE_LG)))
 	else:
 		_rows_scroll.custom_minimum_size = Vector2(0.0, minf(rows_h, maxf(float(DS.ROW_H), max_h - chrome_h)))
 		_place(_list_plate, Rect2(mx, top, list_w, minf(max_h, chrome_h + _rows_scroll.custom_minimum_size.y)))
@@ -571,6 +577,11 @@ func _rebuild_active_tab() -> void:
 	_rows_scroll.visible = not is_fireteam
 	_list_keys.visible = not is_fireteam
 	fireteam_panel.visible = is_fireteam
+	# The lobby brings its own panel, so on that tab this plate draws no frame, title or rule:
+	# one frame, never a frame in a frame.
+	_list_plate.self_modulate.a = 0.0 if is_fireteam else 1.0
+	_list_title.visible = not is_fireteam
+	_list_rule.visible = not is_fireteam
 	_list_title.text = String(TAB_TITLES[_active_tab])
 	_list_note.text = ""
 	match _active_tab:
@@ -579,7 +590,7 @@ func _rebuild_active_tab() -> void:
 		TAB_ATLAS:
 			_fill_atlas_rows()
 		TAB_SOCIAL:
-			_list_note.text = "Party code, invites and scouts in this city"
+			pass
 		_:
 			_fill_activity_rows()
 	_list_note.visible = not _list_note.text.is_empty()

@@ -872,13 +872,16 @@ func _test_navigator_overlay() -> void:
 		var list_now: Rect2 = nav.get_plate_rects()["list"]
 		var fire_plates: Dictionary = nav.get_plate_rects()
 		_assert(not fire_plates.has("commands") and not (nav.find_child("NavCommandPlate", true, false) as Control).visible and not list_now.intersects(fire_plates["prompt"] as Rect2), "%s: on Fireteam the command plate steps aside and the lobby stops above Lumi's prompt" % tag)
+		var fire_plate := nav.find_child("NavListPlate", true, false) as Control
+		var lobby_panel := nav.get_fireteam_panel().find_child("FireteamPanel", true, false) as Control
+		_assert(is_zero_approx(fire_plate.self_modulate.a) and lobby_panel != null and lobby_panel.is_visible_in_tree() and absf(lobby_panel.get_global_rect().position.x - (nav.find_child("NavHeader", true, false) as Control).get_global_rect().position.x) <= 2.0 and list_now.grow(1.0).encloses(lobby_panel.get_global_rect()), "%s: on Fireteam the lobby panel is the only frame and lines up with the header's left edge (x %.0f)" % [tag, lobby_panel.get_global_rect().position.x])
 		_assert(not nav.handle_key(KEY_M) and not nav.get_hotkeys().has("M") and nav.is_open() and int(fired.get("M", 0)) == 0, "%s: on Fireteam a command key that is not on screen does nothing" % tag)
 		var fire_area: float = 0.0
 		for k in fire_plates.keys():
 			fire_area += (fire_plates[k] as Rect2).get_area()
 		_assert(fire_area / screen.get_area() <= 0.62 and list_now.end.x <= vp.x - float(DS.MARGIN) - 280.0, "%s: Fireteam leaves the right side of the world open (%.0f%% covered, plate ends at %.0f)" % [tag, 100.0 * fire_area / screen.get_area(), list_now.end.x])
 		nav.set_active_tab("activities")
-		_assert(nav.get_plate_rects().has("commands") and nav.get_hotkeys().has("M"), "%s: the command plate and its keys return on the other tabs" % tag)
+		_assert(nav.get_plate_rects().has("commands") and nav.get_hotkeys().has("M") and is_equal_approx(fire_plate.self_modulate.a, 1.0), "%s: the command plate, its keys and the list plate's frame return on the other tabs" % tag)
 		nav.set_active_tab("activities")
 		for combo in [[KEY_M, "M"], [KEY_C, "C"], [KEY_I, "I"], [KEY_K, "K"], [KEY_L, "L"], [KEY_P, "P"]]:
 			nav.open_director(_nav_context(), "activities")
