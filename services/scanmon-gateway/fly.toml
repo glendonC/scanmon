@@ -1,0 +1,42 @@
+# Fly.io Production Config for Scanmon Gateway (WebSocket Fireteam + Vision API)
+# Deploy from repository root:
+#   fly deploy --config services/scanmon-gateway/fly.toml --dockerfile services/scanmon-gateway/Dockerfile
+
+app = "scanmon-gateway"
+primary_region = "ewr"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  SCANMON_HOST = "0.0.0.0"
+  SCANMON_PORT = "8080"
+  SCANMON_ALLOW_LAN = "1"
+  SCANMON_DB_BACKEND = "postgres"
+  SCANMON_BLOB_BACKEND = "local"
+  SCANMON_DAILY_BUDGET_USD = "5.00"
+  SCANMON_ASYNC_SHELL_SYNTHESIS = "0"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [http_service.concurrency]
+    type = "connections"
+    hard_limit = 250
+    soft_limit = 200
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "20s"
+    method = "GET"
+    timeout = "5s"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "1gb"
