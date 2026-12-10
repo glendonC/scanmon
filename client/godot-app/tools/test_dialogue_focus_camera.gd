@@ -10,6 +10,8 @@ extends SceneTree
 ##   5. Depth of field: far and near blur enabled around a focus distance that matches the subject;
 ##      fully off after exit, with tracking and FOV restored.
 ##   6. Live flow: `[F]` on Maya in Washington Square through MainController, then close. 0 orphans.
+##   7. Dialogue plate (unified system): no 2D portrait, nothing drawn behind the plate, one option row
+##      component for every state, type floor 12 px, no clipped copy, no long dash in any persona line.
 ##
 ## Run via:
 ##   /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_dialogue_focus_camera.gd
@@ -17,6 +19,8 @@ extends SceneTree
 const PlayerCtrlCls = preload("res://combat/player_controller.gd")
 const MainCtrlCls = preload("res://scenes/main_controller.gd")
 const DialogueOverlayCls = preload("res://ui/npc_dialogue_overlay.gd")
+const DS = preload("res://ui/design_system.gd")
+const PersonaCatalogCls = preload("res://world/npc_persona_catalog.gd")
 
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
 const SUBJECT_HEIGHT_M: float = 1.48
@@ -62,6 +66,7 @@ func _run_all() -> void:
 
 	await _test_rig_topology_and_tracking()
 	await _test_focus_hold_framing_and_dof()
+	await _test_dialogue_plate_unified()
 
 	# MainController owns Engine.time_scale (slow-mo resets), so the live flow runs in real time.
 	Engine.time_scale = prev_time_scale
@@ -210,7 +215,7 @@ func _assert_dof_off(cam: Camera3D, label: String) -> void:
 # -----------------------------------------------------------------------------
 
 func _test_rig_topology_and_tracking() -> void:
-	print("\n[1/3] Rig topology, spring-tip tracking, zoom, orbit and occlusion...")
+	print("\n[1/4] Rig topology, spring-tip tracking, zoom, orbit and occlusion...")
 	var world := Node3D.new()
 	world.name = "FocusRigWorld"
 	root.add_child(world)
@@ -283,7 +288,7 @@ func _test_rig_topology_and_tracking() -> void:
 # -----------------------------------------------------------------------------
 
 func _test_focus_hold_framing_and_dof() -> void:
-	print("\n[2/3] Focus blend, close-up hold across physics frames, framing and DOF...")
+	print("\n[2/4] Focus blend, close-up hold across physics frames, framing and DOF...")
 	var world := Node3D.new()
 	world.name = "FocusHoldWorld"
 	root.add_child(world)
@@ -402,11 +407,142 @@ func _test_focus_hold_framing_and_dof() -> void:
 
 
 # -----------------------------------------------------------------------------
-# 3. Live flow: [F] on Maya in Washington Square through MainController
+# 3. Dialogue plate in the unified system
+# -----------------------------------------------------------------------------
+
+func _collect_labels(node: Node, out: Array[Label]) -> void:
+	if node is Label:
+		out.append(node as Label)
+	for ch in node.get_children():
+		_collect_labels(ch, out)
+
+
+func _label_fits(lbl: Label, role: int) -> bool:
+	var shown: String = lbl.text.to_upper() if lbl.uppercase else lbl.text
+	return DS.text_size(shown, role).x <= lbl.size.x + 0.5
+
+
+func _test_dialogue_plate_unified() -> void:
+	print("\n[3/4] Dialogue plate: one row component, no portrait, nothing behind the plate, clean copy...")
+	var long_dash: String = String.chr(0x2014)
+	var profiles: Dictionary = PersonaCatalogCls.get_all_dialogue_profiles()
+	_assert(profiles.size() >= 4, "Persona catalog exposes dialogue profiles (%d)" % profiles.size())
+	var quest_states: Array[Dictionary] = [
+		{},
+		{"quest_id": "q_probe", "state": "available", "title": "Kiln Glaze Survey", "short_objective": "Scan Conductive/Acoustic item or trigger Arc Chain", "reward_xp": 120},
+		{"quest_id": "q_probe", "state": "active", "title": "Kiln Glaze Survey", "short_objective": "Scan Conductive/Acoustic item or trigger Arc Chain", "reward_xp": 120},
+		{"quest_id": "q_probe", "state": "completed", "title": "Kiln Glaze Survey", "reward_xp": 120, "reward_cosmetic_label": "SoHo Kiln Colorway"},
+	]
+	for vp in RESOLUTIONS:
+		var tag: String = "%dx%d" % [int(vp.x), int(vp.y)]
+		var dlg := DialogueOverlayCls.new()
+		root.add_child(dlg)
+		dlg.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		dlg.size = vp
+		var closed_ids: Array[String] = []
+		dlg.dialogue_closed.connect(func(tid: String): closed_ids.append(tid))
+
+		dlg.open_for_npc({"trainer_id": "trainer_maya", "trainer_name": "Maya", "species_name": "Shutterhop", "defeated": true}, quest_states[3], true, false)
+		await process_frame
+		await process_frame
+		var plate: Rect2 = dlg.get_plate_rect()
+		_assert(plate.size.x <= 720.0 and plate.size.y <= 242.0, "%s: plate stays compact (%dx%d, never taller than the old stage)" % [tag, int(plate.size.x), int(plate.size.y)])
+		_assert(absf(plate.get_center().x - vp.x * 0.5) <= 1.0, "%s: plate is centered (center x %.1f)" % [tag, plate.get_center().x])
+		_assert(is_equal_approx(plate.end.y, vp.y - float(DS.MARGIN)), "%s: plate rests one margin above the bottom edge (end y %.1f)" % [tag, plate.end.y])
+		_assert(dlg.find_child("NPCPortraitCanvas", true, false) == null, "%s: no 2D portrait repeats the 3D speaker" % tag)
+		_assert(dlg.find_child("DialogueScrim", true, false) == null, "%s: no scrim is drawn behind the plate" % tag)
+		var drawn_outside: int = 0
+		for ch in dlg.get_children():
+			var c := ch as Control
+			if c == null or not c.visible or c.name == "DialogueClickCatcher":
+				continue
+			if not plate.grow(float(DS.GRID) + 1.0).encloses(Rect2(dlg.position + c.position, c.size)):
+				drawn_outside += 1
+		_assert(drawn_outside == 0, "%s: nothing but the plate is drawn (%d stray nodes)" % [tag, drawn_outside])
+		var catcher := dlg.find_child("DialogueClickCatcher", true, false) as Control
+		_assert(catcher != null and catcher.get_script() == null and catcher.get_child_count() == 0, "%s: the click catcher is a bare Control that draws nothing" % tag)
+
+		var labels: Array[Label] = []
+		_collect_labels(dlg, labels)
+		var smallest: int = 999
+		for lbl in labels:
+			smallest = mini(smallest, lbl.get_theme_font_size("font_size"))
+		_assert(labels.size() >= 8 and smallest >= 12, "%s: every label meets the 12 px type floor (smallest %d of %d labels)" % [tag, smallest, labels.size()])
+
+		# One option row component, whatever the state.
+		var clipped: Array[String] = []
+		var foreign_rows: int = 0
+		var off_palette: int = 0
+		for q_info in quest_states:
+			for recruited in [false, true]:
+				dlg.open_for_npc({"trainer_id": "trainer_maya", "trainer_name": "Maya", "species_name": "Shutterhop"}, q_info, recruited, false)
+				await process_frame
+				var rows: Array = dlg.get_choice_buttons()
+				if rows.size() != 4:
+					foreign_rows += 1
+					continue
+				for r in rows:
+					var row := r as DialogueOverlayCls.ChoiceRow
+					if row == null or not is_equal_approx(row.size.y, float(DS.ROW_H)):
+						foreign_rows += 1
+						continue
+					var ink: Color = row._title.get_theme_color("font_color")
+					if not (ink.is_equal_approx(DS.INK) or ink.is_equal_approx(DS.INK_2)):
+						off_palette += 1
+					if row._check.shown != row.is_done:
+						off_palette += 1
+					if not _label_fits(row._title, DS.Type.LABEL) or not _label_fits(row._tag, DS.Type.CAPTION):
+						clipped.append("%s / %s" % [row.get_title(), row.get_tag()])
+				var foot: Label = dlg._footer_lbl
+				if foot.get_line_count() > DialogueOverlayCls.FOOTER_MAX_LINES or foot.get_visible_line_count() < foot.get_line_count():
+					clipped.append("footer: " + dlg.get_footer_text())
+		_assert(foreign_rows == 0, "%s: all four options are the one ChoiceRow at row height in every quest and ally state (%d off)" % [tag, foreign_rows])
+		_assert(off_palette == 0, "%s: option state is ink plus a check, never a hue (%d off)" % [tag, off_palette])
+		_assert(clipped.is_empty(), "%s: no option or footer copy is clipped (%s)" % [tag, ", ".join(clipped)])
+
+		# Keyboard focus is exactly one selected row.
+		dlg._move_keyboard_focus(1)
+		var selected: int = 0
+		for r in dlg.get_choice_buttons():
+			if (r as DialogueOverlayCls.ChoiceRow)._selected:
+				selected += 1
+		_assert(selected == 1 and dlg._focused_choice_idx == 1, "%s: Down moves the single selection to row 2" % tag)
+
+		# Every persona: role fits, and no line reaches the player with a long dash.
+		var role_clipped: Array[String] = []
+		var dashed: int = 0
+		var lines_seen: int = 0
+		for pid in profiles.keys():
+			var prof: Dictionary = profiles[pid] as Dictionary
+			dlg.open_for_npc({"trainer_id": String(pid)}, {}, false, false)
+			await process_frame
+			if not _label_fits(dlg._speaker_role_lbl, DS.Type.CAPTION):
+				role_clipped.append(String(pid))
+			for key in prof.keys():
+				var val: Variant = prof[key]
+				var lines: Array = (val as Array) if val is Array else ([val] if val is String else [])
+				for line in lines:
+					if not (line is String):
+						continue
+					dlg.set_dialogue_text(String(line))
+					lines_seen += 1
+					if dlg.get_dialogue_text().contains(long_dash):
+						dashed += 1
+		_assert(role_clipped.is_empty(), "%s: every speaker role fits on its line (%s)" % [tag, ", ".join(role_clipped)])
+		_assert(lines_seen > 40 and dashed == 0, "%s: no persona line is shown with a long dash (%d of %d)" % [tag, dashed, lines_seen])
+
+		_assert(dlg.trigger_choice_for_test("close") and not dlg.is_open() and closed_ids.size() == 1, "%s: Close hides the plate and reports the speaker once" % tag)
+		root.remove_child(dlg)
+		dlg.free()
+	await process_frame
+
+
+# -----------------------------------------------------------------------------
+# 4. Live flow: [F] on Maya in Washington Square through MainController
 # -----------------------------------------------------------------------------
 
 func _test_live_maya_dialogue_flow() -> void:
-	print("\n[3/3] Live MainController flow: [F] on Maya in Washington Square...")
+	print("\n[4/4] Live MainController flow: [F] on Maya in Washington Square...")
 	var packed := ResourceLoader.load("res://scenes/main.tscn") as PackedScene
 	_assert(packed != null, "main.tscn loads cleanly")
 	if packed == null:
