@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import json
 import random
 import sys
 from pathlib import Path
@@ -536,6 +537,29 @@ async def test_real_species_designer_accepts_the_stub_design():
     assert len(result.proposal.abilities) == 4
     assert result.meta.output_tokens == stub.GENESIS_OUTPUT_TOKENS and result.meta.cost_micro_usd > 100_000
     assert app.state.stub["stats"].genesis_kinds == {"stapler": 1}
+
+
+@pytest.mark.asyncio
+async def test_stub_streams_a_species_design_when_asked_to():
+    app, now, _ = _quiet_stub(genesis_total_s=40.0)
+    body = {
+        "model": "claude-opus-5-5",
+        "stream": True,
+        "messages": [
+            {"role": "user", "content": [{"type": "text", "text": '{"object_archetype_key": "stapler"}'}]}
+        ],
+    }
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://stub") as client:
+        reply = await client.post("/v1/messages", json=body, headers={"x-api-key": "stub-not-a-key"})
+    assert reply.status_code == 200 and reply.headers["content-type"].startswith("text/event-stream")
+    events = [json.loads(line[6:]) for line in reply.text.splitlines() if line.startswith("data: ")]
+    text = "".join(e["delta"]["text"] for e in events if e["type"] == "content_block_delta")
+    assert json.loads(text) == stub.genesis_wire_reply("stapler")
+    assert events[-2]["usage"]["output_tokens"] == stub.GENESIS_OUTPUT_TOKENS
+    # A quarter of the time passes before the reply starts, the rest while it is written.
+    assert now[0] == pytest.approx(40.0)
+    stats = app.state.stub["stats"]
+    assert stats.genesis_ok == 1 and stats.vision_ok == 0 and stats.in_flight == 0
 
 
 @pytest.mark.asyncio

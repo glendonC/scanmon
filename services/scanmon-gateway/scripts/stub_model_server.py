@@ -65,6 +65,7 @@ VISION_IMAGE_TOKENS = 784
 VISION_OUTPUT_TOKENS = 610
 GENESIS_CACHED_PROMPT_TOKENS = 2900
 GENESIS_OUTPUT_TOKENS = 5600
+GENESIS_FIRST_BYTE_SHARE = 0.25
 
 
 # ---------------------------------------------------------------------------
@@ -500,34 +501,30 @@ def create_stub_app(
         if kind == "genesis":
             key = archetype_key_from_prompt(user_text)
             stats.genesis_kinds[key] = stats.genesis_kinds.get(key, 0) + 1
-            try:
-                await sleep(jittered(cfg.genesis_total_s))
-            finally:
-                stats.in_flight -= 1
-            stats.genesis_ok += 1
-            return JSONResponse(
-                {
-                    "id": message_id,
-                    "type": "message",
-                    "role": "assistant",
-                    "model": model_id,
-                    "content": [{"type": "text", "text": json.dumps(genesis_wire_reply(key))}],
-                    "stop_reason": "end_turn",
-                    "stop_sequence": None,
-                    "usage": usage,
-                }
+            text = json.dumps(genesis_wire_reply(key))
+            total_s = jittered(cfg.genesis_total_s)
+            # A design call thinks first; a quarter of its time passes before the reply starts.
+            first_byte = total_s * GENESIS_FIRST_BYTE_SHARE
+        else:
+            reply = choose_vision_reply(
+                image_b64, user_text, unseen_share=cfg.unseen_share, unseen_kinds=cfg.unseen_kinds
             )
+            text = json.dumps(reply)
+            total_s = jittered(cfg.vision_total_s)
+            first_byte = min(total_s, jittered(cfg.vision_first_byte_s))
 
-        reply = choose_vision_reply(
-            image_b64, user_text, unseen_share=cfg.unseen_share, unseen_kinds=cfg.unseen_kinds
-        )
-        text = json.dumps(reply)
+        def count_ok() -> None:
+            if kind == "genesis":
+                stats.genesis_ok += 1
+            else:
+                stats.vision_ok += 1
+
         if not body.get("stream"):
             try:
-                await sleep(jittered(cfg.vision_total_s))
+                await sleep(total_s)
             finally:
                 stats.in_flight -= 1
-            stats.vision_ok += 1
+            count_ok()
             return JSONResponse(
                 {
                     "id": message_id,
@@ -541,9 +538,9 @@ def create_stub_app(
                 }
             )
 
-        events = stream_events(text, message_id=message_id, usage=usage)
-        first_byte = jittered(cfg.vision_first_byte_s)
-        writing = max(0.0, jittered(cfg.vision_total_s) - first_byte)
+        chunk_chars = 24 if kind == "vision" else 160
+        events = stream_events(text, message_id=message_id, usage=usage, chunk_chars=chunk_chars)
+        writing = max(0.0, total_s - first_byte)
         cut_at = len(events) // 2 if rng.random() < cfg.cut_stream_share else None
 
         async def body_iter() -> AsyncIterator[bytes]:
@@ -557,7 +554,7 @@ def create_stub_app(
                     yield encode_sse(event)
                     if index < len(events) - 1:
                         await sleep(pause)
-                stats.vision_ok += 1
+                count_ok()
             finally:
                 stats.in_flight -= 1
 
