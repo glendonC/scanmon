@@ -323,9 +323,12 @@ class ScanJob:
     def set_species_body(self, body: dict[str, Any]) -> None:
         """The new species' own body is saved. The same words go to the room as an event.
 
-        A client that reads it here cannot miss it, whenever the event went out.
+        A client that reads it here cannot miss it, whenever the event went out. The body is
+        built after the scan has answered, so it may arrive on a job that is already done; a
+        job that failed takes nothing more.
         """
-        self.species_body = dict(body)
+        if self.status != "failed":
+            self.species_body = dict(body)
 
     def _withdraw_species_preview(self) -> None:
         self.species_preview = None
@@ -355,6 +358,11 @@ class ScanJob:
         self.finished_monotonic = time.monotonic()
 
     def fail(self, status_code: int, detail: Any) -> None:
+        """A job that failed shows nothing that was read from the photo: the photo may be one
+        that was refused, on this read or on a later one."""
+        self.seen = None
+        self.species_preview = None
+        self.species_body = None
         self.error = {"status_code": int(status_code), "detail": detail}
         self.status = "failed"
         self.finished_monotonic = time.monotonic()

@@ -86,3 +86,111 @@ async def test_a_design_retry_that_renames_the_species_is_stored_whole(tmp_path)
     # The preview was built again from the second reply and agrees with the result.
     assert done["species_preview"]["display_name"] == "Twangbox"
     assert done["species_preview"]["species_id"] == blueprint["species_id"]
+
+
+# ---------------------------------------------------------------------------
+# The photo read: a job that failed shows nothing that was read from the photo
+# ---------------------------------------------------------------------------
+
+from scanmon_gateway.api.scan_jobs import ScanJobStore  # noqa: E402
+from scanmon_gateway.providers.anthropic_claude import AnthropicClaudeVisionProvider  # noqa: E402
+from tests.test_providers import STREAM_WIRE, _stream_events  # noqa: E402
+
+VISION_TEXT = json.dumps(STREAM_WIRE)
+
+
+def vision_reply(**changes) -> list[dict]:
+    return _stream_events(json.dumps({**STREAM_WIRE, **changes}))
+
+
+def vision_cut_before(field: str, **changes) -> list[dict]:
+    """The photo read's stream, broken off just before `field` starts."""
+    text = json.dumps({**STREAM_WIRE, **changes})
+    return _stream_events(text[: text.index(f'"{field}"')], finish=False)
+
+
+# Broken off once the kind is picked and the material read: the species is named by then.
+CUT_AFTER_NAMING = vision_cut_before("physical_axes")
+# Broken off once the kind is picked, before the material: a preview without a species yet.
+CUT_BEFORE_NAMING = vision_cut_before("specular_proxy")
+SERVER_ERROR = (500, {"type": "error", "error": {"type": "api_error", "message": "x"}})
+
+
+async def _no_wait(_seconds: float) -> None:
+    return None
+
+
+def vision_app(tmp_path, replies: list, seen: list[dict] | None = None, sleep_fn=_no_wait):
+    vision = AnthropicClaudeVisionProvider(
+        api_key="sk-ant-test-key",
+        transport=scripted_transport(seen if seen is not None else [], replies),
+        sleep_fn=sleep_fn,
+    )
+    return create_app(settings=make_settings(tmp_path), provider=vision)
+
+
+async def run_job(app) -> dict:
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url=BASE_URL) as client:
+        started = await client.post("/v1/scans", content=make_test_webp(), headers=JOB_HEADERS)
+        return await poll_until(client, started.json()["job_id"], lambda b: b["status"] != "running")
+
+
+def test_a_job_that_fails_takes_back_everything_read_from_the_photo():
+    job = ScanJobStore().create("p1")
+    job.set_partial_seen({"object_label": "glazed stoneware coffee mug"})
+    job.set_species_preview(
+        {
+            "first_discovery": False,
+            "object_kind": "coffee_mug",
+            "species_id": "species_kilnmug",
+            "display_name": "Kilnmug",
+            "body_family": "biped_hopper",
+        }
+    )
+    assert job.to_public()["seen"] and job.to_public()["species_preview"]
+    job.fail(422, {"error": "scan_rejected_policy"})
+    shown = job.to_public()
+    assert shown["status"] == "failed"
+    assert shown["seen"] is None and shown["species_preview"] is None
+
+    # The whole set of facts, shared after the photo had passed, goes the same way.
+    later = ScanJobStore().create("p1")
+    later.set_seen({"object_label": "glazed stoneware coffee mug"})
+    later.fail(500, "Internal Server Error")
+    assert later.to_public()["seen"] is None
+    # A body that is saved after the failure is not put on the failed job either.
+    later.set_species_body({"species_id": "species_kilnmug"})
+    assert later.to_public()["species_body"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_photo_refused_on_the_second_read_shows_no_species_from_the_first(tmp_path):
+    seen: list[dict] = []
+    refused = vision_reply(safety_verdict="reject_human_minor")
+    done = await run_job(vision_app(tmp_path, [CUT_AFTER_NAMING, refused], seen))
+    assert len(seen) == 2
+    assert done["status"] == "failed" and done["error"]["status_code"] == 422
+    # Before: the species the first read named was still on the failed job.
+    assert done["species_preview"] is None
+    assert done["seen"] is None
+    assert done["result"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_read_the_model_refuses_after_naming_a_species_shows_nothing(tmp_path):
+    refusal = vision_reply()
+    next(e for e in refusal if e["type"] == "message_delta")["delta"] = {"stop_reason": "refusal"}
+    done = await run_job(vision_app(tmp_path, [refusal]))
+    assert done["status"] == "failed"
+    assert done["species_preview"] is None and done["seen"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_read_that_keeps_failing_after_naming_a_species_shows_nothing(tmp_path):
+    seen: list[dict] = []
+    replies = [CUT_AFTER_NAMING, SERVER_ERROR, SERVER_ERROR, SERVER_ERROR]
+    done = await run_job(vision_app(tmp_path, replies, seen))
+    assert len(seen) == 4
+    assert done["status"] == "failed" and done["error"]["status_code"] == 503
+    assert done["species_preview"] is None and done["seen"] is None
