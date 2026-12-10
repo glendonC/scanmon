@@ -12,6 +12,10 @@ extends SceneTree
 ##   6. Live flow: `[F]` on Maya in Washington Square through MainController, then close. 0 orphans.
 ##   7. Dialogue plate (unified system): no 2D portrait, nothing drawn behind the plate, one option row
 ##      component for every state, type floor 12 px, no clipped copy, no long dash in any persona line.
+##   8. Lumi (unified system): one color for every form and mood in 2D and 3D, the prompt is one system
+##      plate, `get_zone_rects()` stays inside the bottom-right budget and 24 px clear of the dock.
+##   9. Navigator (TAB): four plates and the open world, every key written on the overlay, no key that
+##      is not written, no backdrop, no form picker, Play HUD hidden through the C4 call.
 ##
 ## Run via:
 ##   /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_dialogue_focus_camera.gd
@@ -21,6 +25,9 @@ const MainCtrlCls = preload("res://scenes/main_controller.gd")
 const DialogueOverlayCls = preload("res://ui/npc_dialogue_overlay.gd")
 const DS = preload("res://ui/design_system.gd")
 const PersonaCatalogCls = preload("res://world/npc_persona_catalog.gd")
+const LumiWidgetCls = preload("res://ui/optical_companion_widget.gd")
+const Lumi3DCls = preload("res://creatures/optical_companion_3d.gd")
+const NavigatorCls = preload("res://ui/director_overlay.gd")
 
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
 const SUBJECT_HEIGHT_M: float = 1.48
@@ -67,6 +74,8 @@ func _run_all() -> void:
 	await _test_rig_topology_and_tracking()
 	await _test_focus_hold_framing_and_dof()
 	await _test_dialogue_plate_unified()
+	await _test_lumi_one_language()
+	await _test_navigator_overlay()
 
 	# MainController owns Engine.time_scale (slow-mo resets), so the live flow runs in real time.
 	Engine.time_scale = prev_time_scale
@@ -215,7 +224,7 @@ func _assert_dof_off(cam: Camera3D, label: String) -> void:
 # -----------------------------------------------------------------------------
 
 func _test_rig_topology_and_tracking() -> void:
-	print("\n[1/4] Rig topology, spring-tip tracking, zoom, orbit and occlusion...")
+	print("\n[1/6] Rig topology, spring-tip tracking, zoom, orbit and occlusion...")
 	var world := Node3D.new()
 	world.name = "FocusRigWorld"
 	root.add_child(world)
@@ -288,7 +297,7 @@ func _test_rig_topology_and_tracking() -> void:
 # -----------------------------------------------------------------------------
 
 func _test_focus_hold_framing_and_dof() -> void:
-	print("\n[2/4] Focus blend, close-up hold across physics frames, framing and DOF...")
+	print("\n[2/6] Focus blend, close-up hold across physics frames, framing and DOF...")
 	var world := Node3D.new()
 	world.name = "FocusHoldWorld"
 	root.add_child(world)
@@ -423,7 +432,7 @@ func _label_fits(lbl: Label, role: int) -> bool:
 
 
 func _test_dialogue_plate_unified() -> void:
-	print("\n[3/4] Dialogue plate: one row component, no portrait, nothing behind the plate, clean copy...")
+	print("\n[3/6] Dialogue plate: one row component, no portrait, nothing behind the plate, clean copy...")
 	var long_dash: String = String.chr(0x2014)
 	var profiles: Dictionary = PersonaCatalogCls.get_all_dialogue_profiles()
 	_assert(profiles.size() >= 4, "Persona catalog exposes dialogue profiles (%d)" % profiles.size())
@@ -541,8 +550,270 @@ func _test_dialogue_plate_unified() -> void:
 # 4. Live flow: [F] on Maya in Washington Square through MainController
 # -----------------------------------------------------------------------------
 
+class FakeHudOwner extends Node:
+	## Stands in for MainController: records the C4 call.
+	var calls: Array = []
+
+	func set_play_hud_visible(shown: bool, reason: StringName = &"overlay") -> void:
+		calls.append("%s:%s" % [str(shown), String(reason)])
+
+
+func _test_lumi_one_language() -> void:
+	print("\n[4/6] Lumi: one color in 2D and 3D, one prompt plate, zone rects inside the budget...")
+	var one_color: bool = true
+	for mood in LumiWidgetCls.MOOD_PALETTES.keys():
+		var pal: Dictionary = LumiWidgetCls.MOOD_PALETTES[mood]
+		one_color = one_color and (pal["mid"] as Color).is_equal_approx(DS.SIGNAL) and (pal["rim"] as Color).is_equal_approx(DS.SIGNAL)
+	_assert(one_color and LumiWidgetCls.MOOD_PALETTES.size() == 10, "Lumi 2D: every mood is the one signal color (10 moods)")
+
+	for vp in RESOLUTIONS:
+		var tag: String = "%dx%d" % [int(vp.x), int(vp.y)]
+		var budget: Dictionary = DS.hud_zone_rects(vp)
+		var zone: Rect2 = budget["bottom_right"]
+		var dock_zone: Rect2 = budget["bottom_center"]
+		for slot_px in [78.0, float(DS.LUMI_SIZE)]:
+			var holder := Control.new()
+			holder.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			holder.size = vp
+			root.add_child(holder)
+			var lumi := LumiWidgetCls.new()
+			holder.add_child(lumi)
+			lumi.position = zone.end - Vector2(slot_px, slot_px)
+			lumi.size = Vector2(slot_px, slot_px)
+			lumi.set_prompt({"text": "Hongdae busker stage is humming with resonance. Open the navigator to track it.", "keycap": "TAB"})
+			await process_frame
+			await process_frame
+			var rects: Dictionary = lumi.get_zone_rects()
+			var keys_ok: bool = rects.size() == 6
+			for k in ["top_left", "top_center", "bottom_left", "bottom_center", "bottom_right", "world"]:
+				keys_ok = keys_ok and rects.has(k) and typeof(rects[k]) == TYPE_ARRAY
+			_assert(keys_ok, "%s slot %d: get_zone_rects() reports the six C2 keys as arrays" % [tag, int(slot_px)])
+			var mine: Array = rects.get("bottom_right", [])
+			_assert(mine.size() == 2, "%s slot %d: Lumi plus exactly one prompt plate (%d rects)" % [tag, int(slot_px), mine.size()])
+			var body: Rect2 = lumi.get_lumi_rect()
+			var prompt: Rect2 = lumi.get_prompt_rect()
+			_assert(body.size.is_equal_approx(Vector2(DS.LUMI_SIZE, DS.LUMI_SIZE)), "%s slot %d: Lumi is LUMI_SIZE square (%s)" % [tag, int(slot_px), str(body.size)])
+			_assert(prompt.size.x <= 280.5 and prompt.size.y <= DS.PROMPT_MAX.y + 0.5, "%s slot %d: prompt plate within 280 x 72 (%s)" % [tag, int(slot_px), str(prompt.size)])
+			_assert(zone.grow(0.5).encloses(body) and zone.grow(0.5).encloses(prompt), "%s slot %d: Lumi and her prompt stay inside the bottom-right budget" % [tag, int(slot_px)])
+			_assert(not prompt.intersects(body) and prompt.end.x <= body.position.x, "%s slot %d: the prompt sits left of Lumi without touching her" % [tag, int(slot_px)])
+			_assert(prompt.position.x - dock_zone.end.x >= 24.0, "%s slot %d: at least 24 px between the dock budget and Lumi's zone (%.0f)" % [tag, int(slot_px), prompt.position.x - dock_zone.end.x])
+			var prompt_plate := lumi.find_child("LumiPromptPlate", true, false)
+			_assert(prompt_plate is DS.DSPromptPlate, "%s slot %d: the prompt is the system prompt plate" % [tag, int(slot_px)])
+			var labels: Array[Label] = []
+			_collect_labels(lumi, labels)
+			var clipped: int = 0
+			for lbl in labels:
+				if lbl.get_line_count() > lbl.get_visible_line_count() and lbl.max_lines_visible < 0:
+					clipped += 1
+			_assert(clipped == 0 and not lumi.is_processing(), "%s slot %d: no clipped prompt text and no per-frame processing" % [tag, int(slot_px)])
+			lumi.set_prompt({})
+			_assert((lumi.get_zone_rects()["bottom_right"] as Array).size() == 1 and not lumi.has_prompt(), "%s slot %d: an empty prompt clears the plate" % [tag, int(slot_px)])
+			lumi.visible = false
+			_assert((lumi.get_zone_rects()["bottom_right"] as Array).is_empty(), "%s slot %d: a hidden companion reports no rects" % [tag, int(slot_px)])
+			root.remove_child(holder)
+			holder.free()
+
+	var world := Node3D.new()
+	root.add_child(world)
+	var lumi3d := Lumi3DCls.new()
+	world.add_child(lumi3d)
+	var body_mat := (lumi3d.find_child("LumiShell", true, false) as MeshInstance3D).material_override as StandardMaterial3D
+	var eye_mat := (lumi3d.find_child("LumiEyeL", true, false) as MeshInstance3D).material_override as StandardMaterial3D
+	var crest := lumi3d.find_child("LumiCrest", true, false) as MeshInstance3D
+	var same_color: bool = true
+	var crests: int = 0
+	for form in LumiWidgetCls.FORM_ORDER:
+		lumi3d.set_form(form)
+		for mood in LumiWidgetCls.MOOD_LABELS.keys():
+			lumi3d.set_mood(String(mood))
+			same_color = same_color and body_mat.albedo_color.is_equal_approx(DS.SIGNAL) and body_mat.emission.is_equal_approx(DS.SIGNAL)
+		if crest.mesh != null and crest.visible:
+			crests += 1
+	_assert(same_color, "Lumi 3D: the body is the signal color for every form and mood")
+	_assert(eye_mat.albedo_color.is_equal_approx(DS.INK_ON_SIGNAL), "Lumi 3D: eyes are the same ink the 2D widget draws")
+	_assert(crests == LumiWidgetCls.FORM_ORDER.size() - 1, "Lumi 3D: forms differ only by a crest (%d of 5 forms carry one)" % crests)
+	_assert(lumi3d.find_child("LumiOutline", true, false) != null and lumi3d.find_child("LumiHaloRing", true, false) == null, "Lumi 3D: one outline hull, no halo ring")
+	_assert(lumi3d.count_raw_primitives() == 0, "Lumi 3D: zero raw primitives")
+	root.remove_child(world)
+	world.free()
+
+
+func _nav_context() -> Dictionary:
+	var dash: String = String.chr(0x2014)
+	var blueprints: Array = []
+	for nm in ["Kilnmug", "Voltcoil", "Plushdamper", "Lumenfacet", "Crustspring"]:
+		blueprints.append({"display_name": nm, "taxonomy": {"dominant_material": "ceramic_mineral"}})
+	return {
+		"active_city_id": "nyc_manhattan_lower",
+		"time_of_day": "noon",
+		"tracked_waypoint": {"title": "Thermal Vessel Field Study", "active": true},
+		"raid_activity": {"title": "BOILER HYDRANT %s KAIJU" % dash, "subtitle": "x", "is_active": false, "world_pos": Vector3(0.0, 0.0, -4.0)},
+		"battle_courts": [
+			{"trainer_id": "trainer_maya", "squad_size": 2, "name": "MAYA · SHUTTERHOP"},
+			{"trainer_id": "trainer_devon", "squad_size": 2, "name": "DEVON · LACELOPE"},
+			{"trainer_id": "trainer_marcus", "squad_size": 3, "name": "MARCUS · PLUSHDAMPER"},
+		],
+		"quests": [{"quest_id": "q_probe", "title": "Thermal Vessel Field Study", "world_pos": Vector3(-6.0, 0.0, 6.0)}],
+		"blueprints": blueprints,
+		"active_roster_idx": 0,
+		"resonance_xp": 120,
+	}
+
+
+func _test_navigator_overlay() -> void:
+	print("\n[5/6] Navigator: four plates on the open world, every key written, HUD hidden through C4...")
+	var long_dash: String = String.chr(0x2014)
+	for vp in RESOLUTIONS:
+		var tag: String = "%dx%d" % [int(vp.x), int(vp.y)]
+		var owner_node := FakeHudOwner.new()
+		root.add_child(owner_node)
+		var nav := NavigatorCls.new()
+		owner_node.add_child(nav)
+		nav.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		nav.size = vp
+		var fired: Dictionary = {}
+		var count := func(key: String): fired[key] = int(fired.get(key, 0)) + 1
+		nav.close_requested.connect(count.bind("close"))
+		nav.open_world_map_requested.connect(count.bind("M"))
+		nav.open_scan_studio_requested.connect(count.bind("C"))
+		nav.open_studio_requested.connect(func(_i: int): count.call("I"))
+		nav.open_species_atlas_requested.connect(count.bind("K"))
+		nav.open_trainer_creator_requested.connect(count.bind("L"))
+		nav.open_photo_mode_requested.connect(count.bind("P"))
+		nav.cycle_time_of_day_requested.connect(count.bind("T"))
+		nav.clear_tracking_requested.connect(count.bind("X"))
+		nav.deploy_kaiju_raid_requested.connect(count.bind("raid"))
+		nav.companion_form_changed.connect(func(_f: String): count.call("form"))
+		var duels: Array[String] = []
+		nav.deploy_court_duel_requested.connect(func(tid: String, sz: int): duels.append("%s:%d" % [tid, sz]))
+
+		nav.open_director(_nav_context(), "activities")
+		await process_frame
+		await process_frame
+		_assert(nav.is_open() and owner_node.calls == ["false:nav"], "%s: opening hides the Play HUD through the C4 call (%s)" % [tag, str(owner_node.calls)])
+		_assert(not nav.is_processing(), "%s: the navigator runs nothing per frame" % tag)
+
+		# Structure: four plates, nothing behind them, no legacy pieces.
+		var kids: Array[String] = []
+		for ch in nav.get_children():
+			kids.append(String(ch.name))
+		_assert(kids == ["NavHeader", "NavListPlate", "NavCommandPlate", "NavLumi"], "%s: the overlay is header, list, commands and Lumi, nothing else (%s)" % [tag, str(kids)])
+		var plates: Dictionary = nav.get_plate_rects()
+		var screen := Rect2(Vector2.ZERO, vp)
+		var covered: float = 0.0
+		var inside: bool = true
+		for k in plates.keys():
+			var r: Rect2 = plates[k]
+			covered += r.get_area()
+			inside = inside and screen.grow(-float(DS.MARGIN) + 0.5).encloses(r)
+		_assert(inside, "%s: every plate keeps the screen margin" % tag)
+		_assert(covered / screen.get_area() <= 0.40, "%s: plates cover %.0f%% of the screen, the rest is the world" % [tag, 100.0 * covered / screen.get_area()])
+		var open_world := Rect2(vp.x * 0.36, vp.y * 0.16, vp.x * 0.28, vp.y * 0.68)
+		var blocked: bool = false
+		for k in plates.keys():
+			blocked = blocked or (plates[k] as Rect2).intersects(open_world)
+		_assert(not blocked, "%s: the center of the screen is clear of every plate" % tag)
+		_assert(not (plates["list"] as Rect2).intersects(plates["commands"] as Rect2) and not (plates["commands"] as Rect2).intersects(plates["prompt"] as Rect2) and not (plates["list"] as Rect2).intersects(plates["prompt"] as Rect2), "%s: list, commands and prompt do not overlap" % tag)
+
+		# Lumi is the HUD widget with one prompt plate, inside the bottom-right budget. No form picker.
+		var lumi: LumiWidgetCls = nav.get_companion_widget()
+		var zone: Rect2 = DS.hud_zone_rects(vp)["bottom_right"]
+		_assert(lumi != null and lumi.has_prompt() and zone.grow(0.5).encloses(lumi.get_lumi_rect()) and zone.grow(0.5).encloses(lumi.get_prompt_rect()), "%s: Lumi and her prompt sit in the bottom-right budget" % tag)
+		_assert(not lumi.interactive, "%s: Lumi is not a form picker in the navigator" % tag)
+
+		# Copy: type floor, no long dash, no bracket hints, nothing clipped.
+		var labels: Array[Label] = []
+		_collect_labels(nav, labels)
+		var smallest: int = 999
+		var bad_copy: Array[String] = []
+		for lbl in labels:
+			if not lbl.is_visible_in_tree():
+				continue
+			smallest = mini(smallest, lbl.get_theme_font_size("font_size"))
+			if lbl.text.contains(long_dash) or lbl.text.contains("[") or lbl.text.contains("]"):
+				bad_copy.append(lbl.text)
+		_assert(smallest >= 12, "%s: every label meets the 12 px type floor (smallest %d)" % [tag, smallest])
+		_assert(bad_copy.is_empty(), "%s: no long dash and no bracket text in any label (%s)" % [tag, str(bad_copy)])
+
+		# Commands: all eight, each with a key, each once, each wired.
+		var commands: Array = nav.get_command_rows()
+		var keys: Array[String] = []
+		var titles: Array[String] = []
+		var cmd_clipped: int = 0
+		for row in commands:
+			if not keys.has(row.hotkey):
+				keys.append(row.hotkey)
+			if not titles.has(row.get_title()):
+				titles.append(row.get_title())
+			if row.is_title_clipped() or int(row.custom_minimum_size.y) != DS.ROW_H:
+				cmd_clipped += 1
+		_assert(commands.size() == 8 and keys.size() == 8 and titles.size() == 8 and not keys.has(""), "%s: eight commands, each written once with its own key (%s)" % [tag, str(keys)])
+		_assert(cmd_clipped == 0, "%s: command rows are the list row height with unclipped names" % tag)
+		_assert(titles.has("Trainer Look") and titles.has("Photo Mode") and titles.has("World Atlas"), "%s: Trainer Look, Photo Mode and World Atlas are commands with keys" % tag)
+
+		# List rows: numbered in order, one selected, names fit.
+		var rows: Array = nav.get_list_rows()
+		var numbered_ok: bool = rows.size() >= 7
+		var row_clipped: int = 0
+		var selected: int = 0
+		for i in range(rows.size()):
+			var want_key: String = str(i + 1) if i < rows.size() - 1 else "X"
+			numbered_ok = numbered_ok and rows[i].hotkey == want_key
+			if rows[i].is_title_clipped():
+				row_clipped += 1
+			if rows[i]._selected:
+				selected += 1
+		_assert(numbered_ok, "%s: activity rows carry keys 1 to %d in order and Clear waypoint carries X" % [tag, rows.size() - 1])
+		_assert(row_clipped == 0 and selected == 1, "%s: no clipped activity name and exactly one selected row" % tag)
+		var hotkeys: Dictionary = nav.get_hotkeys()
+		_assert(hotkeys.has("TAB") and hotkeys.has("Q") and hotkeys.has("E") and hotkeys.has("ENTER") and hotkeys.size() == 7 + 8 + rows.size(), "%s: the key list is the written keys and nothing else (%d)" % [tag, hotkeys.size()])
+		_assert(not nav.handle_key(KEY_Z) and not nav.handle_key(KEY_G) and nav.is_open(), "%s: a key that is not written does nothing" % tag)
+
+		# Keys do what their row says.
+		nav.handle_key(KEY_DOWN)
+		_assert(rows[1]._selected and not rows[0]._selected, "%s: Down moves the selection" % tag)
+		nav.handle_key(KEY_T)
+		_assert(int(fired.get("T", 0)) == 1 and nav.is_open(), "%s: T cycles the time of day and keeps the navigator open" % tag)
+		nav.handle_key(KEY_X)
+		await process_frame
+		_assert(int(fired.get("X", 0)) == 1 and nav.get_list_rows().size() == rows.size() - 1, "%s: X clears the waypoint and its row leaves the list" % tag)
+		nav.handle_key(KEY_E)
+		_assert(nav.get_active_tab() == "squad" and nav.get_list_rows().size() == 5, "%s: E moves to Squad with one row per Scanmon" % tag)
+		nav.handle_key(KEY_Q)
+		nav.handle_key(KEY_Q)
+		_assert(nav.get_active_tab() == "social", "%s: Q wraps around to Fireteam" % tag)
+		nav.handle_key(KEY_E)
+		nav.handle_key(KEY_R)
+		await process_frame
+		var lobby: Control = nav.get_fireteam_panel()
+		_assert(nav.get_active_tab() == "social" and lobby != null and lobby.is_visible_in_tree(), "%s: R opens the Fireteam tab with the embedded lobby" % tag)
+		var list_now: Rect2 = nav.get_plate_rects()["list"]
+		_assert(not list_now.intersects(nav.get_plate_rects()["commands"] as Rect2) and not list_now.intersects(nav.get_plate_rects()["prompt"] as Rect2), "%s: the Fireteam plate stops before the command plate and above Lumi's prompt" % tag)
+		nav.set_active_tab("activities")
+		for combo in [[KEY_M, "M"], [KEY_C, "C"], [KEY_I, "I"], [KEY_K, "K"], [KEY_L, "L"], [KEY_P, "P"]]:
+			nav.open_director(_nav_context(), "activities")
+			nav.handle_key(combo[0])
+			_assert(int(fired.get(String(combo[1]), 0)) == 1 and not nav.is_open(), "%s: %s runs its command and closes the navigator" % [tag, String(combo[1])])
+		nav.open_director(_nav_context(), "activities")
+		nav.handle_key(KEY_5)
+		_assert(duels == ["trainer_marcus:3"] and not nav.is_open(), "%s: 5 deploys the court on row 5 (%s)" % [tag, str(duels)])
+		nav.open_director(_nav_context(), "activities")
+		nav.handle_key(KEY_ENTER)
+		_assert(int(fired.get("raid", 0)) == 1 and not nav.is_open(), "%s: Enter runs the selected row" % tag)
+		nav.open_director(_nav_context(), "activities")
+		owner_node.calls.clear()
+		fired["close"] = 0
+		nav.handle_key(KEY_TAB)
+		_assert(not nav.is_open() and int(fired["close"]) == 1 and owner_node.calls == ["true:nav"], "%s: TAB closes once and gives the Play HUD back (%s)" % [tag, str(owner_node.calls)])
+		_assert(int(fired.get("form", 0)) == 0, "%s: nothing in the navigator changes Lumi's form" % tag)
+
+		root.remove_child(owner_node)
+		owner_node.free()
+		await process_frame
+
+
 func _test_live_maya_dialogue_flow() -> void:
-	print("\n[4/4] Live MainController flow: [F] on Maya in Washington Square...")
+	print("\n[6/6] Live MainController flow: [F] on Maya in Washington Square...")
 	var packed := ResourceLoader.load("res://scenes/main.tscn") as PackedScene
 	_assert(packed != null, "main.tscn loads cleanly")
 	if packed == null:
