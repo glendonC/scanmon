@@ -25,7 +25,7 @@ const JPEG_QUALITY_LADDER: Array[float] = [0.86, 0.78, 0.68, 0.58, 0.46, 0.34, 0
 ## A first discovery takes about 47 s on the server. A scan is sent as a job that answers at once
 ## and is then polled; the long send limit covers a server that still answers in one reply.
 const SUBMIT_TIMEOUT_S: float = 90.0
-const POLL_INTERVAL_S: float = 0.4
+const POLL_INTERVAL_S: float = 0.25
 const POLL_TIMEOUT_S: float = 8.0
 const SCAN_DEADLINE_S: float = 180.0
 const MAX_POLL_FAILURES: int = 6
@@ -46,7 +46,7 @@ var _job_id: String = ""
 var _job_poll_url: String = ""
 var _scan_started_msec: int = 0
 var _poll_failures: int = 0
-var _seen_emitted: bool = false
+var _seen_hash: int = 0
 var _last_job: Dictionary = {}
 var _ios_plugin: Object = null
 var _ios_camera_started: bool = false
@@ -258,7 +258,7 @@ func _stop_polling() -> void:
 		_poll_http.cancel_request()
 	_job_id = ""
 	_poll_failures = 0
-	_seen_emitted = false
+	_seen_hash = 0
 
 
 func _fail_scan(message: String) -> void:
@@ -268,10 +268,7 @@ func _fail_scan(message: String) -> void:
 
 
 func _complete_scan(resp_dict: Dictionary) -> void:
-	var seen: Variant = resp_dict.get("seen", null)
-	if typeof(seen) == TYPE_DICTIONARY and not _seen_emitted:
-		_seen_emitted = true
-		scan_seen.emit(seen as Dictionary)
+	_emit_seen(resp_dict.get("seen", null))
 	_stop_polling()
 	_scan_in_flight = false
 	var enr: Variant = resp_dict.get("enrichment", null)
@@ -377,10 +374,7 @@ func _on_poll_completed(
 func _apply_job_update(job: Dictionary) -> void:
 	_last_job = job
 	scan_progress.emit(job)
-	var seen: Variant = job.get("seen", null)
-	if typeof(seen) == TYPE_DICTIONARY and not _seen_emitted:
-		_seen_emitted = true
-		scan_seen.emit(seen as Dictionary)
+	_emit_seen(job.get("seen", null))
 	match String(job.get("status", "running")):
 		"done":
 			var res: Variant = job.get("result", null)
@@ -394,6 +388,17 @@ func _apply_job_update(job: Dictionary) -> void:
 				_fail_scan(describe_scan_failure(int((err as Dictionary).get("status_code", 500)), (err as Dictionary).get("detail", "")))
 			else:
 				_fail_scan(describe_scan_failure(500, ""))
+
+
+func _emit_seen(seen: Variant) -> void:
+	## The server's reading grows while the model writes it: each change is passed on once.
+	if typeof(seen) != TYPE_DICTIONARY:
+		return
+	var h: int = (seen as Dictionary).hash()
+	if h == _seen_hash:
+		return
+	_seen_hash = h
+	scan_seen.emit(seen as Dictionary)
 
 
 static func describe_scan_failure(status_code: int, detail: Variant) -> String:

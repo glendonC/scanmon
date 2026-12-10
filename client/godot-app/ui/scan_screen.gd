@@ -9,8 +9,8 @@ extends Control
 ## EmergenceScreen), one docked 400 px panel on the right with the photo and phone fallbacks, Lumi
 ## with her one prompt plate and the one primary action. Everything is drawn from ScanmonDS.
 ##
-## One press scans: the primary button takes the photo, the frozen frame is shown for
-## REVIEW_HOLD_S with a Retake button, then it is sent on its own.
+## One press scans: the primary button takes the photo and it is sent at once. Setting
+## `review_hold_s` above zero holds the frozen frame that long with a Retake button first.
 
 const UIKit = preload("res://ui/ui_theme_kit.gd")
 const DS = preload("res://ui/design_system.gd")
@@ -37,7 +37,7 @@ const FLOW_STEPS: PackedStringArray = ["scan", "emerge", "meet"]
 const STAGE_FOV: float = 31.0
 const STAGE_PITCH: float = -0.14
 ## How long the frozen camera photo is shown before it is sent on its own.
-const REVIEW_HOLD_S: float = 3.0
+const REVIEW_HOLD_S: float = 0.0
 
 ## What the stage shows.
 enum Mode { SAMPLE, CAMERA, REVIEW, PHOTO }
@@ -604,7 +604,8 @@ func enter_camera_mode(feed_index: int = -1) -> void:
 
 
 func take_photo() -> bool:
-	## Freezes the current camera frame. It is sent after REVIEW_HOLD_S unless the player retakes.
+	## Freezes the current camera frame and sends it. With a review hold set, it is sent after
+	## that many seconds unless the player retakes.
 	if _mode != Mode.CAMERA or _camera == null or not _camera.is_live():
 		return false
 	var img: Image = _camera.capture_image()
@@ -619,7 +620,10 @@ func take_photo() -> bool:
 	shutter_fired.emit()
 	_play_shutter_flash()
 	_refresh_mode_ui()
-	_start_review_hold()
+	if review_hold_s > 0.0:
+		_start_review_hold()
+	else:
+		hatch_staged_photo()
 	return true
 
 

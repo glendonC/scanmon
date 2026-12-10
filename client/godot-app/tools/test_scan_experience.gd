@@ -358,6 +358,16 @@ func _test_scan_screen_camera(res: Vector2) -> void:
 	scan.set_busy(false)
 	_assert(not primary.disabled, "%s: actions unlock when the scan ends" % tag)
 
+	# Left as shipped there is no hold: the press itself sends the photo.
+	_assert(is_zero_approx(ScanCls.REVIEW_HOLD_S), "%s: the shipped review hold is zero" % tag)
+	scan.retake_photo()
+	await _settle(1)
+	scan.review_hold_s = ScanCls.REVIEW_HOLD_S
+	var sent_before: int = sent.size()
+	primary.pressed.emit()
+	_assert(sent.size() == sent_before + 1, "%s: with no hold the press sends the photo at once (%d)" % [tag, sent.size() - sent_before])
+	scan.set_busy(false)
+
 	# Imported photo stays as the fallback.
 	var tmp := OS.get_user_data_dir().path_join("scan_experience_test_photo.png")
 	_banded_image(64, 48).save_png(tmp)
@@ -468,6 +478,19 @@ func _test_scan_job_polling() -> void:
 	bridge._on_gateway_request_completed(ok, 200, PackedStringArray(), _json_body(result))
 	_assert((log["done"] as Array).size() == 2 and (log["seen"] as Array).size() == 2 and not bridge.is_scan_in_flight(), "a plain 200 reply completes the scan and still passes the seen facts")
 
+	# 4b2. A reading that grows while the model writes it is passed on each time it changes.
+	var early: Dictionary = {"partial": true, "palette": []}
+	var named: Dictionary = {"partial": true, "palette": [], "object_label": "ceramic mug"}
+	_begin_fake_scan(bridge)
+	bridge._on_gateway_request_completed(ok, 202, PackedStringArray(), _json_body(_job("running", ["received"])))
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("running", ["received", "looking"], {"seen": early})))
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("running", ["received", "looking"], {"seen": named})))
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("running", ["received", "looking"], {"seen": named})))
+	_assert((log["seen"] as Array).size() == 4 and bool(((log["seen"] as Array)[3] as Dictionary).get("partial", false)), "a growing reading is passed on once per change (%d)" % (log["seen"] as Array).size())
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("done", ["received", "looking", "seen", "done"], {"seen": seen, "result": result})))
+	_assert((log["seen"] as Array).size() == 5 and not ((log["seen"] as Array)[4] as Dictionary).has("partial") and (log["done"] as Array).size() == 3, "the finished reading follows, then the creature")
+	_assert(BridgeCls.POLL_INTERVAL_S <= 0.25, "the server is asked four times a second so early facts are not held back")
+
 	# 4c. A job that fails on the server says why in plain words.
 	_begin_fake_scan(bridge)
 	bridge._on_gateway_request_completed(ok, 202, PackedStringArray(), _json_body(_job("running", ["received"])))
@@ -513,7 +536,7 @@ func _test_scan_job_polling() -> void:
 	bridge._on_gateway_request_completed(ok, 202, PackedStringArray(), _json_body(_job("running", ["received"])))
 	bridge.cancel_scan()
 	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("done", ["done"], {"result": result})))
-	_assert((log["done"] as Array).size() == 2 and (log["failed"] as Array).size() == 6 and not bridge.is_scan_in_flight(), "after cancel nothing more is reported")
+	_assert((log["done"] as Array).size() == 3 and (log["failed"] as Array).size() == 6 and not bridge.is_scan_in_flight(), "after cancel nothing more is reported")
 
 	for code in [0, 401, 413, 422, 429, 500, 502, 503, 418]:
 		var msg: String = BridgeCls.describe_scan_failure(code, "x")
@@ -684,8 +707,8 @@ func _test_analysis_sequence(res: Vector2) -> void:
 	_assert(em.get_facts_shown() == 3 and ticks == [0, 1, 2], "%s: facts appear one at a time (%s)" % [tag, str(ticks)])
 	var list := _find_named(em, "ScanFactList") as EmergeCls.FactList
 	_assert(list != null and list.shown == 3 and list.rows.size() == 11, "%s: the list draws only the facts revealed so far" % tag)
-	em.apply_scan_seen({"object_label": "something else"})
-	_assert(String(em.get_facts()[0]["value"]) == "Glazed terracotta ceramic mug" and em.get_facts_shown() == 3, "%s: a second reading does not restart the facts" % tag)
+	em.apply_scan_seen({"object_label": "glazed terracotta mug", "partial": true})
+	_assert(String(em.get_facts()[0]["value"]) == "Glazed terracotta mug" and em.get_facts_shown() == 3 and em.get_facts().size() == 11 and list.shown == 3, "%s: a later reading updates a row in place and restarts nothing" % tag)
 	_assert(not show_btn.is_visible_in_tree() and em.get_phase() == EmergeCls.Phase.WAITING, "%s: no way to a creature before the server made one" % tag)
 
 	# The creature arrives while facts are still appearing: the rest still appear, then the reveal.
@@ -906,13 +929,13 @@ func _test_reveal_sequence(res: Vector2) -> void:
 	_assert_plain_words(tag + " name", em)
 
 	# Beats 7 and 8: stats, then moves, dealt one at a time.
-	_hold_at(em, bp, B.STATS, EmergeCls.STAT_LEAD_S - 0.05)
+	_hold_at(em, bp, B.STATS, em.get_deal_time(B.STATS, 0) - 0.05)
 	_assert(card.is_visible_in_tree() and em.get_stats_shown() == 0, "%s: the card arrives empty" % tag)
 	for i in range(5):
-		_hold_at(em, bp, B.STATS, EmergeCls.STAT_LEAD_S + EmergeCls.STAT_INTERVAL_S * float(i) + 0.02)
+		_hold_at(em, bp, B.STATS, em.get_deal_time(B.STATS, i) + 0.02)
 		_assert(em.get_stats_shown() == i + 1 and em.get_moves_shown() == 0, "%s: stat %d is dealt on its own (%d shown)" % [tag, i + 1, em.get_stats_shown()])
 	for i in range(4):
-		_hold_at(em, bp, B.MOVES, EmergeCls.MOVE_LEAD_S + EmergeCls.MOVE_INTERVAL_S * float(i) + 0.02)
+		_hold_at(em, bp, B.MOVES, em.get_deal_time(B.MOVES, i) + 0.02)
 		_assert(em.get_stats_shown() == 5 and em.get_moves_shown() == i + 1, "%s: move %d is dealt on its own (%d shown)" % [tag, i + 1, em.get_moves_shown()])
 	await _settle(2)
 	_assert(not em.is_shell_on() and _overlays_on(em) == 0, "%s: the shell is off once the creature is revealed" % tag)
@@ -938,7 +961,21 @@ func _test_reveal_sequence(res: Vector2) -> void:
 		guard += 1
 	var want: Array[String] = ["silhouette", "rarity", "entrance", "voice", "name", "stats", "stat", "stat", "stat", "stat", "stat", "moves", "move", "move", "move", "move", "done"]
 	_assert(beats == want, "%s: a known species plays its beats in order (%s)" % [tag, ", ".join(beats)])
-	_assert(is_equal_approx(em.get_reveal_duration(), 9.5) and entered[0] == 0 and em.is_meet_enabled(), "%s: the reveal takes 9.5 s and then waits for the player" % tag)
+	_assert(is_equal_approx(em.get_reveal_duration(), 7.0) and em.get_pace() == EmergeCls.Pace.STANDARD and entered[0] == 0 and em.is_meet_enabled(), "%s: a rare creature's reveal takes 7 s and then waits for the player (%.2f)" % [tag, em.get_reveal_duration()])
+	# Pace follows rarity: a common creature is solid on screen in about two seconds.
+	em.set_preview_state(_with_tier(bp, "common"), 0.0)
+	_assert(em.get_pace() == EmergeCls.Pace.FAST and is_equal_approx(em.get_reveal_duration(), 5.5) and is_equal_approx(em.get_creature_visible_at(), 2.1), "%s: a common creature is revealed in 5.5 s and stands solid at 2.1 s (%.2f, %.2f)" % [tag, em.get_reveal_duration(), em.get_creature_visible_at()])
+	em.set_preview_state(_with_tier(bp, "uncommon"), 0.0)
+	_assert(em.get_pace() == EmergeCls.Pace.FAST, "%s: an uncommon creature is quick too" % tag)
+	em.set_preview_state(_with_tier(bp, "epic"), 0.0)
+	_assert(em.get_pace() == EmergeCls.Pace.GRAND and is_equal_approx(em.get_reveal_duration(), 9.5), "%s: an epic creature gets the long entrance (%.2f)" % [tag, em.get_reveal_duration()])
+	em.set_preview_state(_with_tier(bp, "common"), 0.0, 1.65, {"is_first_discovery": true})
+	_assert(em.get_pace() == EmergeCls.Pace.GRAND and is_equal_approx(em.get_reveal_duration(), 12.1), "%s: a new species gets the long entrance whatever its rarity (%.2f)" % [tag, em.get_reveal_duration()])
+	em.start_emergence(bp, true)
+	guard = 0
+	while em.is_processing() and guard < 2000:
+		em._process(0.05)
+		guard += 1
 	_assert(String(infos[1].get("tier", "")) == "rare" and bool(infos[infos.size() - 1].get("voiced", false)) and not bool(infos[infos.size() - 1].get("skipped", true)), "%s: beats carry the tier, and the end says the creature was voiced" % tag)
 	meet.pressed.emit()
 	meet.pressed.emit()

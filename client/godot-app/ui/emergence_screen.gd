@@ -40,7 +40,13 @@ enum Phase { IDLE, WAITING, FAILED, REVEAL }
 ## name lands; a new species gets its own moment; then its stats and its four moves are dealt.
 enum Beat { SILHOUETTE, RARITY, ENTRANCE, VOICE, NAME, DISCOVERY, STATS, MOVES, DONE }
 const BEAT_IDS: PackedStringArray = ["silhouette", "rarity", "entrance", "voice", "name", "discovery", "stats", "moves", "done"]
+## How long each beat lasts. A rarer creature gets a longer entrance: the grand pace is for epic
+## and mythic creatures and for a new species, the standard pace for a rare one, and the fast
+## pace for the common ones a player meets most, so a known object is on screen in two seconds.
+enum Pace { FAST, STANDARD, GRAND }
 const BEAT_LEN_S: PackedFloat32Array = [1.6, 1.5, 1.0, 0.9, 1.3, 2.6, 1.6, 1.6]
+const BEAT_LEN_STANDARD_S: PackedFloat32Array = [1.0, 1.0, 0.9, 0.6, 0.9, 2.6, 1.4, 1.2]
+const BEAT_LEN_FAST_S: PackedFloat32Array = [0.6, 0.7, 0.8, 0.5, 0.7, 2.6, 1.2, 1.0]
 const STAT_LEAD_S: float = 0.45
 const STAT_INTERVAL_S: float = 0.22
 const MOVE_LEAD_S: float = 0.20
@@ -62,8 +68,10 @@ const SHELL_SHADER: Shader = preload("res://shaders/creature_reveal_shell.gdshad
 const INFO_W: float = 480.0
 const SKIP_W: float = 148.0
 const FACTS_W: float = 400.0
-const FACT_INTERVAL_S: float = 0.42
-const ANALYSIS_HOLD_S: float = 1.1
+const FACT_INTERVAL_S: float = 0.16
+## Once the creature has arrived, the facts still to show arrive this fast.
+const FACT_FLUSH_S: float = 0.06
+const ANALYSIS_HOLD_S: float = 0.35
 const SCAN_PASS_S: float = 1.6
 
 ## Plain names for what the server calls material families and physical axes.
@@ -151,6 +159,13 @@ class FactList extends Control:
 		custom_minimum_size = Vector2(0.0, ROW_H * float(maxi(1, rows.size())))
 		queue_redraw()
 
+	func update_rows(next: Array[Dictionary]) -> void:
+		## New or changed rows, keeping the ones already shown on screen.
+		rows = next
+		shown = mini(shown, rows.size())
+		custom_minimum_size = Vector2(0.0, ROW_H * float(maxi(1, rows.size())))
+		queue_redraw()
+
 	func set_shown(n: int) -> void:
 		var k: int = clampi(n, 0, rows.size())
 		if k != shown:
@@ -216,6 +231,8 @@ var _auto_running: bool = false
 var _completed_emitted: bool = false
 var _reveal_t: float = 0.0
 var _beat_start: PackedFloat32Array = PackedFloat32Array()
+var _beat_len: PackedFloat32Array = BEAT_LEN_S
+var _pace: int = Pace.GRAND
 var _reveal_first: bool = false
 var _next_beat: int = 0
 var _stats_fired: int = 0
@@ -351,10 +368,20 @@ func apply_scan_progress(job: Dictionary) -> void:
 
 
 func apply_scan_seen(seen: Dictionary) -> void:
-	## The server has read the photo. Its facts start appearing beside the photo, one at a time.
-	if _phase != Phase.WAITING or not _facts.is_empty():
+	## The server's reading of the photo. It arrives in parts while the model is still writing
+	## it (`partial`), then whole: each part adds rows beside the photo, and a row already there
+	## keeps its place. The line keeps passing over the photo until the reading is whole.
+	if _phase != Phase.WAITING:
 		return
-	_set_facts(facts_from_seen(seen))
+	var rows: Array[Dictionary] = facts_from_seen(seen)
+	var partial: bool = bool(seen.get("partial", false))
+	if _facts.is_empty():
+		if not rows.is_empty():
+			_set_facts(rows, partial)
+		return
+	_merge_facts(rows)
+	if not partial:
+		_stop_scan_pass()
 
 
 func present_scan_result(bp: Dictionary, discovery_meta: Dictionary = {}) -> void:
@@ -375,10 +402,13 @@ func present_scan_result(bp: Dictionary, discovery_meta: Dictionary = {}) -> voi
 	if _wait_note != null:
 		_wait_note.text = "This is what the server saw in your photo."
 	_sync_phase_ui()
+	_stop_scan_pass()
 	if _facts.is_empty():
 		_set_facts(facts_from_blueprint(bp))
 	elif _facts_shown >= _facts.size() and _hold_timer != null:
 		_hold_timer.start(ANALYSIS_HOLD_S)
+	elif _fact_timer != null:
+		_fact_timer.start(FACT_FLUSH_S)
 
 
 func skip_analysis() -> void:
@@ -692,15 +722,42 @@ func _enter_reveal(bp: Dictionary, discovery_meta: Dictionary) -> void:
 	_card_k = -1.0
 	_title_beat = -1
 	_reveal_first = bool(_discovery_meta.get("is_first_discovery", false))
+	_apply_blueprint_visuals(bp)
+	_pace = pace_for(_rarity_tier, _reveal_first)
+	_beat_len = beat_lengths_for(_pace)
 	_beat_start.resize(Beat.DONE + 1)
 	var at: float = 0.0
 	for i in range(Beat.DONE):
 		_beat_start[i] = at
 		if i != Beat.DISCOVERY or _reveal_first:
-			at += BEAT_LEN_S[i]
+			at += _beat_len[i]
 	_beat_start[Beat.DONE] = at
-	_apply_blueprint_visuals(bp)
 	_sync_phase_ui()
+
+
+static func pace_for(tier: String, first_discovery: bool) -> int:
+	## A new species and the two rarest tiers get the long entrance. Common creatures are quick.
+	if first_discovery or tier in ["epic", "mythic"]:
+		return Pace.GRAND
+	return Pace.STANDARD if tier == "rare" else Pace.FAST
+
+
+static func beat_lengths_for(pace: int) -> PackedFloat32Array:
+	match pace:
+		Pace.FAST:
+			return BEAT_LEN_FAST_S
+		Pace.STANDARD:
+			return BEAT_LEN_STANDARD_S
+	return BEAT_LEN_S
+
+
+func get_pace() -> int:
+	return _pace
+
+
+func get_creature_visible_at() -> float:
+	## Seconds into the reveal at which the creature stands solid and in colour.
+	return get_beat_start(Beat.VOICE)
 
 
 static func origin_phrase(bp: Dictionary) -> String:
@@ -889,11 +946,21 @@ func _fire_due_deals() -> void:
 
 
 func _dealt(beat: int, lead_s: float, interval_s: float, total: int) -> int:
-	## How many rows of a list are on the card at the current time.
-	var since: float = _reveal_t - _beat_start[beat] - lead_s
+	## How many rows of a list are on the card at the current time. The dealing keeps step with
+	## the beat: a shorter beat deals faster.
+	var k: float = _beat_len[beat] / BEAT_LEN_S[beat] if _beat_len.size() > beat else 1.0
+	var since: float = _reveal_t - _beat_start[beat] - lead_s * k
 	if since < 0.0:
 		return 0
-	return clampi(int(floor(since / interval_s)) + 1, 0, total)
+	return clampi(int(floor(since / (interval_s * k))) + 1, 0, total)
+
+
+func get_deal_time(beat: int, index: int) -> float:
+	## Seconds after the stats or moves beat starts at which its row `index` is dealt.
+	var k: float = _beat_len[beat] / BEAT_LEN_S[beat] if _beat_len.size() > beat else 1.0
+	if beat == Beat.MOVES:
+		return (MOVE_LEAD_S + MOVE_INTERVAL_S * float(index)) * k
+	return (STAT_LEAD_S + STAT_INTERVAL_S * float(index)) * k
 
 
 func _apply_reveal() -> void:
@@ -921,13 +988,14 @@ func _apply_reveal() -> void:
 			sweep = pingpong((t - t_discovery) / SWEEP_S, 1.0)
 		_shell_mat.set_shader_parameter("u_rim_color", DS.INK_2.lerp(_rarity_color, rarity_k))
 		_shell_mat.set_shader_parameter("u_rim_gain", smoothstep(0.0, 0.6, t) * lerpf(0.85, 1.25, rarity_k))
-		_shell_mat.set_shader_parameter("u_reveal", smoothstep(0.0, 1.0, (t - t_entrance) / BEAT_LEN_S[Beat.ENTRANCE]))
+		_shell_mat.set_shader_parameter("u_reveal", smoothstep(0.0, 1.0, (t - t_entrance) / _beat_len[Beat.ENTRANCE]))
 		_shell_mat.set_shader_parameter("u_sweep", sweep)
 	if _stage_rim != null:
 		_stage_rim.light_color = DS.SIGNAL.lerp(_rarity_color, rarity_k)
 	if _turntable_pivot != null:
 		# A slow turn while it is a shape, one full turn as it becomes solid, then it faces the player.
-		var left: float = TAU + (t_entrance - t) * 0.42 if t < t_entrance else TAU * (1.0 - smoothstep(0.0, 1.0, (t - t_entrance) / SPIN_S))
+		var spin_s: float = SPIN_S * _beat_len[Beat.ENTRANCE] / BEAT_LEN_S[Beat.ENTRANCE]
+		var left: float = TAU + (t_entrance - t) * 0.42 if t < t_entrance else TAU * (1.0 - smoothstep(0.0, 1.0, (t - t_entrance) / spin_s))
 		_spin_yaw = REST_YAW - left
 		_turntable_pivot.rotation = Vector3(ScanScreenCls.STAGE_PITCH, _spin_yaw, 0.0)
 
@@ -1089,9 +1157,30 @@ func _clear_analysis() -> void:
 		_photo_overlay.offset_right = 0.0
 
 
-func _set_facts(rows: Array[Dictionary]) -> void:
+func _merge_facts(rows: Array[Dictionary]) -> void:
+	## Later parts of the reading: a row with a label already on the plate is updated in place,
+	## a new one joins the end and appears on the next tick.
+	for row in rows:
+		var at: int = -1
+		for i in range(_facts.size()):
+			if String(_facts[i].get("label", "")) == String(row.get("label", "")):
+				at = i
+				break
+		if at >= 0:
+			_facts[at] = row
+		else:
+			_facts.append(row)
+	if _fact_list != null:
+		_fact_list.update_rows(_facts)
+		_fact_list.set_shown(_facts_shown)
+	if _facts_shown < _facts.size() and _fact_timer != null and _fact_timer.is_stopped():
+		_fact_timer.start(FACT_FLUSH_S if not _pending_bp.is_empty() else FACT_INTERVAL_S)
+
+
+func _set_facts(rows: Array[Dictionary], keep_scan_pass: bool = false) -> void:
 	## The photo moves aside and the fact plate takes the freed space; rows then arrive on a timer.
-	_stop_scan_pass()
+	if not keep_scan_pass:
+		_stop_scan_pass()
 	_facts = rows
 	_facts_shown = 0
 	if _fact_list != null:
@@ -1111,7 +1200,7 @@ func _set_facts(rows: Array[Dictionary]) -> void:
 		_photo_overlay.offset_right = target
 		_facts_plate.modulate.a = 1.0
 	if _fact_timer != null:
-		_fact_timer.start(FACT_INTERVAL_S)
+		_fact_timer.start(FACT_FLUSH_S if not _pending_bp.is_empty() else FACT_INTERVAL_S)
 
 
 func _on_fact_tick() -> void:
