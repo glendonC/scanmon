@@ -26,6 +26,14 @@ const SHOT_IDS: Array[String] = [
 	"wait_failed",
 	"analysis_pass",
 	"analysis_facts",
+	"reveal_silhouette",
+	"reveal_rarity",
+	"reveal_entrance",
+	"reveal_name",
+	"reveal_new_species",
+	"reveal_stats",
+	"reveal_done",
+	"reveal_done_glass",
 ]
 
 const MAIN_SCENE: String = "res://scenes/main.tscn"
@@ -167,6 +175,22 @@ func _dispatch(sid: String) -> bool:
 			return await _shot_analysis(false)
 		"analysis_facts":
 			return await _shot_analysis(true)
+		"reveal_silhouette":
+			return await _shot_reveal(0, 0, 1.0, "rare", false)
+		"reveal_rarity":
+			return await _shot_reveal(0, 1, 0.8, "rare", false)
+		"reveal_entrance":
+			return await _shot_reveal(0, 2, 0.5, "rare", false)
+		"reveal_name":
+			return await _shot_reveal(0, 4, 0.6, "rare", false)
+		"reveal_new_species":
+			return await _shot_reveal(1, 5, 0.42, "mythic", true)
+		"reveal_stats":
+			return await _shot_reveal(0, 6, 1.0, "rare", false)
+		"reveal_done":
+			return await _shot_reveal(0, 8, 0.0, "rare", false)
+		"reveal_done_glass":
+			return await _shot_reveal(3, 8, 0.0, "epic", false)
 	_notes.append("no builder for '%s'" % sid)
 	return false
 
@@ -317,6 +341,27 @@ func _shot_analysis(with_facts: bool) -> bool:
 	for _i in range(11):
 		em.call("_on_fact_tick")
 	await _settle(0.4)
+	return true
+
+
+func _shot_reveal(bp_index: int, beat: int, into_s: float, tier: String, first: bool) -> bool:
+	## Holds the reveal `into_s` seconds into a beat, for one of the sample creatures at a tier.
+	_stop_feeding()
+	var em := _emergence()
+	var bps: Array = _main.get("golden_blueprints")
+	if bps.is_empty():
+		_notes.append("no sample creature")
+		return false
+	var bp: Dictionary = (bps[mini(bp_index, bps.size() - 1)] as Dictionary).duplicate(true)
+	var tax: Dictionary = bp.get("taxonomy", {})
+	tax["rarity_tier"] = tier
+	bp["taxonomy"] = tax
+	var meta: Dictionary = {"is_first_discovery": true, "first_discoverer_name": "Glendon"} if first else {}
+	em.call("set_preview_state", bp, 0.0, 1.65, meta)
+	_main.call("set_ui_screen", "EMERGENCE", false)
+	var total: float = float(em.call("get_reveal_duration"))
+	em.call("set_preview_state", bp, (float(em.call("get_beat_start", beat)) + into_s) / total, 1.65, meta)
+	await _settle(0.6)
 	return true
 
 

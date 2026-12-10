@@ -138,9 +138,35 @@ const EXTENDED_SFX_KEYS: PackedStringArray = [
 	"cry_percolark",
 	"cry_brothknell",
 	"cry_platenclack",
+	# Scan flow: the creature reveal, beat by beat (11)
+	"reveal_charge",
+	"reveal_rarity_common",
+	"reveal_rarity_uncommon",
+	"reveal_rarity_rare",
+	"reveal_rarity_epic",
+	"reveal_rarity_mythic",
+	"reveal_materialize",
+	"reveal_name_stamp",
+	"reveal_new_species",
+	"reveal_deal",
+	"reveal_ready",
 ]
 
 ## Phase-locked stereo music & city ambience stems (cached separately in _music_bank).
+const REVEAL_SFX_KEYS: PackedStringArray = [
+	"reveal_charge",
+	"reveal_rarity_common",
+	"reveal_rarity_uncommon",
+	"reveal_rarity_rare",
+	"reveal_rarity_epic",
+	"reveal_rarity_mythic",
+	"reveal_materialize",
+	"reveal_name_stamp",
+	"reveal_new_species",
+	"reveal_deal",
+	"reveal_ready",
+]
+
 const MUSIC_STEM_KEYS: PackedStringArray = [
 	"nyc_park_ambience",
 	"tokyo_shibuya_ambience",
@@ -244,6 +270,17 @@ const ALL_BANK_KEYS: PackedStringArray = [
 	"music_raid_rally",
 	"music_raid_phase1",
 	"music_raid_overdrive",
+	"reveal_charge",
+	"reveal_rarity_common",
+	"reveal_rarity_uncommon",
+	"reveal_rarity_rare",
+	"reveal_rarity_epic",
+	"reveal_rarity_mythic",
+	"reveal_materialize",
+	"reveal_name_stamp",
+	"reveal_new_species",
+	"reveal_deal",
+	"reveal_ready",
 ]
 
 ## Relative per-sound mix calibration (dB) so impacts, voices & reactions sit cohesively.
@@ -325,6 +362,17 @@ const SOUND_GAIN_DB: Dictionary = {
 	"music_raid_rally": -14.2,
 	"music_raid_phase1": -12.5,
 	"music_raid_overdrive": -11.5,
+	"reveal_charge": -4.0,
+	"reveal_rarity_common": -3.0,
+	"reveal_rarity_uncommon": -2.6,
+	"reveal_rarity_rare": -2.2,
+	"reveal_rarity_epic": -1.8,
+	"reveal_rarity_mythic": -1.2,
+	"reveal_materialize": -3.2,
+	"reveal_name_stamp": -2.0,
+	"reveal_new_species": -1.2,
+	"reveal_deal": -7.0,
+	"reveal_ready": -3.0,
 }
 
 ## Pre-synthesize core studio acoustic bank on _ready() when true; otherwise build lazily.
@@ -930,6 +978,58 @@ func play_studio_move_sfx(channel: String, slot: String, blueprint: Dictionary =
 func play_ui_sfx(kind: String, volume_offset_db: float = 0.0) -> void:
 	var key: String = _normalize_ui_kind(kind)
 	_play_key(key, 1.0, volume_offset_db, false)
+
+
+## The scan flow's reveal cues, one per beat (see REVEAL_SFX_KEYS). Unknown names stay silent.
+func play_reveal_sfx(kind: String, pitch_scale: float = 1.0, volume_offset_db: float = 0.0) -> void:
+	var key: String = kind.strip_edges().to_lower()
+	if REVEAL_SFX_KEYS.has(key):
+		_play_key(key, pitch_scale, volume_offset_db, false)
+
+
+## Which cue a beat of the reveal plays, and at what pitch: {} when the beat has no cue of its own
+## (the creature's own voice is played for "voice"). Each stat and each move is dealt a step higher.
+static func reveal_cue_for_beat(beat_id: String, info: Dictionary = {}) -> Dictionary:
+	match beat_id:
+		"silhouette":
+			return {"key": "reveal_charge", "pitch": 1.0}
+		"rarity":
+			return {"key": reveal_rarity_key(String(info.get("tier", "common"))), "pitch": 1.0}
+		"entrance":
+			return {"key": "reveal_materialize", "pitch": 1.0}
+		"name":
+			return {"key": "reveal_name_stamp", "pitch": 1.0}
+		"discovery":
+			return {"key": "reveal_new_species", "pitch": 1.0}
+		"stat":
+			return {"key": "reveal_deal", "pitch": 1.0 + 0.05 * float(int(info.get("index", 0)))}
+		"move":
+			return {"key": "reveal_deal", "pitch": 0.80 + 0.06 * float(int(info.get("index", 0)))}
+		"done":
+			return {"key": "reveal_ready", "pitch": 1.0}
+	return {}
+
+
+## Builds reveal cues that are not built yet, at most `max_keys` per call, and returns how many
+## are still to build. Called once a frame while a scan waits, so the reveal never stalls.
+func prewarm_reveal_bank(max_keys: int = 1) -> int:
+	var built: int = 0
+	var remaining: int = 0
+	for key in REVEAL_SFX_KEYS:
+		if _bank.has(key):
+			continue
+		if built < max_keys:
+			_get_or_build_stream(key)
+			built += 1
+		else:
+			remaining += 1
+	return remaining
+
+
+## The rarity cue for a tier name: a rarer tier plays more notes, higher and fuller.
+static func reveal_rarity_key(tier: String) -> String:
+	var key: String = "reveal_rarity_%s" % tier.strip_edges().to_lower()
+	return key if REVEAL_SFX_KEYS.has(key) else "reveal_rarity_common"
 
 
 ## Plays the celebratory 44.1 kHz stereo Major-9th brass/chime Duel Victory Fanfare.
@@ -2212,7 +2312,7 @@ func _normalize_ui_kind(kind: String) -> String:
 		"squad_deploy", "squad_recall", "squad_command", "synchro_shift":
 			return k
 		_:
-			return "ui_tap"
+			return k if REVEAL_SFX_KEYS.has(k) else "ui_tap"
 
 
 # =============================================================================
@@ -2417,6 +2517,29 @@ func _synthesize_by_key(key: String) -> AudioStreamWAV:
 			return _synth_npc_dialogue_select()
 		"quest_complete_chime":
 			return _synth_quest_complete_chime()
+		# Scan flow: the creature reveal
+		"reveal_charge":
+			return _synth_reveal_charge()
+		"reveal_rarity_common":
+			return _synth_reveal_rarity(0)
+		"reveal_rarity_uncommon":
+			return _synth_reveal_rarity(1)
+		"reveal_rarity_rare":
+			return _synth_reveal_rarity(2)
+		"reveal_rarity_epic":
+			return _synth_reveal_rarity(3)
+		"reveal_rarity_mythic":
+			return _synth_reveal_rarity(4)
+		"reveal_materialize":
+			return _synth_reveal_materialize()
+		"reveal_name_stamp":
+			return _synth_reveal_name_stamp()
+		"reveal_new_species":
+			return _synth_reveal_new_species()
+		"reveal_deal":
+			return _synth_reveal_deal()
+		"reveal_ready":
+			return _synth_reveal_ready()
 		# Audio 2.0: Kaiju Weakpoint Armor Shatter
 		"boss_part_break":
 			return _synth_boss_part_break()
@@ -6368,3 +6491,149 @@ func _synth_trainer_huss(combo_step: int) -> AudioStreamWAV:
 	if step_i == 3:
 		_add_sub_punch_stereo(buf_l, buf_r, sr, 0.038, 0.11, 0.001, 145.0, 64.0, 0.030, 0.68, 0.048, 0.0, 0.0, 0.02, 0.0, 0.02)
 	return _finalize_stereo_wav(buf_l, buf_r, sr, 0.88, 16800.0, 0.52, 0.13)
+
+
+# =============================================================================
+# Section F: the creature reveal in the scan flow, one cue per beat
+# =============================================================================
+
+func _synth_reveal_charge() -> AudioStreamWAV:
+	# A low swell that keeps rising while the creature is still only a shape (1.6 s).
+	var sr: int = SAMPLE_RATE_WARM
+	var buf_l := _alloc_buf(1.60, sr)
+	var buf_r := _alloc_buf(1.60, sr)
+	var n: int = buf_l.size()
+	var lut: PackedFloat32Array = _sin_lut
+	var f2l: float = float(LUT_SIZE) / float(sr)
+	var inv_n: float = 1.0 / float(n)
+	var p_a: float = 0.0
+	var p_b: float = 0.0
+	var p_c: float = 0.0
+	var env: float = 0.0
+	var f: float = 55.0
+	for i in range(n):
+		if (i & 15) == 0:
+			var u: float = float(i) * inv_n
+			env = u * u * (1.0 - smoothstep(0.90, 1.0, u)) * 0.5
+			f = lerpf(55.0, 82.41, u * u)
+		var body: float = lut[int(p_a) & LUT_MASK] * 0.60 + lut[int(p_c) & LUT_MASK] * 0.10
+		buf_l[i] += (body + lut[int(p_b) & LUT_MASK] * 0.26) * env
+		buf_r[i] += (body + lut[(int(p_b) + 640) & LUT_MASK] * 0.26) * env
+		p_a += f * f2l
+		p_b += f * 2.004 * f2l
+		p_c += f * 3.0 * f2l
+	_add_svf_noise_stereo(buf_l, buf_r, sr, 0.10, 1.45, 220.0, 900.0, 3600.0, 1.6, 1, 0.20, 1.25, 0.20, 4101, 0.0, true)
+	return _finalize_stereo_wav(buf_l, buf_r, sr, 0.80, 7000.0, 0.55, 0.10)
+
+
+func _synth_reveal_rarity(tier_index: int) -> AudioStreamWAV:
+	# The rarity is heard before the creature is seen: one struck note for a common creature,
+	# one more note for each tier above it, ending on a held chord with a low hit for the top two.
+	var tier: int = clampi(tier_index, 0, 4)
+	var sr: int = SAMPLE_RATE
+	var scale: PackedFloat32Array = [392.00, 493.88, 587.33, 783.99, 987.77] # G4 B4 D5 G5 B5
+	var count: int = tier + 1
+	var step_s: float = 0.085
+	var tail_s: float = 0.55 + float(tier) * 0.16
+	var dur: float = float(count) * step_s + tail_s
+	var buf_l := _alloc_buf(dur, sr)
+	var buf_r := _alloc_buf(dur, sr)
+	for i in range(count):
+		var f0: float = scale[i]
+		var t0: float = 0.004 + float(i) * step_s
+		var amp: float = 0.56 + float(i) * 0.08
+		var pan: float = lerpf(-0.45, 0.45, float(i) / float(maxi(1, count - 1))) if count > 1 else 0.0
+		var ring: float = 0.20 + float(tier) * 0.05
+		_add_modal4_stereo(
+			buf_l, buf_r, sr, t0, 0.0022, pan,
+			f0, amp * 0.52, ring,
+			f0 * 2.0, amp * 0.26, ring * 0.8,
+			minf(f0 * 2.756, 15000.0), amp * 0.14, ring * 0.45,
+			minf(f0 * 4.0, 16000.0), amp * 0.07, ring * 0.3
+		)
+		_add_svf_noise_stereo(buf_l, buf_r, sr, t0, 0.012, 2400.0, 3200.0, 1800.0, 2.0, 1, amp * 0.12, 0.001, 0.004, 4211 + i * 13, pan, true)
+	var end_t: float = 0.004 + float(count - 1) * step_s
+	if tier >= 2:
+		# The last note is held as a chord with the root an octave down.
+		_add_modal4_stereo(buf_l, buf_r, sr, end_t + 0.012, 0.012, 0.6, 196.00, 0.30, 0.42, 392.00, 0.22, 0.38, 587.33, 0.16, 0.32, 783.99, 0.10, 0.26)
+	if tier >= 3:
+		_add_sub_punch_stereo(buf_l, buf_r, sr, end_t, 0.34, 0.002, 98.0, 49.0, 0.09, 0.62 + float(tier - 3) * 0.16, 0.16, 196.0, 98.0, 0.08, 0.18, 0.10)
+		_add_svf_noise_stereo(buf_l, buf_r, sr, end_t + 0.02, 0.50, 5200.0, 8200.0, 3800.0, 1.2, 1, 0.10 + float(tier - 3) * 0.05, 0.03, 0.20, 4301, 0.0, false)
+	return _finalize_stereo_wav(buf_l, buf_r, sr, 0.86, 13000.0, 0.60, 0.14)
+
+
+func _synth_reveal_materialize() -> AudioStreamWAV:
+	# The line that passes up the creature and leaves it solid: a rising sweep, then a clear ring.
+	var sr: int = SAMPLE_RATE
+	var buf_l := _alloc_buf(1.25, sr)
+	var buf_r := _alloc_buf(1.25, sr)
+	_add_svf_noise_stereo(buf_l, buf_r, sr, 0.0, 0.92, 320.0, 1500.0, 7200.0, 3.2, 1, 0.42, 0.62, 0.10, 4401, -0.25, true)
+	_add_svf_noise_stereo(buf_l, buf_r, sr, 0.10, 0.82, 900.0, 3200.0, 9800.0, 4.0, 1, 0.20, 0.60, 0.08, 4409, 0.30, false)
+	var notes: PackedFloat32Array = [293.66, 440.00, 587.33, 880.00]
+	for i in range(4):
+		var t0: float = 0.10 + float(i) * 0.20
+		_add_modal4_stereo(buf_l, buf_r, sr, t0, 0.02, lerpf(-0.5, 0.5, float(i) / 3.0), notes[i], 0.16 + float(i) * 0.04, 0.16, notes[i] * 2.0, 0.08, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+	_add_modal4_stereo(buf_l, buf_r, sr, 0.90, 0.003, 0.7, 1174.66, 0.46, 0.26, 1760.00, 0.24, 0.20, 2349.32, 0.14, 0.14, 587.33, 0.20, 0.30)
+	_add_sub_punch_stereo(buf_l, buf_r, sr, 0.90, 0.22, 0.002, 120.0, 60.0, 0.06, 0.40, 0.10, 0.0, 0.0, 0.02, 0.0, 0.02)
+	return _finalize_stereo_wav(buf_l, buf_r, sr, 0.84, 12500.0, 0.60, 0.14)
+
+
+func _synth_reveal_name_stamp() -> AudioStreamWAV:
+	# The name lands: a firm low knock with two bright notes on top.
+	var sr: int = SAMPLE_RATE
+	var buf_l := _alloc_buf(0.62, sr)
+	var buf_r := _alloc_buf(0.62, sr)
+	_add_sub_punch_stereo(buf_l, buf_r, sr, 0.0, 0.20, 0.001, 150.0, 58.0, 0.035, 0.78, 0.075, 300.0, 116.0, 0.03, 0.22, 0.05)
+	_add_svf_noise_stereo(buf_l, buf_r, sr, 0.0, 0.03, 1800.0, 2600.0, 1200.0, 1.8, 1, 0.30, 0.001, 0.010, 4501, 0.0, true)
+	_add_modal4_stereo(buf_l, buf_r, sr, 0.028, 0.003, -0.35, 587.33, 0.40, 0.22, 1174.66, 0.20, 0.16, 1618.0, 0.10, 0.09, 0.0, 0.0, 0.0)
+	_add_modal4_stereo(buf_l, buf_r, sr, 0.118, 0.003, 0.35, 880.00, 0.44, 0.26, 1760.00, 0.20, 0.18, 2425.0, 0.10, 0.10, 0.0, 0.0, 0.0)
+	return _finalize_stereo_wav(buf_l, buf_r, sr, 0.86, 12500.0, 0.55, 0.13)
+
+
+func _synth_reveal_new_species() -> AudioStreamWAV:
+	# Nobody has found this species before: a six note rise into a wide held chord (1.9 s).
+	var sr: int = SAMPLE_RATE
+	var buf_l := _alloc_buf(1.90, sr)
+	var buf_r := _alloc_buf(1.90, sr)
+	var notes: PackedFloat32Array = [293.66, 369.99, 440.00, 587.33, 739.99, 880.00] # D4 F#4 A4 D5 F#5 A5
+	for i in range(6):
+		var f0: float = notes[i]
+		var t0: float = 0.004 + float(i) * 0.092
+		var amp: float = 0.50 + float(i) * 0.07
+		var pan: float = lerpf(-0.55, 0.55, float(i) / 5.0)
+		_add_modal4_stereo(
+			buf_l, buf_r, sr, t0, 0.0024, pan,
+			f0, amp * 0.50, 0.26,
+			f0 * 2.0, amp * 0.28, 0.20,
+			minf(f0 * 2.756, 15000.0), amp * 0.14, 0.11,
+			f0 * 0.5, amp * 0.18, 0.24
+		)
+		_add_svf_noise_stereo(buf_l, buf_r, sr, t0, 0.012, 2200.0, 3000.0, 1600.0, 2.0, 1, amp * 0.12, 0.001, 0.004, 4601 + i * 17, pan, true)
+	var hit: float = 0.004 + 6.0 * 0.092
+	_add_sub_punch_stereo(buf_l, buf_r, sr, hit, 0.42, 0.002, 110.0, 55.0, 0.10, 0.86, 0.20, 220.0, 110.0, 0.09, 0.22, 0.12)
+	_add_modal4_stereo(buf_l, buf_r, sr, hit, 0.010, 0.7, 146.83, 0.34, 0.62, 293.66, 0.30, 0.58, 440.00, 0.22, 0.52, 739.99, 0.16, 0.46)
+	_add_modal4_stereo(buf_l, buf_r, sr, hit + 0.006, 0.006, -0.7, 1174.66, 0.38, 0.50, 1479.98, 0.22, 0.42, 1760.00, 0.18, 0.36, 2349.32, 0.10, 0.28)
+	_add_svf_noise_stereo(buf_l, buf_r, sr, hit + 0.02, 0.90, 5600.0, 9000.0, 4200.0, 1.2, 1, 0.16, 0.04, 0.34, 4703, 0.0, false)
+	for j in range(3):
+		_add_modal4_stereo(buf_l, buf_r, sr, hit + 0.26 + float(j) * 0.17, 0.002, 0.8 if j % 2 == 0 else -0.8, 2349.32 + float(j) * 293.66, 0.16, 0.16, 3520.00, 0.08, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+	return _finalize_stereo_wav(buf_l, buf_r, sr, 0.88, 13500.0, 0.65, 0.16)
+
+
+func _synth_reveal_deal() -> AudioStreamWAV:
+	# One stat or one move is dealt onto the card: a short dry flick.
+	var sr: int = SAMPLE_RATE
+	var buf_l := _alloc_buf(0.070, sr)
+	var buf_r := _alloc_buf(0.070, sr)
+	_add_svf_noise_stereo(buf_l, buf_r, sr, 0.0, 0.045, 5200.0, 3400.0, 1500.0, 1.6, 1, 0.60, 0.0015, 0.011, 4801, 0.0, false)
+	_add_modal4_stereo(buf_l, buf_r, sr, 0.003, 0.0006, 0.3, 1240.0, 0.42, 0.012, 2480.0, 0.16, 0.008, 310.0, 0.24, 0.016, 0.0, 0.0, 0.0)
+	return _finalize_stereo_wav(buf_l, buf_r, sr, 0.78, 12000.0, 0.25, 0.0)
+
+
+func _synth_reveal_ready() -> AudioStreamWAV:
+	# Everything is on the card and the way into the world is open: two settled notes.
+	var sr: int = SAMPLE_RATE
+	var buf_l := _alloc_buf(0.58, sr)
+	var buf_r := _alloc_buf(0.58, sr)
+	_add_modal4_stereo(buf_l, buf_r, sr, 0.004, 0.004, -0.3, 587.33, 0.46, 0.24, 1174.66, 0.20, 0.18, 293.66, 0.18, 0.26, 0.0, 0.0, 0.0)
+	_add_modal4_stereo(buf_l, buf_r, sr, 0.120, 0.004, 0.3, 880.00, 0.50, 0.30, 1760.00, 0.20, 0.22, 440.00, 0.18, 0.30, 0.0, 0.0, 0.0)
+	return _finalize_stereo_wav(buf_l, buf_r, sr, 0.82, 11500.0, 0.55, 0.13)

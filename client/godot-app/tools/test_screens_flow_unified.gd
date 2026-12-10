@@ -385,9 +385,14 @@ func _test_emergence(res: Vector2) -> void:
 	em.rescan_pressed.connect(func(): rescans[0] += 1)
 	em.start_emergence(bp, true)
 	_assert(not em.is_meet_enabled(), "%s: start_emergence relocks meet" % tag)
-	for i in range(40):
+	for i in range(140):
 		em._process(0.1)
-	_assert(reveals[0] == 1, "%s: auto advance emits reveal once (%d)" % [tag, reveals[0]])
+	_assert(reveals[0] == 0 and em.is_meet_enabled(), "%s: the finished reveal waits for the player (%d)" % [tag, reveals[0]])
+	var meet := _find_first(em, func(n): return n.name == "MeetCompanionButton") as DS.DSButton
+	if meet != null:
+		meet.pressed.emit()
+		meet.pressed.emit()
+	_assert(reveals[0] == 1, "%s: entering the world emits reveal once (%d)" % [tag, reveals[0]])
 	var resc := _find_first(em, func(n): return n.name == "RescanButton") as DS.DSButton
 	if resc != null:
 		resc.pressed.emit()

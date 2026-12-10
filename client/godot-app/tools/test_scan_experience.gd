@@ -55,6 +55,9 @@ func _run() -> void:
 	_test_fact_rows()
 	for res in RESOLUTIONS:
 		await _test_analysis_sequence(res)
+	_test_reveal_sounds()
+	for res in RESOLUTIONS:
+		await _test_reveal_sequence(res)
 
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	print("-----------------------------------------------------------------")
@@ -748,3 +751,243 @@ func _audit_fits(tag: String, scope: Node, res: Vector2) -> void:
 				oob.append("%s %s" % [n.name, str((n as Control).get_global_rect())])
 	_assert(oob.is_empty(), "%s: nothing extends past the window (%s)" % [tag, ", ".join(oob)])
 	_assert(overlaps.is_empty(), "%s: no two sibling panels overlap (%s)" % [tag, ", ".join(overlaps)])
+
+
+# =============================================================================
+# 7. The reveal: beats in order, each state, the new species moment, skipping
+# =============================================================================
+const AudioCls = preload("res://audio/scanmon_audio_engine.gd")
+const StoreCls = preload("res://sim_core/progression_store.gd")
+
+
+func _test_reveal_sounds() -> void:
+	print("\n[7] reveal sounds")
+	var eng := AudioCls.new()
+	root.add_child(eng)
+	var tiers: PackedStringArray = ["common", "uncommon", "rare", "epic", "mythic"]
+	var last_len: float = 0.0
+	for tier in tiers:
+		var cue: Dictionary = AudioCls.reveal_cue_for_beat("rarity", {"tier": tier})
+		var wav: AudioStreamWAV = eng._get_or_build_stream(String(cue.get("key", "")))
+		_assert(String(cue.get("key", "")) == "reveal_rarity_%s" % tier and wav != null and wav.get_length() > last_len, "the %s rarity cue exists and is longer than the tier below (%.2f s)" % [tier, wav.get_length() if wav != null else 0.0])
+		last_len = wav.get_length() if wav != null else last_len
+	for beat in ["silhouette", "entrance", "name", "discovery", "stat", "move", "done"]:
+		var cue: Dictionary = AudioCls.reveal_cue_for_beat(beat, {"index": 2})
+		var wav: AudioStreamWAV = eng._get_or_build_stream(String(cue.get("key", "")))
+		var peak: int = 0
+		if wav != null:
+			for i in range(0, wav.data.size() - 1, 2):
+				peak = maxi(peak, absi(wav.data.decode_s16(i)))
+		_assert(wav != null and wav.stereo and peak > 6000 and peak < 32767, "the %s beat has a cue that is audible and does not clip (%s, peak %d)" % [beat, String(cue.get("key", "")), peak])
+	_assert(AudioCls.reveal_cue_for_beat("voice").is_empty() and AudioCls.reveal_cue_for_beat("stats").is_empty(), "the voice beat plays the creature's own voice, not a cue")
+	_assert(float(AudioCls.reveal_cue_for_beat("stat", {"index": 4})["pitch"]) > float(AudioCls.reveal_cue_for_beat("stat", {"index": 0})["pitch"]), "each stat is dealt a step higher than the one before")
+	_assert(float(AudioCls.reveal_cue_for_beat("move", {"index": 0})["pitch"]) < 1.0, "moves are dealt lower than stats")
+	_assert(AudioCls.reveal_rarity_key("nonsense") == "reveal_rarity_common", "an unknown tier falls back to the common cue")
+	eng.play_reveal_sfx("reveal_deal", 1.1)
+	_assert(String(eng.get("_last_played_key")) == "reveal_deal", "play_reveal_sfx plays a reveal cue")
+	eng.play_reveal_sfx("hit_heavy")
+	_assert(String(eng.get("_last_played_key")) == "reveal_deal", "play_reveal_sfx ignores anything that is not a reveal cue")
+	var left: int = 99
+	var calls: int = 0
+	while left > 0 and calls < 20:
+		left = eng.prewarm_reveal_bank(1)
+		calls += 1
+	_assert(left == 0 and calls <= AudioCls.REVEAL_SFX_KEYS.size(), "the reveal cues can be built ahead of time, one per call (%d calls)" % calls)
+	root.remove_child(eng)
+	eng.free()
+
+
+func _with_tier(bp: Dictionary, tier: String) -> Dictionary:
+	var out: Dictionary = bp.duplicate(true)
+	var tax: Dictionary = out.get("taxonomy", {})
+	tax["rarity_tier"] = tier
+	out["taxonomy"] = tax
+	return out
+
+
+func _hold_at(em: Control, bp: Dictionary, beat: int, extra_s: float, meta: Dictionary = {}) -> void:
+	## Holds the reveal at `extra_s` seconds into a beat.
+	em.set_preview_state(bp, 0.0, 1.65, meta)
+	var total: float = em.get_reveal_duration()
+	em.set_preview_state(bp, (em.get_beat_start(beat) + extra_s) / total, 1.65, meta)
+
+
+func _overlays_on(em: Control) -> int:
+	var n: int = 0
+	var stack: Array = [em.get("_driver")]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node == null:
+			continue
+		if node is MeshInstance3D and (node as MeshInstance3D).material_overlay == em.get_shader_material():
+			n += 1
+		for c in node.get_children():
+			stack.append(c)
+	return n
+
+
+func _test_reveal_sequence(res: Vector2) -> void:
+	var tag := "reveal %dx%d" % [int(res.x), int(res.y)]
+	print("\n[7] ", tag)
+	var before := _orphans()
+	var sv := _make_viewport(res)
+	var host := _make_host(sv, res)
+	var em := EmergeCls.new()
+	host.add_child(em)
+	await _settle(3)
+	var bp: Dictionary = _with_tier(_blueprints[0], "rare")
+	var B := EmergeCls.Beat
+	var rare: Color = Color.html(String(StoreCls.get_rarity_meta("rare")["color"]))
+	var beats: Array[String] = []
+	var infos: Array[Dictionary] = []
+	var entered: Array[int] = [0]
+	em.reveal_beat.connect(func(id: String, info: Dictionary):
+		beats.append(id)
+		infos.append(info)
+	)
+	em.reveal_specimen_pressed.connect(func(_b: Dictionary): entered[0] += 1)
+	var plate := _find_named(em, "EmergenceInfoPlate") as Control
+	var card := _find_named(em, "RevealCard") as Control
+	var skip := _find_named(em, "SkipRevealButton") as DS.DSButton
+	var meet := _find_named(em, "MeetCompanionButton") as DS.DSButton
+	var name_lbl := _find_named(em, "CreatureName") as Label
+	var chip := _find_named(em, "RarityChip") as DS.DSStatChip
+	var disc := _find_named(em, "DiscoveryBox") as Control
+	var shell: ShaderMaterial = em.get_shader_material()
+	var who: String = String(bp.get("display_name", ""))
+
+	# Rows that will be dealt.
+	var stat_rows: Array[Dictionary] = EmergeCls.stat_rows_for(bp)
+	var move_rows: Array[Dictionary] = EmergeCls.move_rows_for(bp)
+	var stat_labels: PackedStringArray = PackedStringArray()
+	for r in stat_rows:
+		stat_labels.append(String(r["label"]))
+	_assert(stat_labels == PackedStringArray(["Health", "Guard", "Speed", "Recovery", "Energy"]) and String(stat_rows[0]["value"]) == str(int(bp["combat_budget"]["stats"]["coherence_max"])), "%s: five stats with plain names and the blueprint's numbers (%s)" % [tag, str(stat_labels)])
+	_assert(move_rows.size() == 4 and String(move_rows[0]["value"]) == String(bp["abilities"][0]["display_name"]) and String(move_rows[3]["label"]) == "Signature" and not (move_rows[1]["colors"] as Array).is_empty(), "%s: four moves by name, with their slot and energy squares" % tag)
+
+	# Beat 1, the silhouette: a shape only. No name, no rarity, no stats.
+	_hold_at(em, bp, B.SILHOUETTE, 0.8)
+	await _settle(2)
+	_assert(em.get_phase() == EmergeCls.Phase.REVEAL and em.get_reveal_beat() == B.SILHOUETTE, "%s: the reveal opens on the silhouette" % tag)
+	_assert(em.is_shell_on() and shell != null and _overlays_on(em) >= 1 and is_zero_approx(float(shell.get_shader_parameter("u_reveal"))), "%s: every part of the creature wears the shell (%d parts)" % [tag, _overlays_on(em)])
+	_assert(not plate.is_visible_in_tree() and not card.is_visible_in_tree() and not _visible_texts(em).has(who), "%s: the silhouette shows neither name, rarity nor stats" % tag)
+	_assert(skip.is_visible_in_tree() and not em.is_meet_enabled(), "%s: the reveal can be skipped, and the world is not open yet" % tag)
+	_audit_fits(tag + " silhouette", em, res)
+	_assert_plain_words(tag + " silhouette", em)
+
+	# Beat 2, the rarity: colour on the creature's edge and on the stage light, and the tier named.
+	_hold_at(em, bp, B.RARITY, 0.6)
+	await _settle(2)
+	var rim: Variant = shell.get_shader_parameter("u_rim_color")
+	_assert(em.get_reveal_beat() == B.RARITY and rim is Color and (rim as Color).is_equal_approx(rare), "%s: the shell's edge takes the rarity colour (%s)" % [tag, str(rim)])
+	_assert((em.get("_stage_rim") as DirectionalLight3D).light_color.is_equal_approx(rare), "%s: the stage light takes the rarity colour" % tag)
+	_assert(plate.is_visible_in_tree() and chip.is_visible_in_tree() and chip.value == "RARE" and chip.swatch.is_equal_approx(rare), "%s: the tier is named beside an 8 px swatch (%s)" % [tag, chip.value])
+	_assert(not name_lbl.is_visible_in_tree() and em.is_shell_on() and is_zero_approx(float(shell.get_shader_parameter("u_reveal"))), "%s: the rarity is shown before the creature and before its name" % tag)
+	_audit_fits(tag + " rarity", em, res)
+
+	# Beat 3, the entrance: the line is part of the way up.
+	_hold_at(em, bp, B.ENTRANCE, 0.5)
+	var k: float = float(shell.get_shader_parameter("u_reveal"))
+	_assert(em.get_reveal_beat() == B.ENTRANCE and k > 0.2 and k < 0.8 and em.is_shell_on(), "%s: the line is part of the way up the creature (%.2f)" % [tag, k])
+	_hold_at(em, bp, B.VOICE, 0.1)
+	_assert(is_equal_approx(float(shell.get_shader_parameter("u_reveal")), 1.0) and not name_lbl.is_visible_in_tree(), "%s: the creature is whole before its name lands" % tag)
+
+	# Beat 5, the name.
+	_hold_at(em, bp, B.NAME, 0.4)
+	await _settle(2)
+	_assert(name_lbl.is_visible_in_tree() and name_lbl.text == who and name_lbl.get_theme_font_size("font_size") >= 40, "%s: the name lands in display type (%d px)" % [tag, name_lbl.get_theme_font_size("font_size")])
+	_assert(not disc.is_visible_in_tree() and not card.is_visible_in_tree(), "%s: a known species gets no new species line" % tag)
+	var subject: Rect2 = em.get_subject_rect()
+	_assert(subject.size.x >= 300.0 and not plate.get_global_rect().intersects(subject) and not skip.get_global_rect().intersects(subject), "%s: the creature keeps a square of at least 300 px that nothing covers (%s)" % [tag, str(subject)])
+	_audit_fits(tag + " name", em, res)
+	_assert_plain_words(tag + " name", em)
+
+	# Beats 7 and 8: stats, then moves, dealt one at a time.
+	_hold_at(em, bp, B.STATS, EmergeCls.STAT_LEAD_S - 0.05)
+	_assert(card.is_visible_in_tree() and em.get_stats_shown() == 0, "%s: the card arrives empty" % tag)
+	for i in range(5):
+		_hold_at(em, bp, B.STATS, EmergeCls.STAT_LEAD_S + EmergeCls.STAT_INTERVAL_S * float(i) + 0.02)
+		_assert(em.get_stats_shown() == i + 1 and em.get_moves_shown() == 0, "%s: stat %d is dealt on its own (%d shown)" % [tag, i + 1, em.get_stats_shown()])
+	for i in range(4):
+		_hold_at(em, bp, B.MOVES, EmergeCls.MOVE_LEAD_S + EmergeCls.MOVE_INTERVAL_S * float(i) + 0.02)
+		_assert(em.get_stats_shown() == 5 and em.get_moves_shown() == i + 1, "%s: move %d is dealt on its own (%d shown)" % [tag, i + 1, em.get_moves_shown()])
+	await _settle(2)
+	_assert(not em.is_shell_on() and _overlays_on(em) == 0, "%s: the shell is off once the creature is revealed" % tag)
+	_assert(not em.is_meet_enabled(), "%s: the world stays closed while moves are still being dealt" % tag)
+	subject = em.get_subject_rect()
+	_assert(subject.size.x >= 300.0 and not card.get_global_rect().intersects(subject) and not plate.get_global_rect().intersects(subject) and not plate.get_global_rect().intersects(card.get_global_rect()), "%s: beside the card the creature still has its square (%s)" % [tag, str(subject)])
+	_audit_fits(tag + " card", em, res)
+	_assert_plain_words(tag + " card", em)
+
+	# The end: the world opens, nothing enters it without the player.
+	em.set_preview_state(bp, 1.0)
+	await _settle(2)
+	_assert(em.get_reveal_beat() == B.DONE and em.is_meet_enabled() and not skip.is_visible_in_tree() and String(meet.caption).to_lower() == "enter the world", "%s: at the end the way into the world is open" % tag)
+	_assert(is_equal_approx((em.get("_turntable_pivot") as Node3D).rotation.y, EmergeCls.REST_YAW), "%s: the creature ends facing the player" % tag)
+	_audit_fits(tag + " done", em, res)
+
+	# The whole sequence, played: beats arrive in order, once each, and it waits at the end.
+	beats.clear()
+	em.start_emergence(bp, true)
+	var guard: int = 0
+	while em.is_processing() and guard < 2000:
+		em._process(0.05)
+		guard += 1
+	var want: Array[String] = ["silhouette", "rarity", "entrance", "voice", "name", "stats", "stat", "stat", "stat", "stat", "stat", "moves", "move", "move", "move", "move", "done"]
+	_assert(beats == want, "%s: a known species plays its beats in order (%s)" % [tag, ", ".join(beats)])
+	_assert(is_equal_approx(em.get_reveal_duration(), 9.5) and entered[0] == 0 and em.is_meet_enabled(), "%s: the reveal takes 9.5 s and then waits for the player" % tag)
+	_assert(String(infos[1].get("tier", "")) == "rare" and bool(infos[infos.size() - 1].get("voiced", false)) and not bool(infos[infos.size() - 1].get("skipped", true)), "%s: beats carry the tier, and the end says the creature was voiced" % tag)
+	meet.pressed.emit()
+	meet.pressed.emit()
+	_assert(entered[0] == 1, "%s: Enter the world takes the creature in once (%d)" % [tag, entered[0]])
+
+	# A new species: its own beat, with the pioneer's name, between the name and the stats.
+	beats.clear()
+	entered[0] = 0
+	var mythic: Dictionary = _with_tier(_blueprints[1] if _blueprints.size() > 1 else bp, "mythic")
+	em.start_emergence(mythic, true, {"is_first_discovery": true, "first_discoverer_name": "Ada"})
+	guard = 0
+	while em.is_processing() and guard < 2000:
+		em._process(0.05)
+		guard += 1
+	_assert(beats.find("discovery") == beats.find("name") + 1 and beats.find("discovery") < beats.find("stats") and beats.count("discovery") == 1, "%s: a new species gets its own beat after the name (%s)" % [tag, ", ".join(beats)])
+	_assert(is_equal_approx(em.get_reveal_duration(), 12.1) and em.is_first_discovery_reveal(), "%s: the new species reveal is 2.6 s longer" % tag)
+	_hold_at(em, mythic, B.DISCOVERY, 0.35, {"is_first_discovery": true, "first_discoverer_name": "Ada"})
+	await _settle(2)
+	var sweep: float = float(shell.get_shader_parameter("u_sweep"))
+	_assert(em.get_reveal_beat() == B.DISCOVERY and disc.is_visible_in_tree() and _visible_texts(em).has("First found by Ada") and _visible_texts(em).has("NEW SPECIES"), "%s: the new species line names its pioneer" % tag)
+	_assert(sweep > 0.0 and sweep <= 1.0 and em.is_shell_on() and chip.value == "MYTHIC", "%s: a registering line passes over the creature (%.2f)" % [tag, sweep])
+	subject = em.get_subject_rect()
+	_assert(subject.size.x >= 300.0 and not plate.get_global_rect().intersects(subject), "%s: the taller plate still leaves the creature its square (%s)" % [tag, str(subject)])
+	_audit_fits(tag + " discovery", em, res)
+	_assert_plain_words(tag + " discovery", em)
+
+	# Skipping: one press ends the reveal, the next enters the world, a third does nothing.
+	beats.clear()
+	infos.clear()
+	entered[0] = 0
+	em.start_emergence(bp, true)
+	for i in range(10):
+		em._process(0.05)
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.pressed = true
+	em._unhandled_key_input(space)
+	var skipped_want: Array[String] = ["silhouette", "done"]
+	_assert(beats == skipped_want and bool(infos[1].get("skipped", false)) and not bool(infos[1].get("voiced", true)), "%s: Space skips to the end, which says the creature has not been heard (%s)" % [tag, ", ".join(beats)])
+	_assert(em.get_reveal_beat() == B.DONE and em.is_meet_enabled() and not em.is_processing() and em.get_stats_shown() == 5 and em.get_moves_shown() == 4 and not em.is_shell_on() and name_lbl.is_visible_in_tree(), "%s: after a skip everything is shown" % tag)
+	_assert(entered[0] == 0, "%s: skipping does not enter the world" % tag)
+	em._unhandled_key_input(space)
+	em._unhandled_key_input(space)
+	_assert(entered[0] == 1, "%s: the next Space enters the world, once (%d)" % [tag, entered[0]])
+	skip.pressed.emit()
+	_assert(beats.size() == 2, "%s: skipping twice does nothing more" % tag)
+
+	# A new scan clears the stage.
+	em.begin_scan(ImageTexture.create_from_image(_banded_image(64, 64)))
+	await _settle(2)
+	_assert(em.get("_driver") == null and not plate.is_visible_in_tree() and not card.is_visible_in_tree() and not skip.is_visible_in_tree(), "%s: a new scan clears the last creature and its card" % tag)
+
+	_free_host(sv, host)
+	await _settle(2)
+	_assert(_orphans() <= before, "%s: frees with 0 orphans (before %d, after %d)" % [tag, before, _orphans()])

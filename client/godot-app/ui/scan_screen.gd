@@ -161,7 +161,7 @@ static func build_stage(sv: SubViewport) -> Dictionary:
 	cam.position = Vector3(0.0, 0.0, 2.75)
 	cam.current = true
 	pivot.add_child(cam)
-	return {"root": root3d, "pivot": pivot, "cam": cam}
+	return {"root": root3d, "pivot": pivot, "cam": cam, "key": key_l, "rim": rim_l}
 
 
 static func frame_stage(cam: Camera3D, subject_m: float, region: Rect2, vp_size: Vector2, fill: float = 0.70) -> void:

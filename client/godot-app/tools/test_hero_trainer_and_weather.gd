@@ -316,7 +316,7 @@ func _test_audio_v2_complete_audit() -> void:
 	var stats := ae.get_synthesized_bank_stats()
 	_assert(int(stats.get("bank_count", 0)) == 30, "Core prewarm remains exact 30 buffers (got %d)" % int(stats.get("bank_count", 0)))
 	_assert(float(stats.get("total_kb", 9999.0)) <= 1024.0, "Core prewarm strictly <= 1024 KB (got %.2f KB)" % float(stats.get("total_kb", 9999.0)))
-	_assert(AudioEngineCls.ALL_BANK_KEYS.size() == 85, "Audio 2.0 bank exposes all 85 stereo streams (got %d)" % AudioEngineCls.ALL_BANK_KEYS.size())
+	_assert(AudioEngineCls.ALL_BANK_KEYS.size() == 96, "Audio 2.0 bank exposes all 96 stereo streams, 85 plus the 11 reveal cues (got %d)" % AudioEngineCls.ALL_BANK_KEYS.size())
 	for req_k in ["music_raid_rally", "music_raid_phase1", "music_raid_overdrive", "step_stone", "step_wet_cobble", "step_grass", "squad_deploy", "squad_recall", "squad_command", "synchro_shift", "npc_dialogue_open", "npc_dialogue_select", "quest_complete_chime", "boss_part_break", "cry_kilnmug", "cry_voltcoil", "cry_percolark", "cry_platenclack"]:
 		_assert(AudioEngineCls.ALL_BANK_KEYS.has(req_k), "Audio 2.0 bank includes '%s'" % req_k)
 	ae.set_raid_music_phase(1)

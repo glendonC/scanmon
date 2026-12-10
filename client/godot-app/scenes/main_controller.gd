@@ -823,6 +823,7 @@ func _wire_signals() -> void:
 		set_ui_screen(SCREEN_SCAN)
 	)
 	emergence_screen.retry_scan_pressed.connect(_on_scan_retry_requested)
+	emergence_screen.reveal_beat.connect(_on_reveal_beat)
 
 	inspection_screen.step_into_nyc_pressed.connect(func():
 		if audio_engine != null:
@@ -979,6 +980,9 @@ func set_ui_screen(screen_name: String, animate: bool = true) -> void:
 	var target := screen_name.to_upper()
 	if target != SCREEN_TITLE and target != SCREEN_SCAN and target != SCREEN_EMERGENCE and target != SCREEN_INSPECT and target != SCREEN_MAP and target != SCREEN_PLAY and target != SCREEN_CREATOR:
 		target = SCREEN_INSPECT
+
+	if target == SCREEN_SCAN or target == SCREEN_EMERGENCE:
+		_prewarm_reveal_cues()
 
 	# Always restore real-time 1.0x speed whenever leaving/switching screens!
 	if target != SCREEN_PLAY:
@@ -1948,19 +1952,35 @@ func _on_emergence_reveal_specimen(bp: Dictionary) -> void:
 		inspection_screen.set_blueprints(golden_blueprints, existing_idx)
 	else:
 		add_scanned_specimen(bp, false)
-	var disc := UIKit.detect_discovery_badge(bp, _pending_emergence_meta)
 	if quest_store != null:
 		quest_store.record_scan_blueprint(bp)
 	_pending_emergence_is_new = false
 	_pending_emergence_meta = {}
+	# The reveal has already shown and voiced the creature: no second fanfare here.
 	set_ui_screen(SCREEN_INSPECT, true)
-	if inspection_screen != null:
-		inspection_screen.play_studio_materialization(2.1)
-	if audio_engine != null:
-		if String(disc.get("kind", "")) == "pioneer":
-			audio_engine.play_ui_sfx("first_discovery")
-		else:
-			audio_engine.play_creature_voice_for_blueprint(bp, "discover")
+
+
+func _on_reveal_beat(beat_id: String, info: Dictionary) -> void:
+	## Each beat of the reveal has its sound; the creature's own voice is heard as it becomes solid,
+	## or at the end when the reveal was skipped before that.
+	if audio_engine == null:
+		return
+	var skipped_unvoiced: bool = beat_id == "done" and bool(info.get("skipped", false)) and not bool(info.get("voiced", true))
+	if beat_id == "voice" or skipped_unvoiced:
+		audio_engine.play_creature_voice_for_blueprint(emergence_screen.get_blueprint(), "discover")
+	var cue: Dictionary = AudioEngineCls.reveal_cue_for_beat(beat_id, info)
+	if not cue.is_empty():
+		audio_engine.play_reveal_sfx(String(cue["key"]), float(cue["pitch"]))
+	if beat_id == "rarity" or beat_id == "name" or beat_id == "discovery":
+		platform_bridge.trigger_haptic("medium" if beat_id != "discovery" else "heavy")
+
+
+func _prewarm_reveal_cues() -> void:
+	## Builds the reveal's sounds one per frame ahead of time, so no beat stalls on its sound.
+	if audio_engine == null:
+		return
+	while is_inside_tree() and audio_engine.prewarm_reveal_bank(1) > 0:
+		await get_tree().process_frame
 
 
 func add_scanned_specimen(bp: Dictionary, switch_to_inspect: bool = false) -> int:
@@ -2023,7 +2043,9 @@ func _on_gateway_scan_completed(resp: Dictionary) -> void:
 			meta["encounter_mode"] = String(resp["growth_branch"])
 			merged_bp["encounter_mode"] = String(resp["growth_branch"])
 		if bool(resp.get("first_discovery", false)):
+			# The server says this scan founded the species, so this player is its pioneer.
 			meta["is_first_discovery"] = true
+			meta["first_discoverer_name"] = _local_player_name
 			merged_bp["is_first_discovery"] = true
 		if resp.has("pioneer_player_id"):
 			meta["first_discoverer_player_id"] = String(resp["pioneer_player_id"])

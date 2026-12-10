@@ -20,6 +20,7 @@ const DS = preload("res://ui/design_system.gd")
 const ScanScreenCls = preload("res://ui/scan_screen.gd")
 const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
 const RigDriver = preload("res://creatures/creature_rig_driver.gd")
+const ProgressionStoreCls = preload("res://sim_core/progression_store.gd")
 
 signal reveal_specimen_pressed(blueprint: Dictionary)
 signal rescan_pressed
@@ -27,12 +28,39 @@ signal rescan_pressed
 signal retry_scan_pressed
 ## One more fact about the photo has just appeared (for the tick sound).
 signal fact_revealed(index: int)
+## The reveal has reached a beat: "silhouette", "rarity", "entrance", "voice", "name", "discovery",
+## "stats", "moves", "done", and "stat" or "move" for each one dealt onto the card. `info` carries
+## what a sound needs: tier, index, first_discovery, and for "done" skipped and voiced.
+signal reveal_beat(beat_id: String, info: Dictionary)
 
 enum Phase { IDLE, WAITING, FAILED, REVEAL }
 
-const EMERGENCE_DURATION_S: float = 3.2
-const READY_AT: float = 0.92
+## The reveal, in the order things are shown. The creature is a dark shape first; its rarity is
+## seen and heard before it is; a line then passes up it and leaves it solid; it calls out; its
+## name lands; a new species gets its own moment; then its stats and its four moves are dealt.
+enum Beat { SILHOUETTE, RARITY, ENTRANCE, VOICE, NAME, DISCOVERY, STATS, MOVES, DONE }
+const BEAT_IDS: PackedStringArray = ["silhouette", "rarity", "entrance", "voice", "name", "discovery", "stats", "moves", "done"]
+const BEAT_LEN_S: PackedFloat32Array = [1.6, 1.5, 1.0, 0.9, 1.3, 2.6, 1.6, 1.6]
+const STAT_LEAD_S: float = 0.45
+const STAT_INTERVAL_S: float = 0.22
+const MOVE_LEAD_S: float = 0.20
+const MOVE_INTERVAL_S: float = 0.28
+const CARD_IN_S: float = 0.35
+const SPIN_S: float = 1.5
+const SWEEP_S: float = 0.7
+const REST_YAW: float = 0.58
+const STAT_FULL: float = 150.0
+const STAT_ROWS: Array[Dictionary] = [
+	{"key": "coherence_max", "label": "Health"},
+	{"key": "poise_max", "label": "Guard"},
+	{"key": "speed_rating", "label": "Speed"},
+	{"key": "recovery_rating", "label": "Recovery"},
+	{"key": "capacity_rating", "label": "Energy"},
+]
+const MOVE_SLOT_WORDS: Dictionary = {"basic": "Basic", "core_1": "Core", "core_2": "Core", "signature": "Signature"}
+const SHELL_SHADER: Shader = preload("res://shaders/creature_reveal_shell.gdshader")
 const INFO_W: float = 480.0
+const SKIP_W: float = 148.0
 const FACTS_W: float = 400.0
 const FACT_INTERVAL_S: float = 0.42
 const ANALYSIS_HOLD_S: float = 1.1
@@ -110,7 +138,7 @@ class FactList extends Control:
 	## What the server read off the photo, one row each. Rows appear one at a time: only the
 	## first `shown` rows are drawn. A row is text, a strip of colour swatches, or a 0..1 bar.
 	const ROW_H: float = 28.0
-	const LABEL_W: float = 152.0
+	var label_w: float = 152.0
 	var rows: Array[Dictionary] = []
 	var shown: int = 0
 
@@ -124,17 +152,27 @@ class FactList extends Control:
 		queue_redraw()
 
 	func set_shown(n: int) -> void:
-		shown = clampi(n, 0, rows.size())
-		queue_redraw()
+		var k: int = clampi(n, 0, rows.size())
+		if k != shown:
+			shown = k
+			queue_redraw()
 
 	func _draw() -> void:
 		for i in range(mini(shown, rows.size())):
 			var row: Dictionary = rows[i]
 			var y: float = ROW_H * float(i)
-			DS.draw_text(self, Rect2(0.0, y, LABEL_W - float(DS.SPACE_SM), ROW_H), String(row.get("label", "")), DS.Type.LABEL, DS.INK_2)
-			var vx: float = LABEL_W
-			var vw: float = size.x - LABEL_W
+			DS.draw_text(self, Rect2(0.0, y, label_w - float(DS.SPACE_SM), ROW_H), String(row.get("label", "")), DS.Type.LABEL, DS.INK_2)
+			var vx: float = label_w
+			var vw: float = size.x - label_w
 			match String(row.get("kind", "text")):
+				"move":
+					# A move: its name, then one 8 px square for each kind of energy it uses.
+					var kinds: Array = row.get("colors", [])
+					var pips_w: float = 14.0 * float(mini(2, kinds.size()))
+					var name_w: float = vw - pips_w - float(DS.SPACE_SM)
+					DS.draw_text(self, Rect2(vx, y, name_w, ROW_H), DS.fit_text(String(row.get("value", "")), DS.Type.BODY, name_w), DS.Type.BODY, DS.INK)
+					for c in range(mini(2, kinds.size())):
+						DS.draw_pip(self, Vector2(size.x - pips_w + 6.0 + float(c) * 14.0, y + ROW_H * 0.5), 8.0, kinds[c])
 				"swatches":
 					var cols: Array = row.get("colors", [])
 					for c in range(mini(4, cols.size())):
@@ -145,23 +183,6 @@ class FactList extends Control:
 					DS.draw_text(self, Rect2(size.x - num_w, y, num_w, ROW_H), String(row.get("value", "")), DS.Type.NUM, DS.INK, HORIZONTAL_ALIGNMENT_RIGHT)
 				_:
 					DS.draw_text(self, Rect2(vx, y, vw, ROW_H), DS.fit_text(String(row.get("value", "")), DS.Type.BODY, vw), DS.Type.BODY, DS.INK)
-
-
-class ProgressRail extends Control:
-	var ratio: float = 0.0
-
-	func _ready() -> void:
-		custom_minimum_size = Vector2(0.0, 4.0)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func set_ratio(r: float) -> void:
-		var k: float = clampf(r, 0.0, 1.0)
-		if not is_equal_approx(k, ratio):
-			ratio = k
-			queue_redraw()
-
-	func _draw() -> void:
-		DS.draw_bar(self, Rect2(Vector2.ZERO, size), ratio, DS.INK)
 
 
 var _phase: int = Phase.IDLE
@@ -193,6 +214,25 @@ var _discovery_meta: Dictionary = {}
 var _progress: float = 0.0
 var _auto_running: bool = false
 var _completed_emitted: bool = false
+var _reveal_t: float = 0.0
+var _beat_start: PackedFloat32Array = PackedFloat32Array()
+var _reveal_first: bool = false
+var _next_beat: int = 0
+var _stats_fired: int = 0
+var _moves_fired: int = 0
+var _voiced: bool = false
+var _rarity_tier: String = "common"
+var _rarity_color: Color = DS.INK_2
+var _stat_rows: Array[Dictionary] = []
+var _move_rows: Array[Dictionary] = []
+var _card_k: float = -1.0
+var _title_beat: int = -1
+var _stamp_full_h: float = 168.0
+var _shell_mat: ShaderMaterial = null
+var _shell_meshes: Array[MeshInstance3D] = []
+var _shell_saved: Array = []
+var _shell_on: bool = false
+var _stage_rim: DirectionalLight3D = null
 
 var _sub_container: SubViewportContainer = null
 var _sub_viewport: SubViewport = null
@@ -208,15 +248,15 @@ var _top_bar: PanelContainer = null
 var _header: DS.DSScreenHeader = null
 var _steps: DS.DSProgressSteps = null
 var _info_plate: PanelContainer = null
+var _rarity_chip: DS.DSStatChip = null
 var _name_lbl: Label = null
 var _origin_lbl: Label = null
-var _chip_row: HBoxContainer = null
-var _discovery_chip: DS.DSStatChip = null
-var _material_chip: DS.DSStatChip = null
-var _swatches: ScanScreenCls.SwatchStrip = null
-var _card_phase_lbl: Label = null
-var _top_pct_lbl: Label = null
-var _rail: ProgressRail = null
+var _discovery_box: VBoxContainer = null
+var _discovery_lbl: Label = null
+var _card: PanelContainer = null
+var _stat_list: FactList = null
+var _move_list: FactList = null
+var _btn_skip: DS.DSButton = null
 var _btn_reveal: DS.DSButton = null
 var _btn_rescan: DS.DSButton = null
 
@@ -234,7 +274,11 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and _stage_cam != null:
-		_update_stage_framing()
+		_card_k = -1.0
+		if _phase == Phase.REVEAL:
+			_apply_reveal()
+		else:
+			_update_stage_framing()
 
 
 func _exit_tree() -> void:
@@ -259,6 +303,8 @@ func begin_scan(photo: Texture2D) -> void:
 	set_process(false)
 	_free_driver()
 	_blueprint = {}
+	if _stage_rim != null:
+		_stage_rim.light_color = DS.SIGNAL
 	_wait_started_msec = Time.get_ticks_msec()
 	_wait_rows = [{"id": "sent", "label": "Photo sent", "state": "current"}]
 	_clear_analysis()
@@ -482,43 +528,96 @@ static func wait_note_for_stage(stage_id: String) -> String:
 # Public API: the reveal
 # =============================================================================
 func start_emergence(bp: Dictionary, auto_advance: bool = true, discovery_meta: Dictionary = {}) -> void:
-	_phase = Phase.REVEAL
-	_clear_analysis()
-	if _wait_timer != null:
-		_wait_timer.stop()
-	_blueprint = bp
-	_discovery_meta = discovery_meta.duplicate()
-	_apply_blueprint_visuals(bp)
-	_progress = 0.0
-	_completed_emitted = false
+	## Plays the reveal from its first beat. With `auto_advance` off it holds on the first frame.
+	_enter_reveal(bp, discovery_meta)
+	_reveal_t = 0.0
 	_auto_running = auto_advance
 	set_process(auto_advance)
-	_sync_phase_ui()
-	_sync_progress_ui()
+	_apply_reveal()
+	if auto_advance:
+		_fire_due_beats()
 
 
 func set_preview_state(bp: Dictionary, progress: float, _shader_time: float = 1.65, discovery_meta: Dictionary = {}) -> void:
-	_phase = Phase.REVEAL
-	_clear_analysis()
-	if _wait_timer != null:
-		_wait_timer.stop()
-	set_process(false)
-	_sync_phase_ui()
-	_blueprint = bp
-	_discovery_meta = discovery_meta.duplicate()
-	_apply_blueprint_visuals(bp)
+	## Holds the reveal still at a fraction of its length, silently (captures and layout checks).
+	_enter_reveal(bp, discovery_meta)
 	_auto_running = false
-	_progress = clampf(progress, 0.0, 1.0)
-	# A preview holds still, three-quarters on to the camera (the old shader clock is unused).
-	_spin_yaw = 0.58
-	if _turntable_pivot != null:
-		_turntable_pivot.rotation = Vector3(ScanScreenCls.STAGE_PITCH, _spin_yaw, 0.0)
-	_sync_progress_ui()
+	set_process(false)
+	_reveal_t = clampf(progress, 0.0, 1.0) * get_reveal_duration()
+	_next_beat = Beat.DONE + 1
+	_stats_fired = _stat_rows.size()
+	_moves_fired = _move_rows.size()
+	_apply_reveal()
+
+
+func skip_reveal() -> void:
+	## Jumps to the end of the reveal: everything shown, the way into the world open.
+	if _phase != Phase.REVEAL or _reveal_t >= get_reveal_duration():
+		return
+	_reveal_t = get_reveal_duration()
+	_auto_running = false
+	set_process(false)
+	_next_beat = Beat.DONE + 1
+	_stats_fired = _stat_rows.size()
+	_moves_fired = _move_rows.size()
+	_apply_reveal()
+	reveal_beat.emit("done", {"tier": _rarity_tier, "first_discovery": _reveal_first, "skipped": true, "voiced": _voiced})
+
+
+func enter_world() -> void:
+	## The player takes the creature into the world. Only once, and only when the reveal is over.
+	if _phase != Phase.REVEAL or _completed_emitted or not is_meet_enabled():
+		return
+	_completed_emitted = true
+	reveal_specimen_pressed.emit(_blueprint)
+
+
+func get_blueprint() -> Dictionary:
+	return _blueprint
+
+
+func get_reveal_duration() -> float:
+	return _beat_start[Beat.DONE] if _beat_start.size() > Beat.DONE else 0.0
+
+
+func get_reveal_time() -> float:
+	return _reveal_t
+
+
+func get_beat_start(beat: int) -> float:
+	return _beat_start[beat] if beat >= 0 and beat < _beat_start.size() else 0.0
+
+
+func get_reveal_beat() -> int:
+	## The beat the reveal is in. A creature that is not a new species never enters DISCOVERY.
+	var beat: int = Beat.SILHOUETTE
+	for i in range(_beat_start.size()):
+		if i == Beat.DISCOVERY and not _reveal_first:
+			continue
+		if _reveal_t >= _beat_start[i] - 0.0001:
+			beat = i
+	return beat
+
+
+func is_first_discovery_reveal() -> bool:
+	return _reveal_first
+
+
+func is_shell_on() -> bool:
+	return _shell_on
+
+
+func get_stats_shown() -> int:
+	return _stat_list.shown if _stat_list != null else 0
+
+
+func get_moves_shown() -> int:
+	return _move_list.shown if _move_list != null else 0
 
 
 func get_shader_material() -> ShaderMaterial:
-	## Kept for callers of the old halftone card. The reveal is a real 3D stage now.
-	return null
+	## The shell the creature wears until the line has passed up it.
+	return _shell_mat
 
 
 func get_progress() -> float:
@@ -530,49 +629,111 @@ func is_meet_enabled() -> bool:
 
 
 func get_subject_rect() -> Rect2:
-	## The square the creature is framed in: between the header and the info plate.
+	## The square the creature is framed in: under the header, above the name plate, and to the
+	## left of the card once the card is on screen.
+	var k: float = clampf(_card_k, 0.0, 1.0)
+	var region_w: float = size.x - k * (ScanScreenCls.PANEL_W + ScanScreenCls.FLOW_MARGIN)
 	var top: float = ScanScreenCls.FLOW_TOP
-	var bottom: float = _info_plate.position.y if _info_plate != null else size.y
+	var bottom: float = size.y - float(DS.SPACE_XL) - _stamp_full_h
 	var avail_h: float = maxf(0.0, bottom - top - float(DS.SPACE_XL) * 2.0)
-	var side: float = minf(avail_h, size.x - float(DS.SPACE_XXXL) * 2.0)
+	var side: float = minf(avail_h, region_w - float(DS.SPACE_XXXL) * 2.0)
 	var cy: float = top + float(DS.SPACE_XL) + avail_h * 0.5
-	return Rect2(roundf(size.x * 0.5 - side * 0.5), roundf(cy - side * 0.5), side, side)
+	return Rect2(roundf(region_w * 0.5 - side * 0.5), roundf(cy - side * 0.5), side, side)
+
+
+static func stat_rows_for(bp: Dictionary) -> Array[Dictionary]:
+	## The five stats, in the order they are dealt.
+	var rows: Array[Dictionary] = []
+	var budget: Dictionary = bp.get("combat_budget", {}) as Dictionary
+	var stats: Dictionary = budget.get("stats", {}) as Dictionary
+	for spec in STAT_ROWS:
+		if not stats.has(String(spec["key"])):
+			continue
+		var v: float = float(stats[String(spec["key"])])
+		rows.append({"kind": "bar", "id": String(spec["key"]), "label": String(spec["label"]), "ratio": clampf(v / STAT_FULL, 0.0, 1.0), "value": "%d" % int(round(v))})
+	return rows
+
+
+static func move_rows_for(bp: Dictionary) -> Array[Dictionary]:
+	## The creature's moves (four of them), in the order they are dealt.
+	var rows: Array[Dictionary] = []
+	var raw: Variant = bp.get("abilities", [])
+	if typeof(raw) != TYPE_ARRAY:
+		return rows
+	for ab in (raw as Array):
+		if typeof(ab) != TYPE_DICTIONARY or rows.size() >= 4:
+			continue
+		var d: Dictionary = ab
+		var slot: String = String(d.get("slot", ""))
+		var cols: Array[Color] = []
+		var tags: Variant = d.get("channel_tags", [])
+		if typeof(tags) == TYPE_ARRAY:
+			for tag in (tags as Array):
+				cols.append(UIKit.get_channel_color(String(tag)))
+		rows.append({"kind": "move", "id": slot, "label": String(MOVE_SLOT_WORDS.get(slot, slot.replace("_", " ").capitalize())), "value": ScanScreenCls.clean_copy(String(d.get("display_name", "Move"))), "colors": cols})
+	return rows
 
 
 # =============================================================================
-# Internals
+# Internals: the reveal
 # =============================================================================
+func _enter_reveal(bp: Dictionary, discovery_meta: Dictionary) -> void:
+	_phase = Phase.REVEAL
+	_clear_analysis()
+	if _wait_timer != null:
+		_wait_timer.stop()
+	_blueprint = bp
+	_discovery_meta = discovery_meta.duplicate()
+	_completed_emitted = false
+	_next_beat = 0
+	_stats_fired = 0
+	_moves_fired = 0
+	_voiced = false
+	_card_k = -1.0
+	_title_beat = -1
+	_reveal_first = bool(_discovery_meta.get("is_first_discovery", false))
+	_beat_start.resize(Beat.DONE + 1)
+	var at: float = 0.0
+	for i in range(Beat.DONE):
+		_beat_start[i] = at
+		if i != Beat.DISCOVERY or _reveal_first:
+			at += BEAT_LEN_S[i]
+	_beat_start[Beat.DONE] = at
+	_apply_blueprint_visuals(bp)
+	_sync_phase_ui()
+
+
 func _apply_blueprint_visuals(bp: Dictionary) -> void:
-	var tax: Dictionary = bp.get("taxonomy", {})
-	var dom_mat: String = String(tax.get("dominant_material", "ceramic_mineral"))
-	var pal: Dictionary = UIKit.get_material_palette(dom_mat)
-	var display_name: String = String(bp.get("display_name", "Scanmon"))
-
-	if _header != null:
-		_header.set_title("%s is emerging" % display_name, "Optical scan")
+	var display_name: String = ScanScreenCls.clean_copy(String(bp.get("display_name", "Scanmon")))
+	_rarity_tier = ProgressionStoreCls.get_blueprint_rarity_tier(bp)
+	var rarity: Dictionary = ProgressionStoreCls.get_rarity_meta(_rarity_tier)
+	_rarity_color = Color.html(String(rarity.get("color", ""))) if Color.html_is_valid(String(rarity.get("color", ""))) else DS.INK_2
+	if _rarity_chip != null:
+		_rarity_chip.configure("Rarity", String(rarity.get("label", _rarity_tier)).to_upper(), _rarity_color)
 	if _name_lbl != null:
 		_name_lbl.text = display_name
 	if _origin_lbl != null:
-		_origin_lbl.text = "from %s" % UIKit.short_origin_descriptor(bp)
+		var ident: Dictionary = bp.get("personal_identity", {}) as Dictionary
+		var mood: String = String(ident.get("temperament", "")).strip_edges()
+		var origin: String = ScanScreenCls.clean_copy(UIKit.short_origin_descriptor(bp))
+		_origin_lbl.text = ("%s creature, from %s" % [mood.capitalize(), origin]) if not mood.is_empty() else ("From %s" % origin)
+	if _discovery_lbl != null:
+		var pioneer: String = String(_discovery_meta.get("first_discoverer_name", "")).strip_edges()
+		_discovery_lbl.text = ("First found by %s" % pioneer) if not pioneer.is_empty() else "Nobody has found one before"
+	_stat_rows = stat_rows_for(bp)
+	_move_rows = move_rows_for(bp)
+	if _stat_list != null:
+		_stat_list.set_rows(_stat_rows)
+	if _move_list != null:
+		_move_list.set_rows(_move_rows)
 
-	var disc_info: Dictionary = UIKit.detect_discovery_badge(bp, _discovery_meta)
-	var disc_kind: String = String(disc_info.get("kind", "canonical"))
-	if _discovery_chip != null:
-		if disc_kind == "pioneer":
-			_discovery_chip.configure("First discovery")
-			_discovery_chip.visible = true
-		elif disc_kind == "variant":
-			_discovery_chip.configure("Form variant")
-			_discovery_chip.visible = true
-		else:
-			_discovery_chip.visible = false
-	if _material_chip != null:
-		_material_chip.configure("Material", String(pal.get("label", dom_mat.replace("_", " "))).capitalize())
-	if _swatches != null:
-		var cols: Array[Color] = []
-		for hx in UIKit.extract_four_swatches(bp):
-			cols.append(Color.html(String(hx)))
-		_swatches.set_colors(cols)
+	# The name plate keeps the room it needs at its fullest, so the creature never moves under it.
+	if _info_plate != null and _discovery_box != null:
+		_rarity_chip.visible = true
+		_name_lbl.visible = true
+		_origin_lbl.visible = true
+		_discovery_box.visible = _reveal_first
+		_stamp_full_h = maxf(96.0, _info_plate.get_combined_minimum_size().y)
 
 	var species: String = String(bp.get("species_id", display_name))
 	if _driver == null or species != _driver_species:
@@ -594,13 +755,30 @@ func _mount_creature(bp: Dictionary, species: String) -> void:
 	_driver._process(0.02)
 	var h_m: float = float(drv.get_capsule_spec().get("height_m", 0.9))
 	_subject_m = ScanScreenCls.subject_extent_m(drv)
+	var mid_y: float = clampf(h_m * 0.52, 0.30, 0.70)
+	var foot_y: float = 0.0
+	var tall_m: float = clampf(h_m * 1.12, 0.65, 2.4)
+	_collect_shell_meshes(_driver)
+	# Frame and reveal the creature by what is really there: some float well above their feet.
+	var box: AABB = _measure_creature()
+	if box.size.y > 0.05:
+		mid_y = box.get_center().y
+		foot_y = box.position.y
+		tall_m = clampf(box.size.y, 0.25, 3.0)
+		_subject_m = clampf(maxf(box.size.y, maxf(box.size.x, box.size.z)) * 1.14, 0.5, 3.4)
 	if _turntable_pivot != null:
-		_turntable_pivot.position = Vector3(0.0, clampf(h_m * 0.52, 0.30, 0.70), 0.0)
+		_turntable_pivot.position = Vector3(0.0, mid_y, 0.0)
+	if _shell_mat != null:
+		_shell_mat.set_shader_parameter("u_origin_y", foot_y)
+		_shell_mat.set_shader_parameter("u_height_m", tall_m)
 	_update_stage_framing()
 	_sync_active_state()
 
 
 func _free_driver() -> void:
+	_shell_meshes.clear()
+	_shell_saved.clear()
+	_shell_on = false
 	if _driver != null and is_instance_valid(_driver):
 		if _driver.get_parent() != null:
 			_driver.get_parent().remove_child(_driver)
@@ -609,46 +787,183 @@ func _free_driver() -> void:
 	_driver_species = ""
 
 
-func _process(delta: float) -> void:
-	if not visible or not _auto_running:
+func _collect_shell_meshes(node: Node) -> void:
+	if node is MeshInstance3D:
+		_shell_meshes.append(node as MeshInstance3D)
+	for child in node.get_children():
+		_collect_shell_meshes(child)
+
+
+func _measure_creature() -> AABB:
+	## The box around every visible part of the creature, in the stage's space.
+	var box := AABB()
+	var any: bool = false
+	if _driver == null or not _driver.is_inside_tree():
+		return box
+	for mi in _shell_meshes:
+		if not is_instance_valid(mi) or mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var part: AABB = mi.global_transform * mi.get_aabb()
+		box = part if not any else box.merge(part)
+		any = true
+	return box
+
+
+func _set_shell(on: bool) -> void:
+	## Lays the shell over every part of the creature, or takes it off and puts back what was there.
+	if on == _shell_on or _shell_mat == null:
 		return
-	if _turntable_pivot != null:
-		_spin_yaw += delta * 0.28
-		_turntable_pivot.rotation = Vector3(ScanScreenCls.STAGE_PITCH, _spin_yaw, 0.0)
-	_progress = minf(1.0, _progress + delta / EMERGENCE_DURATION_S)
-	_sync_progress_ui()
-	if _progress >= 1.0 and not _completed_emitted:
-		_completed_emitted = true
+	_shell_on = on
+	if on:
+		_shell_saved.clear()
+		for mi in _shell_meshes:
+			_shell_saved.append(mi.material_overlay if is_instance_valid(mi) else null)
+			if is_instance_valid(mi):
+				mi.material_overlay = _shell_mat
+	else:
+		for i in range(_shell_meshes.size()):
+			if is_instance_valid(_shell_meshes[i]):
+				_shell_meshes[i].material_overlay = _shell_saved[i] if i < _shell_saved.size() else null
+		_shell_saved.clear()
+
+
+func _process(delta: float) -> void:
+	if not visible or not _auto_running or _phase != Phase.REVEAL:
+		return
+	_reveal_t = minf(get_reveal_duration(), _reveal_t + delta)
+	_apply_reveal()
+	_fire_due_beats()
+	if _reveal_t >= get_reveal_duration():
 		_auto_running = false
 		set_process(false)
-		reveal_specimen_pressed.emit(_blueprint)
 
 
-func _sync_progress_ui() -> void:
-	var pct: int = int(round(_progress * 100.0))
-	if _top_pct_lbl != null:
-		_top_pct_lbl.text = "%d%%" % pct
-	if _card_phase_lbl != null:
-		if _progress < 0.30:
-			_card_phase_lbl.text = "Reading shape and color"
-		elif _progress < 0.65:
-			_card_phase_lbl.text = "Shaping your companion"
-		elif _progress < READY_AT:
-			_card_phase_lbl.text = "Waking up"
-		else:
-			_card_phase_lbl.text = "Ready to meet"
-	if _rail != null:
-		_rail.set_ratio(_progress)
+func _fire_due_beats() -> void:
+	while _next_beat <= Beat.DONE and _reveal_t >= _beat_start[_next_beat] - 0.0001:
+		var beat: int = _next_beat
+		_next_beat += 1
+		if beat == Beat.DISCOVERY and not _reveal_first:
+			continue
+		if beat == Beat.DONE:
+			_fire_due_deals()
+		if beat == Beat.VOICE:
+			_voiced = true
+			if _driver != null and is_instance_valid(_driver):
+				_driver.trigger_studio_showcase("pet", _rarity_color)
+		elif beat == Beat.DISCOVERY and _driver != null and is_instance_valid(_driver):
+			_driver.trigger_studio_showcase("special", _rarity_color)
+		reveal_beat.emit(BEAT_IDS[beat], {"tier": _rarity_tier, "first_discovery": _reveal_first, "skipped": false, "voiced": _voiced})
+	_fire_due_deals()
+
+
+func _fire_due_deals() -> void:
+	var stats: int = _dealt(Beat.STATS, STAT_LEAD_S, STAT_INTERVAL_S, _stat_rows.size())
+	while _stats_fired < stats:
+		reveal_beat.emit("stat", {"index": _stats_fired})
+		_stats_fired += 1
+	var moves: int = _dealt(Beat.MOVES, MOVE_LEAD_S, MOVE_INTERVAL_S, _move_rows.size())
+	while _moves_fired < moves:
+		reveal_beat.emit("move", {"index": _moves_fired})
+		_moves_fired += 1
+
+
+func _dealt(beat: int, lead_s: float, interval_s: float, total: int) -> int:
+	## How many rows of a list are on the card at the current time.
+	var since: float = _reveal_t - _beat_start[beat] - lead_s
+	if since < 0.0:
+		return 0
+	return clampi(int(floor(since / interval_s)) + 1, 0, total)
+
+
+func _apply_reveal() -> void:
+	## Everything on screen during the reveal follows from the time cursor, so any moment of it
+	## can be shown, held or skipped to.
+	if _beat_start.size() <= Beat.DONE:
+		return
+	var t: float = _reveal_t
+	var total: float = maxf(0.001, get_reveal_duration())
+	_progress = clampf(t / total, 0.0, 1.0)
+	var beat: int = get_reveal_beat()
+	var t_rarity: float = _beat_start[Beat.RARITY]
+	var t_entrance: float = _beat_start[Beat.ENTRANCE]
+	var t_name: float = _beat_start[Beat.NAME]
+	var t_discovery: float = _beat_start[Beat.DISCOVERY]
+	var t_stats: float = _beat_start[Beat.STATS]
+	var rarity_k: float = smoothstep(t_rarity, t_rarity + 0.25, t)
+	var done: bool = t >= total - 0.0001
+
+	# The creature: a dark shape, then its rarity on its edge, then the line that leaves it solid.
+	_set_shell(t < t_stats)
+	if _shell_mat != null:
+		var sweep: float = -1.0
+		if _reveal_first and t >= t_discovery and t < t_discovery + SWEEP_S * 2.0:
+			sweep = pingpong((t - t_discovery) / SWEEP_S, 1.0)
+		_shell_mat.set_shader_parameter("u_rim_color", DS.INK_2.lerp(_rarity_color, rarity_k))
+		_shell_mat.set_shader_parameter("u_rim_gain", smoothstep(0.0, 0.6, t) * lerpf(0.85, 1.25, rarity_k))
+		_shell_mat.set_shader_parameter("u_reveal", smoothstep(0.0, 1.0, (t - t_entrance) / BEAT_LEN_S[Beat.ENTRANCE]))
+		_shell_mat.set_shader_parameter("u_sweep", sweep)
+	if _stage_rim != null:
+		_stage_rim.light_color = DS.SIGNAL.lerp(_rarity_color, rarity_k)
+	if _turntable_pivot != null:
+		# A slow turn while it is a shape, one full turn as it becomes solid, then it faces the player.
+		var left: float = TAU + (t_entrance - t) * 0.42 if t < t_entrance else TAU * (1.0 - smoothstep(0.0, 1.0, (t - t_entrance) / SPIN_S))
+		_spin_yaw = REST_YAW - left
+		_turntable_pivot.rotation = Vector3(ScanScreenCls.STAGE_PITCH, _spin_yaw, 0.0)
+
+	# The plate under the creature: rarity, then the name, then a new species.
+	if _info_plate != null:
+		_info_plate.visible = t >= t_rarity
+		_rarity_chip.visible = t >= t_rarity
+		_name_lbl.visible = t >= t_name
+		_origin_lbl.visible = t >= t_name
+		_discovery_box.visible = _reveal_first and t >= t_discovery
+	if _header != null and beat != _title_beat:
+		_title_beat = beat
+		_header.set_title(_reveal_title(beat), "Optical scan")
 	if _steps != null:
 		_steps.set_progress(1, _progress)
+
+	# The card: stats, then moves, one at a time.
+	var card_k: float = smoothstep(t_stats, t_stats + CARD_IN_S, t)
+	if _card != null:
+		_card.visible = card_k > 0.0
+		_card.modulate.a = card_k
+	if _stat_list != null:
+		_stat_list.set_shown(_dealt(Beat.STATS, STAT_LEAD_S, STAT_INTERVAL_S, _stat_rows.size()))
+	if _move_list != null:
+		_move_list.set_shown(_dealt(Beat.MOVES, MOVE_LEAD_S, MOVE_INTERVAL_S, _move_rows.size()))
 	if _btn_reveal != null:
-		_btn_reveal.set_disabled(_progress < READY_AT)
-	# The creature grows out of the stage and settles at full size just before it is ready.
-	if _driver != null and is_instance_valid(_driver):
-		var k: float = smoothstep(0.0, READY_AT, _progress)
-		_driver.scale = Vector3.ONE * lerpf(0.35, 1.0, k)
-	if _sub_container != null:
-		_sub_container.modulate.a = lerpf(0.25, 1.0, smoothstep(0.0, 0.5, _progress))
+		_btn_reveal.set_disabled(not done)
+	if _btn_skip != null:
+		_btn_skip.visible = not done
+	if not is_equal_approx(card_k, _card_k):
+		_card_k = card_k
+		_layout_reveal()
+
+
+func _layout_reveal() -> void:
+	## The creature and its plate sit in the middle of whatever the card leaves free.
+	var region_w: float = size.x - clampf(_card_k, 0.0, 1.0) * (ScanScreenCls.PANEL_W + ScanScreenCls.FLOW_MARGIN)
+	if _info_plate != null:
+		var cx: float = roundf(region_w * 0.5)
+		_info_plate.offset_left = cx - INFO_W * 0.5
+		_info_plate.offset_right = cx + INFO_W * 0.5
+	_update_stage_framing()
+
+
+func _reveal_title(beat: int) -> String:
+	var creature: String = ScanScreenCls.clean_copy(String(_blueprint.get("display_name", "your creature")))
+	match beat:
+		Beat.SILHOUETTE:
+			return "Something is taking shape"
+		Beat.RARITY, Beat.ENTRANCE, Beat.VOICE:
+			var tier: String = _rarity_tier.to_lower()
+			return "%s %s creature" % ["An" if tier.left(1) in ["a", "e", "i", "o", "u"] else "A", tier]
+		Beat.NAME:
+			return "%s has arrived" % creature
+		Beat.DISCOVERY:
+			return "New species discovered"
+	return "Meet %s" % creature
 
 
 func _sync_phase_ui() -> void:
@@ -658,16 +973,19 @@ func _sync_phase_ui() -> void:
 		_wait_panel.visible = waiting
 	if _photo_region != null:
 		_photo_region.visible = waiting
-	if _info_plate != null:
-		_info_plate.visible = not waiting
+	if _phase != Phase.REVEAL:
+		if _info_plate != null:
+			_info_plate.visible = false
+		if _card != null:
+			_card.visible = false
+		if _btn_skip != null:
+			_btn_skip.visible = false
 	if _btn_retry != null:
 		_btn_retry.visible = _phase == Phase.FAILED
 	if _btn_show != null:
 		_btn_show.visible = _phase == Phase.WAITING and not _pending_bp.is_empty()
 	if _wait_caption != null:
 		_wait_caption.text = "WHAT HAPPENED" if _phase == Phase.FAILED else "WHAT THE SERVER IS DOING"
-	if _sub_container != null and waiting:
-		_sub_container.modulate.a = 1.0
 
 
 func _sync_wait_rows() -> void:
@@ -696,6 +1014,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif _phase == Phase.WAITING and not _pending_bp.is_empty():
 		get_viewport().set_input_as_handled()
 		skip_analysis()
+	elif _phase == Phase.REVEAL and _reveal_t < get_reveal_duration():
+		get_viewport().set_input_as_handled()
+		skip_reveal()
+	elif _phase == Phase.REVEAL and not _completed_emitted:
+		get_viewport().set_input_as_handled()
+		enter_world()
 
 
 # =============================================================================
@@ -928,77 +1252,106 @@ func _build_ui() -> void:
 	_top_bar = ScanScreenCls.make_top_bar(_header)
 	add_child(_top_bar)
 
-	# 3. One info plate under the creature.
+	_stage_rim = stage["rim"]
+	_shell_mat = ShaderMaterial.new()
+	_shell_mat.shader = SHELL_SHADER
+	_shell_mat.set_shader_parameter("u_body_color", Color(DS.INPUT, 1.0))
+
+	# 3. The plate under the creature: its rarity, then its name, then a new species.
 	_info_plate = DS.make_panel(DS.SPACE_LG)
 	_info_plate.name = "EmergenceInfoPlate"
-	_info_plate.mouse_filter = Control.MOUSE_FILTER_STOP
-	_info_plate.anchor_left = 0.5
-	_info_plate.anchor_right = 0.5
+	_info_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info_plate.visible = false
 	_info_plate.anchor_top = 1.0
 	_info_plate.anchor_bottom = 1.0
-	_info_plate.offset_left = -INFO_W * 0.5
-	_info_plate.offset_right = INFO_W * 0.5
+	_info_plate.offset_left = 0.0
+	_info_plate.offset_right = INFO_W
 	_info_plate.offset_bottom = -float(DS.SPACE_XL)
 	_info_plate.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_info_plate)
 
-	var col := DS.make_col(DS.SPACE_MD)
+	var col := DS.make_col(DS.SPACE_SM)
 	_info_plate.add_child(col)
-
-	var name_row := DS.make_row(DS.SPACE_SM)
-	col.add_child(name_row)
-	_name_lbl = DS.make_label("Kilnmug", DS.Type.HEADING, DS.INK)
-	name_row.add_child(_name_lbl)
+	_rarity_chip = DS.make_stat_chip("Rarity", "COMMON", DS.INK_2)
+	_rarity_chip.name = "RarityChip"
+	_rarity_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(_rarity_chip)
+	_name_lbl = DS.make_label("Kilnmug", DS.Type.DISPLAY, DS.INK)
+	_name_lbl.name = "CreatureName"
+	_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_name_lbl.clip_text = true
+	col.add_child(_name_lbl)
 	_origin_lbl = DS.make_label("from ceramic mug", DS.Type.BODY, DS.INK_2)
-	_origin_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_origin_lbl.name = "CreatureOrigin"
 	_origin_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_origin_lbl.clip_text = true
-	name_row.add_child(_origin_lbl)
+	col.add_child(_origin_lbl)
+	_discovery_box = DS.make_col(DS.SPACE_SM)
+	_discovery_box.name = "DiscoveryBox"
+	_discovery_box.visible = false
+	col.add_child(_discovery_box)
+	_discovery_box.add_child(DS.make_hairline())
+	var disc_row := DS.make_row(DS.SPACE_MD)
+	_discovery_box.add_child(disc_row)
+	disc_row.add_child(DS.make_label("NEW SPECIES", DS.Type.LABEL, DS.INK))
+	_discovery_lbl = DS.make_label("Nobody has found one before", DS.Type.BODY, DS.INK_2)
+	_discovery_lbl.name = "DiscoveryLine"
+	_discovery_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_discovery_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_discovery_lbl.clip_text = true
+	disc_row.add_child(_discovery_lbl)
 
-	_chip_row = DS.make_row(DS.SPACE_SM)
-	col.add_child(_chip_row)
-	_discovery_chip = DS.make_stat_chip("First discovery")
-	_discovery_chip.name = "DiscoveryChip"
-	_discovery_chip.visible = false
-	_chip_row.add_child(_discovery_chip)
-	_material_chip = DS.make_stat_chip("Material", "Ceramic mineral")
-	_material_chip.name = "MaterialChip"
-	_chip_row.add_child(_material_chip)
-	_swatches = ScanScreenCls.SwatchStrip.new()
-	_swatches.name = "PigmentSwatches"
-	_swatches.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_chip_row.add_child(_swatches)
-
-	var phase_row := DS.make_row(DS.SPACE_SM)
-	col.add_child(phase_row)
-	_card_phase_lbl = DS.make_label("Shaping your companion", DS.Type.LABEL, DS.INK_2)
-	_card_phase_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	phase_row.add_child(_card_phase_lbl)
-	_top_pct_lbl = DS.make_label("0%", DS.Type.NUM, DS.INK)
-	_top_pct_lbl.name = "ProgressPercent"
-	phase_row.add_child(_top_pct_lbl)
-
-	_rail = ProgressRail.new()
-	_rail.name = "ProgressRail"
-	col.add_child(_rail)
-
-	var btn_row := DS.make_row(DS.SPACE_SM)
-	col.add_child(btn_row)
-	_btn_reveal = DS.make_button("Meet companion", DS.DSButton.Kind.PRIMARY, DS.SIGNAL, "", DS.BTN_H, true)
+	# 4. The card: stats and moves are dealt onto it, and the way into the world is at its foot.
+	_card = DS.make_panel(DS.SPACE_XL)
+	_card.name = "RevealCard"
+	_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_card.visible = false
+	_card.anchor_left = 1.0
+	_card.anchor_right = 1.0
+	_card.anchor_bottom = 1.0
+	_card.offset_left = -(ScanScreenCls.PANEL_W + ScanScreenCls.FLOW_MARGIN)
+	_card.offset_right = -ScanScreenCls.FLOW_MARGIN
+	_card.offset_top = ScanScreenCls.FLOW_TOP
+	_card.offset_bottom = -ScanScreenCls.FLOW_MARGIN
+	add_child(_card)
+	var ccol := DS.make_col(DS.SPACE_MD)
+	_card.add_child(ccol)
+	ccol.add_child(DS.make_label("STATS", DS.Type.CAPTION, DS.INK_3))
+	_stat_list = FactList.new()
+	_stat_list.name = "RevealStatList"
+	_stat_list.label_w = 112.0
+	ccol.add_child(_stat_list)
+	ccol.add_child(DS.make_hairline())
+	ccol.add_child(DS.make_label("MOVES", DS.Type.CAPTION, DS.INK_3))
+	_move_list = FactList.new()
+	_move_list.name = "RevealMoveList"
+	_move_list.label_w = 112.0
+	ccol.add_child(_move_list)
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ccol.add_child(spacer)
+	_btn_reveal = DS.make_button("Enter the world", DS.DSButton.Kind.PRIMARY, DS.SIGNAL, "SPACE", DS.BTN_H_LG, true)
 	_btn_reveal.name = "MeetCompanionButton"
-	_btn_reveal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_reveal.set_disabled(true)
-	_btn_reveal.pressed.connect(func():
-		_auto_running = false
-		set_process(false)
-		reveal_specimen_pressed.emit(_blueprint)
-	)
-	btn_row.add_child(_btn_reveal)
-	_btn_rescan = DS.make_button("Rescan", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "", DS.BTN_H)
+	_btn_reveal.pressed.connect(enter_world)
+	ccol.add_child(_btn_reveal)
+	_btn_rescan = DS.make_button("Scan another", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "", DS.BTN_H)
 	_btn_rescan.name = "RescanButton"
 	_btn_rescan.pressed.connect(func():
 		_auto_running = false
 		set_process(false)
 		rescan_pressed.emit()
 	)
-	btn_row.add_child(_btn_rescan)
+	ccol.add_child(_btn_rescan)
+
+	# 5. Skipping: the whole reveal can be passed over at any moment.
+	_btn_skip = DS.make_button("Skip", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "SPACE", DS.BTN_H)
+	_btn_skip.name = "SkipRevealButton"
+	_btn_skip.visible = false
+	_btn_skip.offset_left = ScanScreenCls.FLOW_MARGIN
+	_btn_skip.offset_top = ScanScreenCls.FLOW_TOP + float(DS.SPACE_SM)
+	_btn_skip.offset_right = ScanScreenCls.FLOW_MARGIN + SKIP_W
+	_btn_skip.offset_bottom = ScanScreenCls.FLOW_TOP + float(DS.SPACE_SM) + float(DS.BTN_H)
+	_btn_skip.pressed.connect(skip_reveal)
+	add_child(_btn_skip)
