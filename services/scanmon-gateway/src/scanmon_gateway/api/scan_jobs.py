@@ -12,7 +12,9 @@ model read off the photo and the final reply.
 
 from __future__ import annotations
 
+import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -22,7 +24,8 @@ from scanmon_gateway.domain.color_math import (
     srgb_to_hex,
     xyz_to_linear_srgb,
 )
-from scanmon_gateway.domain.models import PhysicalIR
+from scanmon_gateway.domain.models import MaterialFamilyDist, PhysicalIR
+from scanmon_gateway.providers.anthropic_claude import normalized_material_dist
 from scanmon_gateway.storage.uuidv7 import generate_uuidv7
 
 # Stage ids in pipeline order, with the plain sentence a client can show as is.
@@ -137,6 +140,54 @@ def partial_seen_from_wire(fields: dict[str, Any], precheck: Any) -> dict[str, A
     return seen
 
 
+def known_species_preview(
+    fields: dict[str, Any],
+    *,
+    known_kinds: set[str],
+    species_of_kind: Callable[[str, str], dict[str, Any] | None],
+) -> dict[str, Any] | None:
+    """What is already final about the species while the vision reply is still being written.
+
+    `fields` holds the top-level fields of the reply that are whole. Nothing is shared until both
+    verdicts are in and the object passes, the same gate `partial_seen_from_wire` applies.
+
+    Once the model's `known_kind` pick is whole and is one of the kinds it was shown, the object
+    is a known kind and never a first discovery. Which species of that kind it is depends on its
+    dominant material, so the id, name and body family are added only once the material shares
+    are whole and the index holds that kind in that material (`species_of_kind(kind, material)`
+    returns them). A known kind in a new material becomes a new variant species, whose id and
+    name are not final yet and are left out.
+    """
+    if fields.get("safety_verdict") != "safe":
+        return None
+    if fields.get("ip_risk_level") not in ("none", "brand_logo"):
+        return None
+    kind = fields.get("known_kind")
+    if not isinstance(kind, str) or kind not in known_kinds:
+        return None
+    preview: dict[str, Any] = {
+        "first_discovery": False,
+        "object_kind": kind,
+        "species_id": None,
+        "display_name": None,
+        "body_family": None,
+    }
+    raw_materials = fields.get("material_family_dist")
+    if isinstance(raw_materials, dict) and raw_materials:
+        try:
+            material = MaterialFamilyDist(
+                **normalized_material_dist(raw_materials)
+            ).dominant_family()
+        except (TypeError, ValueError):
+            # A half-written value of the wrong kind: the kind stands, the species waits.
+            return preview
+        species = species_of_kind(kind, material)
+        if species is not None:
+            for key in ("species_id", "display_name", "body_family"):
+                preview[key] = species.get(key)
+    return preview
+
+
 def seen_facts_from_ir(ir: PhysicalIR) -> dict[str, Any]:
     """The facts the vision model read off the photo, in a shape a client can reveal one by one."""
     materials = _top_materials(ir.inferred.material_family_dist.model_dump())
@@ -187,6 +238,9 @@ class ScanJob:
     # stages they may be added after the job has finished: the body is built after the creature
     # is returned.
     marks: dict[str, int] = field(default_factory=dict)
+    # What is final about the species before the creature is ready; see `set_species_preview`.
+    species_preview: dict[str, Any] | None = None
+    preview_withdrawn: bool = False
 
     def _elapsed_ms(self) -> int:
         end = self.finished_monotonic if self.finished_monotonic is not None else time.monotonic()
@@ -224,7 +278,55 @@ class ScanJob:
         self.seen = seen
         self.enter_stage("seen")
 
+    def set_species_preview(self, preview: dict[str, Any] | None) -> None:
+        """Share what is final about the species. Facts are only ever added, never changed.
+
+        A preview that contradicts the one already shared, or None, withdraws it for good: the
+        model's reply was started again and gave another answer, so only the result is the truth.
+        """
+        if self.status != "running" or self.preview_withdrawn:
+            return
+        current = self.species_preview
+        if preview is None:
+            if current is not None:
+                self._withdraw_species_preview()
+            return
+        if current is None:
+            self.species_preview = dict(preview)
+            self.mark("species_preview")
+        else:
+            for key, value in preview.items():
+                if current.get(key) is not None and value is not None and current[key] != value:
+                    self._withdraw_species_preview()
+                    return
+            for key, value in preview.items():
+                if current.get(key) is None and value is not None:
+                    current[key] = value
+        if self.species_preview.get("species_id") is not None:
+            self.mark("species_named")
+
+    def _withdraw_species_preview(self) -> None:
+        self.species_preview = None
+        self.preview_withdrawn = True
+        self.mark("species_preview_withdrawn")
+
     def finish(self, result: dict[str, Any]) -> None:
+        preview = self.species_preview
+        if preview is not None:
+            final_id = (result.get("blueprint") or {}).get("species_id")
+            wrong_species = preview.get("species_id") not in (None, final_id)
+            wrong_kind = "first_discovery" in result and bool(result["first_discovery"]) != bool(
+                preview.get("first_discovery")
+            )
+            if wrong_species or wrong_kind:
+                logging.getLogger("scanmon_gateway.scan_jobs").error(
+                    "scan job %s: species preview %s disagrees with the result %s",
+                    self.job_id,
+                    preview,
+                    final_id,
+                )
+                self.species_preview = None
+                self.preview_withdrawn = True
         self.enter_stage("done")
         self.result = result
         self.status = "done"
@@ -243,6 +345,7 @@ class ScanJob:
             "stages": list(self.stages),
             "elapsed_ms": self._elapsed_ms(),
             "seen": self.seen,
+            "species_preview": dict(self.species_preview) if self.species_preview else None,
             "result": self.result,
             "error": self.error,
             "timing": dict(self.marks),

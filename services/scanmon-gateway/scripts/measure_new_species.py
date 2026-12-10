@@ -162,6 +162,8 @@ def row_from_job(label: str, job: dict[str, Any], *, wall_ms: int) -> dict[str, 
         "creature_ms": done if done is not None else job.get("elapsed_ms"),
         "wall_ms": wall_ms,
         "vision_ms": (seen - looking) if seen is not None and looking is not None else None,
+        "preview_ms": marks.get("species_preview"),
+        "named_ms": marks.get("species_named"),
         "first_byte_ms": _span(marks, "design_sent", "design_first_byte"),
         "thinking_ms": _span(marks, "design_sent", "design_first_text"),
         "name_ms": _span(marks, "design_sent", "design_name"),
@@ -238,6 +240,8 @@ COLUMNS: tuple[tuple[str, str], ...] = (
     ("species", "display_name"),
     ("creature", "creature_ms"),
     ("vision", "vision_ms"),
+    ("preview", "preview_ms"),
+    ("named", "named_ms"),
     ("1st byte", "first_byte_ms"),
     ("thinking", "thinking_ms"),
     ("name", "name_ms"),
@@ -281,6 +285,8 @@ def format_table(rows: list[dict[str, Any]]) -> str:
 LEGEND = """Times are milliseconds.
 creature    photo received by the server to creature ready (what the player waits for)
 vision      the photo reading
+preview     photo received to the first species_preview (known kind or new, decided)
+named       photo received to the species id and name being in species_preview
 1st byte, thinking, name, body spec, design
             from the species design request being sent: first byte back, first word of the
             reply (the model has stopped thinking), name whole, body spec whole, reply whole
@@ -293,6 +299,7 @@ def summarize(rows: list[dict[str, Any]]) -> str:
     lines = [f"{len(fresh)} of {len(rows)} scans made a new species."]
     for name, key in (
         ("creature", "creature_ms"),
+        ("named", "named_ms"),
         ("design", "design_ms"),
         ("thinking", "thinking_ms"),
         ("name", "name_ms"),

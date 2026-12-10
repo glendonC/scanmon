@@ -466,6 +466,24 @@ def _build_enrichment_wire_schema() -> dict[str, Any]:
     }
 
 
+def normalized_material_dist(mat_raw: dict[str, Any]) -> dict[str, float]:
+    """The reply's material shares as the IR holds them: every family, summing to one."""
+    mat_vals = {
+        k: max(0.0, float(mat_raw.get(k, 0.0)))
+        for k in (
+            "ceramic_mineral",
+            "metal_alloy",
+            "glass_crystalline",
+            "polymer_plastic",
+            "elastomer_rubber",
+            "organic_fibrous",
+            "composite_hybrid",
+        )
+    }
+    mat_sum = sum(mat_vals.values()) or 1.0
+    return {k: round(v / mat_sum, 4) for k, v in mat_vals.items()}
+
+
 def _hydrate_compact_wire_to_ir_dict(
     wire: dict[str, Any],
     *,
@@ -481,21 +499,7 @@ def _hydrate_compact_wire_to_ir_dict(
     structural_topology = [
         {"tag": str(t), "confidence": 0.85} for t in list(dict.fromkeys(topo_tags))[:6]
     ]
-    mat_raw: dict[str, Any] = wire.get("material_family_dist", {})
-    mat_vals = {
-        k: max(0.0, float(mat_raw.get(k, 0.0)))
-        for k in (
-            "ceramic_mineral",
-            "metal_alloy",
-            "glass_crystalline",
-            "polymer_plastic",
-            "elastomer_rubber",
-            "organic_fibrous",
-            "composite_hybrid",
-        )
-    }
-    mat_sum = sum(mat_vals.values()) or 1.0
-    mat_norm = {k: round(v / mat_sum, 4) for k, v in mat_vals.items()}
+    mat_norm = normalized_material_dist(wire.get("material_family_dist", {}))
 
     axes_out: dict[str, Any] = {}
     axes_raw: dict[str, Any] = wire.get("physical_axes", {})

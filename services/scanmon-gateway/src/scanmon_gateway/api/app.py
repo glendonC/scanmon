@@ -36,6 +36,7 @@ from scanmon_gateway.api.rooms import create_rooms_router
 from scanmon_gateway.api.scan_jobs import (
     ScanJob,
     ScanJobStore,
+    known_species_preview,
     partial_seen_from_wire,
     seen_facts_from_ir,
 )
@@ -63,6 +64,8 @@ from scanmon_gateway.providers.anthropic_claude import AnthropicClaudeVisionProv
 from scanmon_gateway.providers.opus_genesis import (
     OpusGenesisProvider,
     OpusGenesisSynthesizer,
+    proposal_from_partial_reply,
+    unique_species_id,
 )
 from scanmon_gateway.providers.base import (
     DEFAULT_ANTHROPIC_MESSAGES_URL,
@@ -100,6 +103,10 @@ class _ScanSpeciesDesigner:
     `on_mark(name, at_ms=None)` is told when the request was sent and, once the reply is whole,
     when its first byte, first text, name and body spec arrived. It returns the moment it
     recorded, in milliseconds since the photo was received.
+
+    `on_species_preview` is told the new species' id and name as soon as the reply has streamed
+    the name, long before the reply is whole. `existing_species_ids` gives the ids already
+    taken, read at the moment the call starts, as the routing does.
     """
 
     def __init__(
@@ -107,15 +114,49 @@ class _ScanSpeciesDesigner:
         inner: OpusGenesisProvider,
         *,
         on_mark: Callable[..., int],
+        on_species_preview: Callable[[dict[str, Any] | None], None] | None = None,
+        existing_species_ids: Callable[[], set[str]] | None = None,
     ) -> None:
         self._inner = inner
         self._on_mark = on_mark
+        self._on_species_preview = on_species_preview
+        self._existing_species_ids = existing_species_ids
         self.provider_name = inner.provider_name
         self.model_id = inner.model_id
         self.is_mock = inner.is_mock
 
     async def synthesize_species(self, **kwargs: Any) -> Any:
         sent_ms = self._on_mark("design_sent")
+        if (
+            self._on_species_preview is not None
+            and self._existing_species_ids is not None
+            and getattr(self._inner, "supports_partial", False)
+        ):
+            kind = str(kwargs["object_archetype_key"])
+            taken = self._existing_species_ids()
+            named = False
+
+            def _on_partial(fields: dict[str, Any]) -> None:
+                nonlocal named
+                if named or "display_name" not in fields:
+                    return
+                proposal = proposal_from_partial_reply(fields, object_archetype_key=kind)
+                if proposal is None:
+                    return
+                named = True
+                species_id, _slug = unique_species_id(proposal.species_slug, taken)
+                assert self._on_species_preview is not None
+                self._on_species_preview(
+                    {
+                        "first_discovery": True,
+                        "object_kind": kind,
+                        "species_id": species_id,
+                        "display_name": proposal.display_name,
+                        "body_family": None,
+                    }
+                )
+
+            kwargs["on_partial"] = _on_partial
         result = await self._inner.synthesize_species(**kwargs)
         timing = getattr(result, "timing", None) or {}
         for mark, key in (
@@ -906,10 +947,13 @@ def create_app(
         on_seen: Callable[[dict[str, Any]], None] | None = None,
         on_partial_seen: Callable[[dict[str, Any]], None] | None = None,
         on_mark: Callable[..., int] | None = None,
+        on_species_preview: Callable[[dict[str, Any] | None], None] | None = None,
     ) -> dict[str, Any]:
         """Run one scan from a checked image to the reply. Raises HTTPException on every refusal.
 
         `on_mark(name, at_ms=None)` hears the moments inside the slow steps of a first discovery.
+        `on_species_preview` hears what is final about the species before the creature is ready;
+        None withdraws what was said.
         """
         nonlocal in_flight_reserved_micro_usd
 
@@ -1053,20 +1097,61 @@ def create_app(
                 )
             else:
                 extra_kwargs: dict[str, Any] = {}
-                if on_partial_seen is not None and getattr(
+                index_records: list[Any] = []
+                if getattr(vision_provider, "supports_known_kinds", False):
+                    index_records = growth_repository.list_global_discovery_index()
+                    extra_kwargs["known_kinds"] = known_kinds_for_prompt(index_records)
+                if (on_partial_seen is not None or on_species_preview is not None) and getattr(
                     vision_provider, "supports_partial", False
                 ):
+                    shown_kinds = {key for key, _words in extra_kwargs.get("known_kinds", [])}
+                    species_by_kind = {
+                        (rec.object_archetype_key, rec.dominant_material): rec.species_id
+                        for rec in index_records
+                    }
+                    species_cache: dict[tuple[str, str], dict[str, Any] | None] = {}
+                    preview_said = False
+                    preview_named = False
+
+                    def _species_of_kind(kind: str, material: str) -> dict[str, Any] | None:
+                        # The species an exact kind and material match will compile from. Read
+                        # once per scan: one row by primary key.
+                        if (kind, material) not in species_cache:
+                            found: dict[str, Any] | None = None
+                            species_id = species_by_kind.get((kind, material))
+                            row = (
+                                growth_repository.get_species_template(species_id)
+                                if species_id is not None
+                                else None
+                            )
+                            if row is not None:
+                                found = {
+                                    "species_id": row.species_id,
+                                    "display_name": row.template_dict.get("display_name"),
+                                    "body_family": resolve_m1_playable_rig(row.rig_archetype),
+                                }
+                            species_cache[(kind, material)] = found
+                        return species_cache[(kind, material)]
 
                     def _on_partial(fields: dict[str, Any]) -> None:
-                        early = partial_seen_from_wire(fields, precheck)
-                        if early is not None:
-                            on_partial_seen(early)
+                        nonlocal preview_said, preview_named
+                        if on_partial_seen is not None:
+                            early = partial_seen_from_wire(fields, precheck)
+                            if early is not None:
+                                on_partial_seen(early)
+                        if on_species_preview is not None and shown_kinds and not preview_named:
+                            preview = known_species_preview(
+                                fields, known_kinds=shown_kinds, species_of_kind=_species_of_kind
+                            )
+                            if preview is not None:
+                                preview_said = True
+                                preview_named = preview["species_id"] is not None
+                                on_species_preview(preview)
+                            elif preview_said and "known_kind" in fields:
+                                # The reply was started again and no longer picks that kind.
+                                on_species_preview(None)
 
                     extra_kwargs["on_partial"] = _on_partial
-                if getattr(vision_provider, "supports_known_kinds", False):
-                    extra_kwargs["known_kinds"] = known_kinds_for_prompt(
-                        growth_repository.list_global_discovery_index()
-                    )
                 try:
                     vision_result = await vision_provider.extract_ir(
                         precheck.exif_stripped_bytes,
@@ -1143,7 +1228,12 @@ def create_app(
                         effective_genesis_provider = None
             if effective_genesis_provider is not None and on_mark is not None:
                 effective_genesis_provider = _ScanSpeciesDesigner(
-                    effective_genesis_provider, on_mark=on_mark
+                    effective_genesis_provider,
+                    on_mark=on_mark,
+                    on_species_preview=on_species_preview,
+                    existing_species_ids=lambda: {
+                        r.species_id for r in growth_repository.list_all_species_templates()
+                    },
                 )
 
             try:
@@ -1251,6 +1341,7 @@ def create_app(
                 on_seen=job.set_seen,
                 on_partial_seen=job.set_partial_seen,
                 on_mark=job.mark,
+                on_species_preview=job.set_species_preview,
             )
         except HTTPException as exc:
             job.fail(exc.status_code, exc.detail)

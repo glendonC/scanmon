@@ -1212,6 +1212,36 @@ def _hydrate_wire_proposal(raw: dict[str, Any], *, object_archetype_key: str) ->
     )
 
 
+def proposal_from_partial_reply(
+    fields: dict[str, Any], *, object_archetype_key: str
+) -> OpusGenesisProposal | None:
+    """What a design reply that is still being written will hydrate to, from its whole fields.
+
+    A field that is whole in the stream hydrates to the same value in the finished proposal, so
+    the slug and name are final once `display_name` is whole and the body spec once `shell_spec`
+    is. Fields not written yet come back as defaults. None if the fields cannot be read.
+    """
+    try:
+        return _hydrate_wire_proposal(dict(fields), object_archetype_key=object_archetype_key)
+    except Exception:  # noqa: BLE001 - a half-written reply is allowed to be unreadable
+        return None
+
+
+def unique_species_id(species_slug: str, existing_ids: set[str]) -> tuple[str, str]:
+    """(species id, slug) for a new species: the slug, numbered if the id is already taken.
+
+    The same rule `route_and_compile_species` applies to the finished proposal.
+    """
+    slug = species_slug
+    candidate = f"species_{slug}"
+    suffix = 2
+    while candidate in existing_ids:
+        slug = f"{species_slug[:26]}_{suffix}"
+        candidate = f"species_{slug}"
+        suffix += 1
+    return candidate, slug
+
+
 class OpusGenesisSynthesizer:
     """Real async Claude Opus 5.5 Species Genesis Synthesizer (zero raw photos)."""
 
