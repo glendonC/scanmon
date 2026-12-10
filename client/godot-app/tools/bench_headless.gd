@@ -147,10 +147,10 @@ func _verify_theme_and_shaders() -> Dictionary:
 	shader_results["ui_halftone_emergence"] = {"loaded": halftone_sh != null}
 
 	# Verify bundled Geist variable fonts & Opus 5.5 / Compounding Species registries
-	var fonts_ok: bool = UIKit.ensure_fonts()
+	var fonts_ok: bool = ScanmonDS.ensure_fonts()
 	_assert(fonts_ok, "Bundled Geist-Variable.ttf and GeistMono-Variable.ttf load cleanly")
-	_assert(UIKit.font_display_light() != null and UIKit.font_display_light().get_string_size("Kilnmug", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x > 40.0, "Geist light display FontVariation (wght 300) renders cleanly")
-	_assert(UIKit.font_mono() != null and UIKit.font_mono().get_string_size("988/1000 PTS", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 40.0, "Geist Mono tabular FontVariation (tnum=1) renders cleanly")
+	_assert(ScanmonDS.font_face(ScanmonDS.Face.DISPLAY_LIGHT) != null and ScanmonDS.font_face(ScanmonDS.Face.DISPLAY_LIGHT).get_string_size("Kilnmug", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x > 40.0, "Geist light display FontVariation (wght 300) renders cleanly")
+	_assert(ScanmonDS.font_face(ScanmonDS.Face.MONO) != null and ScanmonDS.font_face(ScanmonDS.Face.MONO).get_string_size("988/1000 PTS", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 40.0, "Geist Mono tabular FontVariation (tnum=1) renders cleanly")
 
 	var discovered := UIKit.load_discovered_species()
 	_assert(discovered.size() >= 4, "Compounding Species discovered_species_v1.json loads >= 4 species (got %d)" % discovered.size())

@@ -779,7 +779,7 @@ func _ensure_vfx_built() -> void:
 	_shatter_root.name = "WeakpointShatterVFXRoot"
 	add_child(_shatter_root)
 
-	_shatter_ring_mat = _make_beam_mat(UIKit.SHATTER_CRIMSON, 3.6)
+	_shatter_ring_mat = _make_beam_mat(ScanmonDS.SEM_DANGER, 3.6)
 	_shatter_ring_mi = MeshInstance3D.new()
 	_shatter_ring_mi.name = "WeakpointShatterRing"
 	_shatter_ring_mi.mesh = CoopBossCls._build_annulus_array_mesh(0.75, 1.0, 40, 0.12)
@@ -788,8 +788,8 @@ func _ensure_vfx_built() -> void:
 	_shatter_root.add_child(_shatter_ring_mi)
 
 	var shard_mesh := _build_diamond_shard_mesh(0.28, 0.46, 0.16)
-	var shard_mat_a := _make_particle_mat(UIKit.POISE_AMBER, 2.4)
-	var shard_mat_b := _make_particle_mat(UIKit.SHATTER_CRIMSON.lightened(0.18), 2.6)
+	var shard_mat_a := _make_particle_mat(ScanmonDS.SEM_BREAK, 2.4)
+	var shard_mat_b := _make_particle_mat(ScanmonDS.SEM_DANGER.lightened(0.18), 2.6)
 	_shatter_shards.clear()
 	for i in range(SHATTER_SHARD_POOL_SIZE):
 		var smi := MeshInstance3D.new()
@@ -814,10 +814,10 @@ func _ensure_vfx_built() -> void:
 
 	var confetti_mesh := _build_diamond_shard_mesh(0.18, 0.30, 0.05)
 	var palette: Array[Color] = [
-		UIKit.POISE_AMBER,
+		ScanmonDS.SEM_BREAK,
 		Color("#FFF3B0"),
-		UIKit.SIGNAL_TERRACOTTA.lightened(0.16),
-		UIKit.COHERENCE_JADE.lightened(0.14),
+		ScanmonDS.SIGNAL.lightened(0.16),
+		ScanmonDS.SEM_ALLY.lightened(0.14),
 	]
 	var confetti_mats: Array[StandardMaterial3D] = []
 	for col in palette:

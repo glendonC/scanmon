@@ -1209,7 +1209,7 @@ func _create_unit(slot_idx: int, roster_idx: int, bp: Dictionary) -> SquadUnit:
 	var ally_ring := MeshInstance3D.new()
 	ally_ring.name = "AllyGroundRing"
 	ally_ring.mesh = _build_ally_ground_ring_mesh(0.45, 0.525, 36)
-	ally_ring.material_override = _build_ally_ring_shader_material(UIKit.V5_ALLY_JADE, float(slot_idx) * 1.15)
+	ally_ring.material_override = _build_ally_ring_shader_material(ScanmonDS.SEM_ALLY, float(slot_idx) * 1.15)
 	ally_ring.position = Vector3(0.0, 0.042, 0.0)
 	ally_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ally_ring.visibility_range_end = 54.0
@@ -1225,9 +1225,9 @@ func _create_unit(slot_idx: int, roster_idx: int, bp: Dictionary) -> SquadUnit:
 	pip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pip_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pip_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	pip_mat.albedo_color = Color(UIKit.V5_ALLY_IVORY.r, UIKit.V5_ALLY_IVORY.g, UIKit.V5_ALLY_IVORY.b, 0.96)
+	pip_mat.albedo_color = Color(ScanmonDS.INK.r, ScanmonDS.INK.g, ScanmonDS.INK.b, 0.96)
 	pip_mat.emission_enabled = true
-	pip_mat.emission = UIKit.V5_ALLY_JADE.lerp(UIKit.V5_ALLY_IVORY, 0.62)
+	pip_mat.emission = ScanmonDS.SEM_ALLY.lerp(ScanmonDS.INK, 0.62)
 	pip_mat.emission_energy_multiplier = 1.65
 	ally_pips.material_override = pip_mat
 	ally_pips.position = Vector3(0.0, 0.052, 0.0)
@@ -1243,9 +1243,9 @@ func _create_unit(slot_idx: int, roster_idx: int, bp: Dictionary) -> SquadUnit:
 	d_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	d_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	d_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	d_mat.albedo_color = Color(UIKit.V5_ALLY_JADE.r, UIKit.V5_ALLY_JADE.g, UIKit.V5_ALLY_JADE.b, 0.0)
+	d_mat.albedo_color = Color(ScanmonDS.SEM_ALLY.r, ScanmonDS.SEM_ALLY.g, ScanmonDS.SEM_ALLY.b, 0.0)
 	d_mat.emission_enabled = true
-	d_mat.emission = UIKit.V5_ALLY_JADE
+	d_mat.emission = ScanmonDS.SEM_ALLY
 	d_mat.emission_energy_multiplier = 2.6
 	d_arc.material_override = d_mat
 	d_arc.visible = false
@@ -1312,8 +1312,8 @@ func _deploy_unit_internal(
 		u.height_m = measure_body_height_m(u.rig_driver)
 		u.rig_driver.trigger_squash_impulse(0.76)
 		u.rig_driver.trigger_status_glow(u.accent_color.lightened(0.22), 0.78)
-	_trigger_unit_aperture_pulse(u, UIKit.V5_ALLY_JADE)
-	_trigger_unit_deploy_arc(u, trainer_pos, UIKit.V5_ALLY_JADE)
+	_trigger_unit_aperture_pulse(u, ScanmonDS.SEM_ALLY)
+	_trigger_unit_deploy_arc(u, trainer_pos, ScanmonDS.SEM_ALLY)
 	if emit_signal_flag:
 		squad_unit_deployed.emit(u.slot_idx, u.species_id, u.world_pos)
 

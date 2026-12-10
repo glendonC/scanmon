@@ -604,7 +604,7 @@ func _ensure_visuals_built() -> void:
 	_nametag_label.outline_size = 10
 	_nametag_label.modulate = Color(1.0, 1.0, 1.0, 0.96)
 	_nametag_label.outline_modulate = Color(0.06, 0.09, 0.14, 0.92)
-	var geist_med: Font = UIKit.font_medium()
+	var geist_med: Font = ScanmonDS.font_face(ScanmonDS.Face.MEDIUM)
 	if geist_med != null:
 		_nametag_label.font = geist_med
 	_nametag_label.position = Vector3(0.0, 1.48, 0.0)

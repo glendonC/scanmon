@@ -8,7 +8,6 @@ extends RefCounted
 ##  1. Data helpers: species enrichment, blueprint descriptors, ability reaction text, discovery badges.
 ##  2. Content art (inside the ds-content region): material palettes, channel colors and icons,
 ##     creature silhouettes. Content may use pigment and round shapes; chrome may not.
-##  3. A short list of names kept for callers outside the UI system files; each resolves to ScanmonDS.
 
 const DSRef = preload("res://ui/design_system.gd")
 
@@ -1191,36 +1190,3 @@ static func draw_species_silhouette(
 			draw_specimen_glyph(ci, "diamond", center, r * 0.36, cut_col, sw, 0.0, true)
 
 # ds-content: end
-
-
-# =============================================================================
-# Names kept for callers outside the UI system files (combat, world, net, the HUD font warm-up and
-# the bench). Each one resolves to a ScanmonDS token or font. Delete a name when its last caller
-# reads ScanmonDS directly.
-# =============================================================================
-const SIGNAL_TERRACOTTA: Color = DSRef.SIGNAL
-const COHERENCE_JADE: Color = DSRef.SEM_ALLY
-const POISE_AMBER: Color = DSRef.SEM_BREAK
-const SHATTER_CRIMSON: Color = DSRef.SEM_DANGER
-const V5_ALLY_JADE: Color = DSRef.SEM_ALLY
-const V5_ALLY_IVORY: Color = DSRef.INK
-
-
-static func ensure_fonts() -> bool:
-	return DSRef.ensure_fonts()
-
-
-static func font_display_light() -> Font:
-	return DSRef.font_face(DSRef.Face.DISPLAY_LIGHT)
-
-
-static func font_medium() -> Font:
-	return DSRef.font_face(DSRef.Face.MEDIUM)
-
-
-static func font_mono() -> Font:
-	return DSRef.font_face(DSRef.Face.MONO)
-
-
-static func font_mono_med() -> Font:
-	return DSRef.font_face(DSRef.Face.MONO_MEDIUM)

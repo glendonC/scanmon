@@ -1291,7 +1291,7 @@ func _enter_staggered(duration_s: float, from_weakpoint_break: bool = false) -> 
 	_set_telegraph_visible(false)
 	if not from_weakpoint_break:
 		_play_kaiju_anim("Stagger_Reeling", 0.14, true)
-	_trigger_hit_flash(UIKit.POISE_AMBER, 0.22)
+	_trigger_hit_flash(ScanmonDS.SEM_BREAK, 0.22)
 	_configure_vfx_colors()
 	_notify_hud()
 	boss_staggered.emit(get_boss_hud_state())
@@ -1584,7 +1584,7 @@ func _refresh_weakpoint_materials() -> void:
 			elif wp_id == active_id:
 				mat.albedo_color = rec.get("base_albedo", mat.albedo_color) as Color
 				mat.emission_enabled = true
-				mat.emission = base_emit if base_emit_on else (rec.get("base_albedo", _secondary_color) as Color).lerp(UIKit.POISE_AMBER, 0.35)
+				mat.emission = base_emit if base_emit_on else (rec.get("base_albedo", _secondary_color) as Color).lerp(ScanmonDS.SEM_BREAK, 0.35)
 				mat.emission_energy_multiplier = maxf(base_emit_e * 1.08, 0.26)
 			else:
 				mat.albedo_color = rec.get("base_albedo", mat.albedo_color) as Color
@@ -1837,9 +1837,9 @@ func _play_boss_hit_reaction(channel: String, coop_chain: bool, stagger_hit: boo
 		"Acoustic":
 			flash_col = Color("#32C88E")
 		_:
-			flash_col = UIKit.POISE_AMBER
+			flash_col = ScanmonDS.SEM_BREAK
 	if stagger_hit:
-		flash_col = UIKit.SHATTER_CRIMSON.lerp(UIKit.POISE_AMBER, 0.45)
+		flash_col = ScanmonDS.SEM_DANGER.lerp(ScanmonDS.SEM_BREAK, 0.45)
 	elif coop_chain:
 		flash_col = Color("#7DD3FC")
 	_trigger_hit_flash(flash_col, 0.24 if stagger_hit else 0.16)
@@ -2106,7 +2106,7 @@ func _ensure_scene_rig_and_vfx() -> void:
 	_halo_root.add_child(_halo_sigil_ring)
 
 	# 2. Floating 3D Weakpoint Target Reticle Ring (pure ArrayMesh, tracks active weakpoint!)
-	_wp_reticle_mat = _make_unshaded_glow_mat(UIKit.POISE_AMBER, 0.90, 3.0)
+	_wp_reticle_mat = _make_unshaded_glow_mat(ScanmonDS.SEM_BREAK, 0.90, 3.0)
 	_wp_reticle_mi = MeshInstance3D.new()
 	_wp_reticle_mi.name = "WeakpointTargetReticle"
 	_wp_reticle_mi.mesh = _build_segmented_sigil_ring_mesh(1.85, 2.12, 4, 4)
@@ -2120,9 +2120,9 @@ func _ensure_scene_rig_and_vfx() -> void:
 	_telegraph_root.position = Vector3(0.0, 0.08, 0.0)
 	_boss_anchor.add_child(_telegraph_root)
 
-	_telegraph_outer_mat = _make_unshaded_glow_mat(UIKit.SHATTER_CRIMSON, 0.94, 2.8)
-	_telegraph_fill_mat = _make_unshaded_glow_mat(UIKit.SIGNAL_TERRACOTTA, 0.28, 1.5)
-	_telegraph_burst_mat = _make_unshaded_glow_mat(UIKit.POISE_AMBER, 0.92, 3.4)
+	_telegraph_outer_mat = _make_unshaded_glow_mat(ScanmonDS.SEM_DANGER, 0.94, 2.8)
+	_telegraph_fill_mat = _make_unshaded_glow_mat(ScanmonDS.SIGNAL, 0.28, 1.5)
+	_telegraph_burst_mat = _make_unshaded_glow_mat(ScanmonDS.SEM_BREAK, 0.92, 3.4)
 
 	_telegraph_outer_mi = MeshInstance3D.new()
 	_telegraph_outer_mi.name = "TelegraphOuterRing"
@@ -2150,14 +2150,14 @@ func _ensure_scene_rig_and_vfx() -> void:
 func _configure_vfx_colors() -> void:
 	if _halo_mat_outer == null:
 		return
-	var primary: Color = UIKit.POISE_AMBER if _is_staggered else _accent_color
-	var secondary: Color = UIKit.SHATTER_CRIMSON if _is_staggered else _secondary_color
+	var primary: Color = ScanmonDS.SEM_BREAK if _is_staggered else _accent_color
+	var secondary: Color = ScanmonDS.SEM_DANGER if _is_staggered else _secondary_color
 	_halo_mat_outer.albedo_color = Color(primary.r, primary.g, primary.b, 0.90)
 	_halo_mat_outer.emission = primary
 	_halo_mat_inner.albedo_color = Color(secondary.r, secondary.g, secondary.b, 0.86)
 	_halo_mat_inner.emission = secondary
-	_telegraph_outer_mat.albedo_color = Color(UIKit.SHATTER_CRIMSON.r, UIKit.SHATTER_CRIMSON.g, UIKit.SHATTER_CRIMSON.b, 0.94)
-	_telegraph_outer_mat.emission = UIKit.SHATTER_CRIMSON
+	_telegraph_outer_mat.albedo_color = Color(ScanmonDS.SEM_DANGER.r, ScanmonDS.SEM_DANGER.g, ScanmonDS.SEM_DANGER.b, 0.94)
+	_telegraph_outer_mat.emission = ScanmonDS.SEM_DANGER
 	_telegraph_fill_mat.albedo_color = Color(primary.r, primary.g, primary.b, 0.24)
 	_telegraph_fill_mat.emission = primary
 
@@ -2191,7 +2191,7 @@ func _update_telegraph_visual(progress_01: float) -> void:
 	_telegraph_outer_mi.rotation.y += 0.025
 	var in_pd: bool = is_in_perfect_dodge_window()
 	if _telegraph_outer_mat != null:
-		var col: Color = Color("#FFF078") if in_pd else UIKit.SHATTER_CRIMSON
+		var col: Color = Color("#FFF078") if in_pd else ScanmonDS.SEM_DANGER
 		_telegraph_outer_mat.albedo_color = Color(col.r, col.g, col.b, 0.95)
 		_telegraph_outer_mat.emission = col
 		_telegraph_outer_mat.emission_energy_multiplier = 3.8 if in_pd else 2.6

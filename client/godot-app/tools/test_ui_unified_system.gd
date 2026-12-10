@@ -37,17 +37,14 @@ const RETIRED_DS_METHODS: Array[String] = [
 const RETIRED_KIT_NAMES: Array[String] = [
 	"V4_ACCENT", "V4_GLASS", "V4_INK_MUTED", "V4_RADIUS_SM", "V4_RADIUS_MD", "V4_RADIUS_LG", "V3_EMBER",
 	"V3_OBSIDIAN", "OPTICAL_COBALT", "PAPER_BG", "V6_MODE_CITY", "V6_MODE_RAID", "PILL_DARK",
+	"SIGNAL_TERRACOTTA", "COHERENCE_JADE", "POISE_AMBER", "SHATTER_CRIMSON", "V5_ALLY_JADE", "V5_ALLY_IVORY",
 ]
 const RETIRED_KIT_METHODS: Array[String] = [
 	"make_box", "make_pill_tag", "make_mono_label", "make_body_label", "make_two_tone_title", "make_v4_panel",
 	"make_mitered_box", "draw_v4_plate", "draw_chamfered_plate", "draw_skewed_plate", "draw_anodized_medallion",
 	"draw_radial_cooldown_arc", "draw_optical_utility_icon", "make_faded_scroll", "make_hairline",
+	"ensure_fonts", "font_display_light", "font_light", "font_regular", "font_medium", "font_mono", "font_mono_med",
 ]
-## ScanmonUIKit names kept for callers outside the UI system files, with the ScanmonDS token each must equal.
-const KEPT_KIT_TOKENS: Dictionary = {
-	"SIGNAL_TERRACOTTA": "SIGNAL", "COHERENCE_JADE": "SEM_ALLY", "POISE_AMBER": "SEM_BREAK",
-	"SHATTER_CRIMSON": "SEM_DANGER", "V5_ALLY_JADE": "SEM_ALLY", "V5_ALLY_IVORY": "INK",
-}
 
 ## Only these files may hold a "# ds-content: begin" .. "# ds-content: end" region: creature pigment,
 ## material palettes, channel icons and silhouettes. Color literals and round shapes are legal inside.
@@ -409,8 +406,8 @@ func _test_zones_and_lod() -> void:
 
 
 # =============================================================================
-# 1b. The legacy layer is gone: retired names do not exist, the pill button file is deleted, and the
-#     few ScanmonUIKit names kept for outside callers equal their ScanmonDS token
+# 1b. The legacy layer is gone: retired names do not exist in ScanmonDS or ScanmonUIKit and the pill
+#     button file is deleted
 # =============================================================================
 func _test_legacy_removed() -> void:
 	for retired in RETIRED_DS_NAMES:
@@ -429,10 +426,6 @@ func _test_legacy_removed() -> void:
 		kit_methods[String(m.get("name", ""))] = true
 	for retired_kit_fn in RETIRED_KIT_METHODS:
 		_assert(not kit_methods.has(retired_kit_fn), "UIKit.%s() is deleted" % retired_kit_fn)
-	for kept in KEPT_KIT_TOKENS.keys():
-		_assert(kc.has(kept) and kc[kept] == _tok(String(KEPT_KIT_TOKENS[kept])), "UIKit.%s (kept for outside callers) equals ScanmonDS.%s" % [kept, KEPT_KIT_TOKENS[kept]])
-	for kept_fn in ["ensure_fonts", "font_display_light", "font_medium", "font_mono", "font_mono_med"]:
-		_assert(kit_methods.has(kept_fn), "UIKit.%s() is kept for outside callers" % kept_fn)
 	_assert(not FileAccess.file_exists("res://ui/scanmon_pill_button.gd"), "scanmon_pill_button.gd is deleted")
 
 

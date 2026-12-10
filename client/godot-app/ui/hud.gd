@@ -1350,7 +1350,7 @@ func _free_children_sync(parent: Node) -> void:
 
 
 func _build_ui() -> void:
-	UIKit.ensure_fonts()
+	DS.ensure_fonts()
 	_free_children_sync(self)
 	_squad_cards.clear()
 

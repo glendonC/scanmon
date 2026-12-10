@@ -782,7 +782,7 @@ func _build_speech_bubble(root: Node3D, target_height: float) -> Dictionary:
 	var lbl := Label3D.new()
 	lbl.name = "SpeechLabel"
 	lbl.text = ""
-	lbl.font = UIKit.font_mono_med()
+	lbl.font = ScanmonDS.font_face(ScanmonDS.Face.MONO_MEDIUM)
 	lbl.font_size = 18
 	lbl.pixel_size = 0.0038
 	lbl.modulate = Color("#F6F3EC")

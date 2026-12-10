@@ -85,7 +85,7 @@ static func build_overhead_nametag(
 	accent_col: Color,
 	height_m: float
 ) -> Dictionary:
-	var font_med := UIKit.font_mono_med()
+	var font_med := ScanmonDS.font_face(ScanmonDS.Face.MONO_MEDIUM)
 	var main_text := "%s · %s" % [trainer_name.to_upper(), species_name.to_upper()]
 
 	var pill_w: float = clampf(float(maxi(main_text.length(), 13)) * 0.068 + 0.28, 1.18, 2.35)
@@ -151,7 +151,7 @@ static func build_floating_emote_label(parent_node: Node3D, col: Color) -> Label
 	var lbl := Label3D.new()
 	lbl.name = "FloatingEmote"
 	lbl.text = "♪"
-	lbl.font = UIKit.font_mono_med()
+	lbl.font = ScanmonDS.font_face(ScanmonDS.Face.MONO_MEDIUM)
 	lbl.font_size = 28
 	lbl.pixel_size = 0.0052
 	lbl.modulate = col.lightened(0.32)
