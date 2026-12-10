@@ -32,6 +32,8 @@ signal retry_scan_pressed
 signal fact_revealed(index: int)
 ## The reading ends on the fact that stands out most. `info` is `standout_fact`'s answer.
 signal standout_revealed(info: Dictionary)
+## The server has shared the species' name before the creature is ready (`species_preview`).
+signal species_named(display_name: String, first_discovery: bool)
 ## The reveal has reached a beat: "silhouette", "rarity", "entrance", "voice", "name", "discovery",
 ## "stats", "moves", "done", and "stat" or "move" for each one dealt onto the card. `info` carries
 ## what a sound needs: tier, index, first_discovery, and for "done" skipped and voiced.
@@ -88,6 +90,19 @@ const FACT_INTERVAL_S: float = 0.16
 const FACT_FLUSH_S: float = 0.06
 const ANALYSIS_HOLD_S: float = 0.35
 const SCAN_PASS_S: float = 1.6
+## A new species takes the server about this long to design (measured: the design call alone is
+## about 42 s). Said up front, the moment the server reports that it has started.
+const NEW_SPECIES_WAIT_S: int = 45
+## The chapters of a species design, in the order the server marks them on the scan job's
+## `timing`: [the mark that ends the chapter, what the chapter is called].
+const DESIGN_CHAPTERS: Array = [
+	["design_first_text", "Thinking it through"],
+	["design_name", "Choosing its name"],
+	["design_body_spec", "Planning its body"],
+	["design_done", "Finishing the design"],
+]
+## How long the stage takes to follow a new level of build-up while the scan waits.
+const BUILD_UP_S: float = 0.6
 ## The standout fact lands this long after the last fact, inside the hold that was already there.
 const STANDOUT_LEAD_S: float = 0.12
 ## The photo flows into the reveal over the first part of the reveal's first beat: it travels to
@@ -134,9 +149,15 @@ const AXIS_CODE_TO_TRAIT: Dictionary = {
 class StageList extends Control:
 	## The stages of a scan, one row each: finished rows carry a check, the row the server is on
 	## carries the signal square and the seconds so far, a failed row carries the alert glyph.
+	## A row may also carry: `indent` (1 for a chapter inside a stage), `ms` (how long a finished
+	## row took, by the server's clock) and `since_ms` (when a running row started, same clock).
+	## A row whose state is "pending" has not started: the server will report it later.
 	const ROW_H: float = 28.0
+	const INDENT_PX: float = 20.0
 	var rows: Array[Dictionary] = []
 	var elapsed_text: String = ""
+	## The server's clock now, in ms since it received the photo. Under 0 when it is not known.
+	var now_ms: int = -1
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -151,12 +172,31 @@ class StageList extends Control:
 			elapsed_text = text
 			queue_redraw()
 
+	func set_now_ms(ms: int) -> void:
+		if ms != now_ms:
+			now_ms = ms
+			queue_redraw()
+
+	func time_text(row: Dictionary) -> String:
+		## The seconds shown at the right of a row: a running row counts up, a finished row says
+		## how long it took. Empty when neither is known.
+		var state: String = String(row.get("state", "done"))
+		if state == "current":
+			if row.has("since_ms") and int(row["since_ms"]) >= 0 and now_ms >= 0:
+				return "%d s" % int(maxi(0, now_ms - int(row["since_ms"])) / 1000.0)
+			return elapsed_text
+		if state == "done" and int(row.get("ms", -1)) >= 500:
+			# A step that took under half a second shows no time: "0 s" says nothing.
+			return "%d s" % int(round(float(int(row["ms"])) / 1000.0))
+		return ""
+
 	func _draw() -> void:
 		for i in range(rows.size()):
 			var row: Dictionary = rows[i]
 			var y: float = ROW_H * float(i)
 			var state: String = String(row.get("state", "done"))
-			var mark := Rect2(0.0, y + (ROW_H - 16.0) * 0.5, 16.0, 16.0)
+			var x0: float = INDENT_PX * float(int(row.get("indent", 0)))
+			var mark := Rect2(x0, y + (ROW_H - 16.0) * 0.5, 16.0, 16.0)
 			var ink: Color = DS.INK_2
 			match state:
 				"current":
@@ -165,12 +205,16 @@ class StageList extends Control:
 				"failed":
 					DS.draw_glyph(self, "alert", mark, DS.SEM_DANGER_TEXT)
 					ink = DS.INK
+				"pending":
+					DS.draw_pip(self, mark.get_center(), 4.0, DS.INK_3)
+					ink = DS.INK_3
 				_:
 					DS.draw_glyph(self, "check", mark, DS.INK_2)
-			var num_w: float = 64.0 if state == "current" and not elapsed_text.is_empty() else 0.0
-			DS.draw_text(self, Rect2(28.0, y, size.x - 28.0 - num_w, ROW_H), String(row.get("label", "")), DS.Type.BODY, ink)
+			var secs: String = time_text(row)
+			var num_w: float = 64.0 if not secs.is_empty() else 0.0
+			DS.draw_text(self, Rect2(x0 + 28.0, y, size.x - x0 - 28.0 - num_w, ROW_H), String(row.get("label", "")), DS.Type.BODY, ink)
 			if num_w > 0.0:
-				DS.draw_text(self, Rect2(size.x - num_w, y, num_w, ROW_H), elapsed_text, DS.Type.NUM, DS.INK_2, HORIZONTAL_ALIGNMENT_RIGHT)
+				DS.draw_text(self, Rect2(size.x - num_w, y, num_w, ROW_H), secs, DS.Type.NUM, DS.INK_2 if state == "current" else DS.INK_3, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 class FactList extends Control:
@@ -315,6 +359,18 @@ var _standout_value: Label = null
 var _standout_timer: Timer = null
 var _standout_tween: Tween = null
 var _handoff: bool = false
+var _last_job: Dictionary = {}
+var _job_seen_msec: int = 0
+var _preview: Dictionary = {}
+var _named_shown: String = ""
+var _wait_lead: Label = null
+var _species_box: Control = null
+var _species_caption: Label = null
+var _species_name_lbl: Label = null
+var _species_tween: Tween = null
+var _build_up: float = 0.0
+var _build_tween: Tween = null
+var _reveal_prebuilt: float = 0.0
 var _photo_landing: bool = false
 var _pending_tag: String = ""
 
@@ -438,6 +494,11 @@ func begin_scan(photo: Texture2D, photo_image: Image = null, from_camera: bool =
 	_pending_tag = ""
 	_handoff = false
 	_photo_image = photo_image
+	_last_job = {}
+	_preview = {}
+	_named_shown = ""
+	_sync_species_box()
+	_set_build_up(0.0, true)
 	_phase = Phase.WAITING
 	_auto_running = false
 	set_process(false)
@@ -508,8 +569,10 @@ func apply_scan_progress(job: Dictionary) -> void:
 	if String(job.get("status", "running")) == "running":
 		rows[rows.size() - 1]["state"] = "current"
 	_wait_rows = rows
-	if _wait_note != null:
-		_wait_note.text = wait_note_for_stage(String(rows[rows.size() - 1]["id"]))
+	_last_job = job
+	_job_seen_msec = Time.get_ticks_msec()
+	_take_species_preview(job)
+	_sync_long_wait()
 	_sync_wait_rows()
 
 
@@ -542,6 +605,7 @@ func present_scan_result(bp: Dictionary, discovery_meta: Dictionary = {}) -> voi
 		_wait_timer.stop()
 	for row in _wait_rows:
 		row["state"] = "done"
+	_set_build_up(1.0)
 	_sync_wait_rows()
 	if _header != null:
 		_header.set_title("Your creature is ready", "Optical scan")
@@ -703,6 +767,8 @@ func show_scan_failure(message: String) -> void:
 		_wait_rows = [{"id": "sent", "label": "Photo sent", "state": "failed"}]
 	else:
 		_wait_rows[_wait_rows.size() - 1]["state"] = "failed"
+	_set_build_up(0.0)
+	_sync_long_wait()
 	if _header != null:
 		_header.set_title("The scan did not finish", "Optical scan")
 	if _wait_note != null:
@@ -717,6 +783,120 @@ func get_phase() -> int:
 
 func get_wait_rows() -> Array[Dictionary]:
 	return _wait_rows.duplicate(true)
+
+
+func get_wait_display_rows() -> Array[Dictionary]:
+	## What the stage list draws: the server's log for a known object, chapters for a new species.
+	return _display_rows().duplicate(true)
+
+
+func is_long_wait() -> bool:
+	## True once the server has said it is designing a new species.
+	for row in _wait_rows:
+		if String(row.get("id", "")) == "designing_species":
+			return true
+	return false
+
+
+func get_species_preview() -> Dictionary:
+	## What the server has shared about the species before the creature is ready. {} for none.
+	return _preview.duplicate()
+
+
+func get_build_up() -> float:
+	## How far the stage's build-up has come while the scan waits, 0..1.
+	return _build_up
+
+
+static func wait_display_rows(job: Dictionary, log_rows: Array[Dictionary]) -> Array[Dictionary]:
+	## The rows the stage list shows for one report from the server. A known object keeps the
+	## server's own log. Once the server says it is designing a new species, the steps that read
+	## the photo fold into one row and the design is split into the chapters the server marks on
+	## `timing`, with the steps still to come listed under them. Every time shown is the server's.
+	var at: Dictionary = {}
+	var stages: Variant = job.get("stages", [])
+	if typeof(stages) == TYPE_ARRAY:
+		for st in (stages as Array):
+			if typeof(st) == TYPE_DICTIONARY:
+				at[String((st as Dictionary).get("id", ""))] = int((st as Dictionary).get("at_ms", -1))
+	if not at.has("designing_species"):
+		return log_rows
+	var running: bool = String(job.get("status", "running")) == "running"
+	var timing: Dictionary = job.get("timing", {}) if typeof(job.get("timing", {})) == TYPE_DICTIONARY else {}
+	var t_design: int = int(at["designing_species"])
+	var t_body: int = int(at.get("building_body", -1))
+	var t_save: int = int(at.get("saving", -1))
+	var rows: Array[Dictionary] = [{"id": "sent", "label": "Photo sent", "state": "done"}]
+	rows.append({"id": "photo_read", "label": "Photo read and understood", "state": "done", "ms": int(at.get("seen", at.get("matching", -1)))})
+	var t_match: int = int(at.get("matching", -1))
+	rows.append({"id": "matching", "label": "No species like it yet", "state": "done", "ms": t_design - t_match if t_match >= 0 and t_design >= 0 else -1})
+	var design_over: bool = at.has("building_body") or at.has("saving") or not running
+	var t_design_end: int = int(timing.get("design_done", t_body if t_body >= 0 else t_save))
+	rows.append({
+		"id": "designing_species", "label": "Designing a new species",
+		"state": "done" if design_over else "current",
+		"ms": t_design_end - t_design if design_over and t_design_end >= 0 and t_design >= 0 else -1,
+		"since_ms": t_design,
+	})
+	if job.has("timing"):
+		var prev: int = int(timing.get("design_sent", t_design))
+		var open: bool = not design_over
+		for ch in DESIGN_CHAPTERS:
+			var mark: String = String(ch[0])
+			var row: Dictionary = {"id": mark, "label": String(ch[1]), "indent": 1}
+			var ended: int = int(timing.get(mark, timing.get("species_named", -1) if mark == "design_name" else -1))
+			if ended >= 0:
+				row["state"] = "done"
+				row["ms"] = maxi(0, ended - prev) if prev >= 0 else -1
+				prev = ended
+			elif design_over:
+				row["state"] = "done"
+			elif open:
+				row["state"] = "current"
+				row["since_ms"] = prev
+				open = false
+			else:
+				row["state"] = "pending"
+			rows.append(row)
+	var body_done: bool = at.has("saving") or (not running and at.has("building_body"))
+	rows.append({
+		"id": "building_body", "label": "Building its body",
+		"state": "done" if body_done or not running else ("current" if at.has("building_body") else "pending"),
+		"ms": t_save - t_body if t_save >= 0 and t_body >= 0 else -1,
+		"since_ms": t_body,
+	})
+	rows.append({
+		"id": "saving", "label": "Saving your creature",
+		"state": "done" if not running else ("current" if at.has("saving") else "pending"),
+		"since_ms": t_save,
+	})
+	return rows
+
+
+static func build_up_for(job: Dictionary, preview: Dictionary) -> float:
+	## How awake the stage is while the scan waits, 0..1, from what the server has really
+	## reported: a known species coming wakes it fully; a new species wakes it a step for each
+	## chapter of its design that is finished, and fully once its body is being built.
+	if not preview.is_empty() and not bool(preview.get("first_discovery", false)):
+		return 1.0
+	var ids: Array = []
+	var stages: Variant = job.get("stages", [])
+	if typeof(stages) == TYPE_ARRAY:
+		for st in (stages as Array):
+			if typeof(st) == TYPE_DICTIONARY:
+				ids.append(String((st as Dictionary).get("id", "")))
+	if not ids.has("designing_species"):
+		return 0.0
+	if ids.has("building_body") or ids.has("saving"):
+		return 1.0
+	var timing: Dictionary = job.get("timing", {}) if typeof(job.get("timing", {})) == TYPE_DICTIONARY else {}
+	var done: int = 0
+	for ch in DESIGN_CHAPTERS:
+		if timing.has(String(ch[0])) or (String(ch[0]) == "design_name" and timing.has("species_named")):
+			done += 1
+	if done == 0 and not String(preview.get("display_name", "")).is_empty():
+		done = 2
+	return 0.2 * float(done)
 
 
 func get_wait_note() -> String:
@@ -735,7 +915,7 @@ static func wait_note_for_stage(stage_id: String) -> String:
 		"seen", "matching":
 			return "It knows what the object is and is looking for its species."
 		"designing_species":
-			return "Nobody has scanned anything like this. A new species takes about half a minute to design."
+			return "Nobody has scanned anything like this, so the server is designing a new species. Every step and time above is the server's own report."
 		"building_body":
 			return "The species is designed. Its body is being built."
 		"saving":
@@ -908,6 +1088,12 @@ func _enter_reveal(bp: Dictionary, discovery_meta: Dictionary) -> void:
 	# the same reveal at another moment (a preview) keeps that, anything else drops it.
 	var from_photo: bool = _phase == Phase.WAITING and _photo_overlay != null and _photo_overlay.picture_texture != null and is_inside_tree() and is_visible_in_tree()
 	var same_reveal: bool = _phase == Phase.REVEAL and _handoff and bp == _blueprint
+	if _phase == Phase.WAITING:
+		_reveal_prebuilt = _build_up
+	elif not same_reveal:
+		_reveal_prebuilt = 0.0
+	if _build_tween != null and _build_tween.is_valid():
+		_build_tween.kill()
 	_handoff = from_photo or same_reveal
 	_phase = Phase.REVEAL
 	_clear_analysis(_handoff)
@@ -1124,6 +1310,7 @@ func _sync_stage_look() -> void:
 	_stage_fx.set_subject(_foot_y, _tall_m, _subject_m)
 	_stage_fx.set_look(palette, _rarity_color, _rarity_rank, _reveal_first)
 	_stage_fx.set_beats(_beat_start)
+	_stage_fx.set_prebuilt(_reveal_prebuilt if _phase == Phase.REVEAL else 0.0)
 
 
 func _free_driver() -> void:
@@ -1442,19 +1629,116 @@ func _sync_phase_ui() -> void:
 	if _btn_show != null:
 		_btn_show.visible = _phase == Phase.WAITING and not _pending_bp.is_empty()
 	if _wait_caption != null:
-		_wait_caption.text = "WHAT HAPPENED" if _phase == Phase.FAILED else "WHAT THE SERVER IS DOING"
+		_wait_caption.text = "WHAT HAPPENED" if _phase == Phase.FAILED else ("A NEW SPECIES IS BEING DESIGNED" if is_long_wait() else "WHAT THE SERVER IS DOING")
+	if _wait_lead != null:
+		_wait_lead.visible = _phase == Phase.WAITING and is_long_wait() and _pending_bp.is_empty()
 
 
 func _sync_wait_rows() -> void:
 	if _stage_list == null:
 		return
-	_stage_list.set_rows(_wait_rows)
+	_stage_list.set_rows(_display_rows())
 	_on_wait_tick()
+
+
+func _display_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = wait_display_rows(_last_job, _wait_rows)
+	if _phase == Phase.WAITING and not _pending_bp.is_empty():
+		# The creature has arrived: every step is finished.
+		for row in rows:
+			row["state"] = "done"
+	elif _phase == Phase.FAILED:
+		for row in rows:
+			if String(row.get("state", "")) == "current":
+				row["state"] = "failed"
+	return rows
+
+
+func _server_now_ms() -> int:
+	## The server's clock now: what its last report said, plus the time since that report.
+	if _phase != Phase.WAITING or not _last_job.has("elapsed_ms"):
+		return -1
+	return int(_last_job["elapsed_ms"]) + (Time.get_ticks_msec() - _job_seen_msec)
 
 
 func _on_wait_tick() -> void:
 	if _stage_list != null:
 		_stage_list.set_elapsed_text("%d s" % int(get_wait_elapsed_s()) if _phase == Phase.WAITING else "")
+		_stage_list.set_now_ms(_server_now_ms())
+
+
+func _sync_long_wait() -> void:
+	## A new species: said up front, the moment the server reports it, with how long it takes.
+	if _phase != Phase.WAITING:
+		return
+	var long_wait: bool = is_long_wait()
+	if _header != null:
+		_header.set_title("A brand new species" if long_wait else "Making your creature", "Optical scan")
+	if _wait_note != null:
+		var note: String = wait_note_for_stage(String(_wait_rows[_wait_rows.size() - 1]["id"])) if not _wait_rows.is_empty() else ""
+		if not long_wait and not _preview.is_empty() and not bool(_preview.get("first_discovery", false)):
+			note = "The server knows this kind of object. Your own creature is on its way."
+		_wait_note.text = note
+	_sync_phase_ui()
+	_sync_species_box()
+	_set_build_up(build_up_for(_last_job, _preview))
+
+
+func _take_species_preview(job: Dictionary) -> void:
+	## The species, shared before the creature is ready. A job without the key (today's server)
+	## changes nothing. A preview that goes back to nothing is dropped from the screen.
+	if not job.has("species_preview"):
+		return
+	var raw: Variant = job["species_preview"]
+	_preview = (raw as Dictionary).duplicate() if typeof(raw) == TYPE_DICTIONARY else {}
+
+
+func _sync_species_box() -> void:
+	if _species_box == null:
+		return
+	var shown_name: String = ScanScreenCls.clean_copy(String(_preview.get("display_name", ""))) if _preview.get("display_name", null) != null else ""
+	if shown_name.is_empty():
+		_species_box.visible = false
+		_named_shown = ""
+		return
+	var first: bool = bool(_preview.get("first_discovery", false))
+	_species_caption.text = "ITS NAME" if first else "A SPECIES THE SERVER KNOWS"
+	_species_name_lbl.text = shown_name
+	_species_box.visible = true
+	if shown_name == _named_shown:
+		return
+	_named_shown = shown_name
+	# The name lands like the creature's name will in the reveal: large, then to size.
+	if _species_tween != null and _species_tween.is_valid():
+		_species_tween.kill()
+	if is_inside_tree() and is_visible_in_tree():
+		_species_box.modulate.a = 0.0
+		_species_name_lbl.pivot_offset = Vector2(0.0, _species_name_lbl.size.y * 0.5)
+		_species_name_lbl.scale = Vector2.ONE * 1.4
+		_species_tween = create_tween().set_parallel(true)
+		_species_tween.tween_property(_species_box, "modulate:a", 1.0, DS.T_FAST)
+		_species_tween.tween_property(_species_name_lbl, "scale", Vector2.ONE, NAME_STAMP_S).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	else:
+		_species_box.modulate.a = 1.0
+	species_named.emit(shown_name, first)
+
+
+func _set_build_up(target: float, at_once: bool = false) -> void:
+	## The stage behind the photo wakes as the server reports real progress.
+	var to: float = clampf(target, 0.0, 1.0)
+	if _build_tween != null and _build_tween.is_valid():
+		_build_tween.kill()
+	if at_once or is_equal_approx(to, _build_up) or not is_inside_tree() or not is_visible_in_tree():
+		_apply_build_up(to)
+		return
+	_build_tween = create_tween()
+	_build_tween.tween_method(_apply_build_up, _build_up, to, BUILD_UP_S)
+
+
+func _apply_build_up(v: float) -> void:
+	_build_up = v
+	if _stage_fx != null and (_phase == Phase.WAITING or _phase == Phase.FAILED):
+		_stage_fx.set_idle(v)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -1839,6 +2123,10 @@ func _build_wait_ui() -> void:
 	_wait_panel.add_child(col)
 	_wait_caption = DS.make_label("WHAT THE SERVER IS DOING", DS.Type.CAPTION, DS.INK_3)
 	col.add_child(_wait_caption)
+	_wait_lead = DS.make_label("This takes about %d seconds." % NEW_SPECIES_WAIT_S, DS.Type.HEADING, DS.INK)
+	_wait_lead.name = "ScanWaitLead"
+	_wait_lead.visible = false
+	col.add_child(_wait_lead)
 	_stage_list = StageList.new()
 	_stage_list.name = "ScanStageList"
 	col.add_child(_stage_list)
@@ -1847,6 +2135,18 @@ func _build_wait_ui() -> void:
 	_wait_note.name = "ScanWaitNote"
 	_wait_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_wait_note)
+	# The species' name, as soon as the server shares it.
+	_species_box = DS.make_col(DS.SPACE_XS)
+	_species_box.name = "SpeciesPreviewBox"
+	_species_box.visible = false
+	col.add_child(_species_box)
+	_species_box.add_child(DS.make_hairline())
+	_species_caption = DS.make_label("ITS NAME", DS.Type.CAPTION, DS.INK_3)
+	_species_box.add_child(_species_caption)
+	_species_name_lbl = DS.make_label("", DS.Type.TITLE, DS.INK)
+	_species_name_lbl.name = "SpeciesPreviewName"
+	_species_name_lbl.clip_text = true
+	_species_box.add_child(_species_name_lbl)
 
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE

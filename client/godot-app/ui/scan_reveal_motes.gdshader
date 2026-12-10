@@ -12,6 +12,11 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform float u_t = 0.0;
 uniform float u_impact_t = 99.0;
+// Where the gathering spiral already was when the reveal began: the waiting stage turns it on
+// its own clock, and the reveal carries on from there.
+uniform float u_clock = 0.0;
+// 1 while no reveal is on the stage (the squares only drift), 0 once the stage is awake.
+uniform float u_idle : hint_range(0.0, 1.0) = 0.0;
 uniform float u_gather : hint_range(0.0, 1.0) = 0.0;
 uniform float u_pull : hint_range(0.2, 4.0) = 1.0;
 uniform float u_rain : hint_range(0.0, 1.0) = 0.0;
@@ -49,7 +54,7 @@ void vertex() {
 	float dt = u_t - u_impact_t;
 
 	// Gathering: a spiral that tightens and climbs, over and over, until the impact.
-	float loop = fract(u_t * (0.28 + h1 * 0.30) * u_pull + s * 7.0);
+	float loop = fract((u_t * u_pull + u_clock) * (0.28 + h1 * 0.30) + s * 7.0);
 	float g_r = mix(u_reach * (0.75 + h2 * 0.5), 0.10, loop * loop);
 	float g_a = s * 6.2831 * 3.0 + loop * (2.2 + h3 * 2.0);
 	vec3 gather_pos = base + vec3(cos(g_a) * g_r, mix(0.05 + h4 * 0.5, u_height * (0.35 + h3 * 0.6), loop), sin(g_a) * g_r);
@@ -74,7 +79,7 @@ void vertex() {
 	float d_r = u_reach * (0.30 + h2 * 0.75);
 	float d_a = s * 6.2831 * 2.0 + TIME * (0.05 + h3 * 0.08);
 	vec3 drift_pos = base + vec3(cos(d_a) * d_r, d_loop * u_height * 2.2, sin(d_a) * d_r);
-	float drift_a = sin(d_loop * 3.1416) * u_drift * step(h4, 0.34) * smoothstep(0.9, 1.9, bt);
+	float drift_a = sin(d_loop * 3.1416) * u_drift * step(h4, 0.34) * max(smoothstep(0.9, 1.9, bt), u_idle);
 
 	// Rain for a new species: straight down, slowly turning.
 	float r_loop = fract(TIME * (0.16 + h1 * 0.12) + s * 5.0);

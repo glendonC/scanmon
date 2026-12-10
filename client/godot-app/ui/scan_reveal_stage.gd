@@ -48,6 +48,13 @@ const CATCH_UP_S: float = 0.35
 const SHOCK_S: float = 0.9
 const MARK_STEP_S: float = 0.14
 const MARK_RISE_S: float = 0.08
+## How fast the gathering squares turn while the scan waits, against 1 in the reveal.
+const IDLE_CLOCK_RATE: float = 0.6
+## The longest the waiting stage keeps its squares turning without a new report (seconds).
+const IDLE_CLOCK_MAX_S: float = 600.0
+## How far back the camera stands when the reveal starts (1 is its resting distance). The
+## waiting stage is seen from the same place, so nothing jumps when the reveal begins.
+const APPROACH_FAR: float = 1.12
 
 var _cam: Camera3D = null
 var _key: DirectionalLight3D = null
@@ -65,6 +72,12 @@ var _motes_mat: ShaderMaterial = null
 var _start: PackedFloat32Array = PackedFloat32Array()
 var _rank: int = 0
 var _first: bool = false
+var _prebuilt: float = 0.0
+## The gathering squares' own clock while the scan waits, and the tween that runs it.
+var _idle_clock: float = 0.0
+var _idle_tween: Tween = null
+## How much of the rarity the room may show yet: 0 before the rarity beat, the rank after it.
+var _rank_shown: float = 0.0
 var _tier_color: Color = DS.INK_2
 var _own_color: Color = DS.INK_2
 var _foot_y: float = 0.0
@@ -322,27 +335,38 @@ func set_screen(center_uv: Vector2, aspect: float, horizon_uv: float) -> void:
 	_backdrop_mat.set_shader_parameter("u_horizon", horizon_uv)
 
 
+func set_prebuilt(build_up: float) -> void:
+	## How awake the stage already was when the reveal began (0..1). A reveal that follows a
+	## build-up starts from it instead of waking the stage a second time.
+	_prebuilt = clampf(build_up, 0.0, 1.0)
+
+
 func set_idle(build_up: float) -> void:
 	## The stage with no reveal on it: a dim room and a few drifting squares. `build_up` (0..1)
-	## wakes the neutral column and the gathering squares before a creature is ready.
+	## wakes the neutral column and the gathering squares before a creature is ready. Fully
+	## built up, it is exactly the reveal's own first frame, so the reveal can take over from it.
 	if _backdrop_mat == null:
 		return
 	var k: float = clampf(build_up, 0.0, 1.0)
-	_cam_gain = 1.0
+	_cam_gain = APPROACH_FAR
 	_cam_roll = 0.0
 	_cam_pitch = 0.0
 	_pop = 1.0
 	_visual_t = 0.0
 	_marks = 0.0
-	_put_room(DS.INK_2, 0.10 + 0.25 * k, 0.0, 0.0, 0.0)
-	_put_floor(DS.INK_2, 0.16 + 0.2 * k, 0.22 + 0.3 * k, 0.0, 1.0, -1.0, -1.0, DS.INK)
-	_put_beam(DS.INK_2, 0.5 * k, 1.15)
+	_rank_shown = 0.0
+	_run_idle_clock(k > 0.001)
+	_put_room(DS.INK_2, lerpf(0.10, 0.16, k), 0.0, 0.0, 0.0)
+	_put_floor(DS.INK_2, 0.16 + 0.20 * k, lerpf(0.22, 0.20, k), 0.0, 1.0, -1.0, -1.0, DS.INK)
+	_put_beam(DS.INK_2, 0.42 * k, lerpf(1.3, 0.82, k))
 	_motes_mat.set_shader_parameter("u_t", 0.0)
-	_motes_mat.set_shader_parameter("u_impact_t", 99.0 if k > 0.001 else -10.0)
-	_motes_mat.set_shader_parameter("u_gather", 0.8 * k)
+	_motes_mat.set_shader_parameter("u_impact_t", 99.0)
+	_motes_mat.set_shader_parameter("u_clock", _idle_clock)
+	_motes_mat.set_shader_parameter("u_idle", 1.0 - k)
+	_motes_mat.set_shader_parameter("u_gather", 0.85 * k)
 	_motes_mat.set_shader_parameter("u_pull", 1.0)
 	_motes_mat.set_shader_parameter("u_rain", 0.0)
-	_motes_mat.set_shader_parameter("u_drift", 0.45)
+	_motes_mat.set_shader_parameter("u_drift", lerpf(0.45, 0.7, k))
 	_motes_mat.set_shader_parameter("u_tier_k", 0.0)
 	# Faint while nothing is being revealed: behind the photo they are air, not objects.
 	_motes_mat.set_shader_parameter("u_gain", lerpf(0.42, 1.2, k))
@@ -350,10 +374,36 @@ func set_idle(build_up: float) -> void:
 		_key.light_energy = KEY_ENERGY
 
 
+func _run_idle_clock(on: bool) -> void:
+	## While the waiting stage is built up its squares keep spiralling in. A tween runs their
+	## clock, only then; the reveal stops it and carries on from where it was.
+	var running: bool = _idle_tween != null and _idle_tween.is_valid()
+	if on == running:
+		return
+	if running:
+		_idle_tween.kill()
+	_idle_tween = null
+	if on and is_inside_tree():
+		_idle_tween = create_tween()
+		_idle_tween.tween_method(_put_idle_clock, _idle_clock, _idle_clock + IDLE_CLOCK_MAX_S * IDLE_CLOCK_RATE, IDLE_CLOCK_MAX_S)
+
+
+func _put_idle_clock(v: float) -> void:
+	_idle_clock = v
+	if _motes_mat != null:
+		_motes_mat.set_shader_parameter("u_clock", v)
+
+
+func is_idle_clock_running() -> bool:
+	return _idle_tween != null and _idle_tween.is_valid()
+
+
 func set_time(t: float) -> void:
 	## Puts the whole stage at `t` seconds into the reveal.
 	if _backdrop_mat == null or _start.size() <= B_DONE:
 		return
+	if _idle_tween != null:
+		_run_idle_clock(false)
 	var t_r: float = _start[B_RARITY]
 	var t_e: float = _start[B_ENTRANCE]
 	var t_i: float = _start[B_IMPACT]
@@ -364,7 +414,7 @@ func set_time(t: float) -> void:
 	var tv: float = visual_time(t, t_i, hitstop_s(_rank))
 	var dt: float = tv - t_i
 	var after: float = 1.0 if t >= t_i else 0.0
-	var wake: float = smoothstep(0.0, minf(0.5, maxf(0.1, t_r)), t)
+	var wake: float = maxf(_prebuilt, smoothstep(0.0, minf(0.5, maxf(0.1, t_r)), t))
 	var rarity_k: float = smoothstep(t_r, t_r + 0.18, t)
 	var flare: float = _decay(t - t_r, 0.22)
 	var entr: float = clampf((t - t_e) / maxf(0.01, t_i - t_e), 0.0, 1.0)
@@ -375,6 +425,8 @@ func set_time(t: float) -> void:
 	var disc_hit: float = _decay(t - t_d, 0.2) if _first else 0.0
 	_visual_t = tv
 	_marks = marks_lit(t, t_r, t_e - t_r, _rank)
+	# Nothing in the room may tell the rarity before its beat.
+	_rank_shown = rank_f * rarity_k
 
 	# The room: neutral, then the rarity colour, then the creature's own after the impact.
 	var before_col: Color = DS.INK_2.lerp(_tier_color, rarity_k)
@@ -401,7 +453,7 @@ func set_time(t: float) -> void:
 	# The column: wakes neutral, flares with the rarity, tightens, holds its breath, then is gone.
 	var beam_before: float = wake * (0.42 + (0.25 + 0.07 * rank_f) * rarity_k + 0.7 * flare + 0.45 * entr) * (1.0 - 0.65 * breath)
 	var beam_gain: float = lerpf(beam_before, (0.5 + 0.1 * rank_f) * _decay(t - t_i, 0.05), after) + disc * 0.5
-	var beam_width: float = lerpf(1.3, 0.82 + 0.10 * rank_f, wake) * (1.0 - 0.22 * entr) * (1.0 + after * dt * 14.0)
+	var beam_width: float = (lerpf(1.3, 0.82, wake) + 0.10 * _rank_shown) * (1.0 - 0.22 * entr) * (1.0 + after * dt * 14.0)
 	if disc > 0.0:
 		beam_width = 1.25
 	_put_beam(before_col.lerp(DS.INK, maxf(after, disc)), beam_gain, beam_width)
@@ -409,18 +461,20 @@ func set_time(t: float) -> void:
 	# The squares.
 	_motes_mat.set_shader_parameter("u_t", tv)
 	_motes_mat.set_shader_parameter("u_impact_t", t_i)
+	_motes_mat.set_shader_parameter("u_clock", _idle_clock)
+	_motes_mat.set_shader_parameter("u_idle", 1.0 - wake)
 	_motes_mat.set_shader_parameter("u_gather", wake * 0.85)
 	_motes_mat.set_shader_parameter("u_pull", 1.0 + 1.6 * entr)
 	_motes_mat.set_shader_parameter("u_tier_k", rarity_k)
-	_motes_mat.set_shader_parameter("u_drift", 0.7)
+	_motes_mat.set_shader_parameter("u_drift", lerpf(0.45, 0.7, wake))
 	_motes_mat.set_shader_parameter("u_rain", (wake * 0.45 * (1.0 - after) + disc) if _first else 0.0)
-	_motes_mat.set_shader_parameter("u_gain", 1.2 + 0.4 * _decay(dt, 0.2))
+	_motes_mat.set_shader_parameter("u_gain", lerpf(0.42, 1.2, wake) + 0.4 * _decay(dt, 0.2))
 
 	if _key != null:
 		_key.light_energy = KEY_ENERGY * (1.0 + 0.55 * after * _decay(t - t_i, 0.14))
 
 	# What the caller applies to the camera and the creature.
-	var approach: float = lerpf(1.12, 1.04, smoothstep(0.0, maxf(0.1, t_i), t))
+	var approach: float = lerpf(APPROACH_FAR, 1.04, smoothstep(0.0, maxf(0.1, t_i), t))
 	_cam_gain = (approach if t < t_i else kick_gain(dt, _rank)) * (1.0 - 0.10 * disc)
 	_cam_roll = (0.010 + 0.004 * rank_f) * _decay(dt, 0.12) * sin(dt * 58.0) + 0.004 * name_hit * sin((t - t_n) * 70.0)
 	_cam_pitch = 0.09 * disc
@@ -431,7 +485,7 @@ func _put_room(tint: Color, halo: float, rays: float, flash: float, wash: float)
 	_backdrop_mat.set_shader_parameter("u_tint", tint)
 	_backdrop_mat.set_shader_parameter("u_ray_color", _tier_color.lerp(DS.INK, 0.25))
 	_backdrop_mat.set_shader_parameter("u_halo", halo)
-	_backdrop_mat.set_shader_parameter("u_halo_size", 0.30 + 0.05 * float(_rank))
+	_backdrop_mat.set_shader_parameter("u_halo_size", 0.30 + 0.05 * _rank_shown)
 	_backdrop_mat.set_shader_parameter("u_rays", rays)
 	_backdrop_mat.set_shader_parameter("u_flash", flash)
 	_backdrop_mat.set_shader_parameter("u_wash", wash)

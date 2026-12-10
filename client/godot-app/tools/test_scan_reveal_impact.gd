@@ -61,6 +61,9 @@ func _run() -> void:
 		await _test_analysis_on_photo(res)
 	for res in RESOLUTIONS:
 		await _test_handoff(res)
+	_test_long_wait_rows()
+	for res in RESOLUTIONS:
+		await _test_long_wait(res)
 
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	print("-----------------------------------------------------------------")
@@ -792,6 +795,251 @@ func _test_handoff(res: Vector2) -> void:
 	await _settle(2)
 	plain.start_emergence(bp, true)
 	_assert(not plain.is_handing_off() and not (_find_named(plain, "PhotoRegion") as Control).is_visible_in_tree(), "%s: a reveal with no photo before it has no hand-off" % tag)
+
+	_free_host(sv, host)
+	await _settle(2)
+	_assert(_orphans() == before, "%s: nothing is left behind (%d orphans before, %d after)" % [tag, before, _orphans()])
+
+# =============================================================================
+# 9. The long wait: a new species, said up front, in the server's own chapters
+# =============================================================================
+func _job(ids: Array, timing: Variant = null, with_preview: bool = false, preview: Variant = null, elapsed: int = 4000, status: String = "running") -> Dictionary:
+	## A scan job in the server's shape. `timing` and `species_preview` are left out unless given,
+	## as on a server that does not send them yet.
+	var at := {"received": 40, "looking": 60, "seen": 2900, "matching": 2950, "designing_species": 3100, "building_body": 44800, "saving": 46000, "done": 46200}
+	var stages: Array = []
+	for id in ids:
+		stages.append({"id": id, "label": "Server says %s" % id, "at_ms": at[id]})
+	var job := {"job_id": "j1", "status": status, "stage": ids[ids.size() - 1], "stages": stages, "elapsed_ms": elapsed}
+	if timing != null:
+		job["timing"] = timing
+	if with_preview:
+		job["species_preview"] = preview
+	return job
+
+
+func _log_rows(job: Dictionary) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = [{"id": "sent", "label": "Photo sent", "state": "done"}]
+	for st in (job["stages"] as Array):
+		if String(st["id"]) != "done":
+			rows.append({"id": String(st["id"]), "label": String(st["label"]), "state": "done"})
+	if String(job["status"]) == "running":
+		rows[rows.size() - 1]["state"] = "current"
+	return rows
+
+
+func _ids(rows: Array[Dictionary]) -> Array:
+	var out: Array = []
+	for r in rows:
+		out.append(String(r.get("id", "")))
+	return out
+
+
+func _states(rows: Array[Dictionary]) -> Array:
+	var out: Array = []
+	for r in rows:
+		out.append(String(r.get("state", "")))
+	return out
+
+
+func _row(rows: Array[Dictionary], id: String) -> Dictionary:
+	for r in rows:
+		if String(r.get("id", "")) == id:
+			return r
+	return {}
+
+
+const PHOTO_IDS: Array = ["received", "looking", "seen", "matching"]
+const DESIGN_IDS: Array = ["received", "looking", "seen", "matching", "designing_species"]
+const NEW_PREVIEW: Dictionary = {"first_discovery": true, "object_kind": "tension_spring", "species_id": null, "display_name": "Voltcoil", "body_family": null}
+const KNOWN_PREVIEW: Dictionary = {"first_discovery": false, "object_kind": "coffee_mug", "species_id": "species_kilnmug", "display_name": "Kilnmug", "body_family": "biped_hopper"}
+
+
+func _test_long_wait_rows() -> void:
+	print("\n[9] the long wait, as rows")
+	# A known object keeps the server's own log, untouched.
+	var known := _job(PHOTO_IDS + ["saving"])
+	var known_log := _log_rows(known)
+	var known_rows := EmergeCls.wait_display_rows(known, known_log)
+	_assert(_ids(known_rows) == _ids(known_log) and _states(known_rows) == _states(known_log), "a known object shows the server's own stage log (%s)" % str(_ids(known_rows)))
+
+	# A new species on a server that sends no timing: the photo steps fold, what is to come is listed.
+	var plain := _job(DESIGN_IDS)
+	var rows := EmergeCls.wait_display_rows(plain, _log_rows(plain))
+	_assert(_ids(rows) == ["sent", "photo_read", "matching", "designing_species", "building_body", "saving"], "a new species folds the photo steps and lists what is still to come (%s)" % str(_ids(rows)))
+	_assert(_states(rows) == ["done", "done", "done", "current", "pending", "pending"], "the design is the running step, the body and the save have not started (%s)" % str(_states(rows)))
+	_assert(int(_row(rows, "photo_read")["ms"]) == 2900 and int(_row(rows, "matching")["ms"]) == 150 and int(_row(rows, "designing_species")["since_ms"]) == 3100, "finished steps carry the server's own times and the design counts from when the server started it")
+
+	# With timing, the design is split into the chapters the server marks.
+	var started := _job(DESIGN_IDS, {"design_sent": 3150})
+	rows = EmergeCls.wait_display_rows(started, _log_rows(started))
+	_assert(rows.size() == 10 and _states(rows).slice(4, 8) == ["current", "pending", "pending", "pending"], "with timing marks the design shows four chapters, the first one running (%s)" % str(_states(rows)))
+	_assert(int(_row(rows, "design_first_text").get("indent", 0)) == 1 and int(_row(rows, "design_first_text")["since_ms"]) == 3150, "a chapter is indented under the design and counts from the server's mark")
+	var named := _job(DESIGN_IDS, {"design_sent": 3150, "design_first_text": 14200, "species_named": 15100}, true, NEW_PREVIEW, 21400)
+	rows = EmergeCls.wait_display_rows(named, _log_rows(named))
+	_assert(_states(rows).slice(4, 8) == ["done", "done", "current", "pending"], "each mark the server sets finishes its chapter (%s)" % str(_states(rows)))
+	_assert(int(_row(rows, "design_first_text")["ms"]) == 11050 and int(_row(rows, "design_name")["ms"]) == 900 and int(_row(rows, "design_body_spec")["since_ms"]) == 15100, "a finished chapter took the time between two of the server's marks")
+	var building := _job(DESIGN_IDS + ["building_body"], {"design_sent": 3150, "design_first_text": 14200, "design_name": 15100, "design_body_spec": 31800, "design_done": 44600, "body_start": 44800}, true, NEW_PREVIEW, 45300)
+	rows = EmergeCls.wait_display_rows(building, _log_rows(building))
+	_assert(_states(rows) == ["done", "done", "done", "done", "done", "done", "done", "done", "current", "pending"], "once the body is being built the design and all its chapters are finished (%s)" % str(_states(rows)))
+	_assert(int(_row(rows, "designing_species")["ms"]) == 41500 and int(_row(rows, "design_body_spec")["ms"]) == 16700 and int(_row(rows, "design_done")["ms"]) == 12800 and int(_row(rows, "building_body")["since_ms"]) == 44800, "the design took 41.5 s by the server's clock and the body counts from its own start")
+	var saving := _job(DESIGN_IDS + ["building_body", "saving"], {"design_done": 44600})
+	rows = EmergeCls.wait_display_rows(saving, _log_rows(saving))
+	_assert(String(_row(rows, "building_body")["state"]) == "done" and int(_row(rows, "building_body")["ms"]) == 1200 and String(_row(rows, "saving")["state"]) == "current", "the body took the time between two stages and the save is the running step")
+	var finished := _job(DESIGN_IDS + ["building_body", "saving", "done"], {"design_done": 44600}, false, null, 46200, "done")
+	rows = EmergeCls.wait_display_rows(finished, _log_rows(finished))
+	_assert(not _states(rows).has("current") and not _states(rows).has("pending"), "a finished job has every step finished (%s)" % str(_states(rows)))
+	var no_marks := _job(DESIGN_IDS + ["building_body"], {})
+	rows = EmergeCls.wait_display_rows(no_marks, _log_rows(no_marks))
+	_assert(String(_row(rows, "design_name")["state"]) == "done" and not _row(rows, "design_name").has("ms"), "a chapter the server never marked is finished without a made up time")
+
+	# What a row says at its right edge: real seconds only.
+	var list := EmergeCls.StageList.new()
+	list.set_now_ms(21400)
+	list.set_elapsed_text("21 s")
+	_assert(list.time_text({"state": "current", "since_ms": 15100}) == "6 s", "a running step counts the server's seconds since it started (%s)" % list.time_text({"state": "current", "since_ms": 15100}))
+	_assert(list.time_text({"state": "current"}) == "21 s", "a running step with no start mark shows the whole wait, as before")
+	_assert(list.time_text({"state": "done", "ms": 11050}) == "11 s" and list.time_text({"state": "done", "ms": 150}) == "" and list.time_text({"state": "done"}) == "", "a finished step says how long it took, and nothing when that is unknown or under half a second")
+	_assert(list.time_text({"state": "pending", "since_ms": -1}) == "" and list.time_text({"state": "failed", "ms": 900}) == "", "a step that has not started or that failed shows no time")
+	list.free()
+
+	# How awake the stage is: only from what the server has reported.
+	_assert(is_zero_approx(EmergeCls.build_up_for(known, {})) and is_zero_approx(EmergeCls.build_up_for(plain, {})), "with nothing shared early the stage waits asleep, as before")
+	_assert(is_equal_approx(EmergeCls.build_up_for(_job(["received", "looking"]), KNOWN_PREVIEW), 1.0), "a known species on its way wakes the stage fully before the creature is ready")
+	_assert(is_equal_approx(EmergeCls.build_up_for(named, NEW_PREVIEW), 0.4) and is_equal_approx(EmergeCls.build_up_for(started, {}), 0.0), "a new species wakes the stage a step for each finished chapter (%.2f)" % EmergeCls.build_up_for(named, NEW_PREVIEW))
+	_assert(is_equal_approx(EmergeCls.build_up_for(plain, NEW_PREVIEW), 0.4), "a name shared with no timing marks counts as the two chapters it ends")
+	_assert(is_equal_approx(EmergeCls.build_up_for(building, NEW_PREVIEW), 1.0), "once the body is being built the stage is fully awake")
+	_assert(EmergeCls.NEW_SPECIES_WAIT_S == 45, "the wait a new species is said to take is 45 seconds")
+
+
+func _test_long_wait(res: Vector2) -> void:
+	var tag := "long wait %dx%d" % [int(res.x), int(res.y)]
+	print("\n[9] ", tag)
+	var before := _orphans()
+	var sv := _make_viewport(res)
+	var host := _make_host(sv, res)
+	var em := EmergeCls.new()
+	host.add_child(em)
+	await _settle(3)
+	var img := _banded_image(784, 784)
+	var photo := ImageTexture.create_from_image(img)
+	var bp: Dictionary = _with_tier(_blueprints[0], "rare")
+	var names: Array = []
+	em.species_named.connect(func(display_name: String, first: bool): names.append([display_name, first]))
+	var lead := _find_named(em, "ScanWaitLead") as Label
+	var box := _find_named(em, "SpeciesPreviewBox") as Control
+	var name_lbl := _find_named(em, "SpeciesPreviewName") as Label
+	var panel := _find_named(em, "ScanWaitPanel") as Control
+	var back := _find_named(em, "BackToScanButton") as Control
+
+	# Today's server and a known object: exactly as before.
+	em.begin_scan(photo, img)
+	em.apply_scan_seen(_seen_fixture())
+	em._layout_tween.custom_step(1.0)
+	await _settle(2)
+	var known := _job(PHOTO_IDS)
+	em.apply_scan_progress(known)
+	_assert(not em.is_long_wait() and not lead.visible and not box.visible and em.get_species_preview().is_empty(), "%s: a known object on today's server shows no long wait and no early name" % tag)
+	_assert(_ids(em.get_wait_display_rows()) == _ids(em.get_wait_rows()) and em.get_wait_note() == EmergeCls.wait_note_for_stage("matching") and em._header.title == "Making your creature", "%s: its list, note and title are the ones from before" % tag)
+	_assert(is_zero_approx(em.get_build_up()) and not em.get_stage_fx().is_idle_clock_running(), "%s: the stage waits asleep and runs nothing" % tag)
+
+	# A new species: said up front, the moment the server reports it.
+	em.apply_scan_progress(_job(DESIGN_IDS, {"design_sent": 3150}, true, null, 4200))
+	_assert(em.is_long_wait() and lead.is_visible_in_tree() and lead.text.contains("45") and em._header.title == "A brand new species", "%s: the wait is said up front: a new species, about 45 seconds (%s)" % [tag, lead.text])
+	_assert(em._wait_caption.text == "A NEW SPECIES IS BEING DESIGNED" and em.get_wait_note().contains("new species"), "%s: the panel says what is happening and why" % tag)
+	_assert(String(em.get_wait_rows()[em.get_wait_rows().size() - 1]["id"]) == "designing_species" and em.get_wait_rows().size() == 6, "%s: the server's own stage log is still what `get_wait_rows` answers" % tag)
+	_assert(em.get_wait_display_rows().size() == 10 and _states(em.get_wait_display_rows()).count("current") == 2, "%s: the list shows the design, its chapters and what is to come (%s)" % [tag, str(_states(em.get_wait_display_rows()))])
+	_assert(not box.visible and names.is_empty(), "%s: no name is shown before the server shares one" % tag)
+	await _settle(2)
+	_assert(back.get_global_rect().end.y <= panel.get_global_rect().end.y + 0.5 and lead.get_global_rect().position.y >= panel.get_global_rect().position.y, "%s: ten rows, the lead and the buttons all fit inside the panel (button ends %.0f, panel ends %.0f)" % [tag, back.get_global_rect().end.y, panel.get_global_rect().end.y])
+
+	# The name arrives tens of seconds early.
+	var named := _job(DESIGN_IDS, {"design_sent": 3150, "design_first_text": 14200, "species_named": 15100}, true, NEW_PREVIEW, 21400)
+	em.apply_scan_progress(named)
+	_assert(box.is_visible_in_tree() and name_lbl.text == "Voltcoil" and em._species_caption.text == "ITS NAME" and names == [["Voltcoil", true]], "%s: the new species' name is shown as soon as the server shares it (%s)" % [tag, str(names)])
+	em.apply_scan_progress(named)
+	_assert(names.size() == 1, "%s: the same name reported again does not land twice" % tag)
+	if em._build_tween != null and em._build_tween.is_valid():
+		em._build_tween.custom_step(1.0)
+	var stage: Node = em.get_stage_fx()
+	_assert(is_equal_approx(em.get_build_up(), 0.4) and is_equal_approx(_f(stage, "beam", "u_gain"), 0.42 * 0.4) and stage.is_idle_clock_running(), "%s: two finished chapters wake the stage two steps, its squares turning (%.2f)" % [tag, em.get_build_up()])
+	await _settle(2)
+	_assert(box.get_global_rect().end.y <= back.get_global_rect().position.y + 0.5, "%s: the name sits above the buttons (%.0f, %.0f)" % [tag, box.get_global_rect().end.y, back.get_global_rect().position.y])
+
+	# The server takes the preview back: what was shown is dropped.
+	em.apply_scan_progress(_job(DESIGN_IDS, {"design_sent": 3150, "design_first_text": 14200, "species_preview_withdrawn": 16000}, true, null, 22000))
+	_assert(not box.visible and em.get_species_preview().is_empty() and em.is_long_wait(), "%s: a preview the server withdraws is dropped from the screen" % tag)
+	em.apply_scan_progress(named)
+	_assert(box.visible and names.size() == 2, "%s: a name shared again after that lands again" % tag)
+
+	# The body is being built: the stage is fully awake, and is the reveal's own first frame.
+	em.apply_scan_progress(_job(DESIGN_IDS + ["building_body"], {"design_sent": 3150, "design_first_text": 14200, "design_name": 15100, "design_body_spec": 31800, "design_done": 44600}, true, NEW_PREVIEW, 45300))
+	if em._build_tween != null and em._build_tween.is_valid():
+		em._build_tween.custom_step(1.0)
+	_assert(is_equal_approx(em.get_build_up(), 1.0) and lead.visible, "%s: the stage is fully awake while the body is built" % tag)
+	await _settle(2)
+	var idle := {
+		"halo": _f(stage, "room", "u_halo"), "halo_size": _f(stage, "room", "u_halo_size"), "pool": _f(stage, "floor", "u_pool"), "grid": _f(stage, "floor", "u_grid"),
+		"beam": _f(stage, "beam", "u_gain"), "gather": _f(stage, "motes", "u_gather"), "gain": _f(stage, "motes", "u_gain"),
+		"drift": _f(stage, "motes", "u_drift"), "idle": _f(stage, "motes", "u_idle"), "clock": _f(stage, "motes", "u_clock"), "cam": float(stage.get_camera_gain()),
+		"width": (stage._beam as Node3D).scale.x,
+	}
+	_assert(idle["clock"] > 0.0, "%s: the gathering squares have been turning on their own clock (%.3f)" % [tag, idle["clock"]])
+	em.present_scan_result(bp, {"is_first_discovery": true})
+	_assert(not lead.visible and not _states(em.get_wait_display_rows()).has("current") and not _states(em.get_wait_display_rows()).has("pending"), "%s: when the creature arrives every step is finished and the 45 seconds line goes" % tag)
+	em.skip_analysis()
+	stage = em.get_stage_fx()
+	var same: bool = true
+	var now := {
+		"halo": _f(stage, "room", "u_halo"), "halo_size": _f(stage, "room", "u_halo_size"), "pool": _f(stage, "floor", "u_pool"), "grid": _f(stage, "floor", "u_grid"),
+		"beam": _f(stage, "beam", "u_gain"), "gather": _f(stage, "motes", "u_gather"), "gain": _f(stage, "motes", "u_gain"),
+		"drift": _f(stage, "motes", "u_drift"), "idle": _f(stage, "motes", "u_idle"), "cam": float(stage.get_camera_gain()),
+	}
+	var diff: String = ""
+	for key in now.keys():
+		if absf(float(now[key]) - float(idle[key])) > 0.002:
+			same = false
+			diff += "%s %.3f to %.3f; " % [key, idle[key], now[key]]
+	_assert(em.get_phase() == EmergeCls.Phase.REVEAL and is_zero_approx(em.get_reveal_time()) and same, "%s: the reveal's first frame is the built up stage, nothing jumps (%s)" % [tag, diff])
+	_assert(not stage.is_idle_clock_running() and _f(stage, "motes", "u_clock") >= idle["clock"] and is_zero_approx(_f(stage, "motes", "u_t")), "%s: the reveal stops the waiting clock and carries on from where the squares were" % tag)
+	_assert(_c(stage, "beam", "u_color").is_equal_approx(DS.INK_2) and is_equal_approx(_f(stage, "room", "u_halo_size"), 0.30), "%s: a rare creature's first frame still says nothing about its rarity" % tag)
+	var built_s: float = em.get_reveal_duration()
+	var built_beats: Array = []
+	for b in range(EmergeCls.Beat.DONE + 1):
+		built_beats.append(em.get_beat_start(b))
+	em.skip_reveal()
+
+	# The same reveal with no build-up before it is as long, beat for beat, and wakes from nothing.
+	var plain := EmergeCls.new()
+	host.add_child(plain)
+	await _settle(2)
+	plain.set_preview_state(bp, 0.0, 1.65, {"is_first_discovery": true})
+	var plain_beats: Array = []
+	for b in range(EmergeCls.Beat.DONE + 1):
+		plain_beats.append(plain.get_beat_start(b))
+	_assert(is_equal_approx(plain.get_reveal_duration(), built_s) and plain_beats == built_beats and is_equal_approx(built_s, NEW_SPECIES_S), "%s: a reveal that follows a build-up is not a moment longer (%.2f s, %.2f s)" % [tag, built_s, plain.get_reveal_duration()])
+	_assert(_f(plain.get_stage_fx(), "beam", "u_gain") < 0.01 and is_equal_approx(_f(plain.get_stage_fx(), "motes", "u_idle"), 1.0), "%s: a reveal with nothing before it still wakes its stage from nothing" % tag)
+	plain.queue_free()
+
+	# A known kind announced early: the stage builds up before the creature is ready.
+	em.begin_scan(photo, img)
+	_assert(not em.is_long_wait() and em.get_species_preview().is_empty() and not box.visible and is_zero_approx(em.get_build_up()) and not em.get_stage_fx().is_idle_clock_running(), "%s: a new scan starts with nothing left of the last wait" % tag)
+	names.clear()
+	em.apply_scan_progress(_job(["received", "looking"], {"species_preview": 1500}, true, {"first_discovery": false, "object_kind": "coffee_mug", "species_id": "species_kilnmug", "display_name": null, "body_family": null}, 1600))
+	_assert(not box.visible and names.is_empty() and em.get_wait_note().contains("knows this kind"), "%s: a known kind with no name yet says so and shows no name (%s)" % [tag, em.get_wait_note()])
+	em.apply_scan_progress(_job(["received", "looking"], {"species_preview": 1500, "species_named": 2100}, true, KNOWN_PREVIEW, 2300))
+	if em._build_tween != null and em._build_tween.is_valid():
+		em._build_tween.custom_step(1.0)
+	_assert(box.visible and name_lbl.text == "Kilnmug" and em._species_caption.text == "A SPECIES THE SERVER KNOWS" and names == [["Kilnmug", false]], "%s: a known species is named before its creature is ready (%s)" % [tag, str(names)])
+	_assert(is_equal_approx(em.get_build_up(), 1.0) and not em.is_long_wait() and not lead.visible and is_equal_approx(_f(em.get_stage_fx(), "beam", "u_gain"), 0.42), "%s: the reveal's build-up starts before the creature is ready" % tag)
+
+	# The scan fails during a long wait.
+	em.begin_scan(photo, img)
+	em.apply_scan_progress(_job(DESIGN_IDS, {"design_sent": 3150}, true, NEW_PREVIEW, 9000))
+	em.show_scan_failure("The server could not finish the design.")
+	if em._build_tween != null and em._build_tween.is_valid():
+		em._build_tween.custom_step(1.0)
+	_assert(String(_row(em.get_wait_display_rows(), "designing_species")["state"]) == "failed" and not lead.visible and is_zero_approx(em.get_build_up()), "%s: a failure marks the step that was running, drops the 45 seconds line and lets the stage fall asleep" % tag)
 
 	_free_host(sv, host)
 	await _settle(2)

@@ -61,6 +61,10 @@ const SHOT_IDS: Array[String] = [
 	"analysis_standout",
 	"sheet_analysis",
 	"sheet_handoff",
+	"wait_long_start",
+	"wait_long_named",
+	"wait_long_building",
+	"wait_known_preview",
 ]
 
 ## Contact sheets: one picture holding a row of moments of the reveal, so motion can be judged.
@@ -245,6 +249,14 @@ func _dispatch(sid: String) -> bool:
 			return await _shot_analysis_sheet()
 		"sheet_handoff":
 			return await _shot_handoff_sheet()
+		"wait_long_start":
+			return await _shot_long_wait(0)
+		"wait_long_named":
+			return await _shot_long_wait(1)
+		"wait_long_building":
+			return await _shot_long_wait(2)
+		"wait_known_preview":
+			return await _shot_long_wait(3)
 		"reveal_silhouette":
 			return await _shot_reveal(0, 0, 1.0, "rare", false)
 		"reveal_rarity":
@@ -433,6 +445,65 @@ func _shot_analysis(with_facts: bool) -> bool:
 	for _i in range(11):
 		em.call("_on_fact_tick")
 	await _settle(0.4)
+	return true
+
+
+func _long_job(moment: int) -> Dictionary:
+	## A scan job in the shape the server sends for a new species, at one of three moments, and
+	## for a known kind whose species the server has shared early (moment 3). Times are the
+	## measured ones: about 3 s to read the photo, about 42 s to design.
+	var at := {"received": 40, "looking": 60, "seen": 2900, "matching": 2950, "designing_species": 3100, "building_body": 44800, "saving": 46000}
+	var labels := {
+		"received": "Photo received", "looking": "Looking at your object", "seen": "Object understood",
+		"matching": "Checking the species index", "designing_species": "Designing a brand new species",
+		"building_body": "Building the body", "saving": "Saving your creature",
+	}
+	var ids: Array = ["received", "looking", "seen", "matching", "designing_species"]
+	var timing: Dictionary = {"design_sent": 3150}
+	var elapsed: int = 4200
+	var preview: Variant = null
+	match moment:
+		1:
+			timing = {"design_sent": 3150, "design_first_byte": 3900, "design_first_text": 14200, "design_name": 15100, "species_preview": 15100, "species_named": 15100}
+			elapsed = 21400
+			preview = {"first_discovery": true, "object_kind": "tension_spring", "species_id": "species_voltcoil", "display_name": "Voltcoil", "body_family": null}
+		2:
+			ids.append("building_body")
+			timing = {"design_sent": 3150, "design_first_text": 14200, "design_name": 15100, "species_named": 15100, "design_body_spec": 31800, "design_done": 44600, "body_start": 44800}
+			elapsed = 45300
+			preview = {"first_discovery": true, "object_kind": "tension_spring", "species_id": "species_voltcoil", "display_name": "Voltcoil", "body_family": null}
+		3:
+			ids = ["received", "looking"]
+			timing = {"species_preview": 1500, "species_named": 2100}
+			elapsed = 2300
+			preview = {"first_discovery": false, "object_kind": "coffee_mug", "species_id": "species_kilnmug", "display_name": "Kilnmug", "body_family": "biped_hopper"}
+	var stages: Array = []
+	for id in ids:
+		stages.append({"id": id, "label": labels[id], "at_ms": at[id]})
+	return {"status": "running", "stage": ids[ids.size() - 1], "stages": stages, "elapsed_ms": elapsed, "timing": timing, "species_preview": preview}
+
+
+func _shot_long_wait(moment: int) -> bool:
+	## The long wait for a new species, and a known kind announced early.
+	_stop_feeding()
+	var em := _emergence()
+	em.call("begin_scan", _sent_photo())
+	_main.call("set_ui_screen", "EMERGENCE", false)
+	if moment != 3:
+		em.call("apply_scan_seen", _seen_sample())
+		var tw: Variant = em.get("_layout_tween")
+		if tw is Tween and (tw as Tween).is_valid():
+			(tw as Tween).custom_step(1.0)
+		await _wait_frames(2)
+		for _i in range(11):
+			em.call("_on_fact_tick")
+		var fx: Control = em.call("get_photo_fx")
+		if fx != null:
+			fx.call("settle")
+		(em.get_node("StandoutTimer") as Timer).stop()
+		em.call("_show_standout")
+	em.call("apply_scan_progress", _long_job(moment))
+	await _settle(1.4)
 	return true
 
 
