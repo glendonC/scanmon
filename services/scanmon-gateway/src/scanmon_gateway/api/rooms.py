@@ -21,6 +21,7 @@ from typing import Any
 import anyio
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect, status
 
+from scanmon_gateway.api.rooms_ball import RoomBallMixin
 from scanmon_gateway.api.rooms_boss import RoomBossMixin
 from scanmon_gateway.api.rooms_models import (
     ALLOWED_BLUEPRINT_TOP_KEYS,
@@ -114,7 +115,7 @@ from scanmon_gateway.api.rooms_models import (
 from scanmon_gateway.api.rooms_pvp import RoomPvPMixin, _extract_pvp_fighter_stats
 
 
-class RoomManager(RoomBossMixin, RoomPvPMixin):
+class RoomManager(RoomBossMixin, RoomPvPMixin, RoomBallMixin):
     """Manages active SharedRooms, peer membership, shared world state, and safe broadcasts."""
 
     def __init__(
@@ -303,6 +304,7 @@ class RoomManager(RoomBossMixin, RoomPvPMixin):
                 "active_pvp_match": room.active_pvp_match.to_dict(now_mono) if room.active_pvp_match else None,
                 "pending_pvp_challenges": room.pending_pvp_challenges_list(now_mono),
                 "pvp_leaderboard": room.pvp_leaderboard_list(12),
+                "ball": room.ball.to_summary_dict(),
                 "server_time_ms": _server_time_ms(),
             }
             return room, peer, snapshot_payload, other_sockets, replaced_ws
@@ -945,6 +947,36 @@ def create_rooms_router(
                             "server_time_ms": _server_time_ms(),
                         },
                     )
+
+                elif kind == "ball_kick":
+                    # Every touch of the Plaza Ball is a kick. Over the limit the kick is dropped quietly:
+                    # the next accepted kick or goal resyncs that client.
+                    if not peer.consume_event_token("ball_kick", refill_per_sec=8.0, burst=10.0):
+                        continue
+                    kick_payload, kick_err = manager.apply_ball_kick(
+                        room, peer, data.get("pos"), data.get("vel")
+                    )
+                    if kick_payload is None:
+                        await manager.send_json_safe(
+                            websocket,
+                            {"type": "error", "code": "invalid_ball_kick", "detail": kick_err},
+                        )
+                        continue
+                    all_sockets = await manager.get_all_sockets(room)
+                    await manager.broadcast_json(all_sockets, kick_payload)
+
+                elif kind == "ball_goal":
+                    if not peer.consume_event_token("ball_goal", refill_per_sec=1.0, burst=3.0):
+                        continue
+                    goal_payload, _goal_err = manager.apply_ball_goal(
+                        room, peer, data.get("seq"), data.get("side")
+                    )
+                    if goal_payload is None:
+                        # Not an error for the player: answer with the ball as the room knows it.
+                        await manager.send_json_safe(websocket, manager.ball_state_payload(room))
+                        continue
+                    all_sockets = await manager.get_all_sockets(room)
+                    await manager.broadcast_json(all_sockets, goal_payload)
 
                 elif kind == "boss_spawn_event":
                     # Rate limit: max 2 spawns / 10 seconds per peer

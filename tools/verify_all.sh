@@ -167,6 +167,8 @@ echo "=========================================="
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_object_body_camera_cities_splats.gd
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_gameplay_depth_courts_pvp.gd
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_rarity_evolution_tree_dock.gd
+# Plaza Ball: shared non-combat ball on the Battle Court (scripted ball, room sync rules, HUD line)
+/opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_plaza_ball.gd
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/bench_crowd_real.gd | grep -E "Scanmon Real|Godot:|Agents=|Real SceneTree"
 # Unified UI system: design system, Play HUD zones, dialogue focus, screens
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_ui_unified_system.gd

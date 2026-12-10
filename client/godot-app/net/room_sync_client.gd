@@ -40,6 +40,8 @@ signal pvp_challenge_declined(event_data: Dictionary)
 signal pvp_match_started(payload: Dictionary)
 signal pvp_match_state_updated(payload: Dictionary)
 signal pvp_match_ended(summary: Dictionary)
+signal ball_state_received(ball: Dictionary)
+signal ball_goal_received(payload: Dictionary)
 
 const AssemblerRef = preload("res://creatures/pipeline3b_assembler.gd")
 
@@ -458,6 +460,24 @@ func send_emote(kind: String, target_peer_id: String = "") -> void:
 	if not target_peer_id.is_empty():
 		payload["target_peer_id"] = target_peer_id
 	_send_json(payload)
+
+
+func send_ball_kick(rel_pos: Vector3, vel: Vector3) -> bool:
+	## Plaza Ball: a local body touched the ball. Positions are relative to the pitch centre.
+	if not is_connected_to_room():
+		return false
+	return _send_json({
+		"type": "ball_kick",
+		"pos": [snappedf(rel_pos.x, 0.001), snappedf(rel_pos.y, 0.001), snappedf(rel_pos.z, 0.001)],
+		"vel": [snappedf(vel.x, 0.001), snappedf(vel.y, 0.001), snappedf(vel.z, 0.001)],
+	})
+
+
+func send_ball_goal(kick_seq: int, side: String) -> bool:
+	## Plaza Ball: the shot with this sequence number crossed a goal line on this client.
+	if not is_connected_to_room():
+		return false
+	return _send_json({"type": "ball_goal", "seq": kick_seq, "side": side})
 
 
 func send_boss_spawn(city_id: String) -> void:
@@ -1230,6 +1250,12 @@ func _handle_inbound_text(raw_text: String) -> void:
 			_on_pvp_match_ended(msg)
 		"peer_left":
 			_on_peer_left(msg)
+		"ball_state":
+			var bs_raw: Variant = msg.get("ball", null)
+			if typeof(bs_raw) == TYPE_DICTIONARY:
+				ball_state_received.emit((bs_raw as Dictionary).duplicate(true))
+		"ball_goal":
+			ball_goal_received.emit(msg.duplicate(true))
 		"pong":
 			var sent_ms: int = int(msg.get("client_time_ms", -1))
 			if sent_ms >= 0:
@@ -1307,6 +1333,11 @@ func _on_room_snapshot(msg: Dictionary) -> void:
 		_active_boss_state = (boss_snap as Dictionary).duplicate(true)
 		if bool(_active_boss_state.get("active", false)):
 			boss_state_received.emit(_active_boss_state.duplicate(true))
+
+	# Sync the Plaza Ball (newest kick and the goal tally) on room join
+	var ball_snap: Variant = msg.get("ball", null)
+	if typeof(ball_snap) == TYPE_DICTIONARY:
+		ball_state_received.emit((ball_snap as Dictionary).duplicate(true))
 
 	# Sync live Room PvP leaderboard, active Battle Court duel, and pending challenges
 	var lb_snap: Variant = msg.get("pvp_leaderboard", [])

@@ -65,6 +65,7 @@ const UIKit = preload("res://ui/ui_theme_kit.gd")
 const WorldCoordCls = preload("res://scenes/world_city_coordinator.gd")
 const RoomCoordCls = preload("res://scenes/room_multiplayer_coordinator.gd")
 const CombatCoordCls = preload("res://scenes/combat_encounter_coordinator.gd")
+const BallCoordCls = preload("res://scenes/plaza_ball_coordinator.gd")
 
 const THEME_PATH: String = "res://assets/themes/visual_theme_direction_a.json"
 
@@ -191,6 +192,7 @@ var _beacon_sync_timer: float = 0.0
 var world_coord: WorldCoordCls = null
 var room_coord: RoomCoordCls = null
 var combat_coord: CombatCoordCls = null
+var ball_coord: BallCoordCls = null
 
 
 func _ready() -> void:
@@ -202,6 +204,8 @@ func _ready() -> void:
 	_setup_world_and_actors()
 	_setup_screen_flow_ui()
 	_wire_signals()
+	ball_coord = BallCoordCls.new(self)
+	ball_coord.setup()
 	# Launch live 3D Animated Title Screen on interactive mobile/desktop runs; keep INSPECT for headless tests!
 	var is_headless_boot: bool = OS.has_feature("headless") or DisplayServer.get_name().to_lower() == "headless"
 	set_ui_screen(SCREEN_INSPECT if is_headless_boot else SCREEN_TITLE, false)
@@ -218,6 +222,9 @@ func _exit_tree() -> void:
 	if combat_coord != null:
 		combat_coord.dispose()
 		combat_coord = null
+	if ball_coord != null:
+		ball_coord.dispose()
+		ball_coord = null
 
 
 func _load_theme_and_blueprints() -> void:
@@ -1372,6 +1379,10 @@ func _physics_process(delta: float) -> void:
 	if current_ui_screen == SCREEN_TITLE or current_ui_screen == SCREEN_PLAY:
 		if living_detailer != null and is_instance_valid(living_detailer):
 			living_detailer.step_living_world(delta)
+
+	# The Plaza Ball keeps simulating on every screen so it stays in step with the room.
+	if ball_coord != null:
+		ball_coord.step(delta, current_ui_screen == SCREEN_PLAY and not modal_blocking_combat)
 
 	if current_ui_screen == SCREEN_PLAY:
 		if plaza_lanterns != null and is_instance_valid(plaza_lanterns) and player != null and not modal_blocking_combat:

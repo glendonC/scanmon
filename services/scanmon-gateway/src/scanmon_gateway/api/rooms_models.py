@@ -136,6 +136,16 @@ PVP_DEFAULT_COURT_RADIUS_M: float = 9.5
 PVP_MAX_PENDING_CHALLENGES: int = 32
 PVP_MAX_LEADERBOARD_ENTRIES: int = 64
 
+# Plaza Ball: a shared kickabout on the city Battle Court. Positions are relative to the pitch centre,
+# so the server needs no map data. Each client simulates the ball from the newest accepted kick.
+BALL_REST_HEIGHT_M: float = 0.6
+BALL_POS_LIMIT_M: float = 40.0
+BALL_HEIGHT_LIMIT_M: float = 30.0
+BALL_SPEED_LIMIT_MPS: float = 40.0
+BALL_MAX_SCORERS: int = 64
+BALL_TOP_SCORERS_SHOWN: int = 5
+VALID_BALL_GOAL_SIDES: frozenset[str] = frozenset({"west", "east"})
+
 _PVP_CHANNEL_TO_PRIME: dict[str, str] = {
     "Fluid": "Wet",
     "Thermal": "Heated",
@@ -1066,6 +1076,63 @@ class PvPLeaderboardEntry:
 
 
 @dataclass
+class SharedBallState:
+    """Room state for the Plaza Ball: the newest accepted kick and the goal tally."""
+
+    seq: int = 0
+    pos: list[float] = field(default_factory=lambda: [0.0, BALL_REST_HEIGHT_M, 0.0])
+    vel: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
+    kicker_id: str = ""
+    kicker_name: str = ""
+    kicked_at_ms: int = field(default_factory=_server_time_ms)
+    total_goals: int = 0
+    goals: dict[str, int] = field(default_factory=dict)
+    scorer_names: dict[str, str] = field(default_factory=dict)
+
+    def place_at_centre(self, now_ms: int | None = None) -> None:
+        self.seq += 1
+        self.pos = [0.0, BALL_REST_HEIGHT_M, 0.0]
+        self.vel = [0.0, 0.0, 0.0]
+        self.kicker_id = ""
+        self.kicker_name = ""
+        self.kicked_at_ms = _server_time_ms() if now_ms is None else now_ms
+
+    def credit_goal(self, player_id: str, player_name: str) -> int:
+        if player_id not in self.goals and len(self.goals) >= BALL_MAX_SCORERS:
+            # Keep the table bounded: drop the lowest scorer to make room.
+            lowest = min(self.goals.items(), key=lambda kv: kv[1])[0]
+            self.goals.pop(lowest, None)
+            self.scorer_names.pop(lowest, None)
+        self.goals[player_id] = self.goals.get(player_id, 0) + 1
+        self.scorer_names[player_id] = player_name
+        self.total_goals += 1
+        return self.goals[player_id]
+
+    def top_scorers(self, limit: int = BALL_TOP_SCORERS_SHOWN) -> list[dict[str, Any]]:
+        ranked = sorted(
+            self.goals.items(),
+            key=lambda kv: (-kv[1], self.scorer_names.get(kv[0], "").lower()),
+        )[:limit]
+        return [
+            {"player_id": pid, "player_name": self.scorer_names.get(pid, "Player"), "goals": goals}
+            for pid, goals in ranked
+        ]
+
+    def to_summary_dict(self, now_ms: int | None = None) -> dict[str, Any]:
+        now = _server_time_ms() if now_ms is None else now_ms
+        return {
+            "seq": self.seq,
+            "pos": list(self.pos),
+            "vel": list(self.vel),
+            "kicker_id": self.kicker_id,
+            "kicker_name": self.kicker_name,
+            "age_ms": max(0, now - self.kicked_at_ms),
+            "total_goals": self.total_goals,
+            "top_scorers": self.top_scorers(),
+        }
+
+
+@dataclass
 class SharedRoom:
     """Authoritative in-memory state for a single 4-character multiplayer room."""
 
@@ -1079,6 +1146,7 @@ class SharedRoom:
     pending_pvp_challenges: dict[str, PvPChallenge] = field(default_factory=dict)
     active_pvp_match: PvPMatchState | None = None
     pvp_leaderboard: dict[str, PvPLeaderboardEntry] = field(default_factory=dict)
+    ball: SharedBallState = field(default_factory=SharedBallState)
     shared_event_count: int = 0
     empty_since_monotonic: float | None = None
 

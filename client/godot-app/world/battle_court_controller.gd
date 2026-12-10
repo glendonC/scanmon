@@ -50,6 +50,7 @@ var _scoreboard_bar_a_mat: StandardMaterial3D = null
 var _scoreboard_bar_b_mat: StandardMaterial3D = null
 var _cheer_timer: float = 0.0
 var _scoreboard_state: Dictionary = {}
+var _standby_lines: Dictionary = {}
 
 
 func _ready() -> void:
@@ -372,14 +373,31 @@ func trigger_crowd_cheer(banner_text: String = "BREAK!") -> void:
 	crowd_cheer_triggered.emit(banner_text, court_center)
 
 
+func set_standby_lines(header: String, line_a: String, line_b: String) -> void:
+	## What the pillar shows while no match owns the court (the Plaza Ball tally). An empty header
+	## restores the default standby text.
+	if header.strip_edges().is_empty():
+		_standby_lines.clear()
+	else:
+		_standby_lines = {"header": header, "a": line_a, "b": line_b}
+	if not match_active:
+		_reset_scoreboard_standby()
+
+
+func get_standby_lines() -> Dictionary:
+	return _standby_lines.duplicate()
+
+
 func _reset_scoreboard_standby() -> void:
 	_scoreboard_state.clear()
+	_ensure_built()
+	var has_custom: bool = not _standby_lines.is_empty()
 	if _scoreboard_hdr_lbl != null:
-		_scoreboard_hdr_lbl.text = "BATTLE COURT · %s" % active_city_id.replace("_", " ").to_upper().left(18)
+		_scoreboard_hdr_lbl.text = String(_standby_lines["header"]) if has_custom else "BATTLE COURT · %s" % active_city_id.replace("_", " ").to_upper().left(18)
 	if _scoreboard_a_lbl != null:
-		_scoreboard_a_lbl.text = "OPEN ARENA · LIVE SPECTATORS"
+		_scoreboard_a_lbl.text = String(_standby_lines["a"]) if has_custom else "OPEN ARENA · LIVE SPECTATORS"
 	if _scoreboard_b_lbl != null:
-		_scoreboard_b_lbl.text = "CHALLENGE TRAINER OR PEER"
+		_scoreboard_b_lbl.text = String(_standby_lines["b"]) if has_custom else "CHALLENGE TRAINER OR PEER"
 	if _scoreboard_bar_a != null:
 		_scoreboard_bar_a.scale.x = 1.0
 	if _scoreboard_bar_b != null:
