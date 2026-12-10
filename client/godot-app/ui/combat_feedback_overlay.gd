@@ -52,6 +52,7 @@ const NAME_MAX_W_MID: float = 132.0
 const CUE_LABEL_MAX_W: float = 232.0
 const RETICLE_HALF: float = 22.0
 const WORLD_KEEPOUT_PX: float = 56.0
+const TAG_ANCHOR_GAP_M: float = 0.2
 const RETICLE_ARM: float = 10.0
 
 const RANK_THRESHOLDS: Array[Dictionary] = [
@@ -182,8 +183,13 @@ func set_world_keepout(slot: int, world_pos: Vector3) -> void:
 
 func get_world_keepout_rects(vp_sz_override: Vector2 = Vector2.ZERO) -> Array[Rect2]:
 	## Screen boxes of the world keep-outs and of the lock-on reticle, as the marker pass uses them.
-	var vp_sz: Vector2 = _resolve_vp(vp_sz_override)
 	var out: Array[Rect2] = []
+	_append_world_keepouts(out, _resolve_vp(vp_sz_override))
+	return out
+
+
+func _append_world_keepouts(out: Array[Rect2], vp_sz: Vector2) -> void:
+	## Appends straight into the marker pass's obstacle list, so a layout pass makes no extra array.
 	var cam := _resolve_active_camera()
 	for wp in _world_keepouts:
 		if wp == Vector3.INF or (cam != null and cam.is_position_behind(wp)):
@@ -195,7 +201,6 @@ func get_world_keepout_rects(vp_sz_override: Vector2 = Vector2.ZERO) -> Array[Re
 		if not cam.is_position_behind(lp):
 			var lc: Vector2 = cam.unproject_position(lp)
 			out.append(Rect2(lc - Vector2(RETICLE_HALF, RETICLE_HALF), Vector2(RETICLE_HALF, RETICLE_HALF) * 2.0))
-	return out
 
 
 func set_touch_mode(enabled: bool) -> void:
@@ -1167,13 +1172,22 @@ static func _sentence(text: String) -> String:
 
 
 func _fit(text: String, role: int, max_w: float) -> String:
-	## Ellipsis fitting with a small cache, so marker names are measured once, not every frame.
+	## Fits a marker name by whole words (a name is never cut mid-word), with a small cache so
+	## names are measured once, not every frame. One over-long word still ends in an ellipsis.
 	var key: String = "%d|%d|%s" % [role, int(max_w), text]
 	if _fit_cache.has(key):
 		return String(_fit_cache[key])
 	if _fit_cache.size() > 160:
 		_fit_cache.clear()
 	var fitted: String = ScanmonHUD.fit_text(text, role, max_w)
+	if fitted != text:
+		var words: PackedStringArray = text.split(" ", false)
+		while words.size() > 1:
+			words.remove_at(words.size() - 1)
+			var shorter: String = " ".join(words).trim_suffix(" ·").strip_edges()
+			if not shorter.is_empty() and ScanmonHUD.fit_text(shorter, role, max_w) == shorter:
+				fitted = shorter
+				break
 	_fit_cache[key] = fitted
 	return fitted
 
@@ -1195,6 +1209,16 @@ func _is_focus_match(rid: String, title_l: String, wpos: Vector3, focus_id: Stri
 	if wpos != Vector3.ZERO and focus_wpos != Vector3.ZERO and Vector2(wpos.x - focus_wpos.x, wpos.z - focus_wpos.z).length() < 1.5:
 		return true
 	return focus_name.length() >= 3 and title_l.split("·")[0].strip_edges() == focus_name
+
+
+static func marker_anchor_world(raw: Dictionary) -> Vector3:
+	## World point a combatant tag hangs from: the measured top of the body plus a small gap.
+	## Without a measured height the given point is used as it is.
+	var wpos: Vector3 = raw.get("world_pos", Vector3.ZERO) as Vector3
+	var body_h: float = float(raw.get("height_m", 0.0))
+	if body_h > 0.0:
+		wpos.y += body_h + TAG_ANCHOR_GAP_M
+	return wpos
 
 
 func _marker_anchor(raw: Dictionary, wpos: Vector3, vp_sz: Vector2) -> Vector2:
@@ -1288,7 +1312,7 @@ func _collect_marker_candidates(vp_sz: Vector2) -> Array[Dictionary]:
 	if cam != null and c_obs == Vector3.ZERO:
 		c_obs = cam.global_position
 	for raw in _combatant_markers:
-		var wpos: Vector3 = raw.get("world_pos", Vector3.ZERO) as Vector3
+		var wpos: Vector3 = marker_anchor_world(raw)
 		var rid: String = String(raw.get("id", ""))
 		var name_s: String = String(raw.get("name", "Scanmon")).strip_edges()
 		if has_focus and _is_focus_match(rid.to_lower(), name_s.to_lower(), Vector3.ZERO, focus_id, focus_name, Vector3.ZERO):
@@ -1333,7 +1357,9 @@ func _place_text_marker(c: Dictionary, tier: int, vp_sz: Vector2, placed: Array[
 	else:
 		label = _fit(String(c["short"]).to_upper(), DS.Type.CAPTION, NAME_MAX_W_MID)
 	var sz: Vector2 = DS.nametag_size(tier, label, bool(c["fighter"]))
-	for step in range(3):
+	# One row of lift at most: a tag pushed further reads as another body's tag, so it
+	# falls back to a shorter tier or a pip on its own anchor instead.
+	for step in range(2):
 		var r := Rect2(roundf(anchor.x - sz.x * 0.5), roundf(anchor.y - sz.y - 8.0 - float(step) * (sz.y + MARKER_PAD)), sz.x, sz.y)
 		r.position.x = clampf(r.position.x, EDGE_PAD, maxf(EDGE_PAD, vp_sz.x - sz.x - EDGE_PAD))
 		if r.position.y < EDGE_PAD:
@@ -1373,7 +1399,7 @@ func _layout_world_markers(vp_sz: Vector2) -> Array[Dictionary]:
 		if bool(cue["visible"]):
 			rects.append(cue["rect"] as Rect2)
 	# So are 3D Lumi, the active weakpoint and the lock-on reticle.
-	rects.append_array(get_world_keepout_rects(vp_sz))
+	_append_world_keepouts(rects, vp_sz)
 	var near_n: int = 0
 	var mid_n: int = 0
 	var far_n: int = 0

@@ -67,6 +67,7 @@ class SquadUnit extends RefCounted:
 	var synchro_hidden: bool = false
 
 	var root_node: Node3D = null
+	var height_m: float = 0.0  # measured once at deploy, for the overhead tag anchor
 	var rig_driver: RigDriver = null
 	var contact_shadow: MeshInstance3D = null
 	var ally_ring: MeshInstance3D = null
@@ -269,6 +270,28 @@ func get_squad_unit_nodes() -> Array[Node3D]:
 	return out
 
 
+static func measure_body_height_m(body: Node3D) -> float:
+	## Top of a creature's visible meshes above its origin, in metres. 0.0 when it cannot be measured.
+	if body == null or not is_instance_valid(body) or not body.is_inside_tree():
+		return 0.0
+	var h: float = _mesh_top_y(body, body, -INF) - body.global_position.y
+	return h if (h > 0.05 and h < 6.0) else 0.0
+
+
+static func _mesh_top_y(node: Node, root: Node, top: float) -> float:
+	if node != root and node is Node3D and not (node as Node3D).visible:
+		return top
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi := node as MeshInstance3D
+		var box: AABB = mi.mesh.get_aabb()
+		var xf: Transform3D = mi.global_transform
+		for i in 8:
+			top = maxf(top, (xf * box.get_endpoint(i)).y)
+	for child in node.get_children():
+		top = _mesh_top_y(child, root, top)
+	return top
+
+
 func get_ally_combatant_markers() -> Array[Dictionary]:
 	## Returns live world-space overhead marker descriptors for every visible deployed squad member.
 	var out: Array[Dictionary] = []
@@ -283,7 +306,8 @@ func get_ally_combatant_markers() -> Array[Dictionary]:
 			"faction": "ally",
 			"slot_num": u.slot_idx + 1,
 			"name": u.display_name,
-			"world_pos": wpos + Vector3(0.0, 1.38, 0.0),
+			"world_pos": wpos if u.height_m > 0.0 else wpos + Vector3(0.0, 1.38, 0.0),
+			"height_m": u.height_m,
 			"hp_ratio": clampf(u.coherence / maxf(1.0, u.coherence_max), 0.0, 1.0),
 			"poise_ratio": clampf(u.poise / maxf(1.0, u.poise_max), 0.0, 1.0),
 			"ai_mode": u.ai_mode,
@@ -1285,6 +1309,7 @@ func _deploy_unit_internal(
 		u.root_node.visible = not u.synchro_hidden
 	_sync_unit_transform(u)
 	if u.rig_driver != null and is_instance_valid(u.rig_driver):
+		u.height_m = measure_body_height_m(u.rig_driver)
 		u.rig_driver.trigger_squash_impulse(0.76)
 		u.rig_driver.trigger_status_glow(u.accent_color.lightened(0.22), 0.78)
 	_trigger_unit_aperture_pulse(u, UIKit.V5_ALLY_JADE)

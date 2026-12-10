@@ -1092,10 +1092,14 @@ func get_victory_hud_state() -> Dictionary:
 	var top_v: Variant = _last_victory_summary.get("top_contributors", [])
 	if typeof(top_v) == TYPE_ARRAY and not (top_v as Array).is_empty() and typeof((top_v as Array)[0]) == TYPE_DICTIONARY:
 		var top: Dictionary = (top_v as Array)[0]
-		mvp = " · MVP %s %d" % [String(top.get("callsign", "SCOUT")).to_upper(), int(top.get("damage", 0))]
+		mvp = "MVP %s %d" % [String(top.get("callsign", "SCOUT")).to_upper(), int(top.get("damage", 0))]
+	# The alert names the Kaiju and the result in copy that fits beside its action; the reward
+	# and the top contributor ride along as fields for the callout slot.
 	return {
-		"title": "%s DEFEATED" % bname,
-		"subtitle": "+%d XP · %s%s" % [xp, patina, mvp],
+		"title": bname,
+		"subtitle": "Defeated · +%d XP" % xp,
+		"reward": patina,
+		"mvp": mvp,
 		"duration_s": _victory_banner_timer,
 	}
 

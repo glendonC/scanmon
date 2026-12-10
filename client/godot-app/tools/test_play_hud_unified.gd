@@ -569,11 +569,12 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 		root.remove_child(stag_target)
 		stag_target.free()
 
-	# World labels end in an ellipsis, never a cut word.
+	# World labels shorten by whole words, never a cut word.
 	ov.set_combatant_markers([], Vector3.ZERO)
 	ov.set_world_label_targets([{"id": "long", "title": "Arch Harmonic Resonator Of Washington Square", "kind": "prop", "world_pos": Vector3.ZERO, "distance_m": 5.0, "screen_pos_override": Vector2(640.0, 400.0)}], Vector3.ZERO)
 	var long_lays: Array = ov.get_world_marker_layouts(vp)
-	_assert(long_lays.size() == 1 and String(long_lays[0]["label"]).ends_with("…") and (long_lays[0]["rect"] as Rect2).size.x <= 200.5, "An over-long world label is fitted with an ellipsis inside the 200 px plate")
+	var long_fit: String = String(long_lays[0]["label"]) if long_lays.size() == 1 else ""
+	_assert(not long_fit.is_empty() and not long_fit.contains("…") and "Arch Harmonic Resonator Of Washington Square".begins_with(long_fit) and (long_lays[0]["rect"] as Rect2).size.x <= 200.5, "An over-long world label is shortened by whole words inside the 200 px plate ('%s')" % long_fit)
 	ov.set_world_label_targets([], Vector3.ZERO)
 
 	# --- Trainer tags come from lane focus's descriptors (name, species, state, faction) ---
@@ -611,6 +612,10 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 		for kr in ko_rects:
 			ko_clear = ko_clear and not (lay["rect"] as Rect2).intersects(kr)
 	_assert(ko_clear, "No world tag covers the weakpoint keep-out")
+	var ko_drift: float = 0.0
+	for lay in ov.get_world_marker_layouts(vp):
+		ko_drift = maxf(ko_drift, (lay["anchor"] as Vector2).y - (lay["rect"] as Rect2).end.y)
+	_assert(ko_drift <= 56.0, "A displaced tag stays within one row of its own anchor (%.0f px)" % ko_drift)
 	ov.set_world_keepout(1, Vector3.INF)
 	_assert(ov.get_world_keepout_rects(vp).is_empty(), "Clearing the keep-out frees the spot")
 	ov.set_combatant_markers([], Vector3.ZERO)
@@ -626,6 +631,14 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 	ov.set_world_label_targets(portal_set, Vector3.ZERO)
 	var portal_mid: Array = ov.get_world_marker_layouts(vp)
 	_assert(portal_mid.size() == 1 and String(portal_mid[0]["label"]) == "SINGAPORE PORTAL" and (portal_mid[0]["rect"] as Rect2).size.x <= 160.5, "Portal mid tag fits 160 px uncut (got '%s')" % (String(portal_mid[0]["label"]) if portal_mid.size() == 1 else "none"))
+	# A long name drops whole words; it never ends mid-word in an ellipsis.
+	var long_set: Array[Dictionary] = [
+		{"id": "curiosity_busker", "title": "Busker Vacuum Amp Stage", "world_pos": Vector3.ZERO, "distance_m": 20.0, "screen_pos_override": Vector2(400.0, 420.0)},
+	]
+	ov.set_world_label_targets(long_set, Vector3.ZERO)
+	var long_lay: Array = ov.get_world_marker_layouts(vp)
+	var long_label: String = String(long_lay[0]["label"]) if long_lay.size() == 1 else ""
+	_assert(not long_label.is_empty() and not long_label.contains(char(0x2026)) and "BUSKER VACUUM AMP STAGE".begins_with(long_label.to_upper()), "A long marker name is shortened by whole words, never cut ('%s')" % long_label)
 	ov.set_world_label_targets([], Vector3.ZERO)
 
 	# --- In a fight, allies past the near range drop to pips so the enemy reads first ---
@@ -806,6 +819,14 @@ func _test_main_integration() -> void:
 		_assert(main.coop_boss.get_active_weakpoint_id() == String(wp_ids[1]), "Pressing a header weakpoint retargets the boss weakpoint")
 	main.coop_boss.despawn_boss()
 	_assert(main.hud.get_top_center_occupant() != "boss", "Boss gone: the boss header leaves the slot")
+	# The raid victory alert copy fits beside its action: the Kaiju's name and a short result line.
+	main.coop_boss._last_victory_summary = {"display_name": "Boiler-Hydrant Leviathan", "reward_xp": 420, "patina_reward": "Copper Patina", "top_contributors": [{"callsign": "Glendon", "damage": 1840}]}
+	main.coop_boss._victory_banner_timer = 6.0
+	var vic: Dictionary = main.coop_boss.get_victory_hud_state()
+	_assert(String(vic.get("title", "")) == "BOILER-HYDRANT LEVIATHAN" and String(vic.get("subtitle", "")) == "Defeated · +420 XP", "Raid victory alert: name and a short result line ('%s' / '%s')" % [String(vic.get("title", "")), String(vic.get("subtitle", ""))])
+	_assert(String(vic.get("reward", "")) == "COPPER PATINA" and String(vic.get("mvp", "")) == "MVP GLENDON 1840", "Raid victory: the reward and the top contributor ride as fields for the callout slot")
+	main.coop_boss._victory_banner_timer = 0.0
+	main.coop_boss._last_victory_summary = {}
 
 	# --- [F] dedupe is driven end to end ---
 	var cam: Camera3D = main.player.get_camera()
@@ -839,6 +860,35 @@ func _test_main_integration() -> void:
 	for bubble in main.find_children("StreetSpeechBubble", "", true, false):
 		bark_shown = bark_shown or (bubble as Node3D).visible
 	_assert(not bark_shown, "World: no street bark draws bare text over the city")
+	# Tag anchor follows the creature's measured height (round 1 P1-3).
+	var squad_cls: GDScript = load("res://combat/squad_ai_controller.gd")
+	var probe := Node3D.new()
+	main.add_child(probe)
+	probe.global_position = Vector3(3.0, 0.0, 3.0)
+	var probe_arrays: Array = []
+	probe_arrays.resize(Mesh.ARRAY_MAX)
+	probe_arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.3, 0.0, 0.0), Vector3(0.3, 0.0, 0.0), Vector3(0.0, 0.6, 0.0)])
+	var probe_am := ArrayMesh.new()
+	probe_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, probe_arrays)
+	var probe_mesh := MeshInstance3D.new()
+	probe_mesh.mesh = probe_am
+	probe.add_child(probe_mesh)
+	var probe_h: float = squad_cls.measure_body_height_m(probe)
+	_assert(is_equal_approx(probe_h, 0.6), "A 0.6 m creature measures 0.6 m (%.2f)" % probe_h)
+	var tag_y: float = main.combat_overlay.marker_anchor_world({"world_pos": probe.global_position, "height_m": probe_h}).y
+	var over_top: float = tag_y - (probe.global_position.y + probe_h)
+	_assert(over_top > 0.0 and over_top <= 0.4, "A small creature's tag anchor sits within 0.4 m above its top (%.2f m)" % over_top)
+	_assert(is_equal_approx(main.combat_overlay.marker_anchor_world({"world_pos": Vector3(0.0, 1.38, 0.0)}).y, 1.38), "Without a measured height the fixed anchor is kept")
+	var ally_fields: bool = true
+	var ally_measured: int = 0
+	var ally_markers: Array[Dictionary] = main.squad_ai.get_ally_combatant_markers()
+	for ally_raw in ally_markers:
+		ally_fields = ally_fields and ally_raw.has("height_m")
+		if float(ally_raw.get("height_m", 0.0)) > 0.0:
+			ally_measured += 1
+	_assert(ally_fields, "Every squad marker carries height_m (%d of %d measured)" % [ally_measured, ally_markers.size()])
+	probe.queue_free()
+	_assert(not FileAccess.get_file_as_string("res://scenes/world_city_coordinator.gd").contains("push_side_event_feed(\"Portal"), "Portal status is not a ticker line: the ticker keeps the location at rest")
 
 	# --- C4: one call hides and shows the entire Play HUD ---
 	main.hud.apply_layout_for_viewport(RESOLUTIONS[0])
@@ -898,7 +948,34 @@ func _test_main_integration() -> void:
 	for mn in marker_nodes:
 		parked_all = parked_all and int(mn.layers) == 0
 	_assert(parked_all and main.get_photo_parked_marker_count() == marker_nodes.size(), "Photo: all %d world marker visuals leave the frame (parked %d)" % [marker_nodes.size(), main.get_photo_parked_marker_count()])
+	# Each marker family in the scene is parked on its own, not just the union.
+	var families_seen: int = 0
+	var families_ok: bool = true
+	for marker_name in main.PHOTO_HIDDEN_MARKER_NODES:
+		var fam: Array[VisualInstance3D] = []
+		for found in main.find_children(String(marker_name), "", true, false):
+			if found is VisualInstance3D:
+				fam.append(found as VisualInstance3D)
+			for sub in (found as Node).find_children("*", "VisualInstance3D", true, false):
+				fam.append(sub as VisualInstance3D)
+		if fam.is_empty():
+			continue
+		families_seen += 1
+		for vis in fam:
+			families_ok = families_ok and int(vis.layers) == 0
+	_assert(families_seen >= 1 and families_ok, "Photo: every marker family in the scene is parked (%d of %d families present)" % [families_seen, main.PHOTO_HIDDEN_MARKER_NODES.size()])
+	# A marker that spawns while photo mode is open is parked as it enters the tree.
+	var late_holder := Node3D.new()
+	main.add_child(late_holder)
+	var late_halo := Node3D.new()
+	late_halo.name = "InteractHalo"
+	var late_vis := MeshInstance3D.new()
+	late_halo.add_child(late_vis)
+	late_holder.add_child(late_halo)
+	_assert(int(late_vis.layers) == 0, "Photo: a marker spawned while photo mode is open is parked")
 	main.photo_mode_ctrl.close_photo_mode()
+	_assert(int(late_vis.layers) != 0, "Photo: the late marker gets its render layers back on exit")
+	late_holder.queue_free()
 	var restored_all: bool = main.get_photo_parked_marker_count() == 0
 	for i in range(marker_nodes.size()):
 		restored_all = restored_all and int(marker_nodes[i].layers) == layers_before[i] and layers_before[i] != 0

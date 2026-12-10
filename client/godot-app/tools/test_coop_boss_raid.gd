@@ -376,7 +376,7 @@ func _test_weakpoint_shatter_coop_chain_stagger_shockwave_and_victory() -> void:
 
 	# The post-raid card is now a Play HUD alert; the boss controller only publishes its copy.
 	var vic_state: Dictionary = boss.get_victory_hud_state()
-	_assert(String(vic_state.get("title", "")) == "BOILER-HYDRANT LEVIATHAN DEFEATED", "Post-raid victory state is published on defeat (title '%s')" % String(vic_state.get("title", "")))
+	_assert(String(vic_state.get("title", "")) == "BOILER-HYDRANT LEVIATHAN" and String(vic_state.get("subtitle", "")).begins_with("Defeated · +"), "Post-raid victory state is published on defeat (title '%s')" % String(vic_state.get("title", "")))
 	_assert(String(vic_state.get("subtitle", "")).contains("+150 XP") and float(vic_state.get("duration_s", 0.0)) > 0.0, "Victory state carries the reward line and a live duration")
 	boss.request_raid_group_photo()
 	_assert(photo_requests[0] == 1, "request_raid_group_photo() emits raid_group_photo_requested")

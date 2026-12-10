@@ -806,9 +806,10 @@ func _shot_play_hud_interact() -> bool:
 func _shot_play_hud_alert() -> bool:
 	_stage_idle_play(1)
 	await _settle(1.2, 24)
+	# Same copy as the game's PvP invite (scenes/room_multiplayer_coordinator.gd); keep the two in step.
 	_req(_m("hud"), "show_priority_banner", [
-		"pvp_invite", "pvp", "PvP DUEL CHALLENGE · MAYA",
-		"Accept to enter the city Battle Court 1v1 arena",
+		"pvp_invite", "pvp", "DUEL CHALLENGE · MAYA",
+		"Battle Court 1 v 1",
 		"Y", "ACCEPT", "X", "DECLINE", 30.0, {},
 	])
 	await _settle(1.0, 20)

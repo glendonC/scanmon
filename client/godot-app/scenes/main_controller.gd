@@ -1837,6 +1837,21 @@ func _sync_scan_screen_companion_link() -> void:
 	scan_screen.set_companion_link(host_url, room_code, lan_tok)
 
 
+var _marker_height_cache: Dictionary = {}
+
+
+func _marker_body_height_m(body: Node3D, salt: int = 0) -> float:
+	## Measured once per body and cached. 0.0 keeps the caller's fixed offset.
+	var key: int = int(body.get_instance_id()) + salt
+	if _marker_height_cache.has(key):
+		return float(_marker_height_cache[key])
+	if _marker_height_cache.size() > 64:
+		_marker_height_cache.clear()
+	var h: float = SquadAICls.measure_body_height_m(body)
+	_marker_height_cache[key] = h
+	return h
+
+
 func _collect_combatant_markers() -> Array[Dictionary]:
 	## Collects live Ally (Jade/Ivory + Slot 1/2/3), Enemy (Coral), and Wild (Amber) 3D overhead markers.
 	var markers: Array[Dictionary] = []
@@ -1844,12 +1859,14 @@ func _collect_combatant_markers() -> Array[Dictionary]:
 		markers.append_array(squad_ai.get_ally_combatant_markers())
 	if control_mode == TrainerCtrlCls.CONTROL_SYNCHRO and player != null and player.visible:
 		var lead_name: String = String(player.active_blueprint.get("display_name", "Scanmon"))
+		var lead_h: float = _marker_body_height_m(player, player.active_index + 1)
 		markers.append({
 			"id": "ally_synchro_lead",
 			"faction": "ally",
 			"slot_num": clampi(player.active_index + 1, 1, 3),
 			"name": lead_name,
-			"world_pos": player.global_position + Vector3(0.0, 1.42, 0.0),
+			"world_pos": player.global_position + Vector3(0.0, 0.0 if lead_h > 0.0 else 1.42, 0.0),
+			"height_m": lead_h,
 			"hp_ratio": clampf(player.coherence / maxf(1.0, player.coherence_max), 0.0, 1.0),
 			"poise_ratio": clampf(player.poise / maxf(1.0, player.poise_max), 0.0, 1.0),
 			"ai_mode": "synchro",
@@ -1862,11 +1879,13 @@ func _collect_combatant_markers() -> Array[Dictionary]:
 			if n == null or not (n is Node3D) or not is_instance_valid(n):
 				continue
 			var n3 := n as Node3D
+			var foe_h: float = _marker_body_height_m(n3)
 			markers.append({
 				"id": "enemy_duel_%d" % int(m.get("index", 0)),
 				"faction": "enemy",
 				"name": String(m.get("species_name", m.get("display_name", "Rival"))),
-				"world_pos": n3.global_position + Vector3(0.0, 1.48, 0.0),
+				"world_pos": n3.global_position + Vector3(0.0, 0.0 if foe_h > 0.0 else 1.48, 0.0),
+				"height_m": foe_h,
 				"hp_ratio": clampf(float(m.get("coherence", 80.0)) / maxf(1.0, float(m.get("coherence_max", 80.0))), 0.0, 1.0),
 				"poise_ratio": clampf(float(m.get("poise", 70.0)) / maxf(1.0, float(m.get("poise_max", 70.0))), 0.0, 1.0),
 				"staggered": bool(m.get("is_staggered", false)),
@@ -1874,11 +1893,13 @@ func _collect_combatant_markers() -> Array[Dictionary]:
 			})
 	# Skip redundant floating "City Boss" bar over Kaiju chest - the top Raid HP Bar already shows full boss stats!
 	if rival != null and is_instance_valid(rival) and rival.visible and rival.coherence > 0.0:
+		var rival_h: float = _marker_body_height_m(rival)
 		markers.append({
 			"id": "wild_rival",
 			"faction": "wild",
 			"name": rival.display_name.replace("Wild ", ""),
-			"world_pos": rival.global_position + Vector3(0.0, 1.42, 0.0),
+			"world_pos": rival.global_position + Vector3(0.0, 0.0 if rival_h > 0.0 else 1.42, 0.0),
+			"height_m": rival_h,
 			"hp_ratio": clampf(rival.coherence / maxf(1.0, rival.coherence_max), 0.0, 1.0),
 			"poise_ratio": clampf(rival.poise / maxf(1.0, rival.poise_max), 0.0, 1.0),
 			"staggered": rival.is_staggered,
@@ -2534,18 +2555,37 @@ func _apply_play_hud_visibility() -> void:
 func _sync_photo_world_markers() -> void:
 	## Photo mode keeps HUD-like 3D markers (squad ground rings, interact halos, street speech
 	## lines, sun-lantern pickups) out of the frame. Their render layers are parked at 0 and put
-	## back on exit, so each owner's own show and hide logic is left alone. Runs on the toggle only.
+	## back on exit, so each owner's own show and hide logic is left alone. Runs on the toggle;
+	## while photo mode is open, a marker that spawns is parked as it enters the tree.
 	if photo_mode_active == _photo_markers_parked:
 		return
 	_photo_markers_parked = photo_mode_active
+	var tree := get_tree()
 	if photo_mode_active:
 		_park_photo_marker_layers(self, false)
+		if tree != null and not tree.node_added.is_connected(_on_photo_node_added):
+			tree.node_added.connect(_on_photo_node_added)
 		return
+	if tree != null and tree.node_added.is_connected(_on_photo_node_added):
+		tree.node_added.disconnect(_on_photo_node_added)
 	for pair in _photo_parked_layers:
 		var vi: Object = (pair[0] as WeakRef).get_ref()
 		if vi != null:
 			(vi as VisualInstance3D).layers = int(pair[1])
 	_photo_parked_layers.clear()
+
+
+func _on_photo_node_added(node: Node) -> void:
+	## Connected only while photo mode is open. Each visual under a marker node parks itself.
+	if not (node is VisualInstance3D) or (node as VisualInstance3D).layers == 0:
+		return
+	var n: Node = node
+	while n != null and n != self:
+		if PHOTO_HIDDEN_MARKER_NODES.has(n.name):
+			_photo_parked_layers.append([weakref(node), (node as VisualInstance3D).layers])
+			(node as VisualInstance3D).layers = 0
+			return
+		n = n.get_parent()
 
 
 func _park_photo_marker_layers(node: Node, inside: bool) -> void:
@@ -2619,6 +2659,9 @@ func _sync_touch_hud_layout() -> void:
 	hud.set_touch_stick_rect(stick)
 
 
+var _victory_reward_called: bool = false
+
+
 func _on_boss_hud_changed() -> void:
 	if hud == null or coop_boss == null:
 		return
@@ -2629,7 +2672,13 @@ func _on_boss_hud_changed() -> void:
 			"kaiju_victory", "raid", String(victory["title"]), String(victory["subtitle"]),
 			"G", "GROUP PHOTO", "", "", float(victory["duration_s"]), {}
 		)
+		# The raid reward and the top contributor show once, in the callout slot.
+		var reward_line: String = String(victory.get("reward", ""))
+		if not _victory_reward_called and combat_overlay != null and not reward_line.is_empty():
+			_victory_reward_called = true
+			combat_overlay.push_callout(reward_line, String(victory.get("mvp", "")))
 	else:
+		_victory_reward_called = false
 		hud.clear_priority_banner("kaiju_victory")
 
 

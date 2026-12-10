@@ -108,11 +108,6 @@ func setup_world_builders_and_crowds() -> void:
 		if mc != null:
 			mc.switch_active_city(dest_city)
 	)
-	mc.city_portal_ring.portal_destination_changed.connect(func(_cid: String, title_s: String, _sc: int):
-		if mc != null and mc.combat_overlay != null:
-			var short_city: String = title_s.split(char(0x2014))[0].split("-")[0].strip_edges()
-			mc.combat_overlay.push_side_event_feed("Portal · %s" % short_city.left(18), "Optical", "READY")
-	)
 
 	mc.pedestrian_crowd = PedCrowdCls.new()
 	mc.pedestrian_crowd.name = "PedestrianCrowd"
