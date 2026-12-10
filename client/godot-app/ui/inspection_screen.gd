@@ -2104,7 +2104,9 @@ func _collect_anatomy_world_defs() -> Array[Dictionary]:
 		var tail_box_h := _compute_subtree_world_aabb(tail_node_h)
 		var tail_pt: Vector3 = (tail_box_h["aabb"] as AABB).get_center() if bool(tail_box_h["valid"]) else _get_bone_world_pos(["Socket_Tail_Tip", "Tail_02", "Tail_03"], Vector3(0.0, 0.52, -0.42) * sc)
 
-		var limb_candidates: Array[String] = ["Leg_FL_Lower", "Leg_FR_Lower"] if is_quad else ["Leg_L_Lower", "Leg_R_Lower", "Arm_L_Lower"]
+		var limb_candidates: Array[String] = ["Leg_L_Lower", "Leg_R_Lower", "Arm_L_Lower"]
+		if is_quad:
+			limb_candidates = ["Leg_FL_Lower", "Leg_FR_Lower"]
 		var limb_pt: Vector3 = _get_bone_world_pos(limb_candidates, Vector3(0.16, 0.18, 0.16) * sc)
 		if _studio_skeleton != null and is_instance_valid(_studio_skeleton):
 			var best_d: float = 1e9

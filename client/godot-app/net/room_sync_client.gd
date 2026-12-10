@@ -73,6 +73,15 @@ var _player_id: String = ""
 var _player_name: String = ""
 var _bearer_token: String = ""
 var _active_blueprint: Dictionary = {}
+
+## The top-level blueprint fields the room accepts (the server's ALLOWED_BLUEPRINT_TOP_KEYS).
+## Anything else the game keeps on a creature for itself, such as how it was met, is left out:
+## the server refuses the whole update over one field it does not know.
+const ROOM_BLUEPRINT_KEYS: Array[String] = [
+	"schema_version", "specimen_id", "species_id", "display_name", "taxonomy", "morphology",
+	"shader_uniforms", "combat_budget", "abilities", "personal_identity", "origin_swatch_card",
+	"enrichment", "discovery_meta",
+]
 var _active_trainer_appearance: Dictionary = {}
 
 var _is_connected: bool = false
@@ -174,7 +183,7 @@ func connect_to_room(
 	if _player_name.is_empty():
 		_player_name = _player_id.left(16).to_upper() if not _player_id.is_empty() else "TRAINER"
 	_bearer_token = bearer_token.strip_edges()
-	_active_blueprint = initial_blueprint.duplicate(true)
+	_active_blueprint = blueprint_for_room(initial_blueprint)
 
 	_manual_disconnect = false
 	_reconnect_pending = false
@@ -379,7 +388,7 @@ func send_blueprint_update(bp: Dictionary, hatched: bool = false) -> void:
 	if String(bp.get("schema_version", "")) != "scanmon.blueprint.v1":
 		push_warning("RoomSyncClient: Refusing to broadcast blueprint without schema_version == scanmon.blueprint.v1")
 		return
-	_active_blueprint = bp.duplicate(true)
+	_active_blueprint = blueprint_for_room(bp)
 	if not is_connected_to_room():
 		return
 	var payload: Dictionary = {
@@ -993,6 +1002,44 @@ static func _normalize_ws_base_url(raw_url: String) -> String:
 	return u
 
 
+static func blueprint_for_room(bp: Dictionary) -> Dictionary:
+	## The copy of a creature that goes to the room: only the fields the server accepts. A species
+	## this player founded keeps that mark where the server reads it (taxonomy.is_first_discovery).
+	var out: Dictionary = {}
+	for key in ROOM_BLUEPRINT_KEYS:
+		if bp.has(key) and typeof(bp[key]) != TYPE_NIL:
+			out[key] = without_nulls(bp[key])
+	if bp.get("is_first_discovery", false) is bool and bool(bp.get("is_first_discovery", false)) and typeof(out.get("taxonomy", null)) == TYPE_DICTIONARY:
+		(out["taxonomy"] as Dictionary)["is_first_discovery"] = true
+	return out
+
+
+static func without_nulls(value: Variant) -> Variant:
+	## A deep copy with every null dictionary entry left out. The server writes "not set" as null;
+	## the game reads fields with a default, and a default only applies to a key that is missing.
+	if typeof(value) == TYPE_DICTIONARY:
+		var out: Dictionary = {}
+		for key in (value as Dictionary).keys():
+			var item: Variant = (value as Dictionary)[key]
+			if typeof(item) != TYPE_NIL:
+				out[key] = without_nulls(item)
+		return out
+	if typeof(value) == TYPE_ARRAY:
+		var items: Array = []
+		for item in (value as Array):
+			items.append(without_nulls(item))
+		return items
+	return value
+
+
+static func is_first_discovery_blueprint(bp: Dictionary) -> bool:
+	var tax: Variant = bp.get("taxonomy", null)
+	if typeof(tax) != TYPE_DICTIONARY:
+		return false
+	var flag: Variant = (tax as Dictionary).get("is_first_discovery", false)
+	return flag is bool and bool(flag)
+
+
 static func _detect_pioneer_badge(bp: Dictionary) -> bool:
 	if bp.is_empty():
 		return false
@@ -1225,7 +1272,7 @@ func _on_room_snapshot(msg: Dictionary) -> void:
 		for item in (snapshot_peers as Array):
 			if typeof(item) != TYPE_DICTIONARY:
 				continue
-			var pinfo := (item as Dictionary).duplicate(true)
+			var pinfo: Dictionary = without_nulls(item)
 			var pid: String = String(pinfo.get("player_id", ""))
 			if pid.is_empty() or pid == _player_id:
 				continue
@@ -1361,9 +1408,9 @@ func _on_peer_joined(msg: Dictionary) -> void:
 	var peer_dict: Dictionary = {}
 	var raw_peer: Variant = msg.get("peer", null)
 	if typeof(raw_peer) == TYPE_DICTIONARY:
-		peer_dict = (raw_peer as Dictionary).duplicate(true)
+		peer_dict = without_nulls(raw_peer)
 	else:
-		peer_dict = msg.duplicate(true)
+		peer_dict = without_nulls(msg)
 	peer_dict["player_id"] = pid
 	_peers[pid] = peer_dict
 	peer_joined.emit(pid, peer_dict.duplicate(true))
@@ -1392,7 +1439,7 @@ func _on_peer_blueprint_changed(msg: Dictionary) -> void:
 	var bp: Variant = msg.get("blueprint", null)
 	if typeof(bp) != TYPE_DICTIONARY:
 		return
-	var bp_dict := (bp as Dictionary).duplicate(true)
+	var bp_dict: Dictionary = without_nulls(bp)
 	var entry: Dictionary = _peers.get(pid, {"player_id": pid})
 	entry["blueprint"] = bp_dict
 	entry["species_id"] = String(msg.get("species_id", bp_dict.get("species_id", "")))
@@ -1409,7 +1456,7 @@ func _on_peer_blueprint_changed(msg: Dictionary) -> void:
 			"player_name": String(entry.get("player_name", "Player")),
 			"species_name": String(entry.get("species_name", bp_dict.get("display_name", ""))),
 			"blueprint": bp_dict.duplicate(true),
-			"new_species": bool(bp_dict.get("is_first_discovery", false)),
+			"new_species": is_first_discovery_blueprint(bp_dict),
 		})
 
 

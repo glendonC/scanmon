@@ -703,6 +703,27 @@ func _enter_reveal(bp: Dictionary, discovery_meta: Dictionary) -> void:
 	_sync_phase_ui()
 
 
+static func origin_phrase(bp: Dictionary) -> String:
+	## The object the creature came from, as the server named it, with an article: "a glazed
+	## ceramic coffee mug". A trailing "with ..." detail is left off and long names keep their
+	## last words, where the noun is.
+	var card: Variant = bp.get("origin_swatch_card", null)
+	var label: String = ""
+	if typeof(card) == TYPE_DICTIONARY:
+		label = ScanScreenCls.clean_copy(str((card as Dictionary).get("generic_origin_label", ""))).strip_edges().to_lower()
+	var cut: int = label.find(" with ")
+	if cut > 0:
+		label = label.left(cut)
+	var words: PackedStringArray = label.split(" ", false)
+	if words.is_empty():
+		return ScanScreenCls.clean_copy(UIKit.short_origin_descriptor(bp))
+	if words.size() > 5:
+		words = words.slice(words.size() - 5)
+	if words[0] in ["a", "an", "the"]:
+		return " ".join(words)
+	return "%s %s" % ["an" if words[0].left(1) in ["a", "e", "i", "o", "u"] else "a", " ".join(words)]
+
+
 func _apply_blueprint_visuals(bp: Dictionary) -> void:
 	var display_name: String = ScanScreenCls.clean_copy(String(bp.get("display_name", "Scanmon")))
 	_rarity_tier = ProgressionStoreCls.get_blueprint_rarity_tier(bp)
@@ -715,7 +736,7 @@ func _apply_blueprint_visuals(bp: Dictionary) -> void:
 	if _origin_lbl != null:
 		var ident: Dictionary = bp.get("personal_identity", {}) as Dictionary
 		var mood: String = String(ident.get("temperament", "")).strip_edges()
-		var origin: String = ScanScreenCls.clean_copy(UIKit.short_origin_descriptor(bp))
+		var origin: String = origin_phrase(bp)
 		_origin_lbl.text = ("%s creature, from %s" % [mood.capitalize(), origin]) if not mood.is_empty() else ("From %s" % origin)
 	if _discovery_lbl != null:
 		var pioneer: String = String(_discovery_meta.get("first_discoverer_name", "")).strip_edges()

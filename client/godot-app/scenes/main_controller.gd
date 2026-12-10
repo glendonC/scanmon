@@ -2112,7 +2112,9 @@ func _on_scan_retry_requested() -> void:
 func _on_gateway_scan_completed(resp: Dictionary) -> void:
 	var bp: Variant = resp.get("blueprint", null)
 	if typeof(bp) == TYPE_DICTIONARY:
-		var merged_bp: Dictionary = (bp as Dictionary).duplicate(true)
+		# The server writes fields it did not set as null. They are dropped here, once, so every
+		# reader's default applies (a null where text is expected stops the creature being built).
+		var merged_bp: Dictionary = RoomClientCls.without_nulls(bp)
 		var meta: Dictionary = {}
 		if resp.has("growth_branch"):
 			meta["encounter_mode"] = String(resp["growth_branch"])
@@ -2383,6 +2385,13 @@ func _perform_trainer_human_punch() -> void:
 
 func _on_species_shell_ready(ev: Dictionary) -> void:
 	room_coord.on_species_shell_ready(ev)
+	# A new species starts on stand-in parts while the server builds its own body. That body is
+	# now on the roster's copy of the creature: keep it, so a restart shows the finished creature.
+	if scan_persistence_enabled and progression_store != null:
+		var species_id: String = String(ev.get("species_id", ""))
+		for bp in golden_blueprints:
+			if not species_id.is_empty() and String((bp as Dictionary).get("species_id", "")) == species_id:
+				progression_store.update_scanned_creature(bp as Dictionary)
 
 
 func _sync_gateway_world_content(city_id: String = "", species_id: String = "") -> void:

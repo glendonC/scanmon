@@ -633,6 +633,19 @@ func add_scanned_creature(bp: Dictionary, auto_save: bool = true) -> bool:
 	return save_scanned_creatures() if auto_save else true
 
 
+func update_scanned_creature(bp: Dictionary, auto_save: bool = true) -> bool:
+	## Replaces the record of a creature that is already kept, in place: its turn in the order
+	## does not change. Returns false for a creature that was never kept.
+	var sid: String = String(bp.get("specimen_id", "")).strip_edges()
+	if sid.is_empty():
+		return false
+	for i in range(scanned_creatures.size()):
+		if String(scanned_creatures[i].get("specimen_id", "")) == sid:
+			scanned_creatures[i] = bp.duplicate(true)
+			return save_scanned_creatures() if auto_save else true
+	return false
+
+
 func get_scanned_creatures() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for bp in scanned_creatures:

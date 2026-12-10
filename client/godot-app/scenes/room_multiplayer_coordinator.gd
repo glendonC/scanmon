@@ -239,10 +239,13 @@ func on_room_peer_joined(peer_id: String, peer_info: Dictionary) -> void:
 		av.name = "RemotePeer_%s" % peer_id.left(12)
 		mc.remote_peers_root.add_child(av)
 		mc.remote_peers[peer_id] = av
-	var bp: Dictionary = peer_info.get("blueprint", {})
+	# A player who has not scanned yet has no creature: the server sends null, not a dictionary.
+	var raw_bp: Variant = peer_info.get("blueprint", null)
+	var bp: Dictionary = (raw_bp as Dictionary) if typeof(raw_bp) == TYPE_DICTIONARY else {}
 	if bp.is_empty() and not mc.golden_blueprints.is_empty():
 		bp = mc.golden_blueprints[0]
-	var pos_arr: Array = peer_info.get("pos", [10.0, 0.0, -7.0])
+	var raw_pos: Variant = peer_info.get("pos", null)
+	var pos_arr: Array = (raw_pos as Array) if typeof(raw_pos) == TYPE_ARRAY else [10.0, 0.0, -7.0]
 	var start_pos := Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2])) if pos_arr.size() >= 3 else Vector3(10.0, 0.0, -7.0)
 	var rim_tint := Color(String(mc.theme_data.get("lighting", {}).get("rim_tint_hex", "#CFE6FF")))
 	av.configure_peer(peer_id, String(peer_info.get("player_name", "Player")), bp, start_pos, rim_tint, bool(peer_info.get("pioneer_badge", false)))

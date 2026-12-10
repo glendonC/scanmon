@@ -1060,6 +1060,13 @@ func _test_scanned_creature_save() -> void:
 		order.append(String(bp["specimen_id"]))
 	_assert(order == PackedStringArray(["spc_scan_test_0002", "spc_scan_test_0001"]), "scanning a creature again keeps one record of it and makes it the newest (%s)" % str(order))
 	_assert(not again.add_scanned_creature({}) and not again.add_scanned_creature({"specimen_id": "x"}) and again.get_scanned_creatures().size() == 2, "something that is not a whole blueprint is not kept")
+	var grown: Dictionary = second.duplicate(true)
+	((grown["morphology"] as Dictionary)["modular_parts"] as Dictionary)["back_shell"] = "shell:test_torso"
+	var after_update: Array[Dictionary] = []
+	if again.update_scanned_creature(grown):
+		after_update = StoreCls.new(path).get_scanned_creatures()
+	_assert(after_update.size() == 2 and String(after_update[0]["specimen_id"]) == "spc_scan_test_0002" and String(after_update[0]["morphology"]["modular_parts"]["back_shell"]) == "shell:test_torso", "a creature whose body was finished later is kept as it now is, in the same place")
+	_assert(not again.update_scanned_creature(_scanned_copy(_blueprints[2], "spc_never_kept")) and again.get_scanned_creatures().size() == 2, "updating a creature that was never kept adds nothing")
 
 	var many := StoreCls.new(_temp_save_path("cap"))
 	for i in range(StoreCls.MAX_SCANNED_CREATURES + 3):
@@ -1098,6 +1105,41 @@ func _test_hatch_announcement() -> void:
 	if heard.size() == 1:
 		var line: String = RoomCoordCls.hatch_announcement(heard[0])
 		_assert(line == "ADA HATCHED A RARE %s" % String(bp["display_name"]).to_upper(), "the room is told who hatched what, and how rare (%s)" % line)
+	# What the game keeps on a creature for itself must not reach the room: the server refuses
+	# the whole update over one field it does not know.
+	var live: Dictionary = bp.duplicate(true)
+	live["encounter_mode"] = "FIRST_DISCOVERY_GENESIS"
+	live["first_discoverer_player_id"] = "player_local_dev"
+	live["is_first_discovery"] = true
+	live["enrichment"] = null
+	(live["taxonomy"] as Dictionary)["is_first_discovery"] = false
+	spy.sent.clear()
+	spy.send_blueprint_update(live, true)
+	var sent_bp: Dictionary = spy.sent[0]["blueprint"] if spy.sent.size() == 1 else {}
+	var extra: PackedStringArray = PackedStringArray()
+	for key in sent_bp.keys():
+		if not RoomClientCls.ROOM_BLUEPRINT_KEYS.has(String(key)):
+			extra.append(String(key))
+	_assert(not sent_bp.is_empty() and extra.is_empty() and not sent_bp.has("enrichment"), "the room is sent only the fields it accepts (%s)" % ", ".join(extra))
+	_assert(bool((sent_bp.get("taxonomy", {}) as Dictionary).get("is_first_discovery", false)) and String(sent_bp.get("specimen_id", "")) == "spc_scan_test_0003" and (sent_bp.get("abilities", []) as Array).size() == 4, "a founded species keeps its mark where the server reads it, and the creature is whole")
+	_assert(live.has("encounter_mode") and not bool((live["taxonomy"] as Dictionary)["is_first_discovery"]), "the game's own copy is left as it was")
+	heard.clear()
+	spy._on_peer_blueprint_changed({"player_id": "ply_ada", "player_name": "Ada", "species_name": String(bp["display_name"]), "blueprint": sent_bp, "hatched": true})
+	_assert(heard.size() == 1 and bool(heard[0].get("new_species", false)), "the room hears that it is a new species")
+
+	# The server writes fields it did not set as null: they are dropped where a creature comes in.
+	var cleaned: Dictionary = RoomClientCls.without_nulls({"a": null, "b": {"c": null, "d": 1, "e": [{"f": null, "g": "x"}, 2]}, "h": ""})
+	_assert(JSON.stringify(cleaned) == JSON.stringify({"b": {"d": 1, "e": [{"g": "x"}, 2]}, "h": ""}), "null fields are dropped at every depth, and nothing else is (%s)" % JSON.stringify(cleaned))
+	heard.clear()
+	var with_nulls: Dictionary = bp.duplicate(true)
+	(with_nulls["morphology"] as Dictionary)["limb_kit"] = null
+	spy._on_peer_blueprint_changed({"player_id": "ply_ada", "player_name": "Ada", "species_name": "X", "blueprint": with_nulls, "hatched": true})
+	_assert(heard.size() == 1 and not ((heard[0]["blueprint"] as Dictionary)["morphology"] as Dictionary).has("limb_kit"), "another player's creature arrives without the nulls")
+
+	_assert(EmergeCls.origin_phrase({"origin_swatch_card": {"generic_origin_label": "glazed ceramic coffee mug with loop handle"}}) == "a glazed ceramic coffee mug", "the reveal names the object the creature came from (%s)" % EmergeCls.origin_phrase({"origin_swatch_card": {"generic_origin_label": "glazed ceramic coffee mug with loop handle"}}))
+	_assert(EmergeCls.origin_phrase({"origin_swatch_card": {"generic_origin_label": "Orange plastic umbrella"}}) == "an orange plastic umbrella" and EmergeCls.origin_phrase({"origin_swatch_card": {"generic_origin_label": "the very large old dented brushed steel water bottle"}}) == "a dented brushed steel water bottle", "with the right article, and a long name keeps its last words")
+	_assert(not EmergeCls.origin_phrase(bp).is_empty() and not EmergeCls.origin_phrase({}).contains("null"), "a creature with no origin card still gets a line (%s)" % EmergeCls.origin_phrase({}))
+
 	var newbp: Dictionary = _with_tier(bp, "epic")
 	newbp["is_first_discovery"] = true
 	var new_line: String = RoomCoordCls.hatch_announcement({"player_name": "Ada", "species_name": "Kilnmug", "blueprint": newbp, "new_species": true})
@@ -1126,7 +1168,18 @@ func _test_scan_to_world_and_restart() -> void:
 
 	# The server's reply for a scan that founded a species.
 	var bp: Dictionary = _with_tier(_scanned_copy(game.golden_blueprints[2], "spc_scan_live_0001"), "epic")
-	var reply: Dictionary = {"scan_id": "scan_test", "blueprint": bp, "first_discovery": true, "growth_branch": "FIRST_DISCOVERY_GENESIS", "pioneer_player_id": "player_local_dev", "seen": _seen_fixture()}
+	# Written the way the live server writes it: fields it did not set are null.
+	var raw_bp: Dictionary = bp.duplicate(true)
+	for field in ["limb_kit", "face_archetype", "face_mount", "chassis_scale", "shell_hashes"]:
+		(raw_bp["morphology"] as Dictionary)[field] = null
+	(raw_bp["combat_budget"] as Dictionary)["rarity_passive_id"] = null
+	for ability in (raw_bp["abilities"] as Array):
+		var dag: Variant = (ability as Dictionary).get("dag", null)
+		if typeof(dag) == TYPE_DICTIONARY:
+			for node in ((dag as Dictionary).get("nodes", []) as Array):
+				(node as Dictionary)["parent_id"] = null
+				(node as Dictionary)["surface_tag"] = null
+	var reply: Dictionary = {"scan_id": "scan_test", "blueprint": raw_bp, "first_discovery": true, "growth_branch": "FIRST_DISCOVERY_GENESIS", "pioneer_player_id": "player_local_dev", "seen": _seen_fixture()}
 	var spy := SpyRoomClient.new()
 	var real_room: Node = game.room_client
 	game.add_child(spy)
@@ -1163,6 +1216,8 @@ func _test_scan_to_world_and_restart() -> void:
 	_assert(game.current_ui_screen == "PLAY", "Enter the world lands in the world, not on the inspect screen (%s)" % game.current_ui_screen)
 	_assert(String((game.golden_blueprints[0] as Dictionary).get("specimen_id", "")) == "spc_scan_live_0001" and game.golden_blueprints.size() == samples + 1, "the creature joins the roster in front")
 	_assert(game.player.active_index == 0 and String(game.player.active_blueprint.get("specimen_id", "")) == "spc_scan_live_0001", "it is the active creature")
+	_assert(not JSON.stringify(game.player.active_blueprint).contains("null") and not FileAccess.get_file_as_string(game.progression_store.get_scanned_creatures_path()).contains("null"), "the server's null fields did not come along, in play or in the save")
+	_assert(game.player.locomotion_profile != null and game.player.rig_driver != null, "the creature is built and can move")
 	var lead: Dictionary = {}
 	for entry in game.squad_ai.get_active_squad_entries():
 		if bool(entry.get("is_lead", false)):
@@ -1178,6 +1233,20 @@ func _test_scan_to_world_and_restart() -> void:
 		if String(msg.get("type", "")) == "blueprint_update" and msg.get("hatched", false) == true and String(msg["blueprint"]["specimen_id"]) == "spc_scan_live_0001":
 			hatches += 1
 	_assert(hatches == 1, "the room is told once that this player hatched it (%d)" % hatches)
+
+	# A player who has not scanned yet has no creature: joining must still give them a body.
+	game.room_coord.on_room_peer_joined("ply_bo", {"player_name": "Bo", "blueprint": null, "pos": null})
+	var bo: Variant = game.remote_peers.get("ply_bo", null)
+	_assert(bo != null and String(bo.player_name) == "BO" and not (bo.blueprint as Dictionary).is_empty(), "a player with no creature yet still joins the world")
+	if bo != null:
+		game.room_coord.on_room_peer_blueprint_updated("ply_bo", _with_tier(game.golden_blueprints[1], "rare"))
+		_assert(String((bo.blueprint as Dictionary).get("specimen_id", "")) == String((game.golden_blueprints[1] as Dictionary).get("specimen_id", "")), "and takes the creature they hatch")
+
+	# The server finishes the new species' own body a little later: the save takes it.
+	game._on_species_shell_ready({"species_id": String(bp["species_id"]), "shells": {"torso": {"shell_id": "shell:test_new_torso", "sha256": "aa11"}, "crest": {"shell_id": "shell:test_new_crest", "sha256": "bb22"}}})
+	var kept_grown: Array[Dictionary] = StoreCls.new(path).get_scanned_creatures()
+	var kept_parts: Dictionary = (kept_grown[0]["morphology"]["modular_parts"] as Dictionary) if kept_grown.size() == 1 else {}
+	_assert(String(kept_parts.get("back_shell", "")) == "shell:test_new_torso" and String(kept_parts.get("head_crest", "")) == "shell:test_new_crest", "when the server finishes a new species' body, the saved creature gets it")
 
 	# Another player's hatch shows on this player's screen.
 	spy._on_peer_blueprint_changed({"player_id": "ply_ada", "player_name": "Ada", "species_name": "Voltcoil", "blueprint": _with_tier(game.golden_blueprints[2], "mythic"), "hatched": true})
