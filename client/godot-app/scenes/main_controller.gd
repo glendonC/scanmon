@@ -830,6 +830,8 @@ func _wire_signals() -> void:
 			audio_engine.play_ui_sfx("ui_tap")
 		# Leaving while the server still works: stop waiting, the server finishes on its own.
 		platform_bridge.cancel_scan()
+		# A creature that has already arrived is kept: scanning again never loses the one before.
+		take_pending_scanned_creature()
 		set_ui_screen(SCREEN_SCAN)
 	)
 	emergence_screen.retry_scan_pressed.connect(_on_scan_retry_requested)
@@ -1959,20 +1961,35 @@ func _on_emergence_reveal_specimen(bp: Dictionary) -> void:
 	if bp.is_empty():
 		set_ui_screen(SCREEN_PLAY, true)
 		return
+	_take_creature(bp, _pending_emergence_is_new)
+	# The companion stands ahead and to the right of the trainer: look from behind so it is in view.
+	if player != null:
+		player.recenter_camera_behind_character()
+	# The reveal has already shown and voiced the creature: no second fanfare here.
+	set_ui_screen(SCREEN_PLAY, true)
+
+
+func _take_creature(bp: Dictionary, hatched: bool) -> void:
+	## Puts a revealed creature in the roster as the lead and clears what was pending.
 	var idx: int = _find_blueprint_index(String(bp.get("specimen_id", "")))
 	if idx < 0:
 		golden_blueprints.append(bp)
 		idx = golden_blueprints.size() - 1
 	if quest_store != null:
 		quest_store.record_scan_blueprint(bp)
-	lead_with_specimen(idx, _pending_emergence_is_new)
-	# The companion stands ahead and to the right of the trainer: look from behind so it is in view.
-	if player != null:
-		player.recenter_camera_behind_character()
+	lead_with_specimen(idx, hatched)
 	_pending_emergence_is_new = false
 	_pending_emergence_meta = {}
-	# The reveal has already shown and voiced the creature: no second fanfare here.
-	set_ui_screen(SCREEN_PLAY, true)
+
+
+func take_pending_scanned_creature() -> bool:
+	## A scanned creature the player has not taken into the world yet (they chose to scan again)
+	## still joins the roster as the lead and is announced to the room. Returns whether there
+	## was one.
+	if not _pending_emergence_is_new or _pending_emergence_bp.is_empty():
+		return false
+	_take_creature(_pending_emergence_bp, true)
+	return true
 
 
 func lead_with_specimen(idx: int, hatched: bool = false) -> void:

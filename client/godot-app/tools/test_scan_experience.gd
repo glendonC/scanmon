@@ -1276,6 +1276,30 @@ func _test_scan_to_world_and_restart() -> void:
 	after.set_ui_screen("PLAY", false)
 	await _settle(2)
 	_assert(after.current_ui_screen == "PLAY" and String(after.player.active_blueprint.get("taxonomy", {}).get("rarity_tier", "")) == "epic", "the world opens with it, rarity intact")
+	# Scanning again without entering the world keeps the creature that was just made.
+	var second_bp: Dictionary = _with_tier(_scanned_copy(after.golden_blueprints[2], "spc_scan_live_0002"), "rare")
+	var spy2 := SpyRoomClient.new()
+	var real_room2: Node = after.room_client
+	after.add_child(spy2)
+	after.room_client = spy2
+	after.emergence_screen.begin_scan(photo)
+	after.set_ui_screen("EMERGENCE", false)
+	after._on_gateway_scan_completed({"scan_id": "scan_test_2", "blueprint": second_bp, "first_discovery": false})
+	after.emergence_screen.rescan_pressed.emit()
+	await _settle(2)
+	var kept_two: PackedStringArray = PackedStringArray()
+	for kept_bp in StoreCls.new(path).get_scanned_creatures():
+		kept_two.append(String(kept_bp["specimen_id"]))
+	_assert(after.current_ui_screen == "SCAN" and after.golden_blueprints.size() == samples + 2 and String((after.golden_blueprints[0] as Dictionary).get("specimen_id", "")) == "spc_scan_live_0002", "choosing to scan again keeps the creature just made, leading the roster")
+	_assert(kept_two == PackedStringArray(["spc_scan_live_0001", "spc_scan_live_0002"]), "both scanned creatures are in the save (%s)" % str(kept_two))
+	var hatches2: int = 0
+	for msg in spy2.sent:
+		if String(msg.get("type", "")) == "blueprint_update" and msg.get("hatched", false) == true and String(msg["blueprint"]["specimen_id"]) == "spc_scan_live_0002":
+			hatches2 += 1
+	_assert(hatches2 == 1 and not after.take_pending_scanned_creature(), "the room hears of it once, and there is nothing left pending (%d)" % hatches2)
+	after.room_client = real_room2
+	after.remove_child(spy2)
+	spy2.free()
 	root.remove_child(after)
 	after.free()
 	await _settle(3)
