@@ -2500,9 +2500,16 @@ func _update_callout_projections() -> void:
 			"visible": true,
 		})
 
-	# 3. District names, each on its own caption plate
+	# 3. District names, each on its own caption plate. A district whose name a visible pin already
+	# carries is skipped, so no name shows twice.
+	var pin_titles: Dictionary = {}
+	for src_titles in [out, live_out]:
+		for t_item in src_titles:
+			pin_titles[String(t_item["title"]).to_upper()] = true
 	for ml in MACRO_DISTRICT_LABELS:
 		if bool(ml.get("expansion", false)) and not is_4d:
+			continue
+		if pin_titles.has(String(ml["name"]).to_upper()):
 			continue
 		var wp: Vector3 = ml["pos"] as Vector3
 		if _map_camera.is_position_behind(wp):
@@ -2521,13 +2528,26 @@ func _update_callout_projections() -> void:
 			"strong": false,
 		})
 
-	# 4. The focused pin (selected, else hovered) owns one label plate
+	# 4. Every pin carries a label: the focused pin (selected, else hovered) owns the tall underlined
+	# plate, every other landmark, trainer and scout a caption plate above its tile. The solver below
+	# moves plates apart and leaves a hairline back to the tile.
 	var focus_id: String = _selected_pin_id if not _selected_pin_id.is_empty() else _callout_overlay.hovered_id
-	if not focus_id.is_empty():
-		for src in [out, live_out]:
-			for item in src:
-				if String(item["id"]) == focus_id:
-					labels.append(_focus_label_for(String(item["title"]), item["hit_rect"], focus_id, ""))
+	for src in [out, live_out]:
+		for item in src:
+			var pin_id: String = String(item["id"])
+			var pin_tile: Rect2 = item["hit_rect"]
+			if pin_id == focus_id:
+				labels.append(_focus_label_for(String(item["title"]), pin_tile, focus_id, ""))
+				continue
+			var p_sz := _caption_plate_size(String(item["title"]))
+			labels.append({
+				"id": "pin_" + pin_id,
+				"text": String(item["title"]),
+				"rect": Rect2(Vector2(roundf(pin_tile.get_center().x - p_sz.x * 0.5), pin_tile.position.y - LABEL_GAP_PX - p_sz.y), p_sz),
+				"owner_id": pin_id,
+				"focus": false,
+				"strong": false,
+			})
 
 	_solve_marker_layout([out, live_out], labels, chrome, bounds)
 

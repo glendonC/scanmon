@@ -332,6 +332,23 @@ func _test_map() -> void:
 		_pairwise_clear(chrome, tag, "chrome panels")
 		var labels: Array[Rect2] = map.get_visible_label_rects()
 		_assert(labels.size() >= 4, "%s: projects markers and district labels (%d)" % [tag, labels.size()])
+		# Every pin carries a label, and no name shows twice.
+		var pin_owners: Dictionary = {}
+		var seen_text: Dictionary = {}
+		var dup_text: Array[String] = []
+		for lp in map._callout_overlay.label_plates:
+			pin_owners[String(lp.get("owner_id", ""))] = true
+			var lt: String = String(lp.get("text", "")).to_upper()
+			if seen_text.has(lt):
+				dup_text.append(lt)
+			seen_text[lt] = true
+		var bare_pins: int = 0
+		for pin_src in [map._callout_overlay.callouts, map._callout_overlay.live_beacons]:
+			for pin in pin_src:
+				if not pin_owners.has(String(pin.get("id", ""))):
+					bare_pins += 1
+		_assert(bare_pins == 0, "%s: every landmark, trainer and scout pin carries a label (%d bare)" % [tag, bare_pins])
+		_assert(dup_text.is_empty(), "%s: no map label text shows twice %s" % [tag, str(dup_text)])
 		_pairwise_clear(labels, tag, "map labels or markers")
 		_labels_clear_of_chrome(labels, chrome, vp, tag)
 		var card_r: Rect2 = map._detail_card.get_global_rect()
