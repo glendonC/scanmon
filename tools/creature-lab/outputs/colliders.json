@@ -1,0 +1,747 @@
+{
+  "schema_version": "scanmon.colliders.v1",
+  "coordinate_system": "gltf_godot_yup_zforward",
+  "blender_version": "5.2.3 LTS",
+  "archetypes": {
+    "biped_hopper": {
+      "archetype": "biped_hopper",
+      "coordinate_system": "gltf_godot_yup_zforward",
+      "bounds_m": {
+        "min": [
+          -0.37618,
+          0.0,
+          -0.47196
+        ],
+        "max": [
+          0.37618,
+          1.17193,
+          0.26443
+        ],
+        "size": [
+          0.75236,
+          1.17193,
+          0.73639
+        ]
+      },
+      "center_of_mass_m": [
+        -3e-05,
+        0.5783,
+        -0.01974
+      ],
+      "root_capsule": {
+        "center_m": [
+          0.0,
+          0.58596,
+          -0.10377
+        ],
+        "radius_m": 0.2709,
+        "height_m": 1.1719,
+        "axis": "Y",
+        "bottom_y_m": 0.0,
+        "top_y_m": 1.17193
+      },
+      "hurtboxes": [
+        {
+          "name": "hurtbox_head",
+          "bone": "Head",
+          "world_center_rest_m": [
+            0.0,
+            0.88681,
+            0.018
+          ],
+          "radius_m": 0.195
+        },
+        {
+          "name": "hurtbox_torso",
+          "bone": "Chest",
+          "world_center_rest_m": [
+            0.0,
+            0.64681,
+            0.012
+          ],
+          "radius_m": 0.245
+        },
+        {
+          "name": "hurtbox_pelvis",
+          "bone": "Pelvis",
+          "world_center_rest_m": [
+            0.0,
+            0.40181,
+            0.004
+          ],
+          "radius_m": 0.205
+        }
+      ],
+      "ground_contact_pads": [
+        {
+          "bone": "Leg_L_Foot",
+          "position_m": [
+            0.172,
+            0.0,
+            0.025
+          ],
+          "radius_m": 0.125,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "bone": "Leg_R_Foot",
+          "position_m": [
+            -0.172,
+            0.0,
+            0.025
+          ],
+          "radius_m": 0.125,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        }
+      ],
+      "sockets": {
+        "Socket_Head_Crest": {
+          "parent_bone": "Head",
+          "position_m": [
+            0.0,
+            1.03181,
+            -0.02
+          ]
+        },
+        "Socket_Back_Shell": {
+          "parent_bone": "Chest",
+          "position_m": [
+            0.0,
+            0.68181,
+            -0.24
+          ]
+        },
+        "Socket_Torso_Shell": {
+          "parent_bone": "Chest",
+          "position_m": [
+            0.0,
+            0.54181,
+            0.01
+          ]
+        },
+        "Socket_Tail_Tip": {
+          "parent_bone": "Tail_03",
+          "position_m": [
+            0.0,
+            0.40181,
+            -0.46
+          ]
+        }
+      }
+    },
+    "quadruped": {
+      "archetype": "quadruped",
+      "coordinate_system": "gltf_godot_yup_zforward",
+      "bounds_m": {
+        "min": [
+          -0.24213,
+          0.0,
+          -0.62456
+        ],
+        "max": [
+          0.24137,
+          1.02995,
+          0.6506
+        ],
+        "size": [
+          0.4835,
+          1.02995,
+          1.27516
+        ]
+      },
+      "center_of_mass_m": [
+        0.00015,
+        0.5208,
+        0.14367
+      ],
+      "root_capsule": {
+        "center_m": [
+          -0.00038,
+          0.51498,
+          0.01302
+        ],
+        "radius_m": 0.4591,
+        "height_m": 1.03,
+        "axis": "Y",
+        "bottom_y_m": 0.0,
+        "top_y_m": 1.02995
+      },
+      "hurtboxes": [
+        {
+          "name": "hurtbox_head",
+          "bone": "Head",
+          "world_center_rest_m": [
+            0.0,
+            0.6715,
+            0.515
+          ],
+          "radius_m": 0.18
+        },
+        {
+          "name": "hurtbox_torso",
+          "bone": "Chest",
+          "world_center_rest_m": [
+            0.0,
+            0.4715,
+            0.185
+          ],
+          "radius_m": 0.25
+        },
+        {
+          "name": "hurtbox_pelvis",
+          "bone": "Pelvis",
+          "world_center_rest_m": [
+            0.0,
+            0.4265,
+            -0.19
+          ],
+          "radius_m": 0.2
+        }
+      ],
+      "ground_contact_pads": [
+        {
+          "bone": "Leg_FL_Foot",
+          "position_m": [
+            0.158,
+            0.0,
+            0.305
+          ],
+          "radius_m": 0.092,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "bone": "Leg_FR_Foot",
+          "position_m": [
+            -0.158,
+            0.0,
+            0.305
+          ],
+          "radius_m": 0.092,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "bone": "Leg_BL_Foot",
+          "position_m": [
+            0.16,
+            0.0,
+            -0.248
+          ],
+          "radius_m": 0.092,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "bone": "Leg_BR_Foot",
+          "position_m": [
+            -0.16,
+            0.0,
+            -0.248
+          ],
+          "radius_m": 0.092,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        }
+      ],
+      "sockets": {
+        "Socket_Head_Crest": {
+          "parent_bone": "Head",
+          "position_m": [
+            0.0,
+            0.9065,
+            0.438
+          ]
+        },
+        "Socket_Back_Shell": {
+          "parent_bone": "Chest",
+          "position_m": [
+            0.0,
+            0.6715,
+            0.01
+          ]
+        },
+        "Socket_Torso_Shell": {
+          "parent_bone": "Chest",
+          "position_m": [
+            0.0,
+            0.4715,
+            0.02
+          ]
+        },
+        "Socket_Tail_Tip": {
+          "parent_bone": "Tail_03",
+          "position_m": [
+            0.0,
+            0.7915,
+            -0.51
+          ]
+        }
+      }
+    },
+    "quadruped_damper": {
+      "archetype": "quadruped_damper",
+      "coordinate_system": "gltf_godot_yup_zforward",
+      "bounds_m": {
+        "min": [
+          -0.28329,
+          0.0,
+          -0.6052
+        ],
+        "max": [
+          0.28329,
+          0.88004,
+          0.65013
+        ],
+        "size": [
+          0.56658,
+          0.88004,
+          1.25533
+        ]
+      },
+      "center_of_mass_m": [
+        -0.0,
+        0.47353,
+        0.15193
+      ],
+      "root_capsule": {
+        "center_m": [
+          0.0,
+          0.44002,
+          0.02246
+        ],
+        "radius_m": 0.396,
+        "height_m": 0.88,
+        "axis": "Y",
+        "bottom_y_m": 0.0,
+        "top_y_m": 0.88004
+      },
+      "hurtboxes": [
+        {
+          "name": "hurtbox_head",
+          "bone": "Head",
+          "world_center_rest_m": [
+            0.0,
+            0.63483,
+            0.5
+          ],
+          "radius_m": 0.195
+        },
+        {
+          "name": "hurtbox_torso",
+          "bone": "Chest",
+          "world_center_rest_m": [
+            0.0,
+            0.45983,
+            0.185
+          ],
+          "radius_m": 0.255
+        },
+        {
+          "name": "hurtbox_pelvis",
+          "bone": "Pelvis",
+          "world_center_rest_m": [
+            0.0,
+            0.42483,
+            -0.19
+          ],
+          "radius_m": 0.235
+        }
+      ],
+      "ground_contact_pads": [
+        {
+          "bone": "Leg_FL_Foot",
+          "position_m": [
+            0.178,
+            0.0,
+            0.265
+          ],
+          "radius_m": 0.092,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "bone": "Leg_FR_Foot",
+          "position_m": [
+            -0.178,
+            0.0,
+            0.265
+          ],
+          "radius_m": 0.092,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "bone": "Leg_BL_Foot",
+          "position_m": [
+            0.178,
+            0.0,
+            -0.235
+          ],
+          "radius_m": 0.092,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "bone": "Leg_BR_Foot",
+          "position_m": [
+            -0.178,
+            0.0,
+            -0.235
+          ],
+          "radius_m": 0.092,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        }
+      ],
+      "sockets": {
+        "Socket_Head_Crest": {
+          "parent_bone": "Head",
+          "position_m": [
+            0.0,
+            0.83983,
+            0.45
+          ]
+        },
+        "Socket_Back_Shell": {
+          "parent_bone": "Chest",
+          "position_m": [
+            0.0,
+            0.64983,
+            0.04
+          ]
+        },
+        "Socket_Torso_Shell": {
+          "parent_bone": "Chest",
+          "position_m": [
+            0.0,
+            0.46983,
+            0.04
+          ]
+        },
+        "Socket_Tail_Tip": {
+          "parent_bone": "Tail_03",
+          "position_m": [
+            0.0,
+            0.72983,
+            -0.55
+          ]
+        }
+      }
+    },
+    "floating_construct": {
+      "archetype": "floating_construct",
+      "coordinate_system": "gltf_godot_yup_zforward",
+      "bounds_m": {
+        "min": [
+          -0.50545,
+          0.0,
+          -0.45256
+        ],
+        "max": [
+          0.50545,
+          1.14336,
+          0.20214
+        ],
+        "size": [
+          1.0109,
+          1.14336,
+          0.6547
+        ]
+      },
+      "center_of_mass_m": [
+        -0.0,
+        0.65316,
+        -0.02143
+      ],
+      "root_capsule": {
+        "center_m": [
+          0.0,
+          0.57168,
+          -0.12521
+        ],
+        "radius_m": 0.3639,
+        "height_m": 1.1434,
+        "axis": "Y",
+        "bottom_y_m": 0.0,
+        "top_y_m": 1.14336
+      },
+      "hurtboxes": [
+        {
+          "name": "hurtbox_head",
+          "bone": "Head",
+          "world_center_rest_m": [
+            0.0,
+            0.9085,
+            0.011
+          ],
+          "radius_m": 0.195
+        },
+        {
+          "name": "hurtbox_torso",
+          "bone": "Chest",
+          "world_center_rest_m": [
+            0.0,
+            0.6135,
+            0.008
+          ],
+          "radius_m": 0.255
+        },
+        {
+          "name": "hurtbox_pelvis",
+          "bone": "Pelvis",
+          "world_center_rest_m": [
+            0.0,
+            0.3535,
+            -0.0
+          ],
+          "radius_m": 0.175
+        }
+      ],
+      "ground_contact_pads": [
+        {
+          "bone": "Prong_FL_Tip",
+          "position_m": [
+            0.185,
+            0.0,
+            0.158
+          ],
+          "radius_m": 0.07,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "bone": "Prong_FR_Tip",
+          "position_m": [
+            -0.185,
+            0.0,
+            0.158
+          ],
+          "radius_m": 0.07,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "bone": "Prong_B_Tip",
+          "position_m": [
+            0.0,
+            0.0,
+            -0.21
+          ],
+          "radius_m": 0.07,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        }
+      ],
+      "sockets": {
+        "Socket_Head_Crest": {
+          "parent_bone": "Head",
+          "position_m": [
+            0.0,
+            1.0935,
+            -0.02
+          ]
+        },
+        "Socket_Back_Shell": {
+          "parent_bone": "Chest",
+          "position_m": [
+            0.0,
+            0.5835,
+            -0.2
+          ]
+        },
+        "Socket_Torso_Shell": {
+          "parent_bone": "Chest",
+          "position_m": [
+            0.0,
+            0.5435,
+            0.01
+          ]
+        },
+        "Socket_Tail_Tip": {
+          "parent_bone": "Tail_03",
+          "position_m": [
+            0.0,
+            0.6735,
+            -0.49
+          ]
+        }
+      }
+    },
+    "biped_neutral": {
+      "archetype": "biped_neutral",
+      "coordinate_system": "gltf_godot_yup_zforward",
+      "bounds_m": {
+        "min": [
+          -0.34149,
+          0.0,
+          -0.44867
+        ],
+        "max": [
+          0.34149,
+          1.15685,
+          0.21709
+        ],
+        "size": [
+          0.68298,
+          1.15685,
+          0.66576
+        ]
+      },
+      "center_of_mass_m": [
+        -0.0,
+        0.57943,
+        0.00491
+      ],
+      "root_capsule": {
+        "center_m": [
+          -0.0,
+          0.57842,
+          -0.11579
+        ],
+        "radius_m": 0.2459,
+        "height_m": 1.1568,
+        "axis": "Y",
+        "bottom_y_m": 0.0,
+        "top_y_m": 1.15685
+      },
+      "hurtboxes": [
+        {
+          "name": "hurtbox_head",
+          "bone": "Head",
+          "world_center_rest_m": [
+            0.0,
+            0.88662,
+            0.018
+          ],
+          "radius_m": 0.195
+        },
+        {
+          "name": "hurtbox_torso",
+          "bone": "Chest",
+          "world_center_rest_m": [
+            0.0,
+            0.64662,
+            0.012
+          ],
+          "radius_m": 0.205
+        },
+        {
+          "name": "hurtbox_pelvis",
+          "bone": "Pelvis",
+          "world_center_rest_m": [
+            0.0,
+            0.40162,
+            0.004
+          ],
+          "radius_m": 0.185
+        }
+      ],
+      "ground_contact_pads": [
+        {
+          "bone": "Leg_L_Foot",
+          "position_m": [
+            0.17,
+            0.0,
+            0.025
+          ],
+          "radius_m": 0.125,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "bone": "Leg_R_Foot",
+          "position_m": [
+            -0.17,
+            0.0,
+            0.025
+          ],
+          "radius_m": 0.125,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        }
+      ],
+      "sockets": {
+        "Socket_Head_Crest": {
+          "parent_bone": "Head",
+          "position_m": [
+            0.0,
+            1.03162,
+            -0.02
+          ]
+        },
+        "Socket_Back_Shell": {
+          "parent_bone": "Chest",
+          "position_m": [
+            0.0,
+            0.58162,
+            -0.17
+          ]
+        },
+        "Socket_Torso_Shell": {
+          "parent_bone": "Chest",
+          "position_m": [
+            0.0,
+            0.54162,
+            0.01
+          ]
+        },
+        "Socket_Tail_Tip": {
+          "parent_bone": "Tail_03",
+          "position_m": [
+            0.0,
+            0.40162,
+            -0.44
+          ]
+        }
+      }
+    }
+  }
+}

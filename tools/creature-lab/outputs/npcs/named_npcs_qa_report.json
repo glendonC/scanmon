@@ -1,0 +1,233 @@
+{
+  "status": "PASS",
+  "blender_version": "5.2.3 LTS",
+  "npc_count": 10,
+  "max_kit_tris_budget": 1500,
+  "max_kit_bytes_budget": 184320,
+  "total_kit_bytes": 411200,
+  "total_kit_kb": 401.56,
+  "contact_sheet": "tools/creature-lab/outputs/npcs/named_npcs_contact_sheet.png",
+  "elapsed_s": 4.543,
+  "kits": [
+    {
+      "npc_id": "trainer_maya",
+      "status": "PASS",
+      "meshes": [
+        "Chest_Accessory",
+        "Head_Accessory"
+      ],
+      "triangles": 536,
+      "vertices": 590,
+      "glb_bytes": 34044,
+      "glb_kb": 33.25,
+      "sha256": "c4856b73d2fdb63256588c863b8bd86688c13215befcc7121ea909a9136eade4",
+      "godot_copy_byte_identical": true,
+      "nan_vertices": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "has_color_0": true,
+      "failures": [],
+      "label": "Maya (NYC)",
+      "hair_mesh": "Hair_Bob",
+      "outfit_mesh": "Outfit_Parka"
+    },
+    {
+      "npc_id": "trainer_devon",
+      "status": "PASS",
+      "meshes": [
+        "Chest_Accessory",
+        "Head_Accessory"
+      ],
+      "triangles": 752,
+      "vertices": 834,
+      "glb_bytes": 45032,
+      "glb_kb": 43.98,
+      "sha256": "6609612a394c7094b26f778f02fb938669c1dae9acf3793265c956766e3d42d2",
+      "godot_copy_byte_identical": true,
+      "nan_vertices": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "has_color_0": true,
+      "failures": [],
+      "label": "Devon (NYC)",
+      "hair_mesh": "Hair_Waves",
+      "outfit_mesh": "Outfit_TechVest"
+    },
+    {
+      "npc_id": "trainer_marcus",
+      "status": "PASS",
+      "meshes": [
+        "Chest_Accessory",
+        "Head_Accessory"
+      ],
+      "triangles": 674,
+      "vertices": 799,
+      "glb_bytes": 43028,
+      "glb_kb": 42.02,
+      "sha256": "bb5dcb029bb3f48d67865db53528e89c42b9600cc1fe3c1892fb133c0330d874",
+      "godot_copy_byte_identical": true,
+      "nan_vertices": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "has_color_0": true,
+      "failures": [],
+      "label": "Marcus (NYC)",
+      "hair_mesh": "Hair_Beanie",
+      "outfit_mesh": "Outfit_Bomber"
+    },
+    {
+      "npc_id": "trainer_clara",
+      "status": "PASS",
+      "meshes": [
+        "Chest_Accessory",
+        "Head_Accessory"
+      ],
+      "triangles": 704,
+      "vertices": 854,
+      "glb_bytes": 44696,
+      "glb_kb": 43.65,
+      "sha256": "cda041a0478deeca0bf982e921e1ec175b4319920a377897bb73886074c3223d",
+      "godot_copy_byte_identical": true,
+      "nan_vertices": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "has_color_0": true,
+      "failures": [],
+      "label": "Clara (NYC)",
+      "hair_mesh": "Hair_Ponytail",
+      "outfit_mesh": "Outfit_Trench"
+    },
+    {
+      "npc_id": "trainer_kenji",
+      "status": "PASS",
+      "meshes": [
+        "Chest_Accessory",
+        "Head_Accessory"
+      ],
+      "triangles": 736,
+      "vertices": 938,
+      "glb_bytes": 51084,
+      "glb_kb": 49.89,
+      "sha256": "1ae951d01710c5549233f1a6d04dfb62187a18d9e508f243922402e4a60f49b7",
+      "godot_copy_byte_identical": true,
+      "nan_vertices": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "has_color_0": true,
+      "failures": [],
+      "label": "Kenji (Tokyo)",
+      "hair_mesh": "Hair_Cap",
+      "outfit_mesh": "Outfit_TechVest"
+    },
+    {
+      "npc_id": "trainer_hana",
+      "status": "PASS",
+      "meshes": [
+        "Chest_Accessory",
+        "Head_Accessory"
+      ],
+      "triangles": 580,
+      "vertices": 606,
+      "glb_bytes": 34060,
+      "glb_kb": 33.26,
+      "sha256": "d7bf343e8d47291f436198726eb3461add5532738e2ae153b8c4bd4be5170b83",
+      "godot_copy_byte_identical": true,
+      "nan_vertices": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "has_color_0": true,
+      "failures": [],
+      "label": "Hana (Tokyo)",
+      "hair_mesh": "Hair_Bob",
+      "outfit_mesh": "Outfit_Trench"
+    },
+    {
+      "npc_id": "trainer_arthur",
+      "status": "PASS",
+      "meshes": [
+        "Chest_Accessory",
+        "Head_Accessory"
+      ],
+      "triangles": 592,
+      "vertices": 635,
+      "glb_bytes": 35532,
+      "glb_kb": 34.7,
+      "sha256": "3b281d7e84e4419db35624619b13fecff3a3ee8c6e66894fade07205902cb564",
+      "godot_copy_byte_identical": true,
+      "nan_vertices": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "has_color_0": true,
+      "failures": [],
+      "label": "Arthur (London)",
+      "hair_mesh": "Hair_Waves",
+      "outfit_mesh": "Outfit_Trench"
+    },
+    {
+      "npc_id": "trainer_priya",
+      "status": "PASS",
+      "meshes": [
+        "Chest_Accessory",
+        "Head_Accessory"
+      ],
+      "triangles": 836,
+      "vertices": 838,
+      "glb_bytes": 45712,
+      "glb_kb": 44.64,
+      "sha256": "a1e7ae4d111121e77b6713e6ec7b0792198d14af24fa600bf05890e71ef89195",
+      "godot_copy_byte_identical": true,
+      "nan_vertices": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "has_color_0": true,
+      "failures": [],
+      "label": "Priya (London)",
+      "hair_mesh": "Hair_Ponytail",
+      "outfit_mesh": "Outfit_Bomber"
+    },
+    {
+      "npc_id": "trainer_minjun",
+      "status": "PASS",
+      "meshes": [
+        "Chest_Accessory",
+        "Head_Accessory"
+      ],
+      "triangles": 624,
+      "vertices": 796,
+      "glb_bytes": 43736,
+      "glb_kb": 42.71,
+      "sha256": "61591796c5579e69a45bde17c12fac4c2069125f012b13d27414609155b8ef65",
+      "godot_copy_byte_identical": true,
+      "nan_vertices": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "has_color_0": true,
+      "failures": [],
+      "label": "Minjun (Seoul)",
+      "hair_mesh": "Hair_Waves",
+      "outfit_mesh": "Outfit_Varsity"
+    },
+    {
+      "npc_id": "trainer_sora",
+      "status": "PASS",
+      "meshes": [
+        "Chest_Accessory",
+        "Head_Accessory"
+      ],
+      "triangles": 492,
+      "vertices": 600,
+      "glb_bytes": 34276,
+      "glb_kb": 33.47,
+      "sha256": "eff56fb9d567e23bc67f0af65b4199fdd9ebcd19198b94472e5a36b908fa80fc",
+      "godot_copy_byte_identical": true,
+      "nan_vertices": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "has_color_0": true,
+      "failures": [],
+      "label": "Sora (Seoul)",
+      "hair_mesh": "Hair_Bob",
+      "outfit_mesh": "Outfit_Parka"
+    }
+  ]
+}
