@@ -4,8 +4,11 @@ extends Control
 ## Screen 2 of the scan flow: the wait for the server, then the emergence reveal.
 ##
 ## While the server works, the photo that was sent stays where the camera showed it and a docked
-## panel lists the stages the server has really entered, with the seconds counting. A scan that
-## fails says why and offers to try again. Nothing here runs on a pretend timer.
+## panel lists the stages the server has really entered, with the seconds counting. A line passes
+## over the photo while the server studies it; once the server says what it saw, those facts
+## (object, size, materials, colours, seven physical traits) appear one at a time beside the
+## photo. A scan that fails says why and offers to try again. Nothing here runs on a pretend
+## timer: every stage and every fact comes from a server reply.
 ##
 ## Then the new creature materializes on the same full-bleed 3D stage the scan studio uses and is
 ## the star of the frame. Chrome is the shared flow header (step 2 active) and one plate under the
@@ -22,12 +25,43 @@ signal reveal_specimen_pressed(blueprint: Dictionary)
 signal rescan_pressed
 ## The player asked to send the same photo again after a failed scan.
 signal retry_scan_pressed
+## One more fact about the photo has just appeared (for the tick sound).
+signal fact_revealed(index: int)
 
 enum Phase { IDLE, WAITING, FAILED, REVEAL }
 
 const EMERGENCE_DURATION_S: float = 3.2
 const READY_AT: float = 0.92
 const INFO_W: float = 480.0
+const FACTS_W: float = 400.0
+const FACT_INTERVAL_S: float = 0.42
+const ANALYSIS_HOLD_S: float = 1.1
+const SCAN_PASS_S: float = 1.6
+
+## Plain names for what the server calls material families and physical axes.
+const MATERIAL_WORDS: Dictionary = {
+	"ceramic_mineral": "Ceramic",
+	"metal_alloy": "Metal",
+	"glass_crystalline": "Glass",
+	"polymer_plastic": "Plastic",
+	"elastomer_rubber": "Rubber",
+	"organic_fibrous": "Natural fibre",
+	"composite_hybrid": "Mixed",
+}
+const TRAIT_WORDS: Dictionary = {
+	"rigidity": "Stiffness",
+	"elasticity": "Bounce",
+	"inertia_mass": "Weight",
+	"conductivity": "Conducts electricity",
+	"thermal_responsiveness": "Reacts to heat",
+	"optical_reflectivity": "Shine",
+	"acoustic_resonance": "Rings when hit",
+}
+## The same traits when they have to be worked out from a blueprint (a creature met before).
+const AXIS_CODE_TO_TRAIT: Dictionary = {
+	"RIG": "rigidity", "ELS": "elasticity", "DNS": "inertia_mass", "CND": "conductivity",
+	"THM": "thermal_responsiveness", "OPT": "optical_reflectivity", "ACO": "acoustic_resonance",
+}
 
 
 class StageList extends Control:
@@ -72,6 +106,47 @@ class StageList extends Control:
 				DS.draw_text(self, Rect2(size.x - num_w, y, num_w, ROW_H), elapsed_text, DS.Type.NUM, DS.INK_2, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
+class FactList extends Control:
+	## What the server read off the photo, one row each. Rows appear one at a time: only the
+	## first `shown` rows are drawn. A row is text, a strip of colour swatches, or a 0..1 bar.
+	const ROW_H: float = 28.0
+	const LABEL_W: float = 152.0
+	var rows: Array[Dictionary] = []
+	var shown: int = 0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_rows(next: Array[Dictionary]) -> void:
+		rows = next
+		shown = 0
+		custom_minimum_size = Vector2(0.0, ROW_H * float(maxi(1, rows.size())))
+		queue_redraw()
+
+	func set_shown(n: int) -> void:
+		shown = clampi(n, 0, rows.size())
+		queue_redraw()
+
+	func _draw() -> void:
+		for i in range(mini(shown, rows.size())):
+			var row: Dictionary = rows[i]
+			var y: float = ROW_H * float(i)
+			DS.draw_text(self, Rect2(0.0, y, LABEL_W - float(DS.SPACE_SM), ROW_H), String(row.get("label", "")), DS.Type.LABEL, DS.INK_2)
+			var vx: float = LABEL_W
+			var vw: float = size.x - LABEL_W
+			match String(row.get("kind", "text")):
+				"swatches":
+					var cols: Array = row.get("colors", [])
+					for c in range(mini(4, cols.size())):
+						DS.draw_pip(self, Vector2(vx + 4.0 + float(c) * 14.0, y + ROW_H * 0.5), 8.0, cols[c])
+				"bar":
+					var num_w: float = 36.0
+					DS.draw_bar(self, Rect2(vx, y + (ROW_H - 4.0) * 0.5, vw - num_w - float(DS.SPACE_SM), 4.0), float(row.get("ratio", 0.0)), DS.INK)
+					DS.draw_text(self, Rect2(size.x - num_w, y, num_w, ROW_H), String(row.get("value", "")), DS.Type.NUM, DS.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+				_:
+					DS.draw_text(self, Rect2(vx, y, vw, ROW_H), DS.fit_text(String(row.get("value", "")), DS.Type.BODY, vw), DS.Type.BODY, DS.INK)
+
+
 class ProgressRail extends Control:
 	var ratio: float = 0.0
 
@@ -101,6 +176,17 @@ var _btn_back: DS.DSButton = null
 var _wait_timer: Timer = null
 var _photo_region: Control = null
 var _photo_overlay: ScanScreenCls.StageOverlay = null
+var _btn_show: DS.DSButton = null
+var _facts_plate: PanelContainer = null
+var _fact_list: FactList = null
+var _facts: Array[Dictionary] = []
+var _facts_shown: int = 0
+var _fact_timer: Timer = null
+var _hold_timer: Timer = null
+var _pass_tween: Tween = null
+var _layout_tween: Tween = null
+var _pending_bp: Dictionary = {}
+var _pending_meta: Dictionary = {}
 
 var _blueprint: Dictionary = {}
 var _discovery_meta: Dictionary = {}
@@ -175,6 +261,8 @@ func begin_scan(photo: Texture2D) -> void:
 	_blueprint = {}
 	_wait_started_msec = Time.get_ticks_msec()
 	_wait_rows = [{"id": "sent", "label": "Photo sent", "state": "current"}]
+	_clear_analysis()
+	_start_scan_pass()
 	if _photo_overlay != null:
 		_photo_overlay.picture_kind = 2
 		_photo_overlay.picture_texture = photo
@@ -216,11 +304,131 @@ func apply_scan_progress(job: Dictionary) -> void:
 	_sync_wait_rows()
 
 
+func apply_scan_seen(seen: Dictionary) -> void:
+	## The server has read the photo. Its facts start appearing beside the photo, one at a time.
+	if _phase != Phase.WAITING or not _facts.is_empty():
+		return
+	_set_facts(facts_from_seen(seen))
+
+
+func present_scan_result(bp: Dictionary, discovery_meta: Dictionary = {}) -> void:
+	## The creature has arrived. The facts finish appearing first (a creature met before has no
+	## fresh reading, so its facts come from the blueprint), then the reveal starts by itself.
+	if _phase != Phase.WAITING:
+		start_emergence(bp, true, discovery_meta)
+		return
+	_pending_bp = bp
+	_pending_meta = discovery_meta.duplicate()
+	if _wait_timer != null:
+		_wait_timer.stop()
+	for row in _wait_rows:
+		row["state"] = "done"
+	_sync_wait_rows()
+	if _header != null:
+		_header.set_title("Your creature is ready", "Optical scan")
+	if _wait_note != null:
+		_wait_note.text = "This is what the server saw in your photo."
+	_sync_phase_ui()
+	if _facts.is_empty():
+		_set_facts(facts_from_blueprint(bp))
+	elif _facts_shown >= _facts.size() and _hold_timer != null:
+		_hold_timer.start(ANALYSIS_HOLD_S)
+
+
+func skip_analysis() -> void:
+	## Goes straight to the reveal once the creature has arrived.
+	if _phase == Phase.WAITING and not _pending_bp.is_empty():
+		_begin_pending_reveal()
+
+
+func has_pending_reveal() -> bool:
+	return not _pending_bp.is_empty()
+
+
+func get_facts() -> Array[Dictionary]:
+	return _facts.duplicate(true)
+
+
+func get_facts_shown() -> int:
+	return _facts_shown
+
+
+static func facts_from_seen(seen: Dictionary) -> Array[Dictionary]:
+	## The server's reading of the photo as rows for the fact list, in the order they appear.
+	var rows: Array[Dictionary] = []
+	var label: String = String(seen.get("object_label", "")).strip_edges()
+	if not label.is_empty():
+		rows.append({"kind": "text", "label": "Object", "value": label.left(1).to_upper() + label.substr(1)})
+	var cm: float = float(seen.get("longest_axis_cm", 0.0))
+	if cm > 0.0:
+		rows.append({"kind": "text", "label": "Size", "value": "About %d cm across" % int(round(cm))})
+	var mats: PackedStringArray = PackedStringArray()
+	var raw_mats: Variant = seen.get("materials", [])
+	if typeof(raw_mats) == TYPE_ARRAY:
+		for m in (raw_mats as Array):
+			if typeof(m) == TYPE_DICTIONARY:
+				var fam: String = String((m as Dictionary).get("family", ""))
+				mats.append("%s %d%%" % [String(MATERIAL_WORDS.get(fam, fam.replace("_", " ").capitalize())), int(round(float((m as Dictionary).get("share", 0.0)) * 100.0))])
+	if not mats.is_empty():
+		rows.append({"kind": "text", "label": "Made of", "value": " · ".join(mats)})
+	var cols: Array[Color] = []
+	var raw_pal: Variant = seen.get("palette", [])
+	if typeof(raw_pal) == TYPE_ARRAY:
+		for c in (raw_pal as Array):
+			if typeof(c) == TYPE_DICTIONARY and Color.html_is_valid(String((c as Dictionary).get("hex", ""))):
+				cols.append(Color.html(String((c as Dictionary).get("hex", ""))))
+	if not cols.is_empty():
+		rows.append({"kind": "swatches", "label": "Colours", "colors": cols})
+	var raw_traits: Variant = seen.get("traits", [])
+	if typeof(raw_traits) == TYPE_ARRAY:
+		for t in (raw_traits as Array):
+			if typeof(t) != TYPE_DICTIONARY:
+				continue
+			var tid: String = String((t as Dictionary).get("id", ""))
+			var v: float = clampf(float((t as Dictionary).get("value", 0.0)), 0.0, 1.0)
+			rows.append({"kind": "bar", "id": tid, "label": String(TRAIT_WORDS.get(tid, tid.replace("_", " ").capitalize())), "ratio": v, "value": "%d" % int(round(v * 100.0))})
+	return rows
+
+
+static func facts_from_blueprint(bp: Dictionary) -> Array[Dictionary]:
+	## The same rows worked out from a blueprint, for a reply that carries no fresh reading.
+	var card: Dictionary = bp.get("origin_swatch_card", {}) as Dictionary
+	var seen: Dictionary = {"object_label": String(card.get("generic_origin_label", ""))}
+	var mats: Array = []
+	var tags: Variant = card.get("material_tags", [])
+	if typeof(tags) == TYPE_ARRAY:
+		for tag in (tags as Array):
+			mats.append(String(tag))
+	var palette: Array = []
+	var hexes: Variant = card.get("swatch_hex_colors", [])
+	if typeof(hexes) == TYPE_ARRAY:
+		for hx in (hexes as Array):
+			palette.append({"hex": String(hx)})
+	seen["palette"] = palette
+	var traits: Array = []
+	for axis in UIKit.compute_physical_axes(bp):
+		traits.append({"id": String(AXIS_CODE_TO_TRAIT.get(String(axis.get("code", "")), "")), "value": float(axis.get("val", 0.0))})
+	seen["traits"] = traits
+	var rows: Array[Dictionary] = facts_from_seen(seen)
+	if not mats.is_empty():
+		var words: PackedStringArray = PackedStringArray()
+		for m in mats:
+			words.append(String(MATERIAL_WORDS.get(m, String(m).replace("_", " ").capitalize())))
+		rows.insert(mini(1, rows.size()), {"kind": "text", "label": "Made of", "value": " · ".join(words)})
+	return rows
+
+
 func show_scan_failure(message: String) -> void:
 	## The scan ended without a creature. Says why, keeps the photo, offers to send it again.
 	_phase = Phase.FAILED
 	_auto_running = false
 	set_process(false)
+	_stop_scan_pass()
+	_pending_bp = {}
+	if _fact_timer != null:
+		_fact_timer.stop()
+	if _hold_timer != null:
+		_hold_timer.stop()
 	if _wait_timer != null:
 		_wait_timer.stop()
 	if _wait_rows.is_empty():
@@ -275,6 +483,7 @@ static func wait_note_for_stage(stage_id: String) -> String:
 # =============================================================================
 func start_emergence(bp: Dictionary, auto_advance: bool = true, discovery_meta: Dictionary = {}) -> void:
 	_phase = Phase.REVEAL
+	_clear_analysis()
 	if _wait_timer != null:
 		_wait_timer.stop()
 	_blueprint = bp
@@ -290,6 +499,7 @@ func start_emergence(bp: Dictionary, auto_advance: bool = true, discovery_meta: 
 
 func set_preview_state(bp: Dictionary, progress: float, _shader_time: float = 1.65, discovery_meta: Dictionary = {}) -> void:
 	_phase = Phase.REVEAL
+	_clear_analysis()
 	if _wait_timer != null:
 		_wait_timer.stop()
 	set_process(false)
@@ -452,6 +662,8 @@ func _sync_phase_ui() -> void:
 		_info_plate.visible = not waiting
 	if _btn_retry != null:
 		_btn_retry.visible = _phase == Phase.FAILED
+	if _btn_show != null:
+		_btn_show.visible = _phase == Phase.WAITING and not _pending_bp.is_empty()
 	if _wait_caption != null:
 		_wait_caption.text = "WHAT HAPPENED" if _phase == Phase.FAILED else "WHAT THE SERVER IS DOING"
 	if _sub_container != null and waiting:
@@ -476,9 +688,108 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
 		return
-	if (key.keycode == KEY_SPACE or key.keycode == KEY_ENTER) and _phase == Phase.FAILED:
+	if key.keycode != KEY_SPACE and key.keycode != KEY_ENTER:
+		return
+	if _phase == Phase.FAILED:
 		get_viewport().set_input_as_handled()
 		retry_scan_pressed.emit()
+	elif _phase == Phase.WAITING and not _pending_bp.is_empty():
+		get_viewport().set_input_as_handled()
+		skip_analysis()
+
+
+# =============================================================================
+# Analysis: the scan pass and the facts
+# =============================================================================
+func _start_scan_pass() -> void:
+	## The line keeps passing over the photo for as long as the server has not said what it saw.
+	_stop_scan_pass()
+	if _photo_overlay == null or not is_inside_tree():
+		return
+	_photo_overlay.set_scan_pass(0.0)
+	_pass_tween = create_tween().set_loops()
+	_pass_tween.tween_method(_photo_overlay.set_scan_pass, 0.0, 1.0, SCAN_PASS_S)
+	_pass_tween.tween_method(_photo_overlay.set_scan_pass, 1.0, 0.0, SCAN_PASS_S)
+
+
+func _stop_scan_pass() -> void:
+	if _pass_tween != null and _pass_tween.is_valid():
+		_pass_tween.kill()
+	_pass_tween = null
+	if _photo_overlay != null:
+		_photo_overlay.set_scan_pass(-1.0)
+
+
+func is_scan_pass_running() -> bool:
+	return _pass_tween != null and _pass_tween.is_valid()
+
+
+func _clear_analysis() -> void:
+	_stop_scan_pass()
+	_pending_bp = {}
+	_pending_meta = {}
+	_facts = []
+	_facts_shown = 0
+	if _fact_timer != null:
+		_fact_timer.stop()
+	if _hold_timer != null:
+		_hold_timer.stop()
+	if _layout_tween != null and _layout_tween.is_valid():
+		_layout_tween.kill()
+	if _fact_list != null:
+		_fact_list.set_rows(_facts)
+	if _facts_plate != null:
+		_facts_plate.visible = false
+	if _photo_overlay != null:
+		_photo_overlay.offset_right = 0.0
+
+
+func _set_facts(rows: Array[Dictionary]) -> void:
+	## The photo moves aside and the fact plate takes the freed space; rows then arrive on a timer.
+	_stop_scan_pass()
+	_facts = rows
+	_facts_shown = 0
+	if _fact_list != null:
+		_fact_list.set_rows(_facts)
+	if _facts_plate == null or _photo_overlay == null:
+		return
+	_facts_plate.visible = true
+	var target: float = -(FACTS_W + float(DS.SPACE_XL) * 2.0)
+	if is_inside_tree() and is_visible_in_tree():
+		_facts_plate.modulate.a = 0.0
+		if _layout_tween != null and _layout_tween.is_valid():
+			_layout_tween.kill()
+		_layout_tween = create_tween().set_parallel(true).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		_layout_tween.tween_property(_photo_overlay, "offset_right", target, DS.T_SLOW)
+		_layout_tween.tween_property(_facts_plate, "modulate:a", 1.0, DS.T_SLOW)
+	else:
+		_photo_overlay.offset_right = target
+		_facts_plate.modulate.a = 1.0
+	if _fact_timer != null:
+		_fact_timer.start(FACT_INTERVAL_S)
+
+
+func _on_fact_tick() -> void:
+	## One more fact appears. After the last one, a creature that has arrived waits a beat, then
+	## the reveal starts.
+	if _facts_shown < _facts.size():
+		_facts_shown += 1
+		if _fact_list != null:
+			_fact_list.set_shown(_facts_shown)
+		fact_revealed.emit(_facts_shown - 1)
+	if _facts_shown >= _facts.size():
+		if _fact_timer != null:
+			_fact_timer.stop()
+		if not _pending_bp.is_empty() and _hold_timer != null and _hold_timer.is_stopped():
+			_hold_timer.start(ANALYSIS_HOLD_S)
+
+
+func _begin_pending_reveal() -> void:
+	if _pending_bp.is_empty():
+		return
+	var bp: Dictionary = _pending_bp
+	var meta: Dictionary = _pending_meta
+	start_emergence(bp, true, meta)
 
 
 func _build_wait_ui() -> void:
@@ -495,6 +806,36 @@ func _build_wait_ui() -> void:
 	_photo_overlay.name = "PhotoOverlay"
 	_photo_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_photo_region.add_child(_photo_overlay)
+
+	# What the server saw, beside the photo.
+	_facts_plate = DS.make_panel(DS.SPACE_LG)
+	_facts_plate.name = "ScanFactsPlate"
+	_facts_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_facts_plate.visible = false
+	_facts_plate.anchor_left = 1.0
+	_facts_plate.anchor_right = 1.0
+	_facts_plate.anchor_top = 0.45
+	_facts_plate.anchor_bottom = 0.45
+	_facts_plate.offset_left = -(FACTS_W + float(DS.SPACE_XL))
+	_facts_plate.offset_right = -float(DS.SPACE_XL)
+	_facts_plate.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_photo_region.add_child(_facts_plate)
+	var fcol := DS.make_col(DS.SPACE_SM)
+	_facts_plate.add_child(fcol)
+	fcol.add_child(DS.make_label("WHAT THE SERVER SAW IN YOUR PHOTO", DS.Type.CAPTION, DS.INK_3))
+	_fact_list = FactList.new()
+	_fact_list.name = "ScanFactList"
+	fcol.add_child(_fact_list)
+	_fact_timer = Timer.new()
+	_fact_timer.name = "FactTimer"
+	_fact_timer.one_shot = false
+	_fact_timer.timeout.connect(_on_fact_tick)
+	add_child(_fact_timer)
+	_hold_timer = Timer.new()
+	_hold_timer.name = "AnalysisHoldTimer"
+	_hold_timer.one_shot = true
+	_hold_timer.timeout.connect(_begin_pending_reveal)
+	add_child(_hold_timer)
 
 	# The docked panel, in the place of the scan screen's panel.
 	_wait_panel = DS.make_panel(DS.SPACE_XL)
@@ -527,6 +868,11 @@ func _build_wait_ui() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(spacer)
 
+	_btn_show = DS.make_button("Show my creature", DS.DSButton.Kind.PRIMARY, DS.SIGNAL, "SPACE", DS.BTN_H_LG, true)
+	_btn_show.name = "ShowCreatureButton"
+	_btn_show.visible = false
+	_btn_show.pressed.connect(skip_analysis)
+	col.add_child(_btn_show)
 	_btn_retry = DS.make_button("Try again", DS.DSButton.Kind.PRIMARY, DS.SIGNAL, "SPACE", DS.BTN_H_LG)
 	_btn_retry.name = "RetryScanButton"
 	_btn_retry.visible = false

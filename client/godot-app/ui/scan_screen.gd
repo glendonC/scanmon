@@ -209,9 +209,15 @@ class StageOverlay extends Control:
 	## A note in the framing square when the camera has no picture (no camera, blocked, starting).
 	var notice_title: String = ""
 	var notice_body: String = ""
+	## A line passing over the picture while the server studies it: 0 top, 1 bottom, under 0 off.
+	var scan_pass: float = -1.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_scan_pass(v: float) -> void:
+		scan_pass = v
+		queue_redraw()
 
 	func get_notice_rect() -> Rect2:
 		## The plate of the camera note, centered in the framing square. Empty with no note.
@@ -258,6 +264,10 @@ class StageOverlay extends Control:
 			else:
 				DS.draw_plate(self, crop, DS.PLATE_HI)
 			DS.draw_viewfinder(self, crop, picture_kind == 1 and notice_title.is_empty())
+			if scan_pass >= 0.0 and picture_texture != null:
+				var py: float = roundf(crop.position.y + crop.size.y * clampf(scan_pass, 0.0, 1.0))
+				draw_rect(Rect2(crop.position.x, py - 1.0, crop.size.x, 4.0), DS.alpha(DS.INK_ON_SIGNAL, 0.55), true)
+				draw_rect(Rect2(crop.position.x, py, crop.size.x, 2.0), DS.SIGNAL, true)
 			if flash_alpha > 0.001:
 				draw_rect(crop, DS.alpha(DS.INK, flash_alpha), true)
 			if not notice_title.is_empty():

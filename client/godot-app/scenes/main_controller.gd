@@ -953,6 +953,11 @@ func _wire_signals() -> void:
 	platform_bridge.gateway_scan_completed.connect(_on_gateway_scan_completed)
 	platform_bridge.gateway_scan_failed.connect(_on_gateway_scan_failed)
 	platform_bridge.scan_progress.connect(func(job: Dictionary): emergence_screen.apply_scan_progress(job))
+	platform_bridge.scan_seen.connect(func(seen: Dictionary): emergence_screen.apply_scan_seen(seen))
+	emergence_screen.fact_revealed.connect(func(_i: int):
+		if audio_engine != null:
+			audio_engine.play_ui_sfx("ui_tap")
+	)
 
 
 # =============================================================================
@@ -2033,9 +2038,12 @@ func _on_gateway_scan_completed(resp: Dictionary) -> void:
 			)
 			room_client.ensure_blueprint_shells_downloaded(merged_bp)
 			_sync_gateway_world_content(active_city_id, String(merged_bp.get("species_id", "")))
-		emergence_screen.start_emergence(_pending_emergence_bp, true, meta)
-		set_ui_screen(SCREEN_EMERGENCE, true)
-		hud.show_toast("Compiled live scan: %s!" % String(_pending_emergence_bp.get("display_name", "New Scanmon")), 3.2)
+		# No toast here: the name belongs to the reveal.
+		if current_ui_screen == SCREEN_EMERGENCE and emergence_screen.get_phase() == EmergenceScreenCls.Phase.WAITING:
+			emergence_screen.present_scan_result(_pending_emergence_bp, meta)
+		else:
+			emergence_screen.start_emergence(_pending_emergence_bp, true, meta)
+			set_ui_screen(SCREEN_EMERGENCE, true)
 	else:
 		hud.show_toast("Gateway scan succeeded!", 2.2)
 

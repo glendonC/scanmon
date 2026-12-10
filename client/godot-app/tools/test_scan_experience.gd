@@ -18,6 +18,7 @@ const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720
 ## Words the scan screen must not show to a player.
 const BANNED_WORDS: PackedStringArray = ["specimen", "gateway", "calibration"]
 
+var _blueprints: Array = []
 var _passed: int = 0
 var _total: int = 0
 var _failures: Array[String] = []
@@ -42,6 +43,7 @@ func _run() -> void:
 	print("=================================================================")
 	print("scan experience: camera capture, waiting, analysis, reveal, save")
 	print("=================================================================")
+	_blueprints = preload("res://creatures/pipeline3b_assembler.gd").load_golden_blueprints()
 	_test_capture_sizing()
 	_test_camera_choice_and_crop()
 	await _test_camera_node()
@@ -50,6 +52,9 @@ func _run() -> void:
 	await _test_scan_job_polling()
 	for res in RESOLUTIONS:
 		await _test_waiting_view(res)
+	_test_fact_rows()
+	for res in RESOLUTIONS:
+		await _test_analysis_sequence(res)
 
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	print("-----------------------------------------------------------------")
@@ -578,3 +583,168 @@ func _test_waiting_view(res: Vector2) -> void:
 	_free_host(sv, host)
 	await _settle(2)
 	_assert(_orphans() <= before, "%s: frees with 0 orphans (before %d, after %d)" % [tag, before, _orphans()])
+
+
+# =============================================================================
+# 6. Analysis: the scan pass, then the facts the server read, one at a time
+# =============================================================================
+func _seen_fixture() -> Dictionary:
+	## The shape the server sends in `seen` (services/scanmon-gateway/.../api/scan_jobs.py).
+	return {
+		"object_label": "glazed terracotta ceramic mug",
+		"longest_axis_cm": 11.6,
+		"materials": [{"family": "ceramic_mineral", "share": 0.82}, {"family": "glass_crystalline", "share": 0.11}],
+		"palette": [{"hex": "#B95C3E", "weight": 0.6}, {"hex": "#E8D8C4", "weight": 0.3}, {"hex": "#3A2A22", "weight": 0.1}],
+		"traits": [
+			{"id": "rigidity", "value": 0.88, "confidence": 0.8},
+			{"id": "elasticity", "value": 0.07, "confidence": 0.7},
+			{"id": "inertia_mass", "value": 0.42, "confidence": 0.6},
+			{"id": "conductivity", "value": 0.05, "confidence": 0.7},
+			{"id": "thermal_responsiveness", "value": 0.71, "confidence": 0.6},
+			{"id": "optical_reflectivity", "value": 0.36, "confidence": 0.7},
+			{"id": "acoustic_resonance", "value": 0.64, "confidence": 0.5},
+		],
+		"surface": {"translucency": "opaque", "pattern": "speckled"},
+	}
+
+
+func _test_fact_rows() -> void:
+	print("\n[6] fact rows")
+	var rows: Array[Dictionary] = EmergeCls.facts_from_seen(_seen_fixture())
+	_assert(rows.size() == 11, "a full reading gives 11 facts: object, size, materials, colours, 7 traits (%d)" % rows.size())
+	if rows.size() == 11:
+		_assert(String(rows[0]["label"]) == "Object" and String(rows[0]["value"]) == "Glazed terracotta ceramic mug", "the first fact is the object, in the server's words (%s)" % str(rows[0]))
+		_assert(String(rows[1]["value"]) == "About 12 cm across", "the size is rounded to whole centimetres (%s)" % String(rows[1]["value"]))
+		_assert(String(rows[2]["value"]) == "Ceramic 82% · Glass 11%", "materials read as plain words with their share (%s)" % String(rows[2]["value"]))
+		_assert(String(rows[3]["kind"]) == "swatches" and (rows[3]["colors"] as Array).size() == 3 and ((rows[3]["colors"] as Array)[0] as Color).is_equal_approx(Color.html("#B95C3E")), "the colours are the server's swatches")
+		var labels: PackedStringArray = PackedStringArray()
+		for i in range(4, 11):
+			labels.append(String(rows[i]["label"]))
+			_assert(String(rows[i]["kind"]) == "bar" and float(rows[i]["ratio"]) >= 0.0 and float(rows[i]["ratio"]) <= 1.0, "trait %s is a 0 to 1 bar" % String(rows[i]["label"]))
+		_assert(labels == PackedStringArray(["Stiffness", "Bounce", "Weight", "Conducts electricity", "Reacts to heat", "Shine", "Rings when hit"]), "the seven traits have plain names (%s)" % str(labels))
+		_assert(String(rows[4]["value"]) == "88", "a trait shows its value out of 100")
+	_assert(EmergeCls.facts_from_seen({}).is_empty(), "an empty reading gives no facts, never invented ones")
+
+	for bp in _blueprints:
+		var b_rows: Array[Dictionary] = EmergeCls.facts_from_blueprint(bp as Dictionary)
+		var card: Dictionary = (bp as Dictionary).get("origin_swatch_card", {})
+		var b_labels: PackedStringArray = PackedStringArray()
+		for r in b_rows:
+			b_labels.append(String(r["label"]))
+		var want: String = String(card.get("generic_origin_label", ""))
+		_assert(b_rows.size() >= 9 and String(b_rows[0]["value"]).to_lower() == want.to_lower(), "%s: blueprint facts start with its origin label (%s)" % [String((bp as Dictionary).get("display_name", "")), str(b_labels)])
+		_assert(b_labels.has("Made of") and b_labels.has("Colours") and b_labels.count("Stiffness") == 1 and b_labels.has("Rings when hit"), "%s: blueprint facts carry materials, colours and the traits" % String((bp as Dictionary).get("display_name", "")))
+
+
+func _test_analysis_sequence(res: Vector2) -> void:
+	var tag := "analysis %dx%d" % [int(res.x), int(res.y)]
+	print("\n[6] ", tag)
+	var before := _orphans()
+	var sv := _make_viewport(res)
+	var host := _make_host(sv, res)
+	var em := EmergeCls.new()
+	host.add_child(em)
+	await _settle(3)
+	var bp: Dictionary = _blueprints[0] if not _blueprints.is_empty() else {}
+	var photo := ImageTexture.create_from_image(_banded_image(784, 784))
+	var ticks: Array[int] = []
+	var reveals: Array[int] = [0]
+	em.fact_revealed.connect(func(i: int): ticks.append(i))
+	em.reveal_specimen_pressed.connect(func(_b: Dictionary): reveals[0] += 1)
+
+	em.begin_scan(photo)
+	await _settle(2)
+	var overlay := _find_named(em, "PhotoOverlay") as ScanCls.StageOverlay
+	var plate := _find_named(em, "ScanFactsPlate") as Control
+	var show_btn := _find_named(em, "ShowCreatureButton") as DS.DSButton
+	_assert(em.is_scan_pass_running() and overlay.scan_pass >= 0.0, "%s: a scan pass runs over the photo while the server looks" % tag)
+	_assert(plate != null and not plate.is_visible_in_tree() and em.get_facts().is_empty(), "%s: no fact is shown before the server has read the photo" % tag)
+	var crop_before: Rect2 = overlay.get_crop_rect()
+
+	em.apply_scan_progress(_job("running", ["received", "looking", "seen"]))
+	em.apply_scan_seen(_seen_fixture())
+	await _settle(2)
+	_assert(not em.is_scan_pass_running() and overlay.scan_pass < 0.0, "%s: the pass ends when the reading arrives" % tag)
+	_assert(plate.is_visible_in_tree() and em.get_facts().size() == 11 and em.get_facts_shown() == 0, "%s: the fact plate opens empty" % tag)
+	em._layout_tween.custom_step(1.0)
+	await _settle(2)
+	var photo_rect := Rect2(overlay.get_global_position() + overlay.get_crop_rect().position, overlay.get_crop_rect().size)
+	var panel := _find_named(em, "ScanWaitPanel") as Control
+	_assert(overlay.get_crop_rect().size.x >= 280.0 and overlay.get_crop_rect().size.x <= crop_before.size.x, "%s: the photo stays at least 280 px (%s)" % [tag, str(overlay.get_crop_rect().size)])
+	_assert(not plate.get_global_rect().intersects(photo_rect) and not plate.get_global_rect().intersects(panel.get_global_rect()) and Rect2(Vector2.ZERO, res).encloses(plate.get_global_rect()), "%s: the fact plate covers neither the photo nor the stage panel (%s)" % [tag, str(plate.get_global_rect())])
+	em._on_fact_tick()
+	em._on_fact_tick()
+	em._on_fact_tick()
+	_assert(em.get_facts_shown() == 3 and ticks == [0, 1, 2], "%s: facts appear one at a time (%s)" % [tag, str(ticks)])
+	var list := _find_named(em, "ScanFactList") as EmergeCls.FactList
+	_assert(list != null and list.shown == 3 and list.rows.size() == 11, "%s: the list draws only the facts revealed so far" % tag)
+	em.apply_scan_seen({"object_label": "something else"})
+	_assert(String(em.get_facts()[0]["value"]) == "Glazed terracotta ceramic mug" and em.get_facts_shown() == 3, "%s: a second reading does not restart the facts" % tag)
+	_assert(not show_btn.is_visible_in_tree() and em.get_phase() == EmergeCls.Phase.WAITING, "%s: no way to a creature before the server made one" % tag)
+
+	# The creature arrives while facts are still appearing: the rest still appear, then the reveal.
+	em.present_scan_result(bp, {"is_first_discovery": true})
+	await _settle(2)
+	_assert(em.get_phase() == EmergeCls.Phase.WAITING and em.has_pending_reveal() and show_btn.is_visible_in_tree(), "%s: an arrived creature waits for the facts and offers Show my creature" % tag)
+	_assert(em.get("_driver") == null, "%s: the creature is not shown during the facts" % tag)
+	for i in range(8):
+		em._on_fact_tick()
+	_assert(em.get_facts_shown() == 11 and ticks.size() == 11, "%s: every fact is revealed (%d)" % [tag, ticks.size()])
+	var hold := em.get_node("AnalysisHoldTimer") as Timer
+	_assert(hold != null and not hold.is_stopped() and em.get_phase() == EmergeCls.Phase.WAITING, "%s: after the last fact a short hold runs" % tag)
+	await _settle(2)
+	_audit_fits(tag, em, res)
+	_assert_plain_words(tag, em)
+	hold.stop()
+	hold.timeout.emit()
+	_assert(em.get_phase() == EmergeCls.Phase.REVEAL and not em.has_pending_reveal() and not plate.is_visible_in_tree(), "%s: the reveal starts by itself after the hold" % tag)
+	_assert(em.get("_driver") != null and is_zero_approx(overlay.offset_right), "%s: the creature is on the stage and the photo layout is reset" % tag)
+
+	# A creature met before: no fresh reading, facts come from the blueprint; skipping works.
+	em.begin_scan(photo)
+	em.apply_scan_progress(_job("done", ["received", "recognised", "done"]))
+	em.present_scan_result(bp, {})
+	var b_facts: Array[Dictionary] = em.get_facts()
+	var card: Dictionary = bp.get("origin_swatch_card", {})
+	_assert(b_facts.size() >= 9 and String(b_facts[0]["value"]).to_lower() == String(card.get("generic_origin_label", "")).to_lower(), "%s: without a reading the facts come from the blueprint" % tag)
+	_assert(not em.is_scan_pass_running(), "%s: the pass ends when the creature arrives" % tag)
+	show_btn.pressed.emit()
+	_assert(em.get_phase() == EmergeCls.Phase.REVEAL, "%s: Show my creature skips the remaining facts" % tag)
+
+	# A failure during the facts stops them and forgets nothing it should keep.
+	em.begin_scan(photo)
+	em.apply_scan_seen(_seen_fixture())
+	em._on_fact_tick()
+	em.show_scan_failure("The server hit an error while making this creature. Try again.")
+	_assert(em.get_phase() == EmergeCls.Phase.FAILED and (em.get_node("FactTimer") as Timer).is_stopped() and em.get_facts_shown() == 1, "%s: a failure stops the facts where they were" % tag)
+	_assert(reveals[0] == 0, "%s: nothing in the analysis enters the world by itself" % tag)
+
+	_free_host(sv, host)
+	await _settle(2)
+	_assert(_orphans() <= before, "%s: frees with 0 orphans (before %d, after %d)" % [tag, before, _orphans()])
+
+
+func _audit_fits(tag: String, scope: Node, res: Vector2) -> void:
+	## Every visible control stays inside the window and no two sibling panels overlap.
+	var vp := Rect2(Vector2.ZERO, res)
+	var oob: Array[String] = []
+	var overlaps: Array[String] = []
+	var stack: Array = [scope]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		var panels: Array = []
+		for c in n.get_children():
+			if c is Window or c is SubViewport:
+				continue
+			stack.append(c)
+			if c is PanelContainer and (c as Control).is_visible_in_tree():
+				panels.append(c)
+		for i in range(panels.size()):
+			for j in range(i + 1, panels.size()):
+				if (panels[i] as Control).get_global_rect().intersects((panels[j] as Control).get_global_rect()):
+					overlaps.append("%s x %s" % [panels[i].name, panels[j].name])
+		if n is Control and (n as Control).is_visible_in_tree() and (n as Control).size.x > 0.5:
+			if not vp.grow(0.5).encloses((n as Control).get_global_rect()):
+				oob.append("%s %s" % [n.name, str((n as Control).get_global_rect())])
+	_assert(oob.is_empty(), "%s: nothing extends past the window (%s)" % [tag, ", ".join(oob)])
+	_assert(overlaps.is_empty(), "%s: no two sibling panels overlap (%s)" % [tag, ", ".join(overlaps)])

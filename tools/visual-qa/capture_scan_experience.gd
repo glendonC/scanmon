@@ -24,6 +24,8 @@ const SHOT_IDS: Array[String] = [
 	"scan_photo",
 	"wait_stages",
 	"wait_failed",
+	"analysis_pass",
+	"analysis_facts",
 ]
 
 const MAIN_SCENE: String = "res://scenes/main.tscn"
@@ -161,6 +163,10 @@ func _dispatch(sid: String) -> bool:
 			return await _shot_wait(false)
 		"wait_failed":
 			return await _shot_wait(true)
+		"analysis_pass":
+			return await _shot_analysis(false)
+		"analysis_facts":
+			return await _shot_analysis(true)
 	_notes.append("no builder for '%s'" % sid)
 	return false
 
@@ -276,6 +282,41 @@ func _shot_wait(failed: bool) -> bool:
 	if failed:
 		em.call("show_scan_failure", "Lost contact with the server while it was making your creature. Check the connection and try again.")
 	await _settle(1.2)
+	return true
+
+
+func _seen_sample() -> Dictionary:
+	## A reading in the shape the server sends (api/scan_jobs.py), for the mug stand-in.
+	return {
+		"object_label": "glazed terracotta ceramic mug",
+		"longest_axis_cm": 11.6,
+		"materials": [{"family": "ceramic_mineral", "share": 0.82}, {"family": "glass_crystalline", "share": 0.11}],
+		"palette": [{"hex": "#C4553A"}, {"hex": "#CBBFAE"}, {"hex": "#8A7A68"}],
+		"traits": [
+			{"id": "rigidity", "value": 0.88}, {"id": "elasticity", "value": 0.07},
+			{"id": "inertia_mass", "value": 0.42}, {"id": "conductivity", "value": 0.05},
+			{"id": "thermal_responsiveness", "value": 0.71}, {"id": "optical_reflectivity", "value": 0.36},
+			{"id": "acoustic_resonance", "value": 0.64},
+		],
+	}
+
+
+func _shot_analysis(with_facts: bool) -> bool:
+	_stop_feeding()
+	var em := _emergence()
+	em.call("begin_scan", _sent_photo())
+	_main.call("set_ui_screen", "EMERGENCE", false)
+	em.call("apply_scan_progress", {"status": "running", "stages": _stage_log(["received", "looking"])})
+	if not with_facts:
+		# Hold the pass a third of the way down so the still shows it.
+		await _settle(0.5)
+		return true
+	em.call("apply_scan_progress", {"status": "running", "stages": _stage_log(["received", "looking", "seen", "matching", "building_body"])})
+	em.call("apply_scan_seen", _seen_sample())
+	await _settle(0.5)
+	for _i in range(11):
+		em.call("_on_fact_tick")
+	await _settle(0.4)
 	return true
 
 
