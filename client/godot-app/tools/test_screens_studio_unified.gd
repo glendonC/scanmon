@@ -19,7 +19,6 @@ const InspectionScreenCls = preload("res://ui/inspection_screen.gd")
 const ProgressionStoreCls = preload("res://sim_core/progression_store.gd")
 const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
 const DS = preload("res://ui/design_system.gd")
-const ConstellationCls = preload("res://ui/ability_constellation.gd")
 
 const TMP_SAVE_PATH: String = "user://test_screens_studio_unified_tmp.json"
 const MARKER: String = "# ui-system: unified"
@@ -28,6 +27,7 @@ const STUDIO_FILES: Array[String] = [
 	"res://ui/evolution_stage_panel.gd",
 	"res://ui/stat_radar_widget.gd",
 	"res://ui/affinity_matrix_widget.gd",
+	"res://ui/ability_constellation.gd",
 ]
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280, 800), Vector2(1720, 720)]
 const RETIRED_SCRIPTS: Array[String] = ["scanmon_pill_button.gd"]
@@ -254,8 +254,6 @@ func _walk_counts(node: Node, counts: Dictionary) -> void:
 		counts["tab_bars"] = int(counts["tab_bars"]) + 1
 	if node is DS.DSButton:
 		counts["ds_buttons"] = int(counts["ds_buttons"]) + 1
-	if node.get_script() == ConstellationCls:
-		return  # unit 2 migrates the constellation and drops this exemption
 	if node is Button and not (node is DS.DSCloseButton):
 		counts["plain_buttons"] = int(counts["plain_buttons"]) + 1
 	var scr: Script = node.get_script()
@@ -304,6 +302,9 @@ func _test_actions() -> void:
 	btn.pressed.emit()
 	_assert(evolved.size() == 2, "second press restores the base move (free)")
 
+	# Evolution graph: one neutral family, no per-frame work, nodes and labels inside the frame.
+	await _check_constellation(scr, constel)
+
 	# Dock actions.
 	var acts: Array = []
 	scr.studio_preview_action_triggered.connect(func(kind: String, _ch: String, _bp: Dictionary): acts.append(kind))
@@ -315,3 +316,31 @@ func _test_actions() -> void:
 
 	_free_screen(scr)
 	await _settle(2)
+
+
+func _check_constellation(scr: InspectionScreenCls, constel: Control) -> void:
+	await _settle(2)
+	_assert(constel.visible and constel.size.x >= 280.0, "evolution graph shows in the moves tab (%s)" % str(constel.size))
+	_assert(not constel.is_processing(), "evolution graph does no per-frame work (no _process)")
+	var frame := Rect2(Vector2.ZERO, constel.size)
+	var rects: Array[Rect2] = []
+	for i in range(constel.get_node_count()):
+		var r: Rect2 = constel.get_node_rect(i)
+		rects.append(r)
+		_assert(r.size.x >= 120.0 and frame.encloses(r), "graph cell %d is at least 120 px wide and inside the frame (%s)" % [i, str(r)])
+	for i in range(rects.size()):
+		for j in range(i + 1, rects.size()):
+			_assert(not rects[i].grow(7.0).intersects(rects[j]), "graph cells %d and %d keep 8 px apart" % [i, j])
+	var btn = constel.get_attune_button()
+	if btn.visible:
+		var btn_r := Rect2(btn.position, btn.size)
+		_assert(frame.encloses(btn_r), "attune control inside the graph frame")
+		for i in range(rects.size()):
+			_assert(not btn_r.intersects(rects[i]), "attune control clear of cell %d" % i)
+	var plain: int = 0
+	for ch in constel.get_children():
+		if ch is Button:
+			plain += 1
+	_assert(plain == 0, "evolution graph uses DSButton only")
+	constel.trigger_attunement_flash()
+	_assert(not constel.is_processing(), "attunement flash runs on a tween, not _process")

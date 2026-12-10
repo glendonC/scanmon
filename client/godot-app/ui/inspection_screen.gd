@@ -459,7 +459,7 @@ func set_moves_view_mode(show_graph: bool) -> void:
 	if _moves_hdr_lbl != null:
 		_moves_hdr_lbl.text = "Evolution" if show_graph else "Moves"
 	if _btn_moves_toggle != null:
-		_btn_moves_toggle.set_caption("List" if show_graph else "Evolve")
+		_btn_moves_toggle.set_caption("List" if show_graph else "Evolution")
 
 
 func set_anatomy_overlay_enabled(enabled: bool) -> void:
@@ -941,7 +941,7 @@ func _build_moves_tab(parent: Control) -> void:
 	_moves_hdr_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_moves_hdr_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hdr_row.add_child(_moves_hdr_lbl)
-	_btn_moves_toggle = DS.make_button("Evolve", DS.DSButton.Kind.GHOST, DS.SIGNAL, "", DS.BTN_H_SM)
+	_btn_moves_toggle = DS.make_button("Evolution", DS.DSButton.Kind.GHOST, DS.SIGNAL, "", DS.BTN_H_SM)
 	_btn_moves_toggle.name = "MovesViewToggle"
 	_btn_moves_toggle.pressed.connect(func(): set_moves_view_mode(not _moves_show_graph))
 	hdr_row.add_child(_btn_moves_toggle)
@@ -959,7 +959,6 @@ func _build_moves_tab(parent: Control) -> void:
 		_move_rows.append(mr)
 
 	_constellation = ConstellationCls.new()
-	_constellation.custom_minimum_size = Vector2(280, 272)
 	_constellation.visible = false
 	_constellation.node_selected.connect(_on_constellation_node_selected)
 	_constellation.sidegrade_attune_requested.connect(_on_constellation_sidegrade_attune_requested)

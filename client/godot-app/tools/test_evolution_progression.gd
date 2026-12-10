@@ -299,7 +299,7 @@ func _test_constellation_and_inspection_metamorphosis_ui() -> void:
 	_assert(bool(nd4.get("locked", false)) and not bool(nd4.get("equipped", true)), "Node 4 starts locked before attunement")
 	var btn := constel.get_attune_button()
 	_assert(btn != null and btn.visible, "Interactive Attune Evolution pill button becomes visible when selecting node 4")
-	_assert(btn != null and btn.text.contains("ATTUNE EVOLUTION") and btn.text.contains("100 XP"), "Button shows 'ATTUNE EVOLUTION (100 XP)' (got '%s')" % (btn.text if btn != null else ""))
+	_assert(btn != null and btn.caption.contains("ATTUNE EVOLUTION") and btn.caption.contains("100 XP"), "Button shows 'ATTUNE EVOLUTION (100 XP)' (got '%s')" % (btn.caption if btn != null else ""))
 
 	# Click the Attune Evolution pill button -> live attunement + MOVES refresh + 3D Studio Metamorphosis Celebration!
 	btn.pressed.emit()
@@ -313,7 +313,7 @@ func _test_constellation_and_inspection_metamorphosis_ui() -> void:
 	# Verify node 4 flipped to ATTUNED & button now offers FREE base restore!
 	var nd4_after := constel.get_selected_node()
 	_assert(bool(nd4_after.get("equipped", false)) and not bool(nd4_after.get("locked", true)), "Node 4 highlights as attuned & unlocked")
-	_assert(btn.text.contains("ATTUNED") and btn.text.contains("FREE"), "Attuned button updates to free restore state (got '%s')" % btn.text)
+	_assert(btn.caption.contains("ATTUNED") and btn.caption.contains("FREE"), "Attuned button updates to free restore state (got '%s')" % btn.caption)
 
 	# Step InspectionScreen._process() across celebration duration -> rim pulse decays cleanly to baseline!
 	for _f in range(120):
@@ -324,7 +324,7 @@ func _test_constellation_and_inspection_metamorphosis_ui() -> void:
 	btn.pressed.emit()
 	_assert(evolved_events.size() == 2 and String(evolved_events[1]["name"]) == "Scald Pour", "Free revert restored Scald Pour & emitted specimen_evolved")
 	_assert(inspect._move_rows[1].move_name == "Scald Pour" and not inspect._move_rows[1].is_evolved, "MOVES list refreshed immediately to base Scald Pour")
-	_assert(btn.text.contains("EQUIP SIDEGRADE") and btn.text.contains("FREE"), "Unlocked unequipped button displays 'EQUIP SIDEGRADE (FREE)' (got '%s')" % btn.text)
+	_assert(btn.caption.contains("EQUIP SIDEGRADE") and btn.caption.contains("FREE"), "Unlocked unequipped button displays 'EQUIP SIDEGRADE (FREE)' (got '%s')" % btn.caption)
 
 	btn.pressed.emit()
 	_assert(evolved_events.size() == 3 and String(evolved_events[2]["name"]) == "Kiln Steam Vent" and store.resonance_xp == 50, "Free re-equip restored Kiln Steam Vent at 0 XP!")

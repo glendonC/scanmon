@@ -60,6 +60,10 @@ static func normalized(raw_val: float) -> float:
 	return clampf((raw_val - 22.0) / 76.0, 0.12, 1.0)
 
 
+var _values := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+const _NO_LABELS: PackedStringArray = []
+
+
 func _draw() -> void:
 	if size.x < 160.0 or size.y < 120.0:
 		return
@@ -71,28 +75,12 @@ func _draw() -> void:
 	var side: float = minf(inner.size.y, inner.size.x * 0.42)
 	var center := Vector2(inner.position.x + side * 0.5, inner.get_center().y)
 	var max_r: float = side * 0.5 - 2.0
-	var webs := PackedVector2Array()
-	webs.resize(6)
-	for ring in [0.5, 1.0]:
-		for i in range(5):
-			var a: float = -PI * 0.5 + float(i) * (TAU / 5.0)
-			webs[i] = center + Vector2(cos(a), sin(a)) * (max_r * float(ring))
-		webs[5] = webs[0]
-		draw_polyline(webs, DS.HAIRLINE_HI if float(ring) >= 1.0 else DS.HAIRLINE, 1.0, true)
-	var pts := PackedVector2Array()
-	pts.resize(5)
+	# DS.draw_radar sizes its radius from the rect minus label room; there are no axis labels here
+	# (the rows carry them), so hand it a rect whose radius works out to max_r.
+	var radar_rect := Rect2(center - Vector2(max_r + 72.0, max_r + 22.0), Vector2(max_r + 72.0, max_r + 22.0) * 2.0)
 	for i in range(5):
-		var a: float = -PI * 0.5 + float(i) * (TAU / 5.0)
-		var dir := Vector2(cos(a), sin(a))
-		draw_line(center, center + dir * max_r, DS.HAIRLINE, 1.0, true)
-		var raw_val: float = float(_stats.get(String(STAT_KEYS[i]["key"]), 65))
-		pts[i] = center + dir * (max_r * normalized(raw_val))
-	draw_colored_polygon(pts, DS.alpha(_series_col, 0.28))
-	var closed := pts.duplicate()
-	closed.append(pts[0])
-	draw_polyline(closed, _series_col, 1.5, true)
-	for p in pts:
-		DS.draw_pip(self, p, 4.0, _series_col)
+		_values[i] = normalized(float(_stats.get(String(STAT_KEYS[i]["key"]), 65)))
+	DS.draw_radar(self, radar_rect, _values, _NO_LABELS, _NO_LABELS, _series_col, DS.alpha(_series_col, 0.28))
 
 	# Rows (right): CAPTION label, NUM value, 4 px bar in the series color
 	var rows_x: float = inner.position.x + side + float(DS.SPACE_LG)
