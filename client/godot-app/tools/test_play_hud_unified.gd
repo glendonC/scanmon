@@ -1,0 +1,654 @@
+extends SceneTree
+## Unified Play HUD structural suite (lane hud).
+##
+## Verifies the zone law, the top-center arbiter, the single boss header, the one tile
+## dock family, the dock to companion gap, world marker LOD and caps, the [F] dedupe and
+## the single Play HUD visibility call.
+##
+## Run via:
+##   /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_play_hud_unified.gd
+
+const MainCtrlCls = preload("res://scenes/main_controller.gd")
+const HUDCls = preload("res://ui/hud.gd")
+const CombatOverlayCls = preload("res://ui/combat_feedback_overlay.gd")
+const CoopBossCls = preload("res://combat/coop_boss_controller.gd")
+
+const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
+const ZONE_KEYS: Array[String] = ["top_left", "top_center", "bottom_left", "bottom_center", "bottom_right", "world"]
+const LONG_PROMPT: String = "Soho rain boosts Electric chains across the whole plaza tonight, so line up your squad."
+
+var _passed: int = 0
+var _total: int = 0
+var _failures: Array[String] = []
+var _stage: int = 0
+var _settle_frames: int = 3
+var _t0_us: int = 0
+var _main_orphans_before: int = -1
+
+
+func _assert(cond: bool, msg: String) -> void:
+	_total += 1
+	if cond:
+		_passed += 1
+	else:
+		_failures.append(msg)
+		push_error("[FAIL] " + msg)
+
+
+func _process(_delta: float) -> bool:
+	if _stage == 0:
+		_stage = 1
+		_run_all()
+	elif _stage == 1:
+		# Freed overlays release their queued children on the next frames; count orphans after that.
+		_settle_frames -= 1
+		if _settle_frames <= 0:
+			_stage = 2
+			_finish()
+	return _stage >= 2
+
+
+func _run_all() -> void:
+	_t0_us = Time.get_ticks_usec()
+	print("=================================================================")
+	print("Unified Play HUD Structural Suite")
+	print("=================================================================")
+
+	_test_standalone_hud_arbiter_and_dock()
+	_test_world_marker_lod_caps_and_focus_dedupe()
+	_test_boss_controller_owns_no_hud()
+	_test_main_integration()
+
+
+func _finish() -> void:
+	if _main_orphans_before >= 0:
+		var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		_assert(orphans_after == _main_orphans_before, "MainController teardown leaks 0 orphans (delta=%d)" % (orphans_after - _main_orphans_before))
+	var elapsed_ms: float = float(Time.get_ticks_usec() - _t0_us) / 1000.0
+	print("-----------------------------------------------------------------")
+	print("Assertions: %d / %d passed (%.1f ms)" % [_passed, _total, elapsed_ms])
+	if _failures.is_empty():
+		print("STATUS: PASS (0 failures)")
+		quit(0)
+	else:
+		print("STATUS: FAIL (%d failures)" % _failures.size())
+		for fl in _failures:
+			print("  - ", fl)
+		quit(1)
+
+
+# -----------------------------------------------------------------------------
+# Helpers
+# -----------------------------------------------------------------------------
+
+func _zone_union(rects: Array) -> Rect2:
+	var out := Rect2()
+	var first: bool = true
+	for r_v in rects:
+		var r: Rect2 = r_v
+		if first:
+			out = r
+			first = false
+		else:
+			out = out.merge(r)
+	return out
+
+
+func _count_cross_zone_intersections(zones: Dictionary) -> Array[String]:
+	var hits: Array[String] = []
+	var keys: Array = zones.keys()
+	for i in range(keys.size()):
+		for j in range(i + 1, keys.size()):
+			for ra_v in zones[keys[i]]:
+				for rb_v in zones[keys[j]]:
+					var ra: Rect2 = ra_v
+					var rb: Rect2 = rb_v
+					if ra.intersects(rb):
+						hits.append("%s %s x %s %s" % [keys[i], ra, keys[j], rb])
+	return hits
+
+
+func _assert_zone_law(zones: Dictionary, vp: Vector2, label: String, expect_companion: bool = true) -> void:
+	for k in ZONE_KEYS:
+		_assert(zones.has(k) and typeof(zones[k]) == TYPE_ARRAY, "%s: zone rects carry key '%s'" % [label, k])
+	if not zones.has("top_center"):
+		return
+	var bounds := Rect2(Vector2.ZERO, vp)
+	for k in zones.keys():
+		for r_v in zones[k]:
+			var r: Rect2 = r_v
+			_assert(bounds.encloses(r), "%s: %s rect %s stays inside the viewport" % [label, k, r])
+	_assert((zones["top_center"] as Array).size() == 1, "%s: top-center holds exactly one occupant (got %d)" % [label, (zones["top_center"] as Array).size()])
+	if (zones["top_center"] as Array).size() == 1:
+		var tc: Rect2 = zones["top_center"][0]
+		_assert(absf(tc.get_center().x - vp.x * 0.5) <= 1.0, "%s: top-center occupant is horizontally centered" % label)
+	_assert(not (zones["top_left"] as Array).is_empty(), "%s: top-left holds the squad" % label)
+	for r_v in zones["top_left"]:
+		var r: Rect2 = r_v
+		_assert(r.end.x <= vp.x * 0.36 and r.end.y <= vp.y * 0.62, "%s: top-left rect %s stays in the squad corner" % [label, r])
+	_assert(not (zones["bottom_center"] as Array).is_empty(), "%s: bottom-center holds the action dock" % label)
+	var dock_u: Rect2 = _zone_union(zones["bottom_center"])
+	_assert(dock_u.position.y >= vp.y * 0.72, "%s: action dock sits in the bottom band" % label)
+	if expect_companion:
+		_assert(not (zones["bottom_right"] as Array).is_empty(), "%s: bottom-right holds the companion zone" % label)
+		if not (zones["bottom_right"] as Array).is_empty():
+			var comp_u: Rect2 = _zone_union(zones["bottom_right"])
+			var gap: float = comp_u.position.x - dock_u.end.x
+			_assert(gap >= 24.0, "%s: dock to companion gap >= 24 px (got %.1f)" % [label, gap])
+	var hits := _count_cross_zone_intersections(zones)
+	_assert(hits.is_empty(), "%s: zero rect intersections across zones (%s)" % [label, ", ".join(PackedStringArray(hits))])
+
+
+func _boss_state(active: bool, staggered: bool = false) -> Dictionary:
+	return {
+		"active": active,
+		"display_name": "BOILER-HYDRANT LEVIATHAN",
+		"hp": 900,
+		"max_hp": 1200,
+		"poise": 250,
+		"max_poise": 400,
+		"staggered": staggered,
+		"stagger_remaining_s": 3.2 if staggered else 0.0,
+		"stagger_total_s": 4.5,
+		"allies_on_field": 10,
+		"coop_chain_count": 2,
+		"active_weakpoint_id": "steam_valve",
+		"weakpoints": [
+			{"id": "steam_valve", "short_label": "STEAM VALVE", "hp": 300, "max_hp": 420, "broken": false},
+			{"id": "boiler_core", "short_label": "BOILER CORE", "hp": 0, "max_hp": 420, "broken": true},
+		],
+	}
+
+
+# -----------------------------------------------------------------------------
+# 1. Standalone HUD: zone law, arbiter, boss header cap, one tile dock family
+# -----------------------------------------------------------------------------
+
+func _test_standalone_hud_arbiter_and_dock() -> void:
+	print("\n[1/4] Standalone HUD: zone law, top-center arbiter, boss header cap, tile dock...")
+	var hud := HUDCls.new()
+	hud.name = "TestUnifiedHUD"
+	root.add_child(hud)
+	hud.configure_theme({})
+
+	for need in ["apply_layout_for_viewport", "get_zone_rects", "get_top_center_occupant", "set_boss_header_state", "get_dock_tiles", "get_contextual_prompt", "set_interact_focus_active"]:
+		_assert(hud.has_method(need), "ScanmonHUD exposes %s()" % need)
+	if not hud.has_method("get_zone_rects") or not hud.has_method("apply_layout_for_viewport"):
+		root.remove_child(hud)
+		hud.free()
+		return
+
+	for vp in RESOLUTIONS:
+		var tag := "%dx%d" % [int(vp.x), int(vp.y)]
+		hud.apply_layout_for_viewport(vp)
+
+		# --- Idle: compass plus tracked objective owns the slot ---
+		hud.set_control_mode("trainer")
+		hud.set_rival_panel_visible(false)
+		hud.set_boss_header_state({"active": false})
+		hud.clear_priority_banner()
+		hud.clear_companion_whisper()
+		_assert(hud.get_top_center_occupant() == "compass", "%s idle: top-center occupant is the compass (got '%s')" % [tag, hud.get_top_center_occupant()])
+		_assert_zone_law(hud.get_zone_rects(), vp, "%s idle" % tag)
+
+		# --- Worst case bottom row: creature mode (most tiles) plus a long prompt ---
+		hud.set_control_mode("synchro")
+		hud.show_companion_whisper(LONG_PROMPT, "TAB", "calm", 9.0, "open_director")
+		_assert(bool(hud.get_contextual_prompt().get("visible", false)), "%s: contextual prompt shows a Lumi line" % tag)
+		_assert_zone_law(hud.get_zone_rects(), vp, "%s synchro + long prompt" % tag)
+		hud.set_control_mode("trainer")
+
+		# --- Alert outranks the compass ---
+		hud.show_priority_banner("pvp_invite", "pvp", "DUEL INVITE · KAI", "Kai wants a 3v3 court duel", "Y", "ACCEPT", "X", "DECLINE", 12.0, {})
+		_assert(hud.get_top_center_occupant() == "alert", "%s alert: top-center occupant is the alert (got '%s')" % [tag, hud.get_top_center_occupant()])
+		_assert_zone_law(hud.get_zone_rects(), vp, "%s alert" % tag)
+
+		# --- Rival encounter header outranks the alert ---
+		hud.update_rival_stats("Wild Voltcoil", 40.0, 80.0, 30.0, 70.0, false)
+		hud.set_rival_panel_visible(true)
+		_assert(hud.get_top_center_occupant() == "rival", "%s rival: top-center occupant is the rival header (got '%s')" % [tag, hud.get_top_center_occupant()])
+		_assert_zone_law(hud.get_zone_rects(), vp, "%s rival" % tag)
+
+		# --- Boss header outranks everything, and stays the only occupant ---
+		hud.set_boss_header_state(_boss_state(true))
+		hud.show_priority_banner("kaiju_raid", "raid", "KAIJU RAID · BOILER-HYDRANT LEVIATHAN", "Co-op World Boss emerged", "G", "TRACK", "", "", 14.0, {})
+		_assert(hud.get_top_center_occupant() == "boss", "%s boss: top-center occupant is the boss header (got '%s')" % [tag, hud.get_top_center_occupant()])
+		var zones_boss: Dictionary = hud.get_zone_rects()
+		_assert_zone_law(zones_boss, vp, "%s boss" % tag)
+		if (zones_boss.get("top_center", []) as Array).size() == 1:
+			var hr: Rect2 = zones_boss["top_center"][0]
+			_assert(hr.size.y <= HUDCls.BOSS_HEADER_MAX_H + 0.01, "%s boss: header height %.1f <= cap %.1f" % [tag, hr.size.y, HUDCls.BOSS_HEADER_MAX_H])
+			_assert(HUDCls.BOSS_HEADER_MAX_H <= 84.0, "%s boss: header cap is at most 84 px" % tag)
+			_assert(hr.position.y <= 16.0, "%s boss: header hugs the top edge (y=%.1f)" % [tag, hr.position.y])
+			_assert(hr.end.y <= vp.y * 0.14, "%s boss: header ends above the boss's face band (end y=%.1f)" % [tag, hr.end.y])
+		_assert(not hud.get_active_priority_banner().is_empty(), "%s boss: a suppressed alert stays actionable by key" % tag)
+
+		# --- Staggered boss keeps the same slim band ---
+		hud.set_boss_header_state(_boss_state(true, true))
+		var zones_brk: Dictionary = hud.get_zone_rects()
+		if (zones_brk.get("top_center", []) as Array).size() == 1:
+			_assert((zones_brk["top_center"][0] as Rect2).size.y <= HUDCls.BOSS_HEADER_MAX_H + 0.01, "%s boss break: header stays within the cap" % tag)
+
+		# --- Boss gone: the slot falls back by priority ---
+		hud.set_boss_header_state({"active": false})
+		_assert(hud.get_top_center_occupant() == "rival", "%s: boss gone, rival header takes the slot back" % tag)
+		hud.set_rival_panel_visible(false)
+		_assert(hud.get_top_center_occupant() == "alert", "%s: rival gone, the pending alert takes the slot" % tag)
+		hud.clear_priority_banner()
+		_assert(hud.get_top_center_occupant() == "compass", "%s: alert cleared, the compass returns" % tag)
+
+	# --- Boss header content and weakpoint selection ---
+	hud.apply_layout_for_viewport(RESOLUTIONS[0])
+	hud.set_boss_header_state(_boss_state(true, true))
+	var header: Variant = hud.get_encounter_header() if hud.has_method("get_encounter_header") else null
+	_assert(header != null, "ScanmonHUD exposes its single encounter header")
+	if header != null:
+		var strs: Dictionary = header.get_display_strings()
+		_assert(String(strs.get("name", "")) == "BOILER-HYDRANT LEVIATHAN", "Boss header names the Kaiju")
+		_assert(String(strs.get("hp", "")) == "900/1200", "Boss header reads HP 900/1200 (got '%s')" % String(strs.get("hp", "")))
+		_assert(String(strs.get("allies", "")) == "10 ALLIES", "Boss header reads '10 ALLIES' (got '%s')" % String(strs.get("allies", "")))
+		_assert(String(strs.get("state", "")).begins_with("BREAK"), "Staggered boss header reads BREAK (got '%s')" % String(strs.get("state", "")))
+		var wp_ids: Array = header.get_weakpoint_ids()
+		_assert(wp_ids.size() == 2 and String(wp_ids[0]) == "steam_valve" and String(wp_ids[1]) == "boiler_core", "Boss header lists both weakpoints")
+		var picked: Array[String] = []
+		hud.boss_weakpoint_selected.connect(func(wid: String): picked.append(wid))
+		header.press_weakpoint(0)
+		header.press_weakpoint(1)
+		_assert(picked.size() == 1 and picked[0] == "steam_valve", "Pressing a live weakpoint emits boss_weakpoint_selected; a broken one does not")
+	hud.set_boss_header_state({"active": false})
+
+	# --- One action dock family: every tile shares one size and shape ---
+	for mode in ["trainer", "synchro"]:
+		hud.set_control_mode(mode)
+		var tiles: Array = hud.get_dock_tiles()
+		var want: int = 4 if mode == "trainer" else 5
+		_assert(tiles.size() == want, "Dock (%s) shows %d tiles (got %d)" % [mode, want, tiles.size()])
+		var switch_count: int = 0
+		var sizes_equal: bool = true
+		var shapes_equal: bool = true
+		for t in tiles:
+			if String(t.tile_kind) == "mode_switch":
+				switch_count += 1
+			if tiles[0].size.distance_to(t.size) > 0.01:
+				sizes_equal = false
+			if String(t.get_shape_id()) != String(tiles[0].get_shape_id()):
+				shapes_equal = false
+		_assert(sizes_equal, "Dock (%s): all tiles share one size" % mode)
+		_assert(shapes_equal, "Dock (%s): all tiles share one shape" % mode)
+		_assert(switch_count == 1, "Dock (%s): the mode switch is one tile of the same family (got %d)" % [mode, switch_count])
+		var row_ok: bool = true
+		for i in range(1, tiles.size()):
+			if absf(tiles[i].position.y - tiles[0].position.y) > 0.01 or tiles[i].position.x <= tiles[i - 1].position.x:
+				row_ok = false
+		_assert(row_ok, "Dock (%s): tiles sit on one row, left to right" % mode)
+	hud.set_control_mode("trainer")
+	var t_tiles: Array = hud.get_dock_tiles()
+	if t_tiles.size() == 4:
+		_assert(String(t_tiles[0].label_text) == "HUSS!" and String(t_tiles[0].key_text) == "J", "Dock trainer tile 1 is [J] HUSS!")
+		_assert(String(t_tiles[1].label_text) == "RECALL" and String(t_tiles[1].key_text) == "Q", "Dock trainer tile 2 is [Q] RECALL")
+		_assert(String(t_tiles[2].label_text) == "TEAM UP" and String(t_tiles[2].key_text) == "E", "Dock trainer tile 3 is [E] TEAM UP")
+		_assert(String(t_tiles[3].tile_kind) == "mode_switch" and String(t_tiles[3].key_text) == "V", "Dock trainer tile 4 is the [V] mode switch")
+		var toggles: Array[int] = [0]
+		hud.toggle_control_mode_pressed.connect(func(): toggles[0] += 1)
+		t_tiles[3].pressed.emit()
+		_assert(toggles[0] == 1, "Pressing the mode switch tile emits toggle_control_mode_pressed")
+	for legacy in ["SynchroReturnChip", "MedallionPrimary", "MedallionCore1", "MedallionSignature", "LumiTriggerPill", "InteractPromptBadge", "SkewedRivalPlate", "PriorityEventBanner"]:
+		_assert(hud.find_child(legacy, true, false) == null, "Legacy widget '%s' is gone from the HUD tree" % legacy)
+
+	# --- Idle widgets stay out of _process ---
+	var busy: Array[String] = []
+	for t in hud.get_dock_tiles():
+		if t.is_processing():
+			busy.append(String(t.name))
+	if header != null and header.is_processing():
+		busy.append("EncounterHeader")
+	_assert(busy.is_empty(), "Idle dock tiles and header do not run _process (%s)" % ", ".join(PackedStringArray(busy)))
+
+	# --- [F] dedupe on the HUD side: no second [F] line at the bottom ---
+	hud.clear_companion_whisper()
+	hud.set_interact_focus_active(true)
+	hud.show_interact_prompt("[F] TALK · MAYA")
+	_assert(not bool(hud.get_contextual_prompt().get("visible", false)), "With a world [F] cue active, the HUD shows no second [F] prompt")
+	hud.show_companion_whisper("Press [F] to talk to Maya.", "F", "curious", 5.0, "")
+	_assert(not bool(hud.get_contextual_prompt().get("visible", false)), "With a world [F] cue active, Lumi does not repeat the [F] prompt")
+	hud.show_companion_whisper("Press [TAB] for every command.", "TAB", "guide", 5.0, "open_director")
+	_assert(bool(hud.get_contextual_prompt().get("visible", false)), "Other Lumi lines still show while a world [F] cue is active")
+	hud.set_interact_focus_active(false)
+	hud.show_interact_prompt("[F] TALK · MAYA")
+	_assert(bool(hud.get_contextual_prompt().get("visible", false)) and String(hud.get_contextual_prompt().get("keycap", "")) == "F", "Without a world cue, the [F] prompt uses the one contextual slot")
+	hud.hide_interact_prompt()
+
+	root.remove_child(hud)
+	hud.free()
+
+
+# -----------------------------------------------------------------------------
+# 2. World markers: strict 3-tier LOD, hard caps, [F] dedupe
+# -----------------------------------------------------------------------------
+
+func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
+	print("\n[2/4] World markers: 3-tier LOD, hard caps, keep-out, [F] dedupe...")
+	var ov := CombatOverlayCls.new()
+	ov.size = Vector2(1280.0, 800.0)
+	root.add_child(ov)
+	for need in ["get_world_marker_layouts", "get_world_marker_audit", "set_hud_keepout_rects", "get_interact_cue_count", "get_zone_rects"]:
+		_assert(ov.has_method(need), "CombatFeedbackOverlay exposes %s()" % need)
+	if not ov.has_method("get_world_marker_layouts"):
+		root.remove_child(ov)
+		ov.free()
+		return
+
+	_assert(CombatOverlayCls.get_world_marker_tier(6.0) == "near", "Marker LOD: under 10 m is 'near'")
+	_assert(CombatOverlayCls.get_world_marker_tier(15.0) == "mid", "Marker LOD: 10 to 22 m is 'mid'")
+	_assert(CombatOverlayCls.get_world_marker_tier(30.0) == "far", "Marker LOD: 22 to 52 m is 'far'")
+	_assert(CombatOverlayCls.get_world_marker_tier(60.0) == "hidden", "Marker LOD: beyond 52 m is hidden")
+	_assert(CombatOverlayCls.MARKER_CAP_NEAR <= 3 and CombatOverlayCls.MARKER_CAP_TEXT <= 6 and CombatOverlayCls.MARKER_CAP_TOTAL <= 14, "Marker caps are restrained (near <= 3, text <= 6, total <= 14)")
+
+	var vp := Vector2(1280.0, 800.0)
+	# A small uncrowded set keeps its natural tiers.
+	var sparse: Array[Dictionary] = [
+		{"id": "maya", "title": "MAYA · SHUTTERHOP", "world_pos": Vector3.ZERO, "distance_m": 6.0, "screen_pos_override": Vector2(400.0, 380.0)},
+		{"id": "devon", "title": "DEVON · LACELOPE", "world_pos": Vector3.ZERO, "distance_m": 15.0, "screen_pos_override": Vector2(700.0, 360.0)},
+		{"id": "clara", "title": "CLARA · VERDELUME", "world_pos": Vector3.ZERO, "distance_m": 30.0, "screen_pos_override": Vector2(950.0, 340.0)},
+		{"id": "omar", "title": "OMAR · KILNMUG", "world_pos": Vector3.ZERO, "distance_m": 70.0, "screen_pos_override": Vector2(1000.0, 300.0)},
+	]
+	ov.set_combatant_markers([], Vector3.ZERO)
+	ov.set_world_label_targets(sparse, Vector3.ZERO)
+	var by_id: Dictionary = {}
+	for lay in ov.get_world_marker_layouts(vp):
+		by_id[String(lay["id"])] = String(lay["tier"])
+	_assert(String(by_id.get("maya", "")) == "near" and String(by_id.get("devon", "")) == "mid" and String(by_id.get("clara", "")) == "far" and not by_id.has("omar"), "Sparse markers keep their distance tiers (%s)" % str(by_id))
+
+	# A crowd: 30 trainers and props plus 9 combatants, all close. Caps must hold.
+	var crowd: Array[Dictionary] = []
+	for i in range(30):
+		crowd.append({
+			"id": "npc_%d" % i,
+			"title": "TRAINER %d · SCANMON" % i,
+			"world_pos": Vector3.ZERO,
+			"distance_m": 3.0 + float(i) * 0.9,
+			"screen_pos_override": Vector2(160.0 + float(i % 10) * 104.0, 260.0 + float(i / 10) * 120.0),
+		})
+	var fighters: Array[Dictionary] = []
+	for i in range(9):
+		var fac: String = "ally" if i < 3 else ("enemy" if i < 6 else "wild")
+		fighters.append({
+			"id": "%s_%d" % [fac, i],
+			"faction": fac,
+			"slot_num": (i % 3) + 1,
+			"name": "Voltcoil %d" % i,
+			"world_pos": Vector3.ZERO,
+			"distance_m": 4.0 + float(i),
+			"screen_pos_override": Vector2(220.0 + float(i) * 96.0, 470.0),
+			"hp_ratio": 0.6,
+			"poise_ratio": 0.5,
+		})
+	ov.set_world_label_targets(crowd, Vector3.ZERO)
+	ov.set_combatant_markers(fighters, Vector3.ZERO)
+	for res in RESOLUTIONS:
+		var lays: Array = ov.get_world_marker_layouts(res)
+		var near_n: int = 0
+		var text_n: int = 0
+		var text_rects: Array[Rect2] = []
+		for lay in lays:
+			var tier: String = String(lay["tier"])
+			if tier == "near":
+				near_n += 1
+			if tier == "near" or tier == "mid":
+				text_n += 1
+				text_rects.append(lay["rect"] as Rect2)
+		_assert(near_n <= CombatOverlayCls.MARKER_CAP_NEAR, "Crowd %s: near markers %d <= cap %d" % [res, near_n, CombatOverlayCls.MARKER_CAP_NEAR])
+		_assert(text_n <= CombatOverlayCls.MARKER_CAP_TEXT, "Crowd %s: text markers %d <= cap %d" % [res, text_n, CombatOverlayCls.MARKER_CAP_TEXT])
+		_assert(lays.size() <= CombatOverlayCls.MARKER_CAP_TOTAL, "Crowd %s: total markers %d <= cap %d" % [res, lays.size(), CombatOverlayCls.MARKER_CAP_TOTAL])
+		var overlaps: int = 0
+		for a in range(text_rects.size()):
+			for b in range(a + 1, text_rects.size()):
+				if text_rects[a].intersects(text_rects[b]):
+					overlaps += 1
+		_assert(overlaps == 0, "Crowd %s: zero overlapping text markers (got %d)" % [res, overlaps])
+	var audit: Dictionary = ov.get_world_marker_audit(vp)
+	_assert(int(audit.get("total", 99)) <= CombatOverlayCls.MARKER_CAP_TOTAL and int(audit.get("candidates", 0)) >= 30, "Marker audit reports candidates and capped total (%s)" % str(audit))
+	var has_enemy_text: bool = false
+	for lay in ov.get_world_marker_layouts(vp):
+		if String(lay["kind"]) == "enemy" and String(lay["tier"]) != "far":
+			has_enemy_text = true
+	_assert(has_enemy_text, "Crowd: enemies outrank trainers for the text slots")
+
+	# Keep-out: no marker may sit inside a HUD zone rect.
+	var keepout: Array[Rect2] = [Rect2(22.0, 14.0, 280.0, 190.0), Rect2(420.0, 10.0, 440.0, 70.0), Rect2(440.0, 716.0, 400.0, 70.0)]
+	ov.set_hud_keepout_rects(keepout)
+	var edge_set: Array[Dictionary] = [
+		{"id": "in_squad", "title": "HIDDEN BEHIND SQUAD", "world_pos": Vector3.ZERO, "distance_m": 5.0, "screen_pos_override": Vector2(120.0, 120.0)},
+		{"id": "near_squad", "title": "BESIDE THE SQUAD", "world_pos": Vector3.ZERO, "distance_m": 5.0, "screen_pos_override": Vector2(330.0, 150.0)},
+		{"id": "in_dock", "title": "UNDER THE DOCK", "world_pos": Vector3.ZERO, "distance_m": 14.0, "screen_pos_override": Vector2(640.0, 760.0)},
+		{"id": "open", "title": "OPEN GROUND", "world_pos": Vector3.ZERO, "distance_m": 7.0, "screen_pos_override": Vector2(800.0, 420.0)},
+	]
+	ov.set_combatant_markers([], Vector3.ZERO)
+	ov.set_world_label_targets(edge_set, Vector3.ZERO)
+	var keep_hits: int = 0
+	var ids_seen: Array[String] = []
+	for lay in ov.get_world_marker_layouts(vp):
+		ids_seen.append(String(lay["id"]))
+		for ko in keepout:
+			if (lay["rect"] as Rect2).intersects(ko):
+				keep_hits += 1
+	_assert(keep_hits == 0, "Keep-out: zero markers intersect HUD zone rects (got %d)" % keep_hits)
+	_assert(ids_seen.has("open") and not ids_seen.has("in_squad") and not ids_seen.has("in_dock"), "Keep-out: markers anchored under HUD zones are dropped (%s)" % str(ids_seen))
+	ov.set_hud_keepout_rects([])
+
+	# [F] dedupe: the focused target shows no nametag, and exactly one cue exists.
+	ov.set_world_label_targets(sparse, Vector3.ZERO)
+	ov.set_interact_focus_target({"id": "maya", "title": "TALK · MAYA", "action_key": "F", "world_pos": Vector3.ZERO, "height_m": 1.68})
+	var focus_ids: Array[String] = []
+	for lay in ov.get_world_marker_layouts(vp):
+		focus_ids.append(String(lay["id"]))
+	_assert(not focus_ids.has("maya") and focus_ids.has("devon"), "Focused target 'maya' shows no nametag; others remain (%s)" % str(focus_ids))
+	_assert(ov.get_interact_cue_count() == 1, "Exactly one [F] cue while a focus target is set (got %d)" % ov.get_interact_cue_count())
+	_assert(String(ov.get_interact_focus_target().get("id", "")) == "maya", "get_interact_focus_target() keeps returning the target")
+	ov.clear_interact_focus_target()
+	_assert(ov.get_interact_cue_count() == 0 and ov.get_interact_focus_target().is_empty(), "Clearing the focus target leaves zero [F] cues")
+	var back_ids: Array[String] = []
+	for lay in ov.get_world_marker_layouts(vp):
+		back_ids.append(String(lay["id"]))
+	_assert(back_ids.has("maya"), "The nametag returns once the focus cue clears")
+
+	# The overlay no longer draws its own event ticker: one ticker lives in the HUD.
+	var pushed: Array[String] = []
+	_assert(ov.has_signal("side_event_pushed"), "CombatFeedbackOverlay emits side_event_pushed for the single HUD ticker")
+	if ov.has_signal("side_event_pushed"):
+		ov.side_event_pushed.connect(func(title: String, _value: String): pushed.append(title))
+		ov.push_side_event_feed("HYDRANT RUPTURE", "Fluid", "+80")
+		_assert(pushed.size() == 1 and pushed[0] == "HYDRANT RUPTURE", "push_side_event_feed forwards to the HUD ticker")
+		_assert((ov.get_zone_rects(vp).get("bottom_left", []) as Array).is_empty(), "The overlay draws nothing in the bottom-left zone")
+
+	# Lock-on reticle state must be readable for any target. The raid boss anchor is a plain
+	# Node3D with no is_staggered member; reading it used to raise on every redraw.
+	_assert(ov.has_method("get_lock_on_state"), "CombatFeedbackOverlay exposes get_lock_on_state()")
+	if ov.has_method("get_lock_on_state"):
+		var bare_anchor := Node3D.new()
+		bare_anchor.name = "BareBossAnchor"
+		root.add_child(bare_anchor)
+		ov.set_lock_on_target(bare_anchor)
+		var lock_bare: Dictionary = ov.get_lock_on_state()
+		_assert(bool(lock_bare.get("locked", false)) and lock_bare.get("staggered") == false and lock_bare.get("telegraphing") == false,
+			"Lock-on on a target without is_staggered reads staggered=false (got %s)" % str(lock_bare))
+		var stag_script := GDScript.new()
+		stag_script.source_code = "extends Node3D\nvar is_staggered: bool = true\nfunc is_telegraphing_attack() -> bool:\n\treturn true\n"
+		stag_script.reload()
+		var stag_target := Node3D.new()
+		stag_target.set_script(stag_script)
+		root.add_child(stag_target)
+		ov.set_lock_on_target(stag_target)
+		var lock_stag: Dictionary = ov.get_lock_on_state()
+		_assert(lock_stag.get("staggered") == true and lock_stag.get("telegraphing") == true, "Lock-on reads staggered and telegraphing when the target has them")
+		ov.set_lock_on_target(null)
+		_assert(not bool(ov.get_lock_on_state().get("locked", true)), "Clearing lock-on clears the reticle state")
+		root.remove_child(bare_anchor)
+		bare_anchor.free()
+		root.remove_child(stag_target)
+		stag_target.free()
+
+	root.remove_child(ov)
+	ov.free()
+
+
+# -----------------------------------------------------------------------------
+# 3. The boss controller owns no HUD: one header, one owner
+# -----------------------------------------------------------------------------
+
+func _count_controls(node: Node) -> int:
+	var n: int = 1 if (node is Control or node is CanvasLayer) else 0
+	for ch in node.get_children():
+		n += _count_controls(ch)
+	return n
+
+
+func _test_boss_controller_owns_no_hud() -> void:
+	print("\n[3/4] Boss controller: state source only, zero HUD nodes...")
+	var boss := CoopBossCls.new()
+	boss.name = "TestBossNoHud"
+	root.add_child(boss)
+	var hud_pings: Array[int] = [0]
+	_assert(boss.has_signal("boss_hud_changed"), "CoopBossController emits boss_hud_changed")
+	if boss.has_signal("boss_hud_changed"):
+		boss.boss_hud_changed.connect(func(): hud_pings[0] += 1)
+	boss.spawn_boss_for_city("nyc_manhattan_lower", false)
+	boss.set_allies_on_field_count(10)
+	_assert(boss.is_boss_active(), "Boss spawns")
+	_assert(_count_controls(boss) == 0, "CoopBossController mounts zero Control or CanvasLayer nodes (got %d)" % _count_controls(boss))
+	_assert(boss.find_child("CoopBossHUDPanel", true, false) == null, "The legacy CoopBossHUDPanel is gone")
+	_assert(boss.has_method("get_boss_header_state"), "CoopBossController exposes get_boss_header_state()")
+	if boss.has_method("get_boss_header_state"):
+		var st: Dictionary = boss.get_boss_header_state()
+		_assert(bool(st.get("active", false)) and String(st.get("display_name", "")) == "BOILER-HYDRANT LEVIATHAN", "Header state names the active Kaiju")
+		_assert(int(st.get("hp", 0)) == int(st.get("max_hp", -1)) and int(st.get("max_hp", 0)) >= 1200, "Header state carries HP")
+		_assert((st.get("weakpoints", []) as Array).size() == 2, "Header state carries both weakpoints")
+		_assert(int(st.get("allies_on_field", 0)) == 10, "Header state carries allies on field")
+	_assert(hud_pings[0] >= 1, "Spawning the boss pings boss_hud_changed")
+	var before: int = hud_pings[0]
+	for _i in range(30):
+		boss.step_combat(0.016, null)
+	_assert(hud_pings[0] - before <= 2, "An idle boss does not ping the HUD every frame (%d pings in 30 frames)" % (hud_pings[0] - before))
+	boss.despawn_boss()
+	if boss.has_method("get_boss_header_state"):
+		_assert(not bool(boss.get_boss_header_state().get("active", true)), "Despawn clears the header state")
+	root.remove_child(boss)
+	boss.free()
+
+
+# -----------------------------------------------------------------------------
+# 4. Main integration: C2 zone rects, one boss header, C4 visibility, [TAB]
+# -----------------------------------------------------------------------------
+
+func _test_main_integration() -> void:
+	print("\n[4/4] MainController: C2 zone rects, single boss header, C4 visibility, [TAB]...")
+	var packed := ResourceLoader.load("res://scenes/main.tscn") as PackedScene
+	_assert(packed != null, "main.tscn loads cleanly")
+	if packed == null:
+		return
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var main := packed.instantiate() as MainCtrlCls
+	root.add_child(main)
+	if main.progression_store != null:
+		main.progression_store.save_path = ""
+		main.progression_store.reset_to_defaults(false)
+	main.set_ui_screen(MainCtrlCls.SCREEN_PLAY, false)
+
+	for need in ["get_play_hud_zone_rects", "set_play_hud_visible", "is_play_hud_visible"]:
+		_assert(main.has_method(need), "MainController exposes %s()" % need)
+	if not main.has_method("get_play_hud_zone_rects") or not main.has_method("set_play_hud_visible"):
+		root.remove_child(main)
+		main.free()
+		return
+
+	_assert(main.is_play_hud_visible() and main.hud.visible, "Play HUD is visible on the PLAY screen")
+
+	# --- C2 zone law at both resolutions, idle then boss ---
+	for vp in RESOLUTIONS:
+		var tag := "main %dx%d" % [int(vp.x), int(vp.y)]
+		main.hud.apply_layout_for_viewport(vp)
+		_assert_zone_law(main.get_play_hud_zone_rects(vp), vp, "%s idle" % tag)
+
+	main.coop_boss.spawn_boss_for_city("nyc_manhattan_lower", false)
+	_assert(main.coop_boss.is_boss_active(), "Kaiju boss is active")
+	_assert(main.hud.get_top_center_occupant() == "boss", "Boss active: the HUD shows the boss header (got '%s')" % main.hud.get_top_center_occupant())
+	_assert(_count_controls(main.coop_boss) == 0, "Boss active: the boss controller still mounts zero HUD nodes")
+	var header_nodes: int = 0
+	for n in main.find_children("*", "Control", true, false):
+		var nm := String(n.name)
+		if (n as Control).is_visible_in_tree() and (nm.contains("BossHUD") or nm.contains("EncounterHeader") or nm.contains("RaidBanner") or nm.contains("PriorityEventBanner") or nm.contains("RivalPlate")):
+			header_nodes += 1
+	_assert(header_nodes == 1, "Boss active: exactly one boss header node is visible in the whole tree (got %d)" % header_nodes)
+	for vp in RESOLUTIONS:
+		var tag := "main %dx%d" % [int(vp.x), int(vp.y)]
+		main.hud.apply_layout_for_viewport(vp)
+		var zones: Dictionary = main.get_play_hud_zone_rects(vp)
+		_assert_zone_law(zones, vp, "%s boss" % tag)
+		if (zones.get("top_center", []) as Array).size() == 1:
+			_assert((zones["top_center"][0] as Rect2).size.y <= 84.01, "%s boss: header height within the 84 px cap" % tag)
+	var hstrs: Dictionary = main.hud.get_encounter_header().get_display_strings()
+	_assert(String(hstrs.get("name", "")) == "BOILER-HYDRANT LEVIATHAN", "Boss header is fed by the live boss (name '%s')" % String(hstrs.get("name", "")))
+	var wp_ids: Array = main.hud.get_encounter_header().get_weakpoint_ids()
+	if wp_ids.size() == 2:
+		main.hud.get_encounter_header().press_weakpoint(1)
+		_assert(main.coop_boss.get_active_weakpoint_id() == String(wp_ids[1]), "Pressing a header weakpoint retargets the boss weakpoint")
+	main.coop_boss.despawn_boss()
+	_assert(main.hud.get_top_center_occupant() != "boss", "Boss gone: the boss header leaves the slot")
+
+	# --- [F] dedupe is driven end to end ---
+	var cam: Camera3D = main.player.get_camera()
+	var ahead: Vector3 = cam.global_position - cam.global_transform.basis.z * 6.0 - Vector3(0.0, 2.0, 0.0)
+	main.combat_overlay.set_interact_focus_target({"id": "maya", "title": "TALK · MAYA", "action_key": "F", "world_pos": ahead, "height_m": 1.68})
+	main.sync_play_hud_layout()
+	main.hud.show_interact_prompt("[F] TALK · MAYA")
+	_assert(main.combat_overlay.get_interact_cue_count() == 1, "Main: a target ahead of the camera carries the one world [F] cue")
+	_assert(String(main.hud.get_contextual_prompt().get("keycap", "")) != "F", "Main: an active world [F] cue suppresses the bottom [F] prompt")
+	# A target behind the camera has no world cue, so the HUD prompt is the one [F] line instead.
+	var behind: Vector3 = cam.global_position + cam.global_transform.basis.z * 6.0
+	main.combat_overlay.set_interact_focus_target({"id": "maya", "title": "TALK · MAYA", "action_key": "F", "world_pos": behind, "height_m": 1.68})
+	main.sync_play_hud_layout()
+	main.hud.show_interact_prompt("[F] TALK · MAYA")
+	_assert(main.combat_overlay.get_interact_cue_count() == 0 and String(main.hud.get_contextual_prompt().get("keycap", "")) == "F", "Main: with the target off screen the HUD prompt carries the one [F] line")
+	main.hud.hide_interact_prompt()
+	main.combat_overlay.clear_interact_focus_target()
+	main.sync_play_hud_layout()
+
+	# --- C4: one call hides and shows the entire Play HUD ---
+	main.hud.apply_layout_for_viewport(RESOLUTIONS[0])
+	main.set_play_hud_visible(false, &"test")
+	_assert(not main.is_play_hud_visible(), "C4: is_play_hud_visible() is false after hiding")
+	_assert(not main.hud.visible, "C4: the HUD layer is hidden")
+	_assert(not main.combat_overlay_layer.visible, "C4: the combat feedback layer is hidden")
+	_assert(not main.mobile_touch_layer.visible, "C4: the touch controls layer is hidden")
+	var hidden_total: int = 0
+	var hidden_zones: Dictionary = main.get_play_hud_zone_rects(RESOLUTIONS[0])
+	for k in hidden_zones.keys():
+		hidden_total += (hidden_zones[k] as Array).size()
+	_assert(hidden_total == 0, "C4: a hidden Play HUD reports zero zone rects (got %d)" % hidden_total)
+	main.set_play_hud_visible(true, &"test")
+	_assert(main.is_play_hud_visible() and main.hud.visible and main.combat_overlay_layer.visible and main.mobile_touch_layer.visible, "C4: one call restores every Play HUD layer")
+
+	# Two independent hiders do not stomp each other.
+	main.set_play_hud_visible(false, &"nav")
+	main.set_play_hud_visible(false, &"dialogue")
+	main.set_play_hud_visible(true, &"nav")
+	_assert(not main.hud.visible, "C4: the HUD stays hidden while another reason still holds it")
+	main.set_play_hud_visible(true, &"dialogue")
+	_assert(main.hud.visible, "C4: the HUD returns once every reason is released")
+
+	# --- [TAB] navigation overlay hides the Play HUD and restores it on close ---
+	main.open_director("activities")
+	_assert(main.director_overlay != null and main.director_overlay.is_open(), "[TAB] opens the navigation overlay")
+	_assert(not main.is_play_hud_visible() and not main.hud.visible and not main.combat_overlay_layer.visible, "[TAB] open: the Play HUD is fully hidden")
+	main.close_director()
+	_assert(main.is_play_hud_visible() and main.hud.visible and main.combat_overlay_layer.visible, "[TAB] close: the Play HUD is restored")
+
+	# Leaving PLAY hides the HUD regardless of reasons.
+	main.set_ui_screen(MainCtrlCls.SCREEN_MAP, false)
+	_assert(not main.is_play_hud_visible() and not main.hud.visible, "Leaving PLAY hides the Play HUD")
+	main.set_ui_screen(MainCtrlCls.SCREEN_PLAY, false)
+	_assert(main.is_play_hud_visible() and main.hud.visible, "Returning to PLAY shows the Play HUD")
+
+	root.remove_child(main)
+	main.free()
+	_main_orphans_before = orphans_before

@@ -129,30 +129,34 @@ func _test_lane1_hud_dock_portraits_and_combat_cap() -> void:
 	_assert(hud.is_desktop_bottom_center_dock(), "HUD desktop mode uses bottom-center architectural action dock (not bottom-right circle arc)")
 	_assert(hud.are_keycaps_visible(), "HUD desktop mode displays quiet keycaps on action tiles")
 	var audit_d: Dictionary = hud.get_hud_style_audit()
-	_assert(int(audit_d.get("medallion_count", 0)) == 5, "HUD keeps 5 core action medallions registered (got %d)" % int(audit_d.get("medallion_count", 0)))
+	_assert(int(audit_d.get("dock_tile_count", 0)) == 5, "HUD keeps 5 dock tiles registered (got %d)" % int(audit_d.get("dock_tile_count", 0)))
 	_assert(not bool(audit_d.get("has_desktop_bottom_right_circle_arc", true)), "HUD has ZERO bottom-right circle arc on desktop")
 	_assert(float(audit_d.get("viewport_clear_ratio", 0.0)) >= 0.88, "HUD unobstructed viewport >= 88%% (got %.3f)" % float(audit_d.get("viewport_clear_ratio", 0.0)))
 
-	var dock_node := hud._combat_pill_dock
-	_assert(dock_node != null, "HUD mounts CombatPillDock")
+	var dock_node := hud.get_action_dock()
+	_assert(dock_node != null, "HUD mounts the action dock")
 	if dock_node != null:
-		dock_node._layout_medallions()
-		_assert(absf(dock_node.anchor_left - 0.5) < 0.01 and absf(dock_node.anchor_right - 0.5) < 0.01,
-			"Desktop Action Dock is anchored dead-center bottom (anchors=%.2f..%.2f)" % [dock_node.anchor_left, dock_node.anchor_right])
-		_assert(absf(dock_node.offset_left + dock_node.offset_right) < 1.0 and dock_node.size.x >= 320.0,
-			"Desktop Action Dock offsets are symmetric around horizontal center (%.1f..%.1f)" % [dock_node.offset_left, dock_node.offset_right])
-		_assert(not hud._chip_dash.visible, "Desktop Action Dock hides SPRINT button (Shift = Sprint + contextual Stamina Meter)")
-		_assert(hud._chip_basic.label_text == "HUSS!" and hud._chip_core2.label_text == "RECALL" and hud._chip_sig.label_text == "TEAM UP",
-			"Trainer Mode bottom-center dials use clear plain-English labels (HUSS!, RECALL, TEAM UP)")
+		var dock_vp := Vector2(1280.0, 800.0)
+		hud.apply_layout_for_viewport(dock_vp)
+		var dock_cx: float = dock_node.position.x + dock_node.size.x * 0.5
+		_assert(absf(dock_cx - dock_vp.x * 0.5) <= 1.0 and dock_node.position.y >= dock_vp.y * 0.72,
+			"Desktop Action Dock sits dead-center bottom (center x=%.1f, y=%.1f)" % [dock_cx, dock_node.position.y])
+		_assert(dock_node.size.x >= 320.0, "Desktop Action Dock spans at least 320 px (got %.1f)" % dock_node.size.x)
+		var tile_labels: Array[String] = []
+		for t in hud.get_dock_tiles():
+			tile_labels.append(String(t.label_text))
+		_assert(not tile_labels.has("SPRINT") and not tile_labels.has("DASH"), "Desktop Action Dock has no SPRINT tile (Shift = Sprint + contextual Stamina Meter)")
+		_assert(tile_labels.size() == 4 and tile_labels[0] == "HUSS!" and tile_labels[1] == "RECALL" and tile_labels[2] == "TEAM UP",
+			"Trainer Mode bottom-center tiles use clear plain-English labels (HUSS!, RECALL, TEAM UP)")
 		hud.set_squad_live_state("TRAINER", "trainer", [{"roster_idx": 0, "species_id": "species_kilnmug", "display_name": "Kilnmug", "active": false, "is_lead": true}])
-		_assert(hud._chip_core2.label_text == "SEND OUT", "When Scanmon are recalled into scanner, [Q] flips clearly to SEND OUT")
+		_assert(String(hud.get_dock_tiles()[1].label_text) == "SEND OUT", "When Scanmon are recalled into scanner, [Q] flips clearly to SEND OUT")
 		hud.set_squad_live_state("TRAINER", "trainer", [{"roster_idx": 0, "species_id": "species_kilnmug", "display_name": "Kilnmug", "active": true, "is_lead": true}])
-		_assert(hud._chip_core2.label_text == "RECALL", "When Scanmon are out on field, [Q] displays RECALL")
-		_assert(hud._synchro_return_chip != null and hud._synchro_return_chip.visible,
-			"Desktop Action Dock shows clear PLAY AS [CREATURE] / TRAINER [V] control-switch pill")
-		for ch_tile in dock_node.chips:
-			if ch_tile != null and ch_tile.visible:
-				_assert(ch_tile.size.x >= 60.0 and ch_tile.size.y >= 68.0, "Desktop optical aperture dial sized cleanly (got %s)" % str(ch_tile.size))
+		_assert(String(hud.get_dock_tiles()[1].label_text) == "RECALL", "When Scanmon are out on field, [Q] displays RECALL")
+		var switch_tile = hud.get_dock_tiles()[-1]
+		_assert(String(switch_tile.tile_kind) == "mode_switch" and String(switch_tile.key_text) == "V",
+			"Desktop Action Dock shows the PLAY AS [CREATURE] / TRAINER [V] control switch as a dock tile")
+		for ch_tile in hud.get_dock_tiles():
+			_assert(ch_tile.size.x >= 60.0 and ch_tile.size.y >= 68.0, "Desktop dock tile sized cleanly (got %s)" % str(ch_tile.size))
 		# Contextual Stamina Meter hidden when full, immediately visible when sprinting/draining!
 		var stam_bar := hud.get_stamina_meter()
 		_assert(stam_bar != null and stam_bar.get_display_alpha() <= 0.05, "Contextual Stamina Meter starts hidden when full")
@@ -161,8 +165,9 @@ func _test_lane1_hud_dock_portraits_and_combat_cap() -> void:
 
 	# Switch to Creature (Synchro) mode and verify SWITCH TO TRAINER [V] pill stays visible
 	hud.set_control_mode("synchro")
-	_assert(hud._synchro_return_chip != null and hud._synchro_return_chip.visible and hud._synchro_return_chip.control_mode == "synchro",
-		"Creature mode shows matching SWITCH TO TRAINER [V] pill")
+	var sync_switch = hud.get_dock_tiles()[-1]
+	_assert(String(sync_switch.tile_kind) == "mode_switch" and sync_switch.visible and String(sync_switch.control_mode) == "synchro",
+		"Creature mode shows the matching SWITCH TO TRAINER [V] dock tile")
 
 	# Touch mode hides desktop keycaps and leaves bottom-center desktop dock
 	hud.set_touch_mode(true)

@@ -322,9 +322,9 @@ func _test_lane3_bdo_clarity_and_zero_overlap_labels() -> void:
 	var ov := CombatOverlayCls.new()
 	ov.size = Vector2(1280.0, 800.0)
 	root.add_child(ov)
-	_assert(CombatOverlayCls.get_world_label_lod_tier(6.5) == "prompt", "<10m world label LOD = prompt")
-	_assert(CombatOverlayCls.get_world_label_lod_tier(15.0) == "chip", "10-22m world label LOD = chip")
-	_assert(CombatOverlayCls.get_world_label_lod_tier(32.0) == "dot", ">22m world label LOD = dot")
+	_assert(CombatOverlayCls.get_world_marker_tier(6.5) == "near", "<10m world marker LOD = near")
+	_assert(CombatOverlayCls.get_world_marker_tier(15.0) == "mid", "10-22m world marker LOD = mid")
+	_assert(CombatOverlayCls.get_world_marker_tier(32.0) == "far", ">22m world marker LOD = far")
 
 	var crowded_world: Array[Dictionary] = [
 		{"id": "maya", "title": "MAYA · SHUTTERHOP", "prompt_text": "[F] TALK", "world_pos": Vector3.ZERO, "distance_m": 5.5, "screen_pos_override": Vector2(640, 380), "color": Color("#F5A642")},
@@ -334,14 +334,20 @@ func _test_lane3_bdo_clarity_and_zero_overlap_labels() -> void:
 		{"id": "clara", "title": "CLARA · VERDELUME", "prompt_text": "[F] TALK", "world_pos": Vector3.ZERO, "distance_m": 28.0, "screen_pos_override": Vector2(646, 381), "color": Color("#F5CA5C")},
 	]
 	ov.set_world_label_targets(crowded_world, Vector3.ZERO)
-	_assert(ov.count_world_label_overlaps(Vector2(1280.0, 800.0)) == 0, "0 overlapping 3-Tier Proximity LOD world labels (Maya/Devon/Fountain/Portal pile-up eliminated!)")
+	var marker_text_rects: Array[Rect2] = []
+	for lay in ov.get_world_marker_layouts(Vector2(1280.0, 800.0)):
+		if String(lay["tier"]) != "far":
+			marker_text_rects.append(lay["rect"] as Rect2)
+	_assert(not marker_text_rects.is_empty() and RepulsionCls.count_overlaps(marker_text_rects, 0.5) == 0, "0 overlapping 3-tier LOD world markers (Maya/Devon/Fountain/Portal pile-up eliminated!)")
 
-	# Arcing ballistic damage numbers + compact side event feed
+	# Arcing ballistic damage numbers; combat events forward to the one HUD ticker
+	var ticker_events: Array[String] = []
+	ov.side_event_pushed.connect(func(title: String, _value: String): ticker_events.append(title))
 	ov.spawn_damage_popup(Vector3.ZERO, 48, "crit", "OVERLOAD")
 	ov.spawn_damage_popup(Vector3.ZERO, 120, "reaction", "ARC CHAIN!")
 	ov.push_side_event_feed("HYDRANT RUPTURE", "Fluid", "+80")
 	ov.step_overlay(0.15)
-	_assert(ov.get_side_event_feed_entries().size() >= 2, "Compact BDO Side Event Feed tracks combat reactions cleanly")
+	_assert(ticker_events.size() >= 2 and ticker_events.has("HYDRANT RUPTURE"), "combat reactions forward cleanly to the single HUD event ticker")
 
 	root.remove_child(ov)
 	ov.free()

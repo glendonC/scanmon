@@ -28,6 +28,8 @@ extends SceneTree
 ##   /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_coop_boss_raid.gd
 
 const CoopBossCls = preload("res://combat/coop_boss_controller.gd")
+const HUDCls = preload("res://ui/hud.gd")
+const CombatOverlayCls = preload("res://ui/combat_feedback_overlay.gd")
 const CommunityEventCls = preload("res://combat/community_event_controller.gd")
 const AudioEngineCls = preload("res://audio/scanmon_audio_engine.gd")
 const RoomClientCls = preload("res://net/room_sync_client.gd")
@@ -372,13 +374,12 @@ func _test_weakpoint_shatter_coop_chain_stagger_shockwave_and_victory() -> void:
 		var top: Array = vs.get("top_contributors", [])
 		_assert(top.size() == 2, "Top contributors leaderboard lists both raiders")
 
-	var vic_panel: Control = boss.get_victory_panel()
-	var photo_btn: Button = boss.get_group_photo_button()
-	_assert(vic_panel != null and vic_panel.visible, "Post-Raid Victory Overlay becomes visible on defeat")
-	_assert(photo_btn != null and photo_btn.text == "SNAP RAID GROUP PHOTO", "SNAP RAID GROUP PHOTO button present on Victory Overlay")
-	if photo_btn != null:
-		photo_btn.pressed.emit()
-	_assert(photo_requests[0] == 1, "Clicking SNAP RAID GROUP PHOTO emits raid_group_photo_requested")
+	# The post-raid card is now a Play HUD alert; the boss controller only publishes its copy.
+	var vic_state: Dictionary = boss.get_victory_hud_state()
+	_assert(String(vic_state.get("title", "")) == "BOILER-HYDRANT LEVIATHAN DEFEATED", "Post-raid victory state is published on defeat (title '%s')" % String(vic_state.get("title", "")))
+	_assert(String(vic_state.get("subtitle", "")).contains("+150 XP") and float(vic_state.get("duration_s", 0.0)) > 0.0, "Victory state carries the reward line and a live duration")
+	boss.request_raid_group_photo()
+	_assert(photo_requests[0] == 1, "request_raid_group_photo() emits raid_group_photo_requested")
 
 	_free_node_sync(boss)
 
@@ -754,53 +755,50 @@ func _test_design_system_v2_hud_non_overlap_and_allies_badge() -> void:
 	boss.spawn_boss_for_city("seoul_hongdae", false)
 	boss.set_allies_on_field_count(10)
 
-	var hud_panel := boss.find_child("CoopBossHUDPanel", true, false) as Control
-	_assert(hud_panel != null, "CoopBossHUDPanel exists inside CanvasLayer")
-	if hud_panel != null:
-		_assert(hud_panel.visible, "CoopBossHUDPanel visible while Kaiju active")
-		_assert(is_equal_approx(hud_panel.offset_top, 114.0), "CoopBossHUDPanel offset_top == 114.0")
-		_assert(is_equal_approx(hud_panel.offset_bottom, 196.0), "CoopBossHUDPanel offset_bottom == 196.0")
-		_assert(is_equal_approx(hud_panel.anchor_left, 0.5) and is_equal_approx(hud_panel.anchor_right, 0.5), "CoopBossHUDPanel horizontally center-anchored")
+	# The raid header has one owner: the Play HUD. The boss controller mounts no HUD nodes and
+	# feeds the header through get_boss_header_state().
+	_assert(boss.find_child("CoopBossHUDPanel", true, false) == null and boss.find_children("*", "CanvasLayer", true, false).is_empty(), "Boss controller mounts no HUD layer of its own")
+	var hud := HUDCls.new()
+	hud.name = "TestRaidHeaderHUD"
+	root.add_child(hud)
+	hud.configure_theme({})
+	hud.boss_weakpoint_selected.connect(boss.select_weakpoint)
+	hud.set_boss_header_state(boss.get_boss_header_state())
+	_assert(hud.get_top_center_occupant() == "boss", "Play HUD shows the raid header while the Kaiju is active")
 
-	var allies_badge := boss.find_child("AlliesOnFieldBadge", true, false) as PanelContainer
-	_assert(allies_badge != null and allies_badge.get_child_count() > 0, "AlliesOnFieldBadge exists in Raid HUD")
-	if allies_badge != null and allies_badge.get_child_count() > 0:
-		var lbl := allies_badge.get_child(0) as Label
-		_assert(lbl != null and lbl.text == "10 ALLIES ON FIELD", "AlliesOnFieldBadge reads '10 ALLIES ON FIELD'")
+	var header_strs: Dictionary = hud.get_encounter_header().get_display_strings()
+	_assert(String(header_strs.get("allies", "")) == "10 ALLIES", "Raid header reads '10 ALLIES' (got '%s')" % String(header_strs.get("allies", "")))
 
-	var wp_chips := boss.get_weakpoint_chip_buttons()
-	_assert(wp_chips.size() == 2 and wp_chips[0].visible and wp_chips[1].visible, "Both interactive WeakpointChipButton widgets rendered")
-	if wp_chips.size() == 2:
-		wp_chips[1].chip_pressed.emit(wp_chips[1].weakpoint_id)
-		_assert(boss.get_active_weakpoint_id() == "cassette_core", "Clicking 2nd Weakpoint Chip selects 'cassette_core'")
+	var wp_ids: Array = hud.get_encounter_header().get_weakpoint_ids()
+	_assert(wp_ids.size() == 2, "Raid header lists both interactive weakpoints")
+	if wp_ids.size() == 2:
+		hud.get_encounter_header().press_weakpoint(1)
+		_assert(boss.get_active_weakpoint_id() == "cassette_core", "Pressing the 2nd header weakpoint selects 'cassette_core'")
 
 	# Strict non-overlap audit at Desktop 1280x800 AND iPhone 17 Pro Landscape 1206x556
 	for vp in [Vector2(1280.0, 800.0), Vector2(1206.0, 556.0)]:
-		var boss_rect: Rect2 = boss.get_hud_panel_rect(vp)
+		hud.apply_layout_for_viewport(vp)
+		var zones: Dictionary = hud.get_zone_rects()
+		_assert((zones["top_center"] as Array).size() == 1, "Viewport %s: the raid header is the only top-center occupant" % [vp])
+		var boss_rect: Rect2 = zones["top_center"][0]
 		_assert(
-			is_equal_approx(boss_rect.position.y, 114.0) and is_equal_approx(boss_rect.end.y, 196.0),
-			"Viewport %s: Raid HUD bounded to y=114..196 (got %.1f..%.1f)" % [vp, boss_rect.position.y, boss_rect.end.y]
+			boss_rect.position.y <= 16.0 and boss_rect.size.y <= HUDCls.BOSS_HEADER_MAX_H,
+			"Viewport %s: raid header is a slim top band (y=%.1f, h=%.1f)" % [vp, boss_rect.position.y, boss_rect.size.y]
 		)
 		var center_x: float = boss_rect.position.x + boss_rect.size.x * 0.5
 		_assert(absf(center_x - vp.x * 0.5) <= 1.0, "Viewport %s: Raid HUD horizontally centered" % [vp])
 
-		# Design System v2 canonical HUD rects:
-		# 1. Top-Left Squad Portrait Rail (x: 18..296, y: 14..176)
-		var squad_rail_rect := Rect2(Vector2(18.0, 14.0), Vector2(278.0, 162.0))
-		# 2. Top-Center Leica Compass & Toast (x: center +/- 200, y: 10..70)
-		var compass_toast_rect := Rect2(Vector2(vp.x * 0.5 - 200.0, 10.0), Vector2(400.0, 60.0))
-		# 3. Top-Center Mobile City/Event Strip (y: 56..88)
-		var mobile_strip_rect := Rect2(Vector2(vp.x * 0.5 - 165.0, 56.0), Vector2(330.0, 32.0))
-		# 4. Top-Right Optical Icon Cluster (x: w - 296..w - 16, y: 14..48; Rival card hidden during Raid!)
-		var top_right_icons_rect := Rect2(Vector2(vp.x - 296.0, 14.0), Vector2(280.0, 34.0))
-		# 5. CombatFeedbackOverlay Headline Popup Band (POPUP_HEADLINE_MIN_Y = 204.0)
-		var popup_band_rect := Rect2(Vector2(vp.x * 0.5 - 220.0, 204.0), Vector2(440.0, 48.0))
-
-		_assert(not boss_rect.intersects(squad_rail_rect), "Viewport %s: ZERO overlap with Top-Left Squad Portrait Rail" % [vp])
-		_assert(not boss_rect.intersects(compass_toast_rect), "Viewport %s: ZERO overlap with Top-Center Compass & Toast" % [vp])
-		_assert(not boss_rect.intersects(mobile_strip_rect), "Viewport %s: ZERO overlap with Top-Center Mobile City/Event Strip" % [vp])
-		_assert(not boss_rect.intersects(top_right_icons_rect), "Viewport %s: ZERO overlap with Top-Right Optical Icon Cluster" % [vp])
+		var squad_hits: int = 0
+		for r_v in zones["top_left"]:
+			if boss_rect.intersects(r_v as Rect2):
+				squad_hits += 1
+		_assert(squad_hits == 0, "Viewport %s: ZERO overlap with the top-left squad" % [vp])
+		# CombatFeedbackOverlay headline popup band starts at POPUP_HEADLINE_MIN_Y.
+		var popup_band_rect := Rect2(Vector2(vp.x * 0.5 - 220.0, CombatOverlayCls.POPUP_HEADLINE_MIN_Y), Vector2(440.0, 48.0))
 		_assert(not boss_rect.intersects(popup_band_rect), "Viewport %s: ZERO overlap with CombatFeedbackOverlay Popups (y >= 204)" % [vp])
 
 	boss.despawn_boss()
+	hud.set_boss_header_state(boss.get_boss_header_state())
+	_assert(hud.get_top_center_occupant() != "boss", "Raid header leaves the slot when the Kaiju despawns")
+	_free_node_sync(hud)
 	_free_node_sync(boss)
