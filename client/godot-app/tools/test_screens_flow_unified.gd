@@ -293,8 +293,8 @@ func _test_scan(res: Vector2) -> void:
 
 	var hdr := _find_first(scan, func(n): return n is DS.DSScreenHeader) as DS.DSScreenHeader
 	_assert(hdr != null, "%s: shared flow header present" % tag)
-	var steps := _find_first(scan, func(n): return n is DS.DSTabBar and n.name == "FlowSteps") as DS.DSTabBar
-	_assert(steps != null and steps.get_active_tab() == "scan", "%s: flow steps show step 1 active" % tag)
+	var steps := _find_first(scan, func(n): return n is DS.DSProgressSteps and n.name == "FlowSteps") as DS.DSProgressSteps
+	_assert(steps != null and steps.current == 0, "%s: flow steps show step 1 active" % tag)
 
 	var got: Array = []
 	scan.capture_subject_requested.connect(func(pid: String, live: bool): got.append([pid, live]))
@@ -369,8 +369,8 @@ func _test_emergence(res: Vector2) -> void:
 	_assert(hits.is_empty(), "%s: no panel covers the emerging creature (%s)" % [tag, ", ".join(hits)])
 	_assert(em.get("_driver") != null, "%s: the creature stands on a 3D stage" % tag)
 	_assert(not em.is_meet_enabled(), "%s: meet is locked at 72 percent" % tag)
-	var steps := _find_first(em, func(n): return n is DS.DSTabBar and n.name == "FlowSteps") as DS.DSTabBar
-	_assert(steps != null and steps.get_active_tab() == "emerge", "%s: flow steps show step 2 active" % tag)
+	var steps := _find_first(em, func(n): return n is DS.DSProgressSteps and n.name == "FlowSteps") as DS.DSProgressSteps
+	_assert(steps != null and steps.current == 1 and is_equal_approx(steps.ratio, 0.72), "%s: flow steps show step 2 active" % tag)
 
 	em.set_preview_state(bp, 1.0, 1.65)
 	_assert(em.is_meet_enabled(), "%s: meet unlocks when ready" % tag)
@@ -412,7 +412,7 @@ func _test_flow_chrome_shared() -> void:
 	_assert(bar_a != null and bar_b != null and bar_a.get_global_rect() == bar_b.get_global_rect(), "scan and emergence share one header bar rect")
 	var st_a := _find_first(scan, func(n): return n.name == "FlowSteps")
 	var st_b := _find_first(em, func(n): return n.name == "FlowSteps")
-	_assert(st_a != null and st_b != null and str(st_a.get("_tabs")) == str(st_b.get("_tabs")), "scan and emergence show the same progress steps")
+	_assert(st_a != null and st_b != null and st_a is DS.DSProgressSteps and st_a.get("labels") == st_b.get("labels"), "scan and emergence show the same progress steps")
 	sv.remove_child(host)
 	host.free()
 	root.remove_child(sv)

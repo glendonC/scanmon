@@ -23,11 +23,7 @@ signal jump_to_play_pressed
 ## Shared scan flow chrome: one header height, one panel width, one step list for both screens.
 const TOP_BAR_H: float = 58.0
 const PANEL_W: float = 400.0
-const FLOW_STEPS: Array[Dictionary] = [
-	{"id": "scan", "label": "1 Scan"},
-	{"id": "emerge", "label": "2 Emerge"},
-	{"id": "meet", "label": "3 Meet"},
-]
+const FLOW_STEPS: PackedStringArray = ["scan", "emerge", "meet"]
 const STAGE_FOV: float = 31.0
 const STAGE_PITCH: float = -0.14
 
@@ -70,10 +66,10 @@ static func make_flow_header(active_step: String, title: String, overline: Strin
 	## The one header of the scan flow: overline, title, the step strip, then any actions.
 	var hdr := DS.make_screen_header(title, overline, "")
 	hdr.name = "FlowHeader"
-	var steps := DS.DSTabBar.new()
+	var steps := DS.DSProgressSteps.new()
 	steps.name = "FlowSteps"
-	steps.configure_tabs(FLOW_STEPS, active_step, DS.SIGNAL, true)
-	steps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	steps.set_steps(FLOW_STEPS)
+	steps.set_progress(maxi(0, FLOW_STEPS.find(active_step)), 1.0 if active_step == "scan" else 0.0)
 	steps.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hdr.actions.add_child(steps)
 	return hdr

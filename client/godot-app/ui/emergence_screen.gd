@@ -57,6 +57,7 @@ var _spin_yaw: float = 0.58
 
 var _top_bar: PanelContainer = null
 var _header: DS.DSScreenHeader = null
+var _steps: DS.DSProgressSteps = null
 var _info_plate: PanelContainer = null
 var _name_lbl: Label = null
 var _origin_lbl: Label = null
@@ -244,6 +245,8 @@ func _sync_progress_ui() -> void:
 			_card_phase_lbl.text = "Ready to meet"
 	if _rail != null:
 		_rail.set_ratio(_progress)
+	if _steps != null:
+		_steps.set_progress(1, _progress)
 	if _btn_reveal != null:
 		_btn_reveal.set_disabled(_progress < READY_AT)
 	# The creature grows out of the stage and settles at full size just before it is ready.
@@ -287,6 +290,7 @@ func _build_ui() -> void:
 
 	# 2. Shared flow header (step 2 active).
 	_header = ScanScreenCls.make_flow_header("emerge", "Your companion is emerging")
+	_steps = _header.actions.get_node_or_null("FlowSteps") as DS.DSProgressSteps
 	_top_bar = ScanScreenCls.make_top_bar(_header)
 	add_child(_top_bar)
 
