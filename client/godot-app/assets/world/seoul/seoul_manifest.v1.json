@@ -1,0 +1,581 @@
+{
+  "schema_version": "scanmon.seoul_manifest.v1",
+  "city_id": "seoul_hongdae",
+  "city_name": "Seoul \u2014 Hongdae & Hanok",
+  "subtitle": "Hongdae Busking \u00b7 Hanok Courtyard \u00b7 Pocha Alley",
+  "provenance": {
+    "license_mode": "CURATED_GLOBAL_CITY_PILOT",
+    "source_dataset": "curated_seoul_hongdae_hanok_pilot_v1",
+    "osm_derived": false,
+    "generated_utc": "2026-12-09T07:35:07Z"
+  },
+  "city_license_mode": "CURATED_GLOBAL_CITY_PILOT",
+  "source_dataset": "curated_seoul_hongdae_hanok_pilot_v1",
+  "osm_derived": false,
+  "chunk_file": "seoul_hongdae_0_0.world_chunk.v1.json",
+  "spawn_position": [
+    0.0,
+    0.0,
+    12.0
+  ],
+  "rival_spawn_position": [
+    6.5,
+    0.0,
+    4.0
+  ],
+  "spawn_look_target": [
+    0.0,
+    3.6,
+    -21.5
+  ],
+  "courtyard_center_xz": [
+    0.0,
+    0.0
+  ],
+  "building_meta": {
+    "hongdae_hanok_corner_nw": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 0,
+      "has_canopy": true
+    },
+    "hongdae_nw_cafe_01": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 1,
+      "has_canopy": true
+    },
+    "hongdae_nw_studio_02": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 2,
+      "has_canopy": true
+    },
+    "hongdae_nw_brick_03": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 3,
+      "has_canopy": true
+    },
+    "hongdae_nw_loft_04": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 3,
+      "has_canopy": true
+    },
+    "hongdae_nw_midrise_05": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 0,
+      "has_canopy": true
+    },
+    "hongdae_hanok_corner_ne": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 1,
+      "has_canopy": true
+    },
+    "hongdae_ne_bakery_01": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 3,
+      "has_canopy": true
+    },
+    "hongdae_ne_brick_02": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 0,
+      "has_canopy": true
+    },
+    "hongdae_ne_studio_03": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 2,
+      "has_canopy": true
+    },
+    "hongdae_ne_gallery_04": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 2,
+      "has_canopy": true
+    },
+    "hongdae_ne_midrise_05": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 1,
+      "has_canopy": true
+    },
+    "hongdae_busking_vinyl_w": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 2,
+      "has_canopy": true
+    },
+    "hongdae_wausan_studio_nw": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 0,
+      "has_canopy": true
+    },
+    "hongdae_roastery_sw": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 0,
+      "has_canopy": true
+    },
+    "hongdae_wausan_gallery_sw": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 3,
+      "has_canopy": true
+    },
+    "hongdae_pocha_cafe_en": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 3,
+      "has_canopy": true
+    },
+    "hongdae_eoul_studio_ne": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 1,
+      "has_canopy": true
+    },
+    "hongdae_vinyl_corner_se": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 1,
+      "has_canopy": true
+    },
+    "hongdae_eoul_brick_se": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 2,
+      "has_canopy": true
+    },
+    "yanghwa_station_tower_w1": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 0,
+      "has_canopy": true
+    },
+    "yanghwa_station_plaza_c1": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 1,
+      "has_canopy": true
+    },
+    "yanghwa_station_plaza_c2": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 2,
+      "has_canopy": true
+    },
+    "yanghwa_station_tower_e1": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 3,
+      "has_canopy": true
+    },
+    "hongik_south_block_sw": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 2,
+      "has_canopy": false
+    },
+    "hongik_south_block_se": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 0,
+      "has_canopy": false
+    },
+    "yeonnam_west_block_n1": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 3,
+      "has_canopy": false
+    },
+    "yeonnam_west_block_n2": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 1,
+      "has_canopy": false
+    },
+    "sangsu_west_block_s1": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 0,
+      "has_canopy": false
+    },
+    "sangsu_west_tower_s2": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 2,
+      "has_canopy": false
+    },
+    "yeonnam_nw_corner": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 1,
+      "has_canopy": false
+    },
+    "donggyo_east_block_n1": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 0,
+      "has_canopy": false
+    },
+    "donggyo_east_block_n2": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 2,
+      "has_canopy": false
+    },
+    "hongik_east_block_s1": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 3,
+      "has_canopy": false
+    },
+    "hongik_east_tower_s2": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 1,
+      "has_canopy": false
+    },
+    "donggyo_ne_corner": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 3,
+      "has_canopy": false
+    },
+    "sinchon_north_w1": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 2,
+      "has_canopy": false
+    },
+    "sinchon_north_c1": {
+      "seoul_subtype": "indie_concrete",
+      "sign_variant": 0,
+      "has_canopy": false
+    },
+    "sinchon_north_c2": {
+      "seoul_subtype": "brick_boutique",
+      "sign_variant": 3,
+      "has_canopy": false
+    },
+    "sinchon_north_e1": {
+      "seoul_subtype": "modern_tower",
+      "sign_variant": 1,
+      "has_canopy": false
+    }
+  },
+  "prop_meta": {
+    "seoul_hanok_pavilion_main": {
+      "seoul_kind": "seoul_hanok_pavilion",
+      "yaw_deg": 0.0
+    },
+    "seoul_hanok_pavilion_north": {
+      "seoul_kind": "seoul_hanok_pavilion",
+      "yaw_deg": 180.0
+    },
+    "seoul_busking_stage_main": {
+      "seoul_kind": "seoul_busking_stage",
+      "yaw_deg": 90.0
+    },
+    "seoul_busking_stage_north": {
+      "seoul_kind": "seoul_busking_stage",
+      "yaw_deg": 90.0
+    },
+    "seoul_bronze_gong_hanok": {
+      "seoul_kind": "seoul_bronze_gong",
+      "yaw_deg": -45.0
+    },
+    "seoul_bronze_gong_plaza": {
+      "seoul_kind": "seoul_bronze_gong",
+      "yaw_deg": -135.0
+    },
+    "seoul_hydrant_01": {
+      "seoul_kind": "seoul_crimson_hydrant",
+      "yaw_deg": 0.0
+    },
+    "seoul_hydrant_02": {
+      "seoul_kind": "seoul_crimson_hydrant",
+      "yaw_deg": 0.0
+    },
+    "seoul_hydrant_03": {
+      "seoul_kind": "seoul_crimson_hydrant",
+      "yaw_deg": 0.0
+    },
+    "seoul_hydrant_04": {
+      "seoul_kind": "seoul_crimson_hydrant",
+      "yaw_deg": 0.0
+    },
+    "seoul_hydrant_05": {
+      "seoul_kind": "seoul_crimson_hydrant",
+      "yaw_deg": 0.0
+    },
+    "seoul_hydrant_06": {
+      "seoul_kind": "seoul_crimson_hydrant",
+      "yaw_deg": 0.0
+    },
+    "seoul_pocha_01": {
+      "seoul_kind": "seoul_pocha_cart",
+      "yaw_deg": -90.0
+    },
+    "seoul_pocha_02": {
+      "seoul_kind": "seoul_pocha_cart",
+      "yaw_deg": -90.0
+    },
+    "seoul_pocha_03": {
+      "seoul_kind": "seoul_pocha_cart",
+      "yaw_deg": -90.0
+    },
+    "seoul_pocha_04": {
+      "seoul_kind": "seoul_pocha_cart",
+      "yaw_deg": 0.0
+    },
+    "seoul_terrace_01": {
+      "seoul_kind": "seoul_street_terrace",
+      "yaw_deg": 90.0
+    },
+    "seoul_terrace_02": {
+      "seoul_kind": "seoul_street_terrace",
+      "yaw_deg": 90.0
+    },
+    "seoul_terrace_03": {
+      "seoul_kind": "seoul_street_terrace",
+      "yaw_deg": 90.0
+    },
+    "seoul_terrace_04": {
+      "seoul_kind": "seoul_street_terrace",
+      "yaw_deg": -90.0
+    },
+    "seoul_terrace_05": {
+      "seoul_kind": "seoul_street_terrace",
+      "yaw_deg": 180.0
+    },
+    "seoul_terrace_06": {
+      "seoul_kind": "seoul_street_terrace",
+      "yaw_deg": 180.0
+    },
+    "seoul_cafe_glass_01": {
+      "seoul_kind": "seoul_glass_storefront",
+      "yaw_deg": 90.0
+    },
+    "seoul_cafe_glass_02": {
+      "seoul_kind": "seoul_glass_storefront",
+      "yaw_deg": -90.0
+    },
+    "seoul_cafe_glass_03": {
+      "seoul_kind": "seoul_glass_storefront",
+      "yaw_deg": 90.0
+    },
+    "seoul_cafe_glass_04": {
+      "seoul_kind": "seoul_glass_storefront",
+      "yaw_deg": -90.0
+    },
+    "seoul_lamp_01": {
+      "seoul_kind": "seoul_street_lamp",
+      "yaw_deg": 0.0
+    },
+    "seoul_lamp_02": {
+      "seoul_kind": "seoul_street_lamp",
+      "yaw_deg": 0.0
+    },
+    "seoul_lamp_03": {
+      "seoul_kind": "seoul_street_lamp",
+      "yaw_deg": 0.0
+    },
+    "seoul_lamp_04": {
+      "seoul_kind": "seoul_street_lamp",
+      "yaw_deg": 0.0
+    },
+    "seoul_lamp_05": {
+      "seoul_kind": "seoul_street_lamp",
+      "yaw_deg": 90.0
+    },
+    "seoul_lamp_06": {
+      "seoul_kind": "seoul_street_lamp",
+      "yaw_deg": -90.0
+    },
+    "seoul_gingko_01": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 137.5
+    },
+    "seoul_gingko_02": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 275.0
+    },
+    "seoul_gingko_03": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 52.5
+    },
+    "seoul_gingko_04": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 190.0
+    },
+    "seoul_gingko_05": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 327.5
+    },
+    "seoul_gingko_06": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 105.0
+    },
+    "seoul_gingko_07": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 242.5
+    },
+    "seoul_gingko_08": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 20.0
+    },
+    "seoul_gingko_09": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 157.5
+    },
+    "seoul_gingko_10": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 295.0
+    },
+    "seoul_gingko_11": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 72.5
+    },
+    "seoul_gingko_12": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 210.0
+    },
+    "seoul_gingko_13": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 347.5
+    },
+    "seoul_gingko_14": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 125.0
+    },
+    "seoul_gingko_15": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 262.5
+    },
+    "seoul_gingko_16": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 40.0
+    },
+    "seoul_gingko_17": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 177.5
+    },
+    "seoul_gingko_18": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 315.0
+    },
+    "seoul_gingko_19": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 92.5
+    },
+    "seoul_gingko_20": {
+      "seoul_kind": "seoul_gingko_tree",
+      "yaw_deg": 230.0
+    }
+  },
+  "string_light_spans": [
+    {
+      "z": -28.0,
+      "x0": -15.5,
+      "x1": 15.5,
+      "y": 5.6,
+      "count": 9
+    },
+    {
+      "z": -38.0,
+      "x0": -15.5,
+      "x1": 15.5,
+      "y": 5.7,
+      "count": 9
+    },
+    {
+      "z": -48.0,
+      "x0": -15.5,
+      "x1": 15.5,
+      "y": 5.6,
+      "count": 9
+    },
+    {
+      "z": -16.5,
+      "x0": -23.5,
+      "x1": -6.5,
+      "y": 5.4,
+      "count": 7
+    },
+    {
+      "z": -16.5,
+      "x0": 6.5,
+      "x1": 23.5,
+      "y": 5.4,
+      "count": 7
+    },
+    {
+      "z": 0.0,
+      "x0": 16.5,
+      "x1": 24.0,
+      "y": 4.9,
+      "count": 6
+    }
+  ],
+  "taxi_routes": [
+    {
+      "name": "Yanghwa_Taxi_EB1",
+      "a": [
+        -116.0,
+        37.8
+      ],
+      "b": [
+        116.0,
+        37.8
+      ],
+      "speed": 8.4,
+      "phase": 0.22
+    },
+    {
+      "name": "Yanghwa_Taxi_EB2",
+      "a": [
+        -116.0,
+        37.8
+      ],
+      "b": [
+        116.0,
+        37.8
+      ],
+      "speed": 8.1,
+      "phase": 0.68
+    },
+    {
+      "name": "Yanghwa_Taxi_WB1",
+      "a": [
+        116.0,
+        30.2
+      ],
+      "b": [
+        -116.0,
+        30.2
+      ],
+      "speed": 8.2,
+      "phase": 0.42
+    },
+    {
+      "name": "Wausan_Taxi_SB",
+      "a": [
+        -59.5,
+        -114.0
+      ],
+      "b": [
+        -59.5,
+        114.0
+      ],
+      "speed": 7.6,
+      "phase": 0.35
+    },
+    {
+      "name": "Eoulmadang_Taxi_NB",
+      "a": [
+        59.5,
+        114.0
+      ],
+      "b": [
+        59.5,
+        -114.0
+      ],
+      "speed": 7.8,
+      "phase": 0.54
+    },
+    {
+      "name": "Sinchon_Taxi_WB",
+      "a": [
+        114.0,
+        -86.2
+      ],
+      "b": [
+        -114.0,
+        -86.2
+      ],
+      "speed": 7.5,
+      "phase": 0.61
+    }
+  ],
+  "counts": {
+    "buildings": 40,
+    "parks": 4,
+    "interactive_props": 32,
+    "gingko_trees": 20,
+    "total_props": 52,
+    "walkable_zones": 11,
+    "string_light_spans": 6,
+    "taxi_routes": 6
+  }
+}

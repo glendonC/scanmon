@@ -1,0 +1,609 @@
+{
+  "schema_version": "scanmon.london_manifest.v1",
+  "city_id": "london_soho",
+  "city_name": "London \u2014 Soho & Chinatown",
+  "subtitle": "Gerrard St Paifang \u00b7 Soho Pubs \u00b7 Shaftesbury Ave",
+  "city_license_mode": "CURATED_GLOBAL_CITY_PILOT",
+  "source_dataset": "curated_london_soho_chinatown_pilot_v1",
+  "osm_derived": false,
+  "chunk_file": "london_soho_0_0.world_chunk.v1.json",
+  "spawn_position": [
+    0.0,
+    0.0,
+    12.0
+  ],
+  "rival_spawn_position": [
+    6.5,
+    0.0,
+    -4.0
+  ],
+  "spawn_look_target": [
+    0.0,
+    3.8,
+    -21.5
+  ],
+  "courtyard_center_xz": [
+    0.0,
+    0.0
+  ],
+  "building_meta": {
+    "chinatown_corner_pub_nw": {
+      "london_subtype": "victorian_pub",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#FFFFFF"
+    },
+    "chinatown_corner_pub_ne": {
+      "london_subtype": "victorian_pub",
+      "pub_color": "forest_green",
+      "has_mansard": true,
+      "brick_tint": "#FFFFFF"
+    },
+    "chinatown_shophouse_w1": {
+      "london_subtype": "chinatown_shophouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#F0DDD0"
+    },
+    "chinatown_shophouse_w2": {
+      "london_subtype": "chinatown_shophouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#EBD8C8"
+    },
+    "chinatown_shophouse_e1": {
+      "london_subtype": "chinatown_shophouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#F2E0D2"
+    },
+    "chinatown_shophouse_e2": {
+      "london_subtype": "chinatown_shophouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E6D2C2"
+    },
+    "chinatown_terrace_nw1": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E8D4C2"
+    },
+    "chinatown_terrace_nw2": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#F0DEC8"
+    },
+    "chinatown_terrace_ne1": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E5D0BE"
+    },
+    "chinatown_terrace_ne2": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#ECDAC6"
+    },
+    "soho_crown_pub_west_n": {
+      "london_subtype": "victorian_pub",
+      "pub_color": "forest_green",
+      "has_mansard": true,
+      "brick_tint": "#FFFFFF"
+    },
+    "soho_french_house_pub_sw": {
+      "london_subtype": "victorian_pub",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#FFFFFF"
+    },
+    "soho_coach_horses_pub_en": {
+      "london_subtype": "victorian_pub",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#FFFFFF"
+    },
+    "soho_dog_duck_pub_se": {
+      "london_subtype": "victorian_pub",
+      "pub_color": "forest_green",
+      "has_mansard": true,
+      "brick_tint": "#FFFFFF"
+    },
+    "shaftesbury_palace_theatre": {
+      "london_subtype": "west_end_theatre",
+      "pub_color": "burgundy",
+      "has_mansard": false,
+      "brick_tint": "#FFFFFF"
+    },
+    "shaftesbury_lyric_theatre": {
+      "london_subtype": "west_end_theatre",
+      "pub_color": "burgundy",
+      "has_mansard": false,
+      "brick_tint": "#FFFFFF"
+    },
+    "shaftesbury_apollo_theatre": {
+      "london_subtype": "west_end_theatre",
+      "pub_color": "burgundy",
+      "has_mansard": false,
+      "brick_tint": "#FFFFFF"
+    },
+    "soho_south_georgian_w1": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#EAD6C4"
+    },
+    "soho_south_georgian_c1": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#F0DEC8"
+    },
+    "soho_south_georgian_e1": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E4CFC0"
+    },
+    "leicester_sq_mansion_sw": {
+      "london_subtype": "west_end_theatre",
+      "pub_color": "burgundy",
+      "has_mansard": false,
+      "brick_tint": "#FFFFFF"
+    },
+    "leicester_sq_mansion_se": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E8D8C8"
+    },
+    "regent_st_quadrant_n1": {
+      "london_subtype": "west_end_theatre",
+      "pub_color": "burgundy",
+      "has_mansard": false,
+      "brick_tint": "#FFFFFF"
+    },
+    "regent_st_georgian_w1": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#EDE0D0"
+    },
+    "regent_st_georgian_w2": {
+      "london_subtype": "west_end_theatre",
+      "pub_color": "burgundy",
+      "has_mansard": false,
+      "brick_tint": "#FFFFFF"
+    },
+    "regent_st_piccadilly_sw1": {
+      "london_subtype": "west_end_theatre",
+      "pub_color": "burgundy",
+      "has_mansard": false,
+      "brick_tint": "#FFFFFF"
+    },
+    "regent_st_piccadilly_sw2": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E5D0BE"
+    },
+    "oxford_corner_nw1": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#EFE0CE"
+    },
+    "charing_cross_books_e1": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E6D2C0"
+    },
+    "charing_cross_georgian_e2": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#F0DFCD"
+    },
+    "charing_cross_pub_block_e3": {
+      "london_subtype": "chinatown_shophouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#ECD8C6"
+    },
+    "charing_cross_theatre_se1": {
+      "london_subtype": "west_end_theatre",
+      "pub_color": "burgundy",
+      "has_mansard": false,
+      "brick_tint": "#FFFFFF"
+    },
+    "charing_cross_mansion_se2": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E8D4C2"
+    },
+    "soho_square_corner_ne1": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#EFE2D0"
+    },
+    "brewer_st_terrace_n1": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E8D5C2"
+    },
+    "brewer_st_chinatown_n2": {
+      "london_subtype": "chinatown_shophouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#F0DDD0"
+    },
+    "brewer_st_chinatown_n3": {
+      "london_subtype": "chinatown_shophouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E6D2C2"
+    },
+    "brewer_st_terrace_n4": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#F2E2D0"
+    },
+    "soho_mews_nw_back": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#E5D1BF"
+    },
+    "soho_mews_ne_back": {
+      "london_subtype": "georgian_townhouse",
+      "pub_color": "burgundy",
+      "has_mansard": true,
+      "brick_tint": "#ECD8C6"
+    }
+  },
+  "prop_meta": {
+    "london_chinatown_arch_main": {
+      "london_kind": "london_chinatown_arch",
+      "yaw_deg": 0.0
+    },
+    "london_chinatown_arch_north": {
+      "london_kind": "london_chinatown_arch",
+      "yaw_deg": 180.0
+    },
+    "london_k6_phone_nw": {
+      "london_kind": "london_red_phone_box",
+      "yaw_deg": 35.0
+    },
+    "london_k6_phone_ne": {
+      "london_kind": "london_red_phone_box",
+      "yaw_deg": -35.0
+    },
+    "london_k6_phone_sw": {
+      "london_kind": "london_red_phone_box",
+      "yaw_deg": 145.0
+    },
+    "london_k6_phone_se": {
+      "london_kind": "london_red_phone_box",
+      "yaw_deg": -145.0
+    },
+    "london_k6_phone_w": {
+      "london_kind": "london_red_phone_box",
+      "yaw_deg": 0.0
+    },
+    "london_k6_phone_e": {
+      "london_kind": "london_red_phone_box",
+      "yaw_deg": 180.0
+    },
+    "london_standpipe_01": {
+      "london_kind": "london_fire_standpipe",
+      "yaw_deg": 0.0
+    },
+    "london_standpipe_02": {
+      "london_kind": "london_fire_standpipe",
+      "yaw_deg": 0.0
+    },
+    "london_standpipe_03": {
+      "london_kind": "london_fire_standpipe",
+      "yaw_deg": 0.0
+    },
+    "london_standpipe_04": {
+      "london_kind": "london_fire_standpipe",
+      "yaw_deg": 0.0
+    },
+    "london_standpipe_05": {
+      "london_kind": "london_fire_standpipe",
+      "yaw_deg": 0.0
+    },
+    "london_standpipe_06": {
+      "london_kind": "london_fire_standpipe",
+      "yaw_deg": 0.0
+    },
+    "london_lamp_01": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 0.0
+    },
+    "london_lamp_02": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 0.0
+    },
+    "london_lamp_03": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 90.0
+    },
+    "london_lamp_04": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 90.0
+    },
+    "london_lamp_05": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 90.0
+    },
+    "london_lamp_06": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 90.0
+    },
+    "london_lamp_07": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 0.0
+    },
+    "london_lamp_08": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 0.0
+    },
+    "london_lamp_09": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 90.0
+    },
+    "london_lamp_10": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 90.0
+    },
+    "london_lamp_11": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 90.0
+    },
+    "london_lamp_12": {
+      "london_kind": "london_victorian_lamp",
+      "yaw_deg": 90.0
+    },
+    "london_planter_bench_01": {
+      "london_kind": "london_pub_planter_bench",
+      "yaw_deg": 90.0
+    },
+    "london_planter_bench_02": {
+      "london_kind": "london_pub_planter_bench",
+      "yaw_deg": -90.0
+    },
+    "london_planter_bench_03": {
+      "london_kind": "london_pub_planter_bench",
+      "yaw_deg": 90.0
+    },
+    "london_planter_bench_04": {
+      "london_kind": "london_pub_planter_bench",
+      "yaw_deg": -90.0
+    },
+    "london_planter_bench_05": {
+      "london_kind": "london_pub_planter_bench",
+      "yaw_deg": 180.0
+    },
+    "london_planter_bench_06": {
+      "london_kind": "london_pub_planter_bench",
+      "yaw_deg": 180.0
+    },
+    "london_planter_bench_07": {
+      "london_kind": "london_pub_planter_bench",
+      "yaw_deg": 180.0
+    },
+    "london_planter_bench_08": {
+      "london_kind": "london_pub_planter_bench",
+      "yaw_deg": 0.0
+    }
+  },
+  "lantern_spans": [
+    {
+      "z": -29.0,
+      "x0": -10.6,
+      "x1": 10.6,
+      "y": 5.8,
+      "count": 7
+    },
+    {
+      "z": -36.5,
+      "x0": -10.6,
+      "x1": 10.6,
+      "y": 5.9,
+      "count": 7
+    },
+    {
+      "z": -44.0,
+      "x0": -10.6,
+      "x1": 10.6,
+      "y": 5.8,
+      "count": 7
+    },
+    {
+      "z": -51.5,
+      "x0": -10.6,
+      "x1": 10.6,
+      "y": 5.9,
+      "count": 7
+    },
+    {
+      "z": -59.0,
+      "x0": -10.6,
+      "x1": 10.6,
+      "y": 5.8,
+      "count": 7
+    },
+    {
+      "z": -19.5,
+      "x0": -24.0,
+      "x1": -6.2,
+      "y": 5.6,
+      "count": 5
+    },
+    {
+      "z": -19.5,
+      "x0": 6.2,
+      "x1": 24.0,
+      "y": 5.6,
+      "count": 5
+    }
+  ],
+  "bus_routes": [
+    {
+      "name": "Shaftesbury_Bus_EB",
+      "a": [
+        -116.0,
+        31.2
+      ],
+      "b": [
+        116.0,
+        31.2
+      ],
+      "speed": 6.4,
+      "phase": 0.34
+    },
+    {
+      "name": "Shaftesbury_Bus_WB",
+      "a": [
+        116.0,
+        38.8
+      ],
+      "b": [
+        -116.0,
+        38.8
+      ],
+      "speed": 6.1,
+      "phase": 0.62
+    },
+    {
+      "name": "RegentSt_Bus_SB",
+      "a": [
+        -52.5,
+        -116.0
+      ],
+      "b": [
+        -52.5,
+        116.0
+      ],
+      "speed": 6.2,
+      "phase": 0.45
+    },
+    {
+      "name": "CharingCross_Bus_NB",
+      "a": [
+        52.5,
+        116.0
+      ],
+      "b": [
+        52.5,
+        -116.0
+      ],
+      "speed": 6.3,
+      "phase": 0.48
+    }
+  ],
+  "cab_routes": [
+    {
+      "name": "Shaftesbury_Cab_EB",
+      "a": [
+        -116.0,
+        33.6
+      ],
+      "b": [
+        116.0,
+        33.6
+      ],
+      "speed": 8.2,
+      "phase": 0.56
+    },
+    {
+      "name": "Shaftesbury_Cab_WB",
+      "a": [
+        116.0,
+        36.4
+      ],
+      "b": [
+        -116.0,
+        36.4
+      ],
+      "speed": 7.9,
+      "phase": 0.24
+    },
+    {
+      "name": "RegentSt_Cab_NB",
+      "a": [
+        -59.5,
+        116.0
+      ],
+      "b": [
+        -59.5,
+        -116.0
+      ],
+      "speed": 8.0,
+      "phase": 0.38
+    },
+    {
+      "name": "CharingCross_Cab_SB",
+      "a": [
+        59.5,
+        -116.0
+      ],
+      "b": [
+        59.5,
+        116.0
+      ],
+      "speed": 7.8,
+      "phase": 0.68
+    },
+    {
+      "name": "BrewerSt_Cab_EB",
+      "a": [
+        -116.0,
+        -86.5
+      ],
+      "b": [
+        116.0,
+        -86.5
+      ],
+      "speed": 7.6,
+      "phase": 0.44
+    },
+    {
+      "name": "Shaftesbury_Cab_EB2",
+      "a": [
+        -116.0,
+        31.2
+      ],
+      "b": [
+        116.0,
+        31.2
+      ],
+      "speed": 7.5,
+      "phase": 0.84
+    }
+  ],
+  "counts": {
+    "buildings": 40,
+    "parks": 3,
+    "interactive_props": 34,
+    "walkable_zones": 11,
+    "lantern_spans": 7,
+    "hanging_lanterns": 45,
+    "bus_routes": 4,
+    "cab_routes": 6
+  },
+  "provenance": {
+    "license_mode": "CURATED_GLOBAL_CITY_PILOT",
+    "source_dataset": "curated_london_soho_chinatown_pilot_v1",
+    "osm_derived": false
+  }
+}

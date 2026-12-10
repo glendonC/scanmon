@@ -1,0 +1,1854 @@
+{
+  "schema_version": "scanmon.world_chunk.v1",
+  "chunk_id": "london_soho_0_0",
+  "district": "london_soho_chinatown",
+  "provenance": {
+    "license_mode": "CURATED_GLOBAL_CITY_PILOT",
+    "sources": [
+      "source_dataset: curated_london_soho_chinatown_pilot_v1 (osm_derived: false)",
+      "Scanmon Curated Global City Pilot \u2014 London Soho & Chinatown Courtyard (all 40 footprints, 6 Blender 5.2.3 LTS GLBs, and 4 PBR texture sets authored in-house; zero OSM/ODbL or proprietary GIS)"
+    ],
+    "generated_utc": "2026-12-09T06:33:42Z"
+  },
+  "origin_wgs84": {
+    "lat": 51.51175,
+    "lon": -0.13125
+  },
+  "chunk_size_m": 256,
+  "visual_subchunk_size_m": 64,
+  "material_tag_bits": {
+    "MAT_FERROUS": 1,
+    "MAT_CONDUCTIVE_WET": 2,
+    "MAT_BRITTLE": 4,
+    "MAT_ELASTIC_TENSION": 8,
+    "MAT_RESONANT": 16,
+    "MAT_THERMAL_IGNITABLE": 32,
+    "MAT_MOVABLE_PROP": 64,
+    "MAT_CLIMBABLE_LAUNCH": 128,
+    "MAT_PRESSURIZED_WATER": 256
+  },
+  "buildings": [
+    {
+      "id": "chinatown_corner_pub_nw",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        1
+      ],
+      "footprint_xz": [
+        [
+          -26,
+          -40
+        ],
+        [
+          -26,
+          -25
+        ],
+        [
+          -14.5,
+          -25
+        ],
+        [
+          -11,
+          -28.5
+        ],
+        [
+          -11,
+          -40
+        ]
+      ],
+      "height_m": 17.5,
+      "construction_year": 1884,
+      "style_archetype": "soho_cast_iron",
+      "material_mask": 5
+    },
+    {
+      "id": "chinatown_corner_pub_ne",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        1
+      ],
+      "footprint_xz": [
+        [
+          11,
+          -40
+        ],
+        [
+          11,
+          -28.5
+        ],
+        [
+          14.5,
+          -25
+        ],
+        [
+          26,
+          -25
+        ],
+        [
+          26,
+          -40
+        ]
+      ],
+      "height_m": 18.0,
+      "construction_year": 1888,
+      "style_archetype": "soho_cast_iron",
+      "material_mask": 5
+    },
+    {
+      "id": "chinatown_shophouse_w1",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        1
+      ],
+      "footprint_xz": [
+        [
+          -26,
+          -54
+        ],
+        [
+          -26,
+          -42
+        ],
+        [
+          -11,
+          -42
+        ],
+        [
+          -11,
+          -54
+        ]
+      ],
+      "height_m": 15.0,
+      "construction_year": 1896,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "chinatown_shophouse_w2",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        1
+      ],
+      "footprint_xz": [
+        [
+          -26,
+          -68
+        ],
+        [
+          -26,
+          -56
+        ],
+        [
+          -11,
+          -56
+        ],
+        [
+          -11,
+          -68
+        ]
+      ],
+      "height_m": 16.5,
+      "construction_year": 1904,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "chinatown_shophouse_e1",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        1
+      ],
+      "footprint_xz": [
+        [
+          11,
+          -54
+        ],
+        [
+          11,
+          -42
+        ],
+        [
+          26,
+          -42
+        ],
+        [
+          26,
+          -54
+        ]
+      ],
+      "height_m": 15.5,
+      "construction_year": 1892,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "chinatown_shophouse_e2",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        1
+      ],
+      "footprint_xz": [
+        [
+          11,
+          -68
+        ],
+        [
+          11,
+          -56
+        ],
+        [
+          26,
+          -56
+        ],
+        [
+          26,
+          -68
+        ]
+      ],
+      "height_m": 17.0,
+      "construction_year": 1908,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "chinatown_terrace_nw1",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        1
+      ],
+      "footprint_xz": [
+        [
+          -46,
+          -46
+        ],
+        [
+          -46,
+          -25
+        ],
+        [
+          -29,
+          -25
+        ],
+        [
+          -29,
+          -46
+        ]
+      ],
+      "height_m": 18.5,
+      "construction_year": 1824,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "chinatown_terrace_nw2",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        1
+      ],
+      "footprint_xz": [
+        [
+          -46,
+          -68
+        ],
+        [
+          -46,
+          -49
+        ],
+        [
+          -29,
+          -49
+        ],
+        [
+          -29,
+          -68
+        ]
+      ],
+      "height_m": 19.5,
+      "construction_year": 1818,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "chinatown_terrace_ne1",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        1
+      ],
+      "footprint_xz": [
+        [
+          29,
+          -46
+        ],
+        [
+          29,
+          -25
+        ],
+        [
+          46,
+          -25
+        ],
+        [
+          46,
+          -46
+        ]
+      ],
+      "height_m": 18.0,
+      "construction_year": 1831,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "chinatown_terrace_ne2",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        1
+      ],
+      "footprint_xz": [
+        [
+          29,
+          -68
+        ],
+        [
+          29,
+          -49
+        ],
+        [
+          46,
+          -49
+        ],
+        [
+          46,
+          -68
+        ]
+      ],
+      "height_m": 20.5,
+      "construction_year": 1812,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "soho_crown_pub_west_n",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        1
+      ],
+      "footprint_xz": [
+        [
+          -46,
+          -23
+        ],
+        [
+          -46,
+          -9
+        ],
+        [
+          -28.5,
+          -9
+        ],
+        [
+          -25,
+          -12.5
+        ],
+        [
+          -25,
+          -23
+        ]
+      ],
+      "height_m": 18.5,
+      "construction_year": 1876,
+      "style_archetype": "soho_cast_iron",
+      "material_mask": 5
+    },
+    {
+      "id": "soho_french_house_pub_sw",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        2
+      ],
+      "footprint_xz": [
+        [
+          -46,
+          9
+        ],
+        [
+          -46,
+          24
+        ],
+        [
+          -25,
+          24
+        ],
+        [
+          -25,
+          12.5
+        ],
+        [
+          -28.5,
+          9
+        ]
+      ],
+      "height_m": 19.0,
+      "construction_year": 1891,
+      "style_archetype": "soho_cast_iron",
+      "material_mask": 5
+    },
+    {
+      "id": "soho_coach_horses_pub_en",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        1
+      ],
+      "footprint_xz": [
+        [
+          25,
+          -23
+        ],
+        [
+          25,
+          -12.5
+        ],
+        [
+          28.5,
+          -9
+        ],
+        [
+          46,
+          -9
+        ],
+        [
+          46,
+          -23
+        ]
+      ],
+      "height_m": 18.0,
+      "construction_year": 1882,
+      "style_archetype": "soho_cast_iron",
+      "material_mask": 5
+    },
+    {
+      "id": "soho_dog_duck_pub_se",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        2
+      ],
+      "footprint_xz": [
+        [
+          28.5,
+          9
+        ],
+        [
+          25,
+          12.5
+        ],
+        [
+          25,
+          24
+        ],
+        [
+          46,
+          24
+        ],
+        [
+          46,
+          9
+        ]
+      ],
+      "height_m": 19.5,
+      "construction_year": 1897,
+      "style_archetype": "soho_cast_iron",
+      "material_mask": 5
+    },
+    {
+      "id": "shaftesbury_palace_theatre",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        2
+      ],
+      "footprint_xz": [
+        [
+          -46,
+          46
+        ],
+        [
+          -46,
+          72
+        ],
+        [
+          -20,
+          72
+        ],
+        [
+          -20,
+          50.0
+        ],
+        [
+          -24.0,
+          46
+        ]
+      ],
+      "height_m": 26.0,
+      "construction_year": 1891,
+      "style_archetype": "limestone_civic",
+      "material_mask": 5
+    },
+    {
+      "id": "shaftesbury_lyric_theatre",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        2
+      ],
+      "footprint_xz": [
+        [
+          -16,
+          46
+        ],
+        [
+          -16,
+          70
+        ],
+        [
+          16,
+          70
+        ],
+        [
+          16,
+          46
+        ]
+      ],
+      "height_m": 25.0,
+      "construction_year": 1888,
+      "style_archetype": "limestone_civic",
+      "material_mask": 5
+    },
+    {
+      "id": "shaftesbury_apollo_theatre",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        2
+      ],
+      "footprint_xz": [
+        [
+          24.0,
+          46
+        ],
+        [
+          20,
+          50.0
+        ],
+        [
+          20,
+          72
+        ],
+        [
+          46,
+          72
+        ],
+        [
+          46,
+          46
+        ]
+      ],
+      "height_m": 24.5,
+      "construction_year": 1901,
+      "style_archetype": "limestone_civic",
+      "material_mask": 5
+    },
+    {
+      "id": "soho_south_georgian_w1",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        3
+      ],
+      "footprint_xz": [
+        [
+          -46,
+          76
+        ],
+        [
+          -46,
+          102
+        ],
+        [
+          -20,
+          102
+        ],
+        [
+          -20,
+          76
+        ]
+      ],
+      "height_m": 21.0,
+      "construction_year": 1838,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "soho_south_georgian_c1",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        3
+      ],
+      "footprint_xz": [
+        [
+          -16,
+          76
+        ],
+        [
+          -16,
+          102
+        ],
+        [
+          16,
+          102
+        ],
+        [
+          16,
+          76
+        ]
+      ],
+      "height_m": 22.0,
+      "construction_year": 1844,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "soho_south_georgian_e1",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        3
+      ],
+      "footprint_xz": [
+        [
+          20,
+          76
+        ],
+        [
+          20,
+          102
+        ],
+        [
+          46,
+          102
+        ],
+        [
+          46,
+          76
+        ]
+      ],
+      "height_m": 20.0,
+      "construction_year": 1851,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "leicester_sq_mansion_sw",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        3
+      ],
+      "footprint_xz": [
+        [
+          -46,
+          106
+        ],
+        [
+          -46,
+          122
+        ],
+        [
+          -4,
+          122
+        ],
+        [
+          -4,
+          106
+        ]
+      ],
+      "height_m": 26.5,
+      "construction_year": 1912,
+      "style_archetype": "limestone_civic",
+      "material_mask": 5
+    },
+    {
+      "id": "leicester_sq_mansion_se",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        3
+      ],
+      "footprint_xz": [
+        [
+          4,
+          106
+        ],
+        [
+          4,
+          122
+        ],
+        [
+          46,
+          122
+        ],
+        [
+          46,
+          106
+        ]
+      ],
+      "height_m": 25.5,
+      "construction_year": 1898,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "regent_st_quadrant_n1",
+      "bin": null,
+      "subchunk_xy": [
+        0,
+        1
+      ],
+      "footprint_xz": [
+        [
+          -118,
+          -68
+        ],
+        [
+          -118,
+          -42
+        ],
+        [
+          -67,
+          -42
+        ],
+        [
+          -67,
+          -68
+        ]
+      ],
+      "height_m": 27.0,
+      "construction_year": 1922,
+      "style_archetype": "limestone_civic",
+      "material_mask": 5
+    },
+    {
+      "id": "regent_st_georgian_w1",
+      "bin": null,
+      "subchunk_xy": [
+        0,
+        1
+      ],
+      "footprint_xz": [
+        [
+          -118,
+          -38
+        ],
+        [
+          -118,
+          -12
+        ],
+        [
+          -67,
+          -12
+        ],
+        [
+          -67,
+          -38
+        ]
+      ],
+      "height_m": 23.0,
+      "construction_year": 1826,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "regent_st_georgian_w2",
+      "bin": null,
+      "subchunk_xy": [
+        0,
+        2
+      ],
+      "footprint_xz": [
+        [
+          -118,
+          -8
+        ],
+        [
+          -118,
+          24
+        ],
+        [
+          -67,
+          24
+        ],
+        [
+          -67,
+          -8
+        ]
+      ],
+      "height_m": 24.0,
+      "construction_year": 1918,
+      "style_archetype": "limestone_civic",
+      "material_mask": 5
+    },
+    {
+      "id": "regent_st_piccadilly_sw1",
+      "bin": null,
+      "subchunk_xy": [
+        0,
+        2
+      ],
+      "footprint_xz": [
+        [
+          -118,
+          46
+        ],
+        [
+          -118,
+          78
+        ],
+        [
+          -67,
+          78
+        ],
+        [
+          -67,
+          46
+        ]
+      ],
+      "height_m": 27.5,
+      "construction_year": 1914,
+      "style_archetype": "limestone_civic",
+      "material_mask": 5
+    },
+    {
+      "id": "regent_st_piccadilly_sw2",
+      "bin": null,
+      "subchunk_xy": [
+        0,
+        3
+      ],
+      "footprint_xz": [
+        [
+          -118,
+          84
+        ],
+        [
+          -118,
+          118
+        ],
+        [
+          -67,
+          118
+        ],
+        [
+          -67,
+          84
+        ]
+      ],
+      "height_m": 24.0,
+      "construction_year": 1865,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "oxford_corner_nw1",
+      "bin": null,
+      "subchunk_xy": [
+        0,
+        0
+      ],
+      "footprint_xz": [
+        [
+          -118,
+          -118
+        ],
+        [
+          -118,
+          -89
+        ],
+        [
+          -67,
+          -89
+        ],
+        [
+          -67,
+          -118
+        ]
+      ],
+      "height_m": 26.0,
+      "construction_year": 1886,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "charing_cross_books_e1",
+      "bin": null,
+      "subchunk_xy": [
+        3,
+        1
+      ],
+      "footprint_xz": [
+        [
+          67,
+          -68
+        ],
+        [
+          67,
+          -42
+        ],
+        [
+          118,
+          -42
+        ],
+        [
+          118,
+          -68
+        ]
+      ],
+      "height_m": 22.5,
+      "construction_year": 1894,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "charing_cross_georgian_e2",
+      "bin": null,
+      "subchunk_xy": [
+        3,
+        1
+      ],
+      "footprint_xz": [
+        [
+          67,
+          -38
+        ],
+        [
+          67,
+          -12
+        ],
+        [
+          118,
+          -12
+        ],
+        [
+          118,
+          -38
+        ]
+      ],
+      "height_m": 21.5,
+      "construction_year": 1872,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "charing_cross_pub_block_e3",
+      "bin": null,
+      "subchunk_xy": [
+        3,
+        2
+      ],
+      "footprint_xz": [
+        [
+          67,
+          -8
+        ],
+        [
+          67,
+          24
+        ],
+        [
+          118,
+          24
+        ],
+        [
+          118,
+          -8
+        ]
+      ],
+      "height_m": 23.5,
+      "construction_year": 1889,
+      "style_archetype": "soho_cast_iron",
+      "material_mask": 5
+    },
+    {
+      "id": "charing_cross_theatre_se1",
+      "bin": null,
+      "subchunk_xy": [
+        3,
+        2
+      ],
+      "footprint_xz": [
+        [
+          67,
+          46
+        ],
+        [
+          67,
+          78
+        ],
+        [
+          118,
+          78
+        ],
+        [
+          118,
+          46
+        ]
+      ],
+      "height_m": 26.0,
+      "construction_year": 1906,
+      "style_archetype": "limestone_civic",
+      "material_mask": 5
+    },
+    {
+      "id": "charing_cross_mansion_se2",
+      "bin": null,
+      "subchunk_xy": [
+        3,
+        3
+      ],
+      "footprint_xz": [
+        [
+          67,
+          84
+        ],
+        [
+          67,
+          118
+        ],
+        [
+          118,
+          118
+        ],
+        [
+          118,
+          84
+        ]
+      ],
+      "height_m": 24.5,
+      "construction_year": 1878,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "soho_square_corner_ne1",
+      "bin": null,
+      "subchunk_xy": [
+        3,
+        0
+      ],
+      "footprint_xz": [
+        [
+          67,
+          -118
+        ],
+        [
+          67,
+          -89
+        ],
+        [
+          118,
+          -89
+        ],
+        [
+          118,
+          -118
+        ]
+      ],
+      "height_m": 25.0,
+      "construction_year": 1860,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "brewer_st_terrace_n1",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        0
+      ],
+      "footprint_xz": [
+        [
+          -46,
+          -118
+        ],
+        [
+          -46,
+          -89
+        ],
+        [
+          -22,
+          -89
+        ],
+        [
+          -22,
+          -118
+        ]
+      ],
+      "height_m": 20.0,
+      "construction_year": 1834,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "brewer_st_chinatown_n2",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        0
+      ],
+      "footprint_xz": [
+        [
+          -18,
+          -118
+        ],
+        [
+          -18,
+          -89
+        ],
+        [
+          -3,
+          -89
+        ],
+        [
+          -3,
+          -118
+        ]
+      ],
+      "height_m": 17.5,
+      "construction_year": 1902,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "brewer_st_chinatown_n3",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        0
+      ],
+      "footprint_xz": [
+        [
+          3,
+          -118
+        ],
+        [
+          3,
+          -89
+        ],
+        [
+          18,
+          -89
+        ],
+        [
+          18,
+          -118
+        ]
+      ],
+      "height_m": 18.5,
+      "construction_year": 1899,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "brewer_st_terrace_n4",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        0
+      ],
+      "footprint_xz": [
+        [
+          22,
+          -118
+        ],
+        [
+          22,
+          -89
+        ],
+        [
+          46,
+          -89
+        ],
+        [
+          46,
+          -118
+        ]
+      ],
+      "height_m": 21.5,
+      "construction_year": 1842,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "soho_mews_nw_back",
+      "bin": null,
+      "subchunk_xy": [
+        1,
+        0
+      ],
+      "footprint_xz": [
+        [
+          -46,
+          -84
+        ],
+        [
+          -46,
+          -72
+        ],
+        [
+          -30,
+          -72
+        ],
+        [
+          -30,
+          -84
+        ]
+      ],
+      "height_m": 14.5,
+      "construction_year": 1855,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    },
+    {
+      "id": "soho_mews_ne_back",
+      "bin": null,
+      "subchunk_xy": [
+        2,
+        0
+      ],
+      "footprint_xz": [
+        [
+          30,
+          -84
+        ],
+        [
+          30,
+          -72
+        ],
+        [
+          46,
+          -72
+        ],
+        [
+          46,
+          -84
+        ]
+      ],
+      "height_m": 14.5,
+      "construction_year": 1858,
+      "style_archetype": "village_brownstone",
+      "material_mask": 5
+    }
+  ],
+  "parks": [
+    {
+      "id": "soho_chinatown_courtyard",
+      "name": "Soho & Chinatown Courtyard",
+      "polygon_xz": [
+        [
+          -24.0,
+          -24.0
+        ],
+        [
+          -24.0,
+          24.0
+        ],
+        [
+          24.0,
+          24.0
+        ],
+        [
+          24.0,
+          -24.0
+        ]
+      ]
+    },
+    {
+      "id": "gerrard_st_chinatown_walk",
+      "name": "Gerrard Street Chinatown Promenade",
+      "polygon_xz": [
+        [
+          -10.0,
+          -68.0
+        ],
+        [
+          -10.0,
+          -24.0
+        ],
+        [
+          10.0,
+          -24.0
+        ],
+        [
+          10.0,
+          -68.0
+        ]
+      ]
+    },
+    {
+      "id": "old_compton_wardour_walks",
+      "name": "Old Compton & Wardour Pub Lanes",
+      "polygon_xz": [
+        [
+          -46.0,
+          -8.0
+        ],
+        [
+          -46.0,
+          8.0
+        ],
+        [
+          46.0,
+          8.0
+        ],
+        [
+          46.0,
+          -8.0
+        ]
+      ]
+    }
+  ],
+  "props": [
+    {
+      "id": "london_chinatown_arch_main",
+      "kind": "arch_landmark",
+      "pos_xz": [
+        0.0,
+        -21.5
+      ],
+      "radius_m": 4.5,
+      "height_m": 7.8,
+      "material_mask": 16,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_chinatown_arch_north",
+      "kind": "arch_landmark",
+      "pos_xz": [
+        0.0,
+        -64.0
+      ],
+      "radius_m": 4.5,
+      "height_m": 7.8,
+      "material_mask": 16,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_k6_phone_nw",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -18.5,
+        -17.5
+      ],
+      "radius_m": 0.62,
+      "height_m": 2.52,
+      "material_mask": 5,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_k6_phone_ne",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        18.5,
+        -17.5
+      ],
+      "radius_m": 0.62,
+      "height_m": 2.52,
+      "material_mask": 5,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_k6_phone_sw",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -19.5,
+        19.0
+      ],
+      "radius_m": 0.62,
+      "height_m": 2.52,
+      "material_mask": 5,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_k6_phone_se",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        19.5,
+        19.0
+      ],
+      "radius_m": 0.62,
+      "height_m": 2.52,
+      "material_mask": 5,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_k6_phone_w",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -32.0,
+        -6.5
+      ],
+      "radius_m": 0.62,
+      "height_m": 2.52,
+      "material_mask": 5,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_k6_phone_e",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        32.0,
+        6.5
+      ],
+      "radius_m": 0.62,
+      "height_m": 2.52,
+      "material_mask": 5,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_standpipe_01",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        -12.5,
+        -11.5
+      ],
+      "radius_m": 0.38,
+      "height_m": 0.96,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_standpipe_02",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        12.5,
+        -11.5
+      ],
+      "radius_m": 0.38,
+      "height_m": 0.96,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_standpipe_03",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        -12.5,
+        13.5
+      ],
+      "radius_m": 0.38,
+      "height_m": 0.96,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_standpipe_04",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        12.5,
+        13.5
+      ],
+      "radius_m": 0.38,
+      "height_m": 0.96,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_standpipe_05",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        -7.8,
+        -36.0
+      ],
+      "radius_m": 0.38,
+      "height_m": 0.96,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_standpipe_06",
+      "kind": "dep_hydrant",
+      "pos_xz": [
+        7.8,
+        -48.0
+      ],
+      "radius_m": 0.38,
+      "height_m": 0.96,
+      "material_mask": 257,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_01",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -14.0,
+        -20.5
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_02",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        14.0,
+        -20.5
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_03",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -21.0,
+        -9.5
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_04",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        21.0,
+        -9.5
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_05",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -21.0,
+        9.5
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_06",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        21.0,
+        9.5
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_07",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -13.5,
+        22.0
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_08",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        13.5,
+        22.0
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_09",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -8.4,
+        -31.0
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_10",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        8.4,
+        -31.0
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_11",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        -8.4,
+        -52.0
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_lamp_12",
+      "kind": "cast_iron_lamp",
+      "pos_xz": [
+        8.4,
+        -52.0
+      ],
+      "radius_m": 0.3,
+      "height_m": 4.35,
+      "material_mask": 1,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_planter_bench_01",
+      "kind": "stone_planter",
+      "pos_xz": [
+        -21.5,
+        -14.5
+      ],
+      "radius_m": 0.95,
+      "height_m": 0.96,
+      "material_mask": 4,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_planter_bench_02",
+      "kind": "stone_planter",
+      "pos_xz": [
+        21.5,
+        -14.5
+      ],
+      "radius_m": 0.95,
+      "height_m": 0.96,
+      "material_mask": 4,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_planter_bench_03",
+      "kind": "stone_planter",
+      "pos_xz": [
+        -21.5,
+        14.5
+      ],
+      "radius_m": 0.95,
+      "height_m": 0.96,
+      "material_mask": 4,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_planter_bench_04",
+      "kind": "stone_planter",
+      "pos_xz": [
+        21.5,
+        14.5
+      ],
+      "radius_m": 0.95,
+      "height_m": 0.96,
+      "material_mask": 4,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_planter_bench_05",
+      "kind": "stone_planter",
+      "pos_xz": [
+        -10.0,
+        21.5
+      ],
+      "radius_m": 0.95,
+      "height_m": 0.96,
+      "material_mask": 4,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_planter_bench_06",
+      "kind": "stone_planter",
+      "pos_xz": [
+        10.0,
+        21.5
+      ],
+      "radius_m": 0.95,
+      "height_m": 0.96,
+      "material_mask": 4,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_planter_bench_07",
+      "kind": "stone_planter",
+      "pos_xz": [
+        -36.0,
+        6.2
+      ],
+      "radius_m": 0.95,
+      "height_m": 0.96,
+      "material_mask": 4,
+      "initial_state": "NORMAL"
+    },
+    {
+      "id": "london_planter_bench_08",
+      "kind": "stone_planter",
+      "pos_xz": [
+        36.0,
+        -6.2
+      ],
+      "radius_m": 0.95,
+      "height_m": 0.96,
+      "material_mask": 4,
+      "initial_state": "NORMAL"
+    }
+  ],
+  "walkable_zones": [
+    {
+      "id": "wz_soho_courtyard_core",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -24.0,
+        -24.0,
+        24.0,
+        24.0
+      ]
+    },
+    {
+      "id": "wz_gerrard_st_chinatown",
+      "kind": "park_plaza",
+      "bounds_xz": [
+        -10.0,
+        -70.0,
+        10.0,
+        -24.0
+      ]
+    },
+    {
+      "id": "wz_wardour_st_west",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -48.0,
+        -8.0,
+        -24.0,
+        8.0
+      ]
+    },
+    {
+      "id": "wz_old_compton_st_east",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        24.0,
+        -8.0,
+        48.0,
+        8.0
+      ]
+    },
+    {
+      "id": "wz_shaftesbury_ave",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -120.0,
+        24.0,
+        120.0,
+        45.0
+      ]
+    },
+    {
+      "id": "wz_regent_st_west",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -65.0,
+        -120.0,
+        -47.0,
+        120.0
+      ]
+    },
+    {
+      "id": "wz_charing_cross_east",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        47.0,
+        -120.0,
+        65.0,
+        120.0
+      ]
+    },
+    {
+      "id": "wz_brewer_st_north",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -120.0,
+        -88.0,
+        120.0,
+        -84.5
+      ]
+    },
+    {
+      "id": "wz_gerrard_north_link",
+      "kind": "crosswalk",
+      "bounds_xz": [
+        -28.0,
+        -88.0,
+        28.0,
+        -70.0
+      ]
+    },
+    {
+      "id": "wz_rupert_south_walk",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        -19.5,
+        45.0,
+        -16.5,
+        102.0
+      ]
+    },
+    {
+      "id": "wz_wardour_south_walk",
+      "kind": "sidewalk",
+      "bounds_xz": [
+        16.5,
+        45.0,
+        19.5,
+        102.0
+      ]
+    }
+  ]
+}
