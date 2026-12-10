@@ -790,7 +790,15 @@ func _test_navigator_overlay() -> void:
 		var lobby: Control = nav.get_fireteam_panel()
 		_assert(nav.get_active_tab() == "social" and lobby != null and lobby.is_visible_in_tree(), "%s: R opens the Fireteam tab with the embedded lobby" % tag)
 		var list_now: Rect2 = nav.get_plate_rects()["list"]
-		_assert(not list_now.intersects(nav.get_plate_rects()["commands"] as Rect2) and not list_now.intersects(nav.get_plate_rects()["prompt"] as Rect2), "%s: the Fireteam plate stops before the command plate and above Lumi's prompt" % tag)
+		var fire_plates: Dictionary = nav.get_plate_rects()
+		_assert(not fire_plates.has("commands") and not (nav.find_child("NavCommandPlate", true, false) as Control).visible and not list_now.intersects(fire_plates["prompt"] as Rect2), "%s: on Fireteam the command plate steps aside and the lobby stops above Lumi's prompt" % tag)
+		_assert(not nav.handle_key(KEY_M) and not nav.get_hotkeys().has("M") and nav.is_open() and int(fired.get("M", 0)) == 0, "%s: on Fireteam a command key that is not on screen does nothing" % tag)
+		var fire_area: float = 0.0
+		for k in fire_plates.keys():
+			fire_area += (fire_plates[k] as Rect2).get_area()
+		_assert(fire_area / screen.get_area() <= 0.62 and list_now.end.x <= vp.x - float(DS.MARGIN) - 280.0, "%s: Fireteam leaves the right side of the world open (%.0f%% covered, plate ends at %.0f)" % [tag, 100.0 * fire_area / screen.get_area(), list_now.end.x])
+		nav.set_active_tab("activities")
+		_assert(nav.get_plate_rects().has("commands") and nav.get_hotkeys().has("M"), "%s: the command plate and its keys return on the other tabs" % tag)
 		nav.set_active_tab("activities")
 		for combo in [[KEY_M, "M"], [KEY_C, "C"], [KEY_I, "I"], [KEY_K, "K"], [KEY_L, "L"], [KEY_P, "P"]]:
 			nav.open_director(_nav_context(), "activities")

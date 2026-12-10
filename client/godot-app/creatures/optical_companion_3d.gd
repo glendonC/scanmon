@@ -226,7 +226,8 @@ static func _build_crest_mesh(p_form: String, grow: float) -> ArrayMesh:
 			_append_box(st, Vector3(r * 0.10 + grow * 2.0, r * 0.42, r * 0.10 + grow * 2.0), Vector3(0.0, r * 1.14, 0.0))
 			_append_box(st, Vector3.ONE * (r * 0.30 + grow * 2.0), Vector3(0.0, r * 1.44, 0.0))
 		"star_charm":
-			for ang in [0.25, 0.75, 1.25, 1.75]:
+			# Three studs along the top, a crown. Never four corners: that reads as a lock-on reticle.
+			for ang in [0.32, 0.5, 0.68]:
 				var dir := Vector3(cos(PI * ang), sin(PI * ang), 0.0)
 				_append_box(st, Vector3.ONE * (r * 0.22 + grow * 2.0), dir * r * 1.16)
 		"clover_sprite":

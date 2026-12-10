@@ -332,7 +332,8 @@ func _draw_crest(c: Vector2, r: float, d: float, stroke: float, outline: Color) 
 			DS.draw_pip(self, top, maxf(4.0, d * 0.11) + 2.0, outline)
 			DS.draw_pip(self, top, maxf(4.0, d * 0.11), DS.SIGNAL)
 		"star_charm":
-			for ang in [-0.25, 0.25, 0.75, 1.25]:
+			# Three studs along the top, a crown. Never four corners: that reads as a lock-on reticle.
+			for ang in [-0.68, -0.5, -0.32]:
 				var p: Vector2 = c + Vector2.from_angle(PI * ang) * (r + d * 0.085)
 				DS.draw_pip(self, p, maxf(3.0, d * 0.07) + 2.0, outline)
 				DS.draw_pip(self, p, maxf(3.0, d * 0.07), DS.SIGNAL_HI)

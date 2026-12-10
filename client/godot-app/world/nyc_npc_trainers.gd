@@ -2455,6 +2455,7 @@ func get_world_label_descriptors(observer_pos: Vector3 = Vector3.INF) -> Array[D
 			"title": "%s · %s" % [t_name, s_name] if not s_name.is_empty() else t_name,
 			"badge": "TRAINER",
 			"status": String(tr.get("tag_status", "")),
+			"emote": String(tr.get("tag_emote", "")) if float(tr.get("emote_timer", 0.0)) > 0.0 else "",
 			"state": _tag_state(tr),
 			"faction": "ally" if _tag_state(tr) == "ally" else "rival",
 			"world_pos": world_pos,
@@ -2500,17 +2501,15 @@ func _build_floating_emote_label(parent_node: Node3D, col: Color) -> Label3D:
 	return TrainerVisuals.build_floating_emote_label(parent_node, col)
 
 
-func _show_emote(tr: Dictionary, glyph: String, col: Color, duration_s: float = 1.15) -> void:
-	var lbl: Label3D = tr.get("emote_label", null)
-	if lbl == null or not is_instance_valid(lbl):
-		return
-	# Emotes are four plain marks. Anything else a caller passes (an old symbol) reads as "!".
-	lbl.text = glyph if EMOTE_MARKS.has(glyph) else "!"
-	lbl.modulate = col.lightened(0.28)
-	lbl.visible = true
-	lbl.position.y = float(tr["emote_base_y"])
+func _show_emote(tr: Dictionary, glyph: String, _col: Color, duration_s: float = 1.15) -> void:
+	## Trainers draw no text in the world. The mark ("!", "+", "~" or "?") rides in the 2D marker
+	## descriptor as `emote` while its timer runs; an old symbol from a caller reads as "!".
+	tr["tag_emote"] = glyph if EMOTE_MARKS.has(glyph) else "!"
 	tr["emote_timer"] = duration_s
 	tr["emote_duration"] = maxf(duration_s, 0.1)
+	var lbl: Label3D = tr.get("emote_label", null)
+	if lbl != null and is_instance_valid(lbl) and lbl.visible:
+		lbl.visible = false
 
 
 func _step_floating_emote(tr: Dictionary, dt: float) -> void:
@@ -2519,18 +2518,8 @@ func _step_floating_emote(tr: Dictionary, dt: float) -> void:
 		return
 	timer = maxf(0.0, timer - dt)
 	tr["emote_timer"] = timer
-	var lbl: Label3D = tr.get("emote_label", null)
-	if lbl == null or not is_instance_valid(lbl):
-		return
 	if timer <= 0.0:
-		lbl.visible = false
-		return
-	var dur: float = maxf(float(tr["emote_duration"]), 0.1)
-	var prog: float = 1.0 - (timer / dur)
-	lbl.position.y = float(tr["emote_base_y"]) + prog * 0.48
-	var c := lbl.modulate
-	c.a = sin(clampf(prog, 0.0, 1.0) * PI)
-	lbl.modulate = c
+		tr["tag_emote"] = ""
 
 
 # -----------------------------------------------------------------------------

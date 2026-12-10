@@ -7,7 +7,7 @@ extends Control
 ##   - Header: title, city, the four tabs (Q and E cycle them), Close with its key.
 ##   - List plate, left: the active tab's rows. Every row is the one list row: key, name, tag.
 ##   - Command plate, right: every command of the navigator with its key. There are no hidden keys
-##     and no command is written twice.
+##     and no command is written twice. On the Fireteam tab the plate and its keys step aside.
 ##   - Lumi, bottom right, with her one prompt plate.
 ## The Play HUD is hidden while the navigator is open and returns on close.
 ## Nothing runs per frame: the overlay rebuilds on open, on a tab change and on resize.
@@ -247,7 +247,8 @@ func get_plate_rects() -> Dictionary:
 		return out
 	out["header"] = _header.get_global_rect()
 	out["list"] = Rect2(global_position + _rest_list.position, _rest_list.size)
-	out["commands"] = Rect2(global_position + _rest_commands.position, _rest_commands.size)
+	if _command_plate.visible:
+		out["commands"] = Rect2(global_position + _rest_commands.position, _rest_commands.size)
 	out["lumi"] = _lumi_hero.get_lumi_rect()
 	if _lumi_hero.has_prompt():
 		out["prompt"] = _lumi_hero.get_prompt_rect()
@@ -257,8 +258,9 @@ func get_plate_rects() -> Dictionary:
 func get_hotkeys() -> Dictionary:
 	## Key label to the thing it does, for every key the navigator answers to.
 	var out: Dictionary = {"TAB": "Close", "ESC": "Close", "Q": "Previous tab", "E": "Next tab", "UP": "Select", "DOWN": "Select", "ENTER": "Open"}
-	for row in _command_rows:
-		out[row.hotkey] = row.get_title()
+	if _command_plate.visible:
+		for row in _command_rows:
+			out[row.hotkey] = row.get_title()
 	for row in _rows:
 		if not row.hotkey.is_empty():
 			out[row.hotkey] = row.get_title()
@@ -470,12 +472,15 @@ func _layout() -> void:
 	# Commands, right. Lumi and her prompt keep the bottom-right zone below them.
 	var lumi_px: float = float(DS.LUMI_SIZE)
 	var cmd_h: float = _command_plate.get_combined_minimum_size().y
+	# The Fireteam lobby needs the width, so the command plate steps aside on that tab and its keys
+	# rest with it: no key works that is not on screen.
+	var is_fireteam: bool = _active_tab == TAB_SOCIAL
+	_command_plate.visible = not is_fireteam
 	_place(_command_plate, Rect2(vp.x - mx - COMMAND_W, top, COMMAND_W, cmd_h))
 	_place(_lumi_hero, Rect2(vp.x - mx - lumi_px, vp.y - my - lumi_px, lumi_px, lumi_px))
 
 	# List, left. It is as tall as its rows, never taller than the screen allows.
-	var is_fireteam: bool = _active_tab == TAB_SOCIAL
-	var free_w: float = vp.x - mx * 2.0 - COMMAND_W - float(DS.SPACE_XL)
+	var free_w: float = vp.x - mx * 2.0 - (0.0 if is_fireteam else COMMAND_W + float(DS.SPACE_XL))
 	var list_w: float = minf(LIST_W_FIRETEAM if is_fireteam else LIST_W, free_w)
 	var max_h: float = vp.y - my - top
 	var chrome_h: float = _list_plate.get_combined_minimum_size().y - _rows_scroll.get_combined_minimum_size().y
@@ -769,10 +774,11 @@ func handle_key(keycode: Key) -> bool:
 			_rows[_sel_idx].trigger()
 		_:
 			var label: String = OS.get_keycode_string(keycode).to_upper()
-			for row in _command_rows:
-				if row.hotkey == label:
-					row.trigger()
-					return true
+			if _command_plate.visible:
+				for row in _command_rows:
+					if row.hotkey == label:
+						row.trigger()
+						return true
 			for row in _rows:
 				if row.hotkey == label:
 					row.trigger()
