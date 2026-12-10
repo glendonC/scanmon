@@ -19,6 +19,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import logging
 import os
 import random
 import time
@@ -52,8 +53,10 @@ DEFAULT_ENRICHER_MODEL = "claude-opus-5-5"
 # max_tokens caps thinking plus the visible reply, so these leave room for both.
 VISION_MAX_TOKENS = 8192
 ENRICHER_MAX_TOKENS = 8192
-PROMPT_VERSION = "ir_haiku_v1.1"
+PROMPT_VERSION = "ir_haiku_v1.2"
 ENRICHER_PROMPT_VERSION = "species_enricher_opus_v1.0"
+# uvicorn prints this logger at info level, so the timings land in the server's own log.
+_TIMING_LOG = logging.getLogger("uvicorn.error")
 
 # Default Haiku 5.5 pricing constants in micro-USD per 1,000,000 tokens (preserved for callers/tests):
 # ($0.10/1M input, $0.50/1M output, $0.01/1M cache read [0.1x], $0.125/1M 5m cache write [1.25x])
@@ -154,14 +157,14 @@ Distribute probability mass summing to ~1.0 across:
 - `composite_hybrid`: multi-material assemblies combining substantial shares of distinct families (e.g., running sneaker combining knit mesh + EVA foam + rubber; studio headphones combining polymer + steel + leather pads; folded umbrella combining fabric canopy + wood handle + brass ferrule; potted succulent combining terracotta pot + botanical foliage).
 
 SECTION 4 — 7-AXIS ORTHOGONAL PHYSICAL BASIS & UNCERTAINTY CALIBRATION:
-For each axis (`rigidity`, `elasticity`, `inertia_mass`, `conductivity`, `thermal_responsiveness`, `optical_reflectivity`, `acoustic_resonance`), emit `{value, confidence, evidence_basis}`:
+For each axis (`rigidity`, `elasticity`, `inertia_mass`, `conductivity`, `thermal_responsiveness`, `optical_reflectivity`, `acoustic_resonance`), emit `{v, c, e}`: `v` is the value (0 to 1), `c` is your confidence in it (0 to 1), and `e` is the evidence basis as one short code: `seen` (observed in the image), `sensor` (fused with a sensor hint), `class` (inferred from the object class), `prior` (a default prior), `unknown`:
 1. `rigidity` (0 pliable ↔ 1 unyielding) and `elasticity` (0 brittle/damped ↔ 1 high elastic rebound) are strictly orthogonal: ceramic/glass/stone = high rigidity + low elasticity; coiled steel spring = high rigidity + high elasticity; rubber = low rigidity + high elasticity; knit wool plush = low rigidity + moderate-to-high cushioning rebound or damping.
-2. `inertia_mass` (0 ultralight ↔ 1 dense heavy): fuse scale hints when sensor depth is available; lower `confidence` (<= 0.45) when wall thickness or interior fill state is unobservable.
+2. `inertia_mass` (0 ultralight ↔ 1 dense heavy): fuse scale hints when sensor depth is available; lower confidence `c` (<= 0.45) when wall thickness or interior fill state is unobservable.
 3. `conductivity` (0 dielectric insulator ↔ 1 metallic conductor): bare copper/brass/aluminum/steel >= 0.80; ceramic/glass/wool/wood/paper <= 0.15; beware chrome-plated plastic (`SUBSTRATE_COATING_CONFOUNDED`).
 4. `thermal_responsiveness` (0 slow thermal insulator ↔ 1 rapid heat exchanger): bare metals >= 0.70, ceramic/glass 0.40–0.75, wool/book/foam <= 0.28.
 5. `optical_reflectivity` (0 matte absorbing ↔ 1 mirror/refractive prism): highest visual observability (`observed_visual`).
 6. `acoustic_resonance` (0 damped ↔ 1 high-Q harmonic cavity): NEVER assign high `acoustic_resonance` (> 0.65) or high confidence (> 0.60) unless an observable resonant cavity or instrument topology (`hollow_vessel`, `hollow_bell_dome`, `stringed`, or thin crystal) is visually present.
-7. Whenever a property is hidden or ambiguous, set `confidence <= 0.25`, `evidence_basis: "unknown"` or `"prior_default"`, and append clear uppercase codes to `unknown_flags` (e.g., `WALL_THICKNESS_UNVERIFIED`, `INTERIOR_CONTENTS_UNKNOWN`, `SUBSTRATE_COATING_CONFOUNDED`).
+7. Whenever a property is hidden or ambiguous, set `c <= 0.25`, `e: "unknown"` or `"prior"`, and append at most 3 clear uppercase codes to `unknown_flags` (e.g., `WALL_THICKNESS_UNVERIFIED`, `INTERIOR_CONTENTS_UNKNOWN`, `SUBSTRATE_COATING_CONFOUNDED`).
 
 SECTION 5 — INTRINSIC REAL-WORLD OBJECT RARITY ASSESSMENT (`rarity_assessment`):
 Classify the scanned object's TRUE intrinsic real-world rarity (completely separate from whether a player has scanned it before, and NEVER based on commercial logos or retail price tags) across 4 integer 0–100 axes:
@@ -169,7 +172,7 @@ Classify the scanned object's TRUE intrinsic real-world rarity (completely separ
 - `craftsmanship_complexity` (0–100): Single molded shell = 15–30; multi-part assembly = 45–60; precision horology, optics, acoustics, or living botanical intricacy = 65–95.
 - `material_preciousness` (0–100): Cardboard/plastic/basic stoneware = 15–32; steel/cast-iron/hardwood/glazed ceramic = 40–58; brass/porcelain/borosilicate optics/crystal/exotic natural specimens = 65–95.
 - `specimen_uniqueness` (0–100): Distinctive vintage patina, sculptural silhouette, artistic craft, or unusual natural form.
-- `rarity_rationale`: Short <= 140-char physical reason explaining the rating."""
+- `rarity_rationale`: One short physical reason for the rating, at most 60 characters."""
 
 
 # Intentionally >= 600 tokens so Anthropic Claude 5.5 ephemeral prompt caching (512-token minimum)
@@ -208,14 +211,23 @@ def compute_anthropic_cost_micro_usd(
     cache_read_tokens: int = 0,
     cache_creation_tokens: int = 0,
     model_id: str = DEFAULT_CLAUDE_MODEL,
+    cache_ttl_1h: bool = False,
 ) -> int:
-    """Compute exact integer micro-USD cost for any Claude 5.x model (ceil to nearest micro-USD)."""
+    """Compute exact integer micro-USD cost for any Claude 5.x model (ceil to nearest micro-USD).
+
+    A prompt cached for one hour is written at twice the input price, not the five-minute rate.
+    """
     pricing = get_claude_model_pricing(model_id)
+    cache_write_rate = (
+        2 * pricing.input_micro_usd_per_mtok
+        if cache_ttl_1h
+        else pricing.cache_write_micro_usd_per_mtok
+    )
     numerator = (
         input_tokens * pricing.input_micro_usd_per_mtok
         + output_tokens * pricing.output_micro_usd_per_mtok
         + cache_read_tokens * pricing.cache_read_micro_usd_per_mtok
-        + cache_creation_tokens * pricing.cache_write_micro_usd_per_mtok
+        + cache_creation_tokens * cache_write_rate
     )
     if numerator <= 0:
         return 0
@@ -226,6 +238,17 @@ def _clamp01(v: float) -> float:
     return max(0.0, min(1.0, float(v)))
 
 
+# The reply names each trait's evidence with a short code; the stored reading uses the long name.
+# Short keys and codes cut the reply by about a fifth, and the reply's length is most of the wait.
+EVIDENCE_CODES: dict[str, str] = {
+    "seen": "observed_visual",
+    "sensor": "sensor_fused",
+    "class": "inferred_from_object_class",
+    "prior": "prior_default",
+    "unknown": "unknown",
+}
+
+
 def _build_compact_wire_schema() -> dict[str, Any]:
     """Compact Anthropic constrained-decoding JSON schema (<grammar size cap) capturing
     only semantic vision judgements; deterministic geometry/palette/hash/provenance fields
@@ -233,20 +256,11 @@ def _build_compact_wire_schema() -> dict[str, Any]:
     axis_obj: dict[str, Any] = {
         "type": "object",
         "additionalProperties": False,
-        "required": ["value", "confidence", "evidence_basis"],
+        "required": ["v", "c", "e"],
         "properties": {
-            "value": {"type": "number"},
-            "confidence": {"type": "number"},
-            "evidence_basis": {
-                "type": "string",
-                "enum": [
-                    "observed_visual",
-                    "sensor_fused",
-                    "inferred_from_object_class",
-                    "prior_default",
-                    "unknown",
-                ],
-            },
+            "v": {"type": "number"},
+            "c": {"type": "number"},
+            "e": {"type": "string", "enum": list(EVIDENCE_CODES)},
         },
     }
     return {
@@ -257,6 +271,7 @@ def _build_compact_wire_schema() -> dict[str, Any]:
             "ip_risk_level",
             "screen_recapture_risk",
             "object_category_generic",
+            "known_kind",
             "topology_tags",
             "specular_proxy",
             "micro_roughness_proxy",
@@ -281,6 +296,7 @@ def _build_compact_wire_schema() -> dict[str, Any]:
             },
             "screen_recapture_risk": {"type": "number"},
             "object_category_generic": {"type": "string"},
+            "known_kind": {"type": "string"},
             "topology_tags": {
                 "type": "array",
                 "items": {
@@ -489,14 +505,17 @@ def _hydrate_compact_wire_to_ir_dict(
         "acoustic_resonance",
     ):
         a = axes_raw.get(ax_name, {})
-        val = _clamp01(float(a.get("value", 0.5)))
-        conf = _clamp01(float(a.get("confidence", 0.5)))
+        val = _clamp01(float(a.get("value", a.get("v", 0.5))))
+        conf = _clamp01(float(a.get("confidence", a.get("c", 0.5))))
         half = max(0.04, (1.0 - conf) * 0.25)
         axes_out[ax_name] = {
             "value": round(val, 4),
             "ci": [round(_clamp01(val - half), 4), round(_clamp01(val + half), 4)],
             "confidence": round(conf, 4),
-            "evidence_basis": str(a.get("evidence_basis", "inferred_from_object_class")),
+            "evidence_basis": str(
+                a.get("evidence_basis")
+                or EVIDENCE_CODES.get(str(a.get("e")), "inferred_from_object_class")
+            ),
             "cues": [str(topo_tags[0])],
         }
 
@@ -633,22 +652,42 @@ async def _post_anthropic_messages(
     transport: httpx.AsyncBaseTransport | None,
     sleep_fn: Callable[[float], Awaitable[None]],
     rng: random.Random,
+    client: httpx.AsyncClient | None = None,
+    on_text: Callable[[str], None] | None = None,
+    timing: dict[str, int] | None = None,
 ) -> tuple[dict[str, Any], str | None, int]:
-    """Shared hardened POST helper for Anthropic Messages API with effort-fallback and retry discipline."""
+    """Shared hardened POST helper for Anthropic Messages API with effort-fallback and retry discipline.
+
+    With `on_text` the reply is streamed: `on_text` gets the visible text so far each time it
+    grows, and the whole reply is still returned in the shape of a plain Messages reply.
+    `client` is a long-lived connection pool to reuse; without one a client is made per call.
+    `timing` receives `first_byte_ms` and `first_text_ms` for a streamed reply.
+    """
     headers = {
         "x-api-key": api_key,
         "anthropic-version": ANTHROPIC_API_VERSION,
         "content-type": "application/json",
     }
-    active_payload = payload
+    active_payload = payload if on_text is None else {**payload, "stream": True}
     t0 = time.perf_counter()
     last_error: Exception | None = None
     effort_fallback_attempted = False
 
-    async with httpx.AsyncClient(timeout=timeout_seconds, transport=transport) as client:
+    owned_client = client is None
+    if client is None:
+        client = httpx.AsyncClient(timeout=timeout_seconds, transport=transport)
+    try:
         for attempt in range(max_retries + 1):
             try:
-                resp = await client.post(endpoint_url, headers=headers, json=active_payload)
+                resp = await _send_messages_request(
+                    client, endpoint_url, headers, active_payload, on_text, t0, timing
+                )
+            except _StreamInterrupted as exc:
+                last_error = exc
+                if attempt < max_retries:
+                    await sleep_fn((0.4 * (2**attempt)) + rng.uniform(0.05, 0.25))
+                    continue
+                raise ProviderTransientError(f"Anthropic stream failed: {exc}") from exc
             except httpx.HTTPError as exc:
                 last_error = exc
                 if attempt < max_retries:
@@ -658,10 +697,7 @@ async def _post_anthropic_messages(
                 raise ProviderTransientError(f"Anthropic network error: {exc}") from exc
 
             body_text = resp.text
-            try:
-                body_json = resp.json()
-            except ValueError:
-                body_json = None
+            body_json = resp.body
 
             # NEVER retry enforced_spend_limit_reached under any HTTP status!
             if _is_spend_limit_error(body_text, body_json):
@@ -721,8 +757,162 @@ async def _post_anthropic_messages(
             latency_ms = int(round((time.perf_counter() - t0) * 1000))
             req_id = body_json.get("id") or resp.headers.get("request-id")
             return body_json, req_id, latency_ms
+    finally:
+        if owned_client:
+            await client.aclose()
 
     raise ProviderTransientError(f"Anthropic retries exhausted: {last_error}")
+
+
+def complete_top_level_fields(json_prefix: str) -> dict[str, Any]:
+    """The top-level fields of a JSON object that are already whole in a prefix of its text.
+
+    Used on a reply that is still streaming: a field counts only once the text has moved past
+    it, so a number that may still gain digits is never reported early.
+    """
+    decoder = json.JSONDecoder()
+    out: dict[str, Any] = {}
+    i = json_prefix.find("{")
+    if i < 0:
+        return out
+    i += 1
+    n = len(json_prefix)
+    blank = " \t\r\n"
+    while True:
+        while i < n and json_prefix[i] in blank + ",":
+            i += 1
+        if i >= n or json_prefix[i] != '"':
+            return out
+        try:
+            key, j = decoder.raw_decode(json_prefix, i)
+        except ValueError:
+            return out
+        while j < n and json_prefix[j] in blank:
+            j += 1
+        if j >= n or json_prefix[j] != ":":
+            return out
+        j += 1
+        while j < n and json_prefix[j] in blank:
+            j += 1
+        try:
+            value, k = decoder.raw_decode(json_prefix, j)
+        except ValueError:
+            return out
+        if k >= n:
+            return out
+        out[str(key)] = value
+        i = k
+
+
+class _StreamInterrupted(Exception):
+    """A streamed reply broke off or carried an error event before it finished."""
+
+
+@dataclass(slots=True)
+class _MessagesReply:
+    """What the retry loop needs from a reply, whether it was streamed or not."""
+
+    status_code: int
+    headers: httpx.Headers
+    text: str
+    body: dict[str, Any] | None
+
+    def json(self) -> Any:
+        if self.body is None:
+            raise ValueError("no JSON body")
+        return self.body
+
+
+async def _send_messages_request(
+    client: httpx.AsyncClient,
+    endpoint_url: str,
+    headers: dict[str, str],
+    payload: dict[str, Any],
+    on_text: Callable[[str], None] | None,
+    t0: float,
+    timing: dict[str, int] | None,
+) -> _MessagesReply:
+    """One attempt. A streamed 200 is folded back into the shape of a plain Messages reply."""
+    if on_text is None:
+        resp = await client.post(endpoint_url, headers=headers, json=payload)
+        try:
+            parsed = resp.json()
+        except ValueError:
+            parsed = None
+        return _MessagesReply(resp.status_code, resp.headers, resp.text, parsed)
+
+    async with client.stream("POST", endpoint_url, headers=headers, json=payload) as resp:
+        content_type = resp.headers.get("content-type", "")
+        if resp.status_code != 200 or "text/event-stream" not in content_type:
+            raw = (await resp.aread()).decode("utf-8", "replace")
+            try:
+                parsed = json.loads(raw)
+            except ValueError:
+                parsed = None
+            if resp.status_code == 200 and isinstance(parsed, dict):
+                # A plain JSON reply to a streaming request (a test double): report its text once.
+                whole = "".join(
+                    str(b.get("text", ""))
+                    for b in parsed.get("content", [])
+                    if isinstance(b, dict) and b.get("type") == "text"
+                )
+                if whole:
+                    on_text(whole)
+            return _MessagesReply(resp.status_code, resp.headers, raw, parsed)
+
+        message: dict[str, Any] = {}
+        usage: dict[str, Any] = {}
+        text_parts: list[str] = []
+        finished = False
+        async for line in resp.aiter_lines():
+            if not line.startswith("data:"):
+                continue
+            try:
+                event = json.loads(line[5:].strip())
+            except ValueError:
+                continue
+            kind = event.get("type")
+            if timing is not None and "first_byte_ms" not in timing:
+                timing["first_byte_ms"] = int(round((time.perf_counter() - t0) * 1000))
+            if kind == "message_start":
+                message = dict(event.get("message") or {})
+                usage.update(message.get("usage") or {})
+            elif kind == "content_block_delta":
+                delta = event.get("delta") or {}
+                if delta.get("type") == "text_delta":
+                    if timing is not None and "first_text_ms" not in timing:
+                        timing["first_text_ms"] = int(round((time.perf_counter() - t0) * 1000))
+                    text_parts.append(str(delta.get("text", "")))
+                    on_text("".join(text_parts))
+            elif kind == "message_delta":
+                message.update(event.get("delta") or {})
+                usage.update(event.get("usage") or {})
+            elif kind == "message_stop":
+                finished = True
+            elif kind == "error":
+                err = event.get("error") or {}
+                raise _StreamInterrupted(f"{err.get('type')}: {err.get('message')}")
+        if not finished:
+            raise _StreamInterrupted("stream ended before message_stop")
+        message["usage"] = usage
+        message["content"] = [{"type": "text", "text": "".join(text_parts)}]
+        return _MessagesReply(200, resp.headers, "", message)
+
+
+_SHARED_CLIENTS: dict[int, httpx.AsyncClient] = {}
+
+
+def _shared_client(timeout_seconds: float) -> httpx.AsyncClient:
+    """One connection pool per event loop, kept open between scans so a scan skips the TLS handshake."""
+    loop_id = id(asyncio.get_running_loop())
+    client = _SHARED_CLIENTS.get(loop_id)
+    if client is None or client.is_closed:
+        client = httpx.AsyncClient(
+            timeout=timeout_seconds,
+            limits=httpx.Limits(max_keepalive_connections=16, keepalive_expiry=300.0),
+        )
+        _SHARED_CLIENTS[loop_id] = client
+    return client
 
 
 class AnthropicClaudeVisionProvider:
@@ -741,6 +931,8 @@ class AnthropicClaudeVisionProvider:
         max_retries: int = 3,
         max_tokens: int = VISION_MAX_TOKENS,
         effort: str | None = "low",
+        thinking: str | None = None,
+        cache_ttl_1h: bool = False,
         transport: httpx.AsyncBaseTransport | None = None,
         sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
         rng: random.Random | None = None,
@@ -748,15 +940,20 @@ class AnthropicClaudeVisionProvider:
         # Read strictly from env if not explicitly injected by caller/test
         self._api_key = api_key if api_key is not None else os.getenv("ANTHROPIC_API_KEY")
         self.model_id = model_id
+        # The long prompt stays cached for an hour, so a scan after a quiet spell is not slow.
+        self._cache_ttl_1h = cache_ttl_1h
         self._endpoint_url = endpoint_url
         self._timeout_seconds = timeout_seconds
         self._max_retries = max_retries
         self._max_tokens = max_tokens
         self._effort = effort
+        # None leaves the model's default (adaptive thinking); "disabled" turns thinking off.
+        self._thinking = thinking
         self._transport = transport
         self._sleep_fn = sleep_fn
         self._rng = rng or random.Random()
         self._ir_schema = _build_compact_wire_schema()
+        self.last_timing: dict[str, int] = {}
 
     def build_request_payload(
         self,
@@ -767,9 +964,21 @@ class AnthropicClaudeVisionProvider:
         scale_cm_hint: float | None,
         sensor_depth_available: bool,
         origin_h3_cell: str | None,
+        known_kinds: list[tuple[str, str]] | None = None,
     ) -> dict[str, Any]:
         """Build Anthropic Messages API payload with ephemeral cache + image-then-text ordering."""
         b64_image = base64.b64encode(exif_stripped_webp).decode("ascii")
+        if known_kinds:
+            listing = "\n".join(f"{key} = {words}" for key, words in known_kinds)
+            known_block = (
+                "known_kinds (key = words describing a kind of object already in the index):\n"
+                f"{listing}\n"
+                "Set known_kind to the key of the entry that is the same kind of everyday object "
+                "as the foreground object. Colour, size, wear and material may differ; a merely "
+                'related object does not count. If no entry is the same kind, set known_kind to "none".\n'
+            )
+        else:
+            known_block = 'Set known_kind to "none".\n'
         user_prompt = (
             f"scan_id={scan_id}\n"
             f"sensor_depth_available={str(sensor_depth_available).lower()}\n"
@@ -777,6 +986,7 @@ class AnthropicClaudeVisionProvider:
             f"measured_aspect_ratio={precheck.aspect_ratio}\n"
             f"measured_solidity={precheck.solidity}\n"
             f"measured_symmetry={precheck.symmetry_score}\n"
+            f"{known_block}"
             "Extract the compact scanmon.ir.v1 JSON for the foreground object shown above."
         )
 
@@ -789,14 +999,18 @@ class AnthropicClaudeVisionProvider:
         if self._effort:
             output_config["effort"] = self._effort
 
-        return {
+        payload: dict[str, Any] = {
             "model": self.model_id,
             "max_tokens": self._max_tokens,
             "system": [
                 {
                     "type": "text",
                     "text": SYSTEM_PROMPT,
-                    "cache_control": {"type": "ephemeral"},
+                    "cache_control": (
+                        {"type": "ephemeral", "ttl": "1h"}
+                        if self._cache_ttl_1h
+                        else {"type": "ephemeral"}
+                    ),
                 }
             ],
             "messages": [
@@ -821,6 +1035,14 @@ class AnthropicClaudeVisionProvider:
             ],
             "output_config": output_config,
         }
+        if self._thinking:
+            payload["thinking"] = {"type": self._thinking}
+        return payload
+
+    # The pipeline may pass `on_partial` to hear the reply's fields as they are written, and
+    # `known_kinds` to have the model say which known kind of object this is.
+    supports_partial: bool = True
+    supports_known_kinds: bool = True
 
     async def extract_ir(
         self,
@@ -831,6 +1053,8 @@ class AnthropicClaudeVisionProvider:
         scale_cm_hint: float | None = None,
         sensor_depth_available: bool = False,
         origin_h3_cell: str | None = None,
+        on_partial: Callable[[dict[str, Any]], None] | None = None,
+        known_kinds: list[tuple[str, str]] | None = None,
     ) -> VisionToIRResult:
         if not self._api_key:
             raise ProviderAuthError(
@@ -844,8 +1068,21 @@ class AnthropicClaudeVisionProvider:
             scale_cm_hint=scale_cm_hint,
             sensor_depth_available=sensor_depth_available,
             origin_h3_cell=origin_h3_cell,
+            known_kinds=known_kinds,
         )
 
+        reported = 0
+
+        def _on_text(text_so_far: str) -> None:
+            nonlocal reported
+            if on_partial is None:
+                return
+            fields = complete_top_level_fields(text_so_far)
+            if len(fields) > reported:
+                reported = len(fields)
+                on_partial(fields)
+
+        timing: dict[str, int] = {}
         body_json, req_id, latency_ms = await _post_anthropic_messages(
             api_key=self._api_key,
             endpoint_url=self._endpoint_url,
@@ -855,6 +1092,24 @@ class AnthropicClaudeVisionProvider:
             transport=self._transport,
             sleep_fn=self._sleep_fn,
             rng=self._rng,
+            client=None if self._transport is not None else _shared_client(self._timeout_seconds),
+            on_text=_on_text,
+            timing=timing,
+        )
+        usage_now = body_json.get("usage", {}) or {}
+        self.last_timing = {**timing, "total_ms": latency_ms}
+        _TIMING_LOG.info(
+            "vision timing first_byte_ms=%s first_text_ms=%s total_ms=%s output_tokens=%s "
+            "input_tokens=%s cache_read=%s thinking=%s effort=%s known_kinds=%s",
+            timing.get("first_byte_ms"),
+            timing.get("first_text_ms"),
+            latency_ms,
+            usage_now.get("output_tokens"),
+            usage_now.get("input_tokens"),
+            usage_now.get("cache_read_input_tokens"),
+            self._thinking or "default",
+            self._effort,
+            len(known_kinds or []),
         )
 
         json_text = complete_text_or_raise(body_json, label="Anthropic vision")
@@ -862,6 +1117,13 @@ class AnthropicClaudeVisionProvider:
             raw_ir = json.loads(json_text)
         except ValueError as exc:
             raise ProviderSchemaError(f"Anthropic text block is not valid JSON: {exc}") from exc
+
+        picked = raw_ir.get("known_kind") if isinstance(raw_ir, dict) else None
+        known_kind = (
+            picked
+            if isinstance(picked, str) and any(picked == key for key, _ in known_kinds or [])
+            else None
+        )
 
         # Support both compact live wire JSON and full scanmon.ir.v1 mock payloads
         if isinstance(raw_ir, dict) and raw_ir.get("schema_version") != "scanmon.ir.v1":
@@ -902,6 +1164,7 @@ class AnthropicClaudeVisionProvider:
             cache_read_tokens=cache_read,
             cache_creation_tokens=cache_write,
             model_id=self.model_id,
+            cache_ttl_1h=self._cache_ttl_1h,
         )
         meta = ProviderMeta(
             provider_name=self.provider_name,
@@ -915,7 +1178,7 @@ class AnthropicClaudeVisionProvider:
             latency_ms=latency_ms,
             request_id=req_id,
         )
-        return VisionToIRResult(ir=ir, meta=meta)
+        return VisionToIRResult(ir=ir, meta=meta, known_kind=known_kind)
 
 
 # ---------------------------------------------------------------------------

@@ -33,7 +33,12 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from scanmon_gateway import __version__
 from scanmon_gateway.api.join_web import create_join_web_router
 from scanmon_gateway.api.rooms import create_rooms_router
-from scanmon_gateway.api.scan_jobs import ScanJob, ScanJobStore, seen_facts_from_ir
+from scanmon_gateway.api.scan_jobs import (
+    ScanJob,
+    ScanJobStore,
+    partial_seen_from_wire,
+    seen_facts_from_ir,
+)
 from scanmon_gateway.config import MAX_IMAGE_PIXELS, MAX_UPLOAD_BYTES, REPO_ROOT, GatewaySettings
 from scanmon_gateway.domain.compiler import (
     compile_creature_blueprint,
@@ -43,7 +48,11 @@ from scanmon_gateway.domain.compiler import (
 )
 from scanmon_gateway.domain.models import AbilityDAG
 from scanmon_gateway.domain.shell_worker import AsyncShellGenesisWorker
-from scanmon_gateway.domain.species_growth import ShellSynthesizerFn, route_and_compile_species
+from scanmon_gateway.domain.species_growth import (
+    ShellSynthesizerFn,
+    known_kinds_for_prompt,
+    route_and_compile_species,
+)
 from scanmon_gateway.domain.world_content import (
     EvolutionProposalRequest,
     build_species_evolutions,
@@ -192,6 +201,13 @@ def _build_default_provider(settings: GatewaySettings) -> VisionToIRProvider:
         return AnthropicClaudeVisionProvider(
             api_key=settings.anthropic_api_key,
             model_id=settings.anthropic_model,
+            effort=settings.vision_effort or None,
+            thinking=(
+                None
+                if settings.vision_thinking in {"", "default", "adaptive"}
+                else settings.vision_thinking
+            ),
+            cache_ttl_1h=settings.vision_cache_ttl == "1h",
         )
     return DeterministicFixtureVisionProvider()
 
@@ -238,7 +254,12 @@ def create_app(
         growth_repository = growth_repo
     vision_provider: VisionToIRProvider = provider or _build_default_provider(cfg)
     active_genesis_provider: OpusGenesisProvider | None = genesis_provider
-    if active_genesis_provider is None and not vision_provider.is_mock and cfg.anthropic_api_key:
+    if (
+        active_genesis_provider is None
+        and cfg.genesis_enabled
+        and not vision_provider.is_mock
+        and cfg.anthropic_api_key
+    ):
         active_genesis_provider = OpusGenesisSynthesizer(api_key=cfg.anthropic_api_key)
 
     # Allowed root directories for content-addressed GET /v1/shells/{sha256}.glb resolution
@@ -831,6 +852,7 @@ def create_app(
         target_room_code: str | None,
         on_stage: Callable[[str], None] | None = None,
         on_seen: Callable[[dict[str, Any]], None] | None = None,
+        on_partial_seen: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         """Run one scan from a checked image to the reply. Raises HTTPException on every refusal."""
         nonlocal in_flight_reserved_micro_usd
@@ -897,6 +919,7 @@ def create_app(
             scale_band=scale_band,
         )
         cache_hit = False
+        known_kind: str | None = None
         reserved_player_slot = False
         reserved_spend_micro = 0
 
@@ -938,6 +961,16 @@ def create_app(
             _stage("looking")
             if cached is not None:
                 cache_hit = True
+                # A photo read before is the kind of object it turned out to be then, whatever
+                # the label says, so it never starts a second species for the same thing.
+                species_of_scan = getattr(repository, "species_id_for_scan", None)
+                earlier_species = (
+                    species_of_scan(cached.source_scan_id) if species_of_scan is not None else None
+                )
+                if earlier_species and growth_repository is not None:
+                    earlier_tpl = growth_repository.get_species_template(earlier_species)
+                    if earlier_tpl is not None:
+                        known_kind = earlier_tpl.object_archetype_key
                 # Clone cached IR with fresh scan_id and current PDQ hash -> $0 inference, unique specimen identity!
                 ir = cached.ir.model_copy(
                     update={
@@ -963,6 +996,21 @@ def create_app(
                     request_id=f"cache_from_{cached.source_scan_id}",
                 )
             else:
+                extra_kwargs: dict[str, Any] = {}
+                if on_partial_seen is not None and getattr(
+                    vision_provider, "supports_partial", False
+                ):
+
+                    def _on_partial(fields: dict[str, Any]) -> None:
+                        early = partial_seen_from_wire(fields, precheck)
+                        if early is not None:
+                            on_partial_seen(early)
+
+                    extra_kwargs["on_partial"] = _on_partial
+                if getattr(vision_provider, "supports_known_kinds", False):
+                    extra_kwargs["known_kinds"] = known_kinds_for_prompt(
+                        growth_repository.list_global_discovery_index()
+                    )
                 try:
                     vision_result = await vision_provider.extract_ir(
                         precheck.exif_stripped_bytes,
@@ -971,6 +1019,7 @@ def create_app(
                         scale_cm_hint=scale_cm_hint,
                         sensor_depth_available=sensor_depth_available,
                         origin_h3_cell=origin_h3_cell,
+                        **extra_kwargs,
                     )
                 except SpendLimitReachedError as exc:
                     raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -983,6 +1032,7 @@ def create_app(
 
                 ir = vision_result.ir
                 meta = vision_result.meta
+                known_kind = getattr(vision_result, "known_kind", None)
 
             # 6. Inline Safety & IP Verdict Gate (zero image bytes ever persisted)
             if (
@@ -1049,6 +1099,7 @@ def create_app(
                     m1_rig_compat=m1_rig_compat,
                     defer_shell_synthesis=use_async_shell,
                     on_stage=_stage,
+                    known_kind=known_kind,
                 )
                 compiled_bp = growth_res.blueprint
                 compiled_m1_rig = growth_res.m1_playable_rig
@@ -1134,7 +1185,10 @@ def create_app(
         """Run a polled scan to its end. Every outcome lands in the job, never in a lost task."""
         try:
             result = await _execute_scan(
-                **scan_kwargs, on_stage=job.enter_stage, on_seen=job.set_seen
+                **scan_kwargs,
+                on_stage=job.enter_stage,
+                on_seen=job.set_seen,
+                on_partial_seen=job.set_partial_seen,
             )
         except HTTPException as exc:
             job.fail(exc.status_code, exc.detail)

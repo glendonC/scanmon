@@ -958,6 +958,14 @@ class PostgresDomainRepository:
         )
         self.record_cost_entry(meta=meta, scan_id=ir.scan_id, now=ts)
 
+    def species_id_for_scan(self, scan_id: str) -> str | None:
+        """The species the creature made from this scan belongs to, if one was made."""
+        row = self._driver.fetchone(
+            "SELECT species_id FROM creature_specimens WHERE scan_id = $1 LIMIT 1;",
+            (scan_id,),
+        )
+        return None if row is None else str(row["species_id"])
+
     def get_specimen_blueprint(self, specimen_id: str) -> CreatureBlueprint | None:
         row = self._driver.fetchone(
             "SELECT blueprint_json FROM creature_specimens WHERE specimen_id = $1;",

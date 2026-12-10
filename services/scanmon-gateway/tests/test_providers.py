@@ -15,6 +15,7 @@ from scanmon_gateway.providers.anthropic_claude import (
     ANTHROPIC_MESSAGES_URL,
     AnthropicClaudeVisionProvider,
     AnthropicSpeciesEnricher,
+    complete_top_level_fields,
     compute_anthropic_cost_micro_usd,
     get_claude_model_pricing,
 )
@@ -24,6 +25,7 @@ from scanmon_gateway.providers.base import (
     PayloadTooLargeError,
     ProviderAuthError,
     ProviderSchemaError,
+    ProviderTransientError,
     SpendLimitReachedError,
     run_image_precheck,
 )
@@ -518,3 +520,182 @@ def test_model_calls_leave_room_for_thinking_plus_the_reply():
     assert OPUS_GENESIS_MAX_TOKENS >= 8192
     assert AnthropicClaudeVisionProvider(api_key="test")._max_tokens == VISION_MAX_TOKENS
 
+
+
+def _sse(events: list[dict]) -> bytes:
+    return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
+
+
+STREAM_WIRE = {
+    "safety_verdict": "safe",
+    "ip_risk_level": "none",
+    "screen_recapture_risk": 0.03,
+    "object_category_generic": "glazed stoneware coffee mug",
+    "known_kind": "coffee_mug",
+    "topology_tags": ["hollow_vessel", "looped_handle"],
+    "specular_proxy": 0.62,
+    "micro_roughness_proxy": 0.34,
+    "translucency_class": "opaque",
+    "patina_wear_cues": ["kiln_speckle"],
+    "pattern_kind": "speckled",
+    "estimated_longest_axis_cm": 11.5,
+    "material_family_dist": {
+        "ceramic_mineral": 0.9, "metal_alloy": 0.02, "glass_crystalline": 0.04, "polymer_plastic": 0.01,
+        "elastomer_rubber": 0.01, "organic_fibrous": 0.01, "composite_hybrid": 0.01,
+    },
+    "physical_axes": {
+        axis: {"v": 0.64, "c": 0.8, "e": "seen"}
+        for axis in ("rigidity", "elasticity", "inertia_mass", "conductivity",
+                     "thermal_responsiveness", "optical_reflectivity", "acoustic_resonance")
+    },
+    "unknown_flags": [],
+}  # fmt: skip
+
+
+def _stream_events(text: str, *, finish: bool = True) -> list[dict]:
+    chunks = [text[i : i + 37] for i in range(0, len(text), 37)]
+    events: list[dict] = [
+        {
+            "type": "message_start",
+            "message": {
+                "id": "msg_stream_001",
+                "usage": {"input_tokens": 920, "output_tokens": 1, "cache_read_input_tokens": 6290},
+            },
+        },
+        {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+    ]
+    events += [
+        {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": c}}
+        for c in chunks
+    ]
+    if finish:
+        events += [
+            {"type": "content_block_stop", "index": 0},
+            {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 740}},
+            {"type": "message_stop"},
+        ]
+    return events
+
+
+def test_only_whole_fields_are_read_from_a_reply_that_is_still_being_written():
+    text = json.dumps(STREAM_WIRE)
+    assert complete_top_level_fields("") == {}
+    assert complete_top_level_fields('{"safety_verdict": "sa') == {}
+    # A value at the very end may still grow, so it waits for the next character.
+    assert complete_top_level_fields('{"screen_recapture_risk": 0.0') == {}
+    assert complete_top_level_fields('{"screen_recapture_risk": 0.03,') == {"screen_recapture_risk": 0.03}
+    cut = text.index('"topology_tags"')
+    early = complete_top_level_fields(text[: cut + 30])
+    assert list(early) == ["safety_verdict", "ip_risk_level", "screen_recapture_risk",
+                           "object_category_generic", "known_kind"]  # fmt: skip
+    assert complete_top_level_fields(text + " ") == STREAM_WIRE
+
+
+@pytest.mark.asyncio
+async def test_streamed_vision_reply_reports_fields_as_they_arrive_and_the_known_kind():
+    bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=_sse(_stream_events(json.dumps(STREAM_WIRE))),
+        )
+
+    provider = AnthropicClaudeVisionProvider(
+        api_key="sk-ant-test-key", transport=httpx.MockTransport(handler)
+    )
+    precheck = run_image_precheck(make_test_webp(fg_rgb=(188, 92, 60)))
+    partials: list[list[str]] = []
+    res = await provider.extract_ir(
+        precheck.exif_stripped_bytes,
+        "scn_stream_001",
+        precheck,
+        on_partial=lambda fields: partials.append(list(fields)),
+        known_kinds=[("coffee_mug", "mug cup coffee"), ("ball", "tennis sport")],
+    )
+    assert bodies[0]["stream"] is True and "thinking" not in bodies[0]
+    prompt_text = bodies[0]["messages"][0]["content"][1]["text"]
+    assert "coffee_mug = mug cup coffee" in prompt_text and "ball = tennis sport" in prompt_text
+    assert "known_kind" in bodies[0]["output_config"]["format"]["schema"]["required"]
+    assert partials[0] == ["safety_verdict"]
+    assert all(len(b) > len(a) for a, b in zip(partials, partials[1:]))
+    assert "physical_axes" in partials[-1]
+    assert res.known_kind == "coffee_mug"
+    assert res.ir.observed.object_category_generic == "glazed stoneware coffee mug"
+    # The short trait form of the live reply becomes the stored long form.
+    rigidity = res.ir.inferred.physical_axes.rigidity
+    assert (rigidity.value, rigidity.confidence, rigidity.evidence_basis) == (0.64, 0.8, "observed_visual")
+    axis_schema = bodies[0]["output_config"]["format"]["schema"]["properties"]["physical_axes"]
+    assert axis_schema["properties"]["rigidity"]["required"] == ["v", "c", "e"]
+    assert (res.meta.input_tokens, res.meta.output_tokens, res.meta.cache_read_tokens) == (920, 740, 6290)
+    assert res.meta.request_id == "msg_stream_001"
+    assert provider.last_timing["total_ms"] >= provider.last_timing["first_text_ms"] >= 0
+
+    # A kind that was not on the list given to the model is not trusted.
+    res_other = await provider.extract_ir(
+        precheck.exif_stripped_bytes, "scn_stream_002", precheck, known_kinds=[("ball", "tennis")]
+    )
+    assert res_other.known_kind is None
+    assert 'Set known_kind to "none"' in AnthropicClaudeVisionProvider(
+        api_key="k", thinking="disabled"
+    ).build_request_payload(
+        exif_stripped_webp=precheck.exif_stripped_bytes, scan_id="s", precheck=precheck,
+        scale_cm_hint=None, sensor_depth_available=False, origin_h3_cell=None,
+    )["messages"][0]["content"][1]["text"]  # fmt: skip
+
+
+@pytest.mark.asyncio
+async def test_a_stream_that_breaks_off_is_retried_then_reported():
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        whole = calls["n"] >= 2
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=_sse(_stream_events(json.dumps(STREAM_WIRE), finish=whole)),
+        )
+
+    async def no_sleep(_s: float) -> None:
+        return None
+
+    precheck = run_image_precheck(make_test_webp(fg_rgb=(188, 92, 60)))
+    provider = AnthropicClaudeVisionProvider(
+        api_key="sk-ant-test-key", transport=httpx.MockTransport(handler), sleep_fn=no_sleep
+    )
+    res = await provider.extract_ir(precheck.exif_stripped_bytes, "scn_stream_003", precheck)
+    assert calls["n"] == 2 and res.meta.output_tokens == 740
+
+    calls["n"] = -10
+    broken = AnthropicClaudeVisionProvider(
+        api_key="sk-ant-test-key", transport=httpx.MockTransport(handler), sleep_fn=no_sleep, max_retries=1
+    )
+    with pytest.raises(ProviderTransientError):
+        await broken.extract_ir(precheck.exif_stripped_bytes, "scn_stream_004", precheck)
+
+
+def test_one_hour_prompt_cache_is_requested_and_priced_at_twice_the_input_rate():
+    precheck = run_image_precheck(make_test_webp(fg_rgb=(188, 92, 60)))
+    args = dict(exif_stripped_webp=precheck.exif_stripped_bytes, scan_id="s", precheck=precheck,
+                scale_cm_hint=None, sensor_depth_available=False, origin_h3_cell=None)  # fmt: skip
+    short = AnthropicClaudeVisionProvider(api_key="k").build_request_payload(**args)
+    assert short["system"][0]["cache_control"] == {"type": "ephemeral"}
+    hour = AnthropicClaudeVisionProvider(
+        api_key="k", cache_ttl_1h=True, thinking="disabled"
+    ).build_request_payload(**args)
+    assert hour["system"][0]["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
+    assert hour["thinking"] == {"type": "disabled"}
+
+    pricing = get_claude_model_pricing("claude-haiku-5-5")
+    five_min = compute_anthropic_cost_micro_usd(
+        input_tokens=0, output_tokens=0, cache_creation_tokens=1_000_000, model_id="claude-haiku-5-5"
+    )
+    one_hour = compute_anthropic_cost_micro_usd(
+        input_tokens=0, output_tokens=0, cache_creation_tokens=1_000_000,
+        model_id="claude-haiku-5-5", cache_ttl_1h=True,
+    )  # fmt: skip
+    assert five_min == pricing.cache_write_micro_usd_per_mtok
+    assert one_hour == 2 * pricing.input_micro_usd_per_mtok > five_min

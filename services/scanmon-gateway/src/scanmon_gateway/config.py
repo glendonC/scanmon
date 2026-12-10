@@ -25,6 +25,14 @@ class GatewaySettings:
     vision_provider: str = "fixture"
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-haiku-5-5"
+    # Latency settings of the vision call. An empty thinking value leaves the model's default.
+    vision_effort: str = "low"
+    # "disabled": the photo reading never stops to think first (a measured 4 s stall when it did).
+    vision_thinking: str = "disabled"
+    # The long vision prompt is cached for an hour; "5m" keeps the short default.
+    vision_cache_ttl: str = "1h"
+    # Off: an object of an unseen kind gets a creature compiled by rules, with no design call.
+    genesis_enabled: bool = True
     daily_budget_usd: float = 2.50
     db_backend: str = "sqlite"  # "sqlite" | "postgres"
     database_url: str | None = None
@@ -74,6 +82,11 @@ class GatewaySettings:
             vision_provider=provider.strip().lower(),
             anthropic_api_key=api_key,
             anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5").strip(),
+            vision_effort=os.getenv("SCANMON_VISION_EFFORT", "low").strip().lower(),
+            vision_thinking=os.getenv("SCANMON_VISION_THINKING", "disabled").strip().lower(),
+            vision_cache_ttl=os.getenv("SCANMON_VISION_CACHE_TTL", "1h").strip().lower(),
+            genesis_enabled=os.getenv("SCANMON_GENESIS", "on").strip().lower()
+            not in {"0", "off", "false", "no"},
             daily_budget_usd=float(os.getenv("SCANMON_DAILY_BUDGET_USD", "2.50")),
             db_backend=db_backend,
             database_url=database_url,

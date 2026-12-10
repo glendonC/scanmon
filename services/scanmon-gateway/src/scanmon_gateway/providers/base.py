@@ -127,6 +127,9 @@ class VisionToIRResult:
 
     ir: PhysicalIR
     meta: ProviderMeta
+    # The kind of object, by archetype key, that the model picked from the list of known kinds
+    # it was given. None when it picked none, was given no list, or named a key not on it.
+    known_kind: str | None = None
 
 
 @runtime_checkable

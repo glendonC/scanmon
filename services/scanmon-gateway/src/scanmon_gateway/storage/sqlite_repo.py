@@ -739,6 +739,15 @@ class SQLiteRepository:
                 ),
             )
 
+    def species_id_for_scan(self, scan_id: str) -> str | None:
+        """The species the creature made from this scan belongs to, if one was made."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT species_id FROM creature_specimens WHERE scan_id = ? LIMIT 1",
+                (scan_id,),
+            ).fetchone()
+            return None if row is None else str(row["species_id"])
+
     def get_specimen_blueprint(self, specimen_id: str) -> CreatureBlueprint | None:
         with self._connect() as conn:
             row = conn.execute(

@@ -51,6 +51,7 @@ from scanmon_gateway.domain.species_growth import (
     build_topology_vector,
     compute_space_a_similarity,
     make_mock_shell_synthesizer,
+    known_kinds_for_prompt,
     normalize_object_archetype,
     route_and_compile_species,
 )
@@ -661,3 +662,68 @@ async def test_opus_synthesizer_never_retries_spend_limit() -> None:
             existing_species_names=[],
         )
     assert attempts == 1  # Strictly zero retries!
+
+
+# ---------------------------------------------------------------------------
+# One kind of object is one species, whatever words its label uses
+# ---------------------------------------------------------------------------
+
+BALL_AXES = {"rigidity": 0.35, "elasticity": 0.8, "inertia_mass": 0.2, "conductivity": 0.05,
+             "thermal_responsiveness": 0.3, "optical_reflectivity": 0.25, "acoustic_resonance": 0.2}  # fmt: skip
+
+
+def test_the_kind_of_object_is_read_from_its_name_not_from_a_trailing_description() -> None:
+    # Labels the vision model gave three scans of one drawn tennis ball.
+    key_a, tokens_a = normalize_object_archetype(
+        "yellow-green spherical ball with white curved seam lines"
+    )
+    key_b, _ = normalize_object_archetype(
+        "yellow-green spherical ball with white curved seam lines, tennis-style"
+    )
+    assert key_a == key_b == "ball"
+    assert "seam" in tokens_a and "ball" in tokens_a
+    assert normalize_object_archetype("white ceramic coffee mug with handle")[0] == "coffee_mug"
+    assert normalize_object_archetype("small round wooden box")[0] == "box"
+    assert normalize_object_archetype("vintage 35mm film camera")[0] == "film_camera"
+
+
+@pytest.mark.asyncio
+async def test_a_kind_picked_from_the_index_matches_whatever_the_label_says(tmp_path: Path) -> None:
+    repo = GrowthRepository(tmp_path / "growth.sqlite3")
+    mock_opus = DeterministicMockOpusGenesisProvider()
+    mock_shell = make_mock_shell_synthesizer(tmp_path / "shells")
+
+    async def scan(scan_id: str, category: str, known_kind: str | None):
+        return await route_and_compile_species(
+            ir=_mk_ir(
+                scan_id=scan_id,
+                category=category,
+                dominant_material="elastomer_rubber",
+                topologies=[("soft_cushioned", 0.8)],
+                axes=BALL_AXES,
+            ),
+            player_id="player_ball",
+            repo=repo,
+            genesis_provider=mock_opus,
+            shell_synthesizer=mock_shell,
+            shells_out_dir=tmp_path / "shells",
+            known_kind=known_kind,
+        )
+
+    first = await scan("scan_ball_1", "fuzzy tennis ball", None)
+    assert first.branch == "FIRST_DISCOVERY_GENESIS" and mock_opus.call_count == 1
+    kind = first.species_template.object_archetype_key
+    kinds = dict(known_kinds_for_prompt(repo.list_global_discovery_index()))
+    assert kind in kinds and "coffee_mug" in kinds
+
+    # Other words for the same ball: on its own the label would start a new species.
+    other_words = "yellow-green rubber sports ball with white seam curves"
+    assert normalize_object_archetype(other_words)[0] != kind
+    again = await scan("scan_ball_2", other_words, kind)
+    assert again.branch == "CORE_SPECIES_MATCH" and mock_opus.call_count == 1
+    assert again.species_template.species_id == first.species_template.species_id
+    assert again.space_a_similarity == 1.0
+
+    # A key that is not in the index is ignored: the label decides, as before.
+    unknown = await scan("scan_lamp_1", "brass desk lamp", "not_in_the_index")
+    assert unknown.branch == "FIRST_DISCOVERY_GENESIS" and mock_opus.call_count == 2

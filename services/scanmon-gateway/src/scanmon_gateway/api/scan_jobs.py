@@ -52,21 +52,102 @@ JOB_TTL_S: float = 900.0
 MAX_JOBS: int = 512
 
 
-def seen_facts_from_ir(ir: PhysicalIR) -> dict[str, Any]:
-    """The facts the vision model read off the photo, in a shape a client can reveal one by one."""
-    dist = ir.inferred.material_family_dist.model_dump()
-    materials = [
+def _top_materials(dist: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
         {"family": family, "share": round(float(share), 3)}
         for family, share in sorted(dist.items(), key=lambda kv: kv[1], reverse=True)
         if float(share) >= 0.05
     ][:3]
+
+
+def _palette_entry(lab_l: float, lab_a: float, lab_b: float, weight: float) -> dict[str, Any]:
+    x, y, z = cielab_to_xyz(lab_l, lab_a, lab_b)
+    r, g, b = xyz_to_linear_srgb(x, y, z)
+    rgb = tuple(linear_to_srgb_gamma(max(0.0, min(1.0, c))) for c in (r, g, b))
+    return {"hex": srgb_to_hex(rgb), "weight": round(weight, 3)}
+
+
+def _unit(value: Any) -> float:
+    return max(0.0, min(1.0, float(value)))
+
+
+def _axis_field(axis: dict[str, Any], long_key: str, short_key: str) -> Any:
+    """A trait's field under its long name or the short one the live reply uses."""
+    return axis.get(long_key, axis.get(short_key, 0.5))
+
+
+def partial_seen_from_wire(fields: dict[str, Any], precheck: Any) -> dict[str, Any] | None:
+    """Facts to share while the vision reply is still being written, or None for nothing yet.
+
+    `fields` holds the top-level fields of the model's reply that are already whole. Nothing is
+    shared until both verdicts are in and the object passes, the same gate the full reply meets.
+    The result has the shape of `seen_facts_from_ir` with only the facts known so far, plus
+    `"partial": True`.
+    """
+    if fields.get("safety_verdict") != "safe":
+        return None
+    if fields.get("ip_risk_level") not in ("none", "brand_logo"):
+        return None
+    seen: dict[str, Any] = {"partial": True}
+    try:
+        seen["palette"] = [
+            _palette_entry(
+                round(float(c.L), 2),
+                round(float(c.a), 2),
+                round(float(c.b), 2),
+                round(float(c.area_weight), 4),
+            )
+            for c in list(getattr(precheck, "palette_cielab", []))[:4]
+        ]
+        label = fields.get("object_category_generic")
+        if isinstance(label, str) and label.strip():
+            seen["object_label"] = label.strip()
+        if "estimated_longest_axis_cm" in fields:
+            seen["longest_axis_cm"] = round(
+                max(1.0, min(500.0, float(fields["estimated_longest_axis_cm"]))), 1
+            )
+        surface: dict[str, Any] = {}
+        if isinstance(fields.get("translucency_class"), str):
+            surface["translucency"] = fields["translucency_class"]
+        if isinstance(fields.get("pattern_kind"), str):
+            surface["pattern"] = fields["pattern_kind"]
+        if surface:
+            seen["surface"] = surface
+        raw_materials = fields.get("material_family_dist")
+        if isinstance(raw_materials, dict) and raw_materials:
+            shares = {k: max(0.0, float(v)) for k, v in raw_materials.items()}
+            total = sum(shares.values()) or 1.0
+            seen["materials"] = _top_materials({k: round(v / total, 4) for k, v in shares.items()})
+        raw_axes = fields.get("physical_axes")
+        if isinstance(raw_axes, dict) and all(axis in raw_axes for axis in PHYSICAL_AXIS_IDS):
+            seen["traits"] = [
+                {
+                    "id": axis,
+                    "value": round(round(_unit(_axis_field(raw_axes[axis], "value", "v")), 4), 3),
+                    "confidence": round(
+                        round(_unit(_axis_field(raw_axes[axis], "confidence", "c")), 4), 3
+                    ),
+                }
+                for axis in PHYSICAL_AXIS_IDS
+            ]
+    except (TypeError, ValueError, AttributeError):
+        # A reply that is still being written can hold a value of the wrong kind: wait for the
+        # whole reply, which is checked in full.
+        return None
+    return seen
+
+
+def seen_facts_from_ir(ir: PhysicalIR) -> dict[str, Any]:
+    """The facts the vision model read off the photo, in a shape a client can reveal one by one."""
+    materials = _top_materials(ir.inferred.material_family_dist.model_dump())
     palette: list[dict[str, Any]] = []
     for entry in ir.observed.palette_cielab:
         lab = entry.model_dump()
-        x, y, z = cielab_to_xyz(float(lab["L"]), float(lab["a"]), float(lab["b"]))
-        r, g, b = xyz_to_linear_srgb(x, y, z)
-        rgb = tuple(linear_to_srgb_gamma(max(0.0, min(1.0, c))) for c in (r, g, b))
-        palette.append({"hex": srgb_to_hex(rgb), "weight": round(float(lab["area_weight"]), 3)})
+        palette.append(
+            _palette_entry(
+                float(lab["L"]), float(lab["a"]), float(lab["b"]), float(lab["area_weight"])
+            )
+        )
     axes = ir.inferred.physical_axes
     traits = []
     for axis_id in PHYSICAL_AXIS_IDS:
@@ -116,6 +197,11 @@ class ScanJob:
         self.stages.append(
             {"id": stage_id, "label": SCAN_STAGES[stage_id], "at_ms": self._elapsed_ms()}
         )
+
+    def set_partial_seen(self, seen: dict[str, Any]) -> None:
+        """Facts known while the vision reply is still being written. The whole set replaces them."""
+        if self.status == "running" and not any(s["id"] == "seen" for s in self.stages):
+            self.seen = seen
 
     def set_seen(self, seen: dict[str, Any]) -> None:
         self.seen = seen

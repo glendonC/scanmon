@@ -419,6 +419,37 @@ def _singularize_token(word: str) -> str:
     return word
 
 
+# A label often ends in a description ("ball with white curved seam lines"): the kind of object
+# is named before these words, so the key is taken from what comes before them.
+_LABEL_QUALIFIER_SPLIT = re.compile(r"\b(?:with|featuring|having|containing|showing|that|which)\b")
+# Words about shape, size and style say nothing about what kind of object it is.
+_SHAPE_SIZE_WORDS: frozenset[str] = frozenset(
+    {
+        "spherical", "round", "rounded", "cylindrical", "rectangular", "square", "oval", "flat",
+        "curved", "small", "large", "tall", "short", "long", "thin", "thick", "mini", "big",
+        "style", "styled", "shaped", "sized", "type", "like", "generic", "simple", "plain",
+        "standard", "classic", "modern", "vintage", "old", "new",
+    }
+)  # fmt: skip
+
+
+def _head_noun_tokens(raw_category: str) -> list[str]:
+    """The functional words of the part of a label that names the object itself."""
+    head = raw_category.lower().split(",")[0]
+    head = _LABEL_QUALIFIER_SPLIT.split(head, maxsplit=1)[0]
+    head = re.sub(r"[\s\-]+", " ", re.sub(r"[^a-z0-9\s\-]", " ", head)).strip()
+    out: list[str] = []
+    for tok in head.split():
+        sing = _singularize_token(tok)
+        if len(tok) < 2 or tok in _MATERIAL_COLOR_STOPWORDS or sing in _MATERIAL_COLOR_STOPWORDS:
+            continue
+        if tok in _SHAPE_SIZE_WORDS or sing in _SHAPE_SIZE_WORDS:
+            continue
+        if sing not in out:
+            out.append(sing)
+    return out
+
+
 def normalize_object_archetype(raw_category: str) -> tuple[str, list[str]]:
     """Normalize `observed.object_category_generic` into `(object_archetype_key, semantic_tokens)`.
 
@@ -459,8 +490,10 @@ def normalize_object_archetype(raw_category: str) -> tuple[str, list[str]]:
         fallback = [_singularize_token(t) for t in raw_tokens if len(t) >= 2][-2:] or ["curio"]
         core_tokens = list(dict.fromkeys(fallback))
 
-    # Head noun is rightmost functional token in English noun phrases ("french press", "sewing machine")
-    key_parts = core_tokens[-2:] if len(core_tokens) >= 2 else core_tokens
+    # Head noun is rightmost functional token in English noun phrases ("french press", "sewing machine"),
+    # read from the part of the label that names the object, not from a trailing description.
+    head_tokens = _head_noun_tokens(raw_category) or core_tokens
+    key_parts = head_tokens[-2:] if len(head_tokens) >= 2 else head_tokens
     archetype_key = "_".join(key_parts)[:48].strip("_")
     archetype_key = re.sub(r"[^a-z0-9_]", "_", archetype_key)
     if len(archetype_key) < 2:
@@ -1897,6 +1930,30 @@ def _find_best_space_a_matches(
     return scored
 
 
+def known_kinds_for_prompt(
+    gdi_records: list[GlobalDiscoveryRecord], *, limit: int = 160
+) -> list[tuple[str, str]]:
+    """Every kind of object in the index as (archetype key, a few describing words).
+
+    The most sighted kinds come first, so a cap keeps the ones a new scan is most likely to be.
+    """
+    best: dict[str, GlobalDiscoveryRecord] = {}
+    for rec in gdi_records:
+        cur = best.get(rec.object_archetype_key)
+        if cur is None or rec.total_sightings > cur.total_sightings:
+            best[rec.object_archetype_key] = rec
+    ordered = sorted(best.values(), key=lambda r: (-r.total_sightings, r.object_archetype_key))
+    out: list[tuple[str, str]] = []
+    for rec in ordered[: max(0, limit)]:
+        words = [
+            feat[4:]
+            for feat, _w in sorted(rec.semantic_vector.items(), key=lambda kv: (-kv[1], kv[0]))
+            if feat.startswith("tok:") and feat[4:] != rec.object_archetype_key
+        ][:6]
+        out.append((rec.object_archetype_key, " ".join(words)))
+    return out
+
+
 async def route_and_compile_species(
     *,
     ir: PhysicalIR,
@@ -1909,11 +1966,16 @@ async def route_and_compile_species(
     m1_rig_compat: bool = False,
     defer_shell_synthesis: bool = False,
     on_stage: Callable[[str], None] | None = None,
+    known_kind: str | None = None,
 ) -> GrowthRouteResult:
     """Execute the Compounding Species Dual-Space 3-Branch Routing & Compilation pipeline.
 
     `on_stage` is told when the slow steps of a first discovery begin ("designing_species",
     "building_body"), so a waiting client can show what the server is really doing.
+
+    `known_kind` is the archetype key the vision model picked from the index as the same kind of
+    object. It is used only when the index really holds that key; the object is then that kind
+    whatever words its label happens to use.
     """
     if ir.integrity_attestation.safety_verdict != "safe":
         raise ValueError(
@@ -1928,13 +1990,20 @@ async def route_and_compile_species(
     dominant_material = ir.inferred.material_family_dist.dominant_family()
 
     # 2. Space A representation of the scanned object
+    gdi_records = repo.list_global_discovery_index()
     query_key, query_tokens = normalize_object_archetype(ir.observed.object_category_generic)
+    if (
+        known_kind
+        and known_kind != query_key
+        and any(rec.object_archetype_key == known_kind for rec in gdi_records)
+    ):
+        query_tokens = list(dict.fromkeys([known_kind] + query_tokens))[:20]
+        query_key = known_kind
     query_sem_vec = build_semantic_vector(query_key, query_tokens)
     query_topo_pairs = [(t.tag, t.confidence) for t in ir.observed.structural_topology]
     query_topo_vec = build_topology_vector(query_topo_pairs)
 
     # 3. Search Dual-Space Global Discovery Index
-    gdi_records = repo.list_global_discovery_index()
     ranked = _find_best_space_a_matches(
         query_key=query_key,
         query_sem_vec=query_sem_vec,
