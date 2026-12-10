@@ -224,11 +224,10 @@ func _test_lobby(res: Vector2, embedded: bool) -> void:
 	_check_common(lobby, res, tag)
 
 	# Front surface: code, QR, roster with portraits
-	var code_lbl := lobby.find_child("PartyCodeLabel", true, false) as Label
-	_assert(code_lbl != null and code_lbl.is_visible_in_tree() and code_lbl.text == "NYC1", "%s: party code NYC1 on the front surface" % tag)
-	if code_lbl != null:
-		var fs: int = code_lbl.get_theme_font_size("font_size")
-		_assert(fs >= DS.type_size(DS.Type.NUM_LG), "%s: party code is large (font %d)" % [tag, fs])
+	var code_disp := lobby.find_child("PartyCodeLabel", true, false)
+	_assert(code_disp is DS.DSCodeDisplay and (code_disp as Control).is_visible_in_tree() and (code_disp as DS.DSCodeDisplay).code == "NYC1", "%s: party code NYC1 on the front surface in the DS code display" % tag)
+	if code_disp is DS.DSCodeDisplay:
+		_assert((code_disp as Control).size.y >= DS.CODE_CELL.y - 0.5, "%s: party code is large (%d px cells)" % [tag, int((code_disp as Control).size.y)])
 	var qr := lobby.find_child("FireteamQRCode", true, false) as Control
 	_assert(qr != null and qr is DS.QRCodeView and qr.is_visible_in_tree(), "%s: QR invite is the ScanmonDS.QRCodeView on the front surface" % tag)
 	if qr != null:
@@ -239,10 +238,10 @@ func _test_lobby(res: Vector2, embedded: bool) -> void:
 		if n is Control and (n as Control).is_visible_in_tree():
 			if String(n.name).begins_with("FireteamMemberCard_"):
 				cards += 1
-			if String(n.name).begins_with("MemberPortrait"):
+			if String(n.name).begins_with("MemberPortrait") and n is DS.DSRosterRow:
 				portraits += 1
 	_assert(cards == 3, "%s: live roster shows 3 member cards (%d)" % [tag, cards])
-	_assert(portraits == 3, "%s: every member card carries a portrait tile (%d)" % [tag, portraits])
+	_assert(portraits == 3, "%s: every member card leads with a DS roster row and portrait tile (%d)" % [tag, portraits])
 
 	# Advanced drawer collapsed by default, no raw ws:// text up front
 	var drawer := lobby.find_child("AdvancedNetworkContent", true, false) as Control

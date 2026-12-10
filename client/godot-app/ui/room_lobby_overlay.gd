@@ -24,7 +24,6 @@ signal warp_to_peer_requested(peer_id: String, peer_name: String)
 const DEFAULT_PORT: int = 8787
 const PANEL_W: float = 960.0
 const LEFT_COL_W: float = 360.0
-const PORTRAIT_PX: float = 48.0
 const QR_PX: float = 116.0
 const COPY_FEEDBACK_S: float = 1.8
 const AUTH_DEFAULT: String = "Auth Failed: Check LAN Token"
@@ -71,7 +70,7 @@ var _btn_close: DS.DSButton = null
 var _left_v: VBoxContainer = null
 
 # Party card
-var _hero_code_lbl: Label = null
+var _hero_code: DS.DSCodeDisplay = null
 var _status_mark: StatusMark = null
 var _inline_status_lbl: Label = null
 var _player_input: LineEdit = null
@@ -270,9 +269,10 @@ func _build_party_card(parent: Control) -> void:
 	code_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(code_col)
 	code_col.add_child(_caption("Party code"))
-	_hero_code_lbl = DS.make_label("NYC1", DS.Type.DISPLAY, DS.INK)
-	_hero_code_lbl.name = "PartyCodeLabel"
-	code_col.add_child(_hero_code_lbl)
+	code_col.add_theme_constant_override("separation", DS.SPACE_SM)
+	_hero_code = DS.DSCodeDisplay.new().set_code("NYC1")
+	_hero_code.name = "PartyCodeLabel"
+	code_col.add_child(_hero_code)
 
 	var code_btns := DS.make_col(DS.SPACE_XS)
 	code_btns.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -514,8 +514,8 @@ func get_companion_invite_url() -> String:
 
 func _refresh_party_visuals() -> void:
 	var code := get_room_code()
-	if _hero_code_lbl != null:
-		_hero_code_lbl.text = code
+	if _hero_code != null:
+		_hero_code.set_code(code, maxi(4, code.length()))
 	if _qr_view != null:
 		_qr_view.set_payload(get_companion_invite_url())
 	if _qr_sub_lbl != null:
@@ -751,7 +751,6 @@ func _make_member_card(p: Dictionary) -> DS.DSCard:
 	var peer_id: String = String(p.get("player_id", p.get("peer_id", "")))
 	var pname: String = String(p.get("player_name", p.get("name", "Trainer")))
 	var species: String = String(p.get("species_name", p.get("display_name", "Kilnmug")))
-	var species_id: String = String(p.get("species_id", "species_" + species.to_lower().replace(" ", "_")))
 	var bp: Dictionary = p.get("blueprint", {}) if typeof(p.get("blueprint", null)) == TYPE_DICTIONARY else {}
 	var bp_tax: Dictionary = bp.get("taxonomy", {}) if typeof(bp.get("taxonomy", null)) == TYPE_DICTIONARY else {}
 	var mat_id: String = String(p.get("dominant_material", bp_tax.get("dominant_material", "ceramic_mineral")))
@@ -763,68 +762,41 @@ func _make_member_card(p: Dictionary) -> DS.DSCard:
 	var pal := UIKit.get_material_palette(mat_id)
 	var safe_name := pname.replace(" ", "_")
 
-	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_MD, DS.SPACE_MD)
+	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_XS, DS.SPACE_XS)
 	card.name = "FireteamMemberCard_%s" % safe_name
-	card.body.add_theme_constant_override("separation", DS.SPACE_MD)
+	card.body.add_theme_constant_override("separation", DS.SPACE_SM)
 
-	var row := DS.make_row(DS.SPACE_MD)
-	card.body.add_child(row)
-
-	# Portrait: neutral square tile, the creature is the content
-	var tile := DS.make_plate(DS.INPUT, 0, 0)
-	tile.name = "MemberPortrait_%s" % safe_name
-	tile.custom_minimum_size = Vector2(PORTRAIT_PX, PORTRAIT_PX)
-	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(tile)
-	var p_tex: Texture2D = _resolve_portrait(bp)
-	if p_tex != null:
-		var tr := TextureRect.new()
-		tr.texture = p_tex
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tile.add_child(tr)
-	else:
-		var sil := Control.new()
-		sil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var mat_c: Color = pal.get("field", DS.INK_2)
-		sil.draw.connect(func():
-			UIKit.draw_species_silhouette(sil, species_id, sil.size * 0.5, 14.0, mat_c.lightened(0.20))
-		)
-		tile.add_child(sil)
-
-	var info := DS.make_col(DS.SPACE_XS)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(info)
-	var name_row := DS.make_row(DS.SPACE_SM)
-	info.add_child(name_row)
-	name_row.add_child(DS.make_label(pname, DS.Type.HEADING, DS.INK))
+	# Identity: the DS roster row (portrait tile, name, partner line, status on the right)
+	var sub_parts: Array[String] = ["Partner %s" % species, String(pal.get("label", "Scanmon")).capitalize()]
+	if is_first:
+		sub_parts.append("First discovery")
+	var ping_txt: String = ("%d ms" % ping_ms) if ping_ms > 0 else status_s.capitalize()
+	var status_txt: String
 	if is_self:
-		name_row.add_child(DS.make_stat_chip("You · leader" if _is_connected else "You"))
-	elif is_first:
-		name_row.add_child(DS.make_stat_chip("First discovery"))
-	var mat_label := String(pal.get("label", "Scanmon")).capitalize()
-	info.add_child(DS.make_label("Partner %s · %s" % [species, mat_label], DS.Type.BODY, DS.INK_2))
-
-	var where := DS.make_col(DS.SPACE_XS)
-	where.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(where)
-	var place := DS.make_label(district_s if not district_s.is_empty() else status_s, DS.Type.CAPTION, DS.INK_3)
-	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	where.add_child(place)
-	var ping_txt: String = "Host" if is_self else ("%d ms" % ping_ms if ping_ms > 0 else status_s.capitalize())
-	var live: bool = status_s == "LIVE" or status_s == "HOST"
-	var ping_lbl := DS.make_label(ping_txt, DS.Type.NUM, DS.INK if live else DS.INK_3)
-	ping_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	where.add_child(ping_lbl)
+		status_txt = "You · leader" if _is_connected else "You"
+	elif not district_s.is_empty():
+		status_txt = "%s · %s" % [district_s, ping_txt]
+	else:
+		status_txt = ping_txt
+	var row := DS.DSRosterRow.new().set_member(pname, " · ".join(sub_parts), _resolve_portrait(bp))
+	row.name = "MemberPortrait_%s" % safe_name
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_status(status_txt, is_self)
+	row.set_local(is_self)
+	card.body.add_child(row)
 
 	if not is_self:
 		var target_id: String = peer_id if not peer_id.is_empty() else pname.to_lower()
 		var target_name: String = pname
+		var acts_pad := MarginContainer.new()
+		acts_pad.add_theme_constant_override("margin_left", DS.SPACE_SM)
+		acts_pad.add_theme_constant_override("margin_right", DS.SPACE_SM)
+		acts_pad.add_theme_constant_override("margin_bottom", DS.SPACE_SM)
+		card.body.add_child(acts_pad)
 		var acts := DS.make_row(DS.SPACE_SM)
 		acts.name = "PeerActions"
-		card.body.add_child(acts)
+		acts_pad.add_child(acts)
 		var btn_pvp := DS.make_button("Challenge", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "", float(DS.BTN_H_SM))
 		btn_pvp.pressed.connect(func(): challenge_pvp_requested.emit(target_id, target_name))
 		acts.add_child(btn_pvp)
