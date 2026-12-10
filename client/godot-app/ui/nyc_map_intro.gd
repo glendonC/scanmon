@@ -272,16 +272,14 @@ class TacticalCalloutOverlay extends Control:
 				var ink: Color = DS.INK if bool(lp.get("strong", false)) else DS.INK_2
 				DS.draw_text(self, Rect2(r.position.x + 8.0, r.position.y, r.size.x - 16.0, r.size.y), String(lp["text"]).to_upper(), DS.Type.CAPTION, ink)
 
-	func _draw_marker(tile: Rect2, focused: bool, emphasis: bool, pip_col: Color) -> void:
+	func _draw_marker(tile: Rect2, focused: bool, emphasis: bool, _pip_col: Color) -> void:
+		## The ScanmonDS map marker (ds-02): one tile family for cities, landmarks and scouts.
+		var state: int = DS.MarkerState.IDLE
 		if focused:
-			DS.draw_plate(self, tile, DS.SIGNAL, DS.CLEAR)
-			DS.draw_pip(self, tile.get_center(), 6.0, DS.INK_ON_SIGNAL)
+			state = DS.MarkerState.SELECTED
 		elif emphasis:
-			DS.draw_plate(self, tile, DS.PLATE_HI, DS.HAIRLINE_HI)
-			DS.draw_pip(self, tile.get_center(), 6.0, DS.INK)
-		else:
-			DS.draw_plate(self, tile, DS.PLATE, DS.HAIRLINE_HI)
-			DS.draw_pip(self, tile.get_center(), 6.0, pip_col)
+			state = DS.MarkerState.CURRENT
+		DS.draw_map_marker(self, tile, "", state)
 
 
 # -----------------------------------------------------------------------------
@@ -562,8 +560,8 @@ var _selected_continent: String = "North America"
 var _presence_text: String = ""
 var _detail_card_key: String = ""
 
-const MARKER_TILE_LG: float = 16.0
-const MARKER_TILE_SM: float = 12.0
+const MARKER_TILE_LG: float = float(DS.MARKER_TILE)
+const MARKER_TILE_SM: float = float(DS.MARKER_TILE)
 const FOCUS_LABEL_H: int = 28
 const LABEL_GAP_PX: float = 6.0
 const DRAWER_MAX_W: float = 960.0
