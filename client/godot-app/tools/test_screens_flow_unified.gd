@@ -21,6 +21,7 @@ const FILES: Array[String] = [
 	"res://ui/scan_screen.gd",
 	"res://ui/emergence_screen.gd",
 	"res://ui/photo_mode_controller.gd",
+	"res://ui/mobile_touch_controls.gd",
 ]
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
 const TOUCH_RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0), Vector2(1206.0, 556.0)]
@@ -60,6 +61,8 @@ func _run() -> void:
 	await _test_flow_chrome_shared()
 	for res in RESOLUTIONS:
 		await _test_photo(res)
+	for res in TOUCH_RESOLUTIONS:
+		await _test_touch(res)
 
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	print("-----------------------------------------------------------------")
@@ -546,12 +549,28 @@ func _test_touch(res: Vector2) -> void:
 				pair_hits.append("%s x %s" % [keys[i], keys[j]])
 	_assert(pair_hits.is_empty(), "%s: touch targets do not overlap (%s)" % [tag, ", ".join(pair_hits)])
 
-	# One square family: action tiles are dock tiles at spec sizes, the strip is DS buttons.
-	for k in ["_btn_strike", "_btn_dodge", "_btn_lock_on"]:
+	# One square family: action tiles are ScanmonDS touch tiles at spec size, the strip is DS buttons.
+	for k in ["_btn_strike", "_btn_dodge", "_btn_lock_on", "_btn_interact"]:
 		var t: Variant = touch.get(k)
-		_assert(t is DS.DSDockTile and (t as Control).size == DS.DOCK_TILE, "%s: %s is a 64 x 72 dock tile" % [tag, k])
-	var it: Variant = touch.get("_btn_interact")
-	_assert(it is DS.DSDockTile and (it as Control).size == DS.DOCK_SWAP_TILE, "%s: interact is the 168 x 72 wide tile" % tag)
+		_assert(t is DS.DSTouchTile and (t as Control).size == TouchCls.ACTION_TILE and TouchCls.ACTION_TILE == Vector2(84.0, 68.0), "%s: %s is a ScanmonDS touch tile at the HUD touch dock size 84 x 68" % [tag, k])
+	var it := touch.get("_btn_interact") as Control
+	_assert(String(it.get("display_label")) == "TALK", "%s: interact shows only the verb, the world cue names the target (%s)" % [tag, it.get("display_label")])
+	touch.set_interact_action("[F] SPAR WITH MAYA")
+	_assert(String(it.get("display_label")) == "SPAR" and String(it.get("glyph")) == "burst", "%s: duel verbs drop the keycap and use the burst glyph" % tag)
+	touch.set_interact_action("Talk to Maya & Shutterhop")
+
+	# Contract C2 touch layer.
+	var zr: Dictionary = touch.get_zone_rects()
+	var zone_count: int = 0
+	for zk in zr.keys():
+		zone_count += (zr[zk] as Array).size()
+	_assert(zone_count == 6 and (zr["bottom_left"] as Array).size() == 1 and (zr["bottom_right"] as Array).size() == 4 and (zr["top_center"] as Array).is_empty() and (zr["top_left"] as Array).is_empty(), "%s: get_zone_rects reports stick, four tiles and the city plate, nothing top-left or top-center (%s)" % [tag, str(zr)])
+	# Clear of the Play HUD touch dock band (bottom 86 px plus one gap).
+	var dock_hits: Array[String] = []
+	for k in ["_btn_strike", "_btn_dodge", "_btn_lock_on", "_btn_interact"]:
+		if (targets[k] as Rect2).end.y > res.y - 94.0:
+			dock_hits.append(k)
+	_assert(dock_hits.is_empty(), "%s: action tiles stay above the HUD touch dock (%s)" % [tag, ", ".join(dock_hits)])
 	for k in ["_btn_city_nyc", "_btn_city_tokyo", "_btn_city_london", "_btn_city_seoul", "_btn_raid", "_btn_photo"]:
 		_assert(touch.get(k) is DS.DSButton, "%s: %s is a ScanmonDS button" % [tag, k])
 	var stick: Variant = touch.get("_thumbstick")

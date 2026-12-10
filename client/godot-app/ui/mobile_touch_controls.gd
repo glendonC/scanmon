@@ -1,29 +1,35 @@
+# ui-system: unified
 class_name MobileTouchControls
 extends Control
-## iOS / Mobile Touch Controls Overlay (Zenless Zone Zero / Leica Optical Craft).
+## Touch controls for phones and tablets, in the same square family as the desktop action dock.
 ##
-## Designed for effortless two-thumb play on physical iPhone 17 Pro (zero keyboard needed!)
-## while keeping >90% of sunlit NYC / Tokyo / London unobstructed:
-##   - Auto-visible on mobile/touch devices (`auto_show_on_mobile`), plus `set_force_visible()`
-##     for desktop preview & Metal 4.0 verification captures.
-##   - Left Floating Optical Virtual Thumbstick (`r = 64 px` aperture ring, 4 cardinal Leica ticks,
-##     `r = 24 px` geometric diamond nub with smooth spring-back) tracking multi-touch `touch_index`
-##     via `InputEventScreenTouch`/`InputEventScreenDrag` + mouse fallback in preview mode.
-##   - Right Ergonomic Action Arc positioned cleanly ABOVE `ScanmonHUD`'s `CombatPillDock`
-##     (ZERO overlap at both `1280x800` and iPhone 17 Pro landscape `1206x556`):
-##       * STRIKE medallion (`r = 34 px`, terracotta/specimen accent)
-##       * DODGE medallion (`r = 26 px`, optical cyan accent + cooldown ring)
-##       * LOCK-ON medallion (`r = 22 px`, Leica reticle + active target glow)
-##       * Context-sensitive glowing DUEL / INTERACT pill (hidden when label is empty)
-##   - Compact Top-Center 1-Tap Global City Switcher (`NYC` | `TOKYO` | `LONDON`) & Leica `PHOTO`
-##     Mode shutter strip cleanly docked below the HUD toast with zero HUD collisions.
+## - Shown on touch devices (`auto_show_on_mobile`) or on request (`set_force_visible`, for previews).
+## - Bottom left: a square virtual stick (`DS.draw_touch_stick`) that tracks one finger by touch index,
+##   with a mouse fallback for desktop previews.
+## - Bottom right, one row above the Play HUD touch dock: interact, lock, dodge and strike as 64 px
+##   `DSTouchTile`s. They fire on release inside the tile, exactly as before.
+## - The interact tile shows only the verb. The world cue already names the target, so the touch layer
+##   never repeats the prompt and never shows a keyboard keycap.
+## - Top right, clear of the squad and top-center zones: city, event and photo buttons (`DSButton`, 48 px).
+## - `get_zone_rects()` reports the visible controls by Play HUD zone (contract C2 touch layer).
 
-const UIKit = preload("res://ui/ui_theme_kit.gd")
+const DS = preload("res://ui/design_system.gd")
 
 const CITY_NYC: String = "nyc_manhattan_lower"
 const CITY_TOKYO: String = "tokyo_shibuya"
 const CITY_LONDON: String = "london_soho"
 const CITY_SEOUL: String = "seoul_hongdae"
+
+## Height kept free above the bottom edge for the Play HUD touch dock (18 px margin plus its 68 px tiles).
+const HUD_TOUCH_DOCK_BAND: float = 86.0
+## Action tiles match the Play HUD touch dock tiles (hud.gd, touch mode) so the two rows form one column grid.
+const ACTION_TILE: Vector2 = Vector2(84.0, 68.0)
+## Horizontal margin base shared with the Play HUD (ScanmonDS.compute_safe_margin_x with 22 px).
+const EDGE_MARGIN: float = 22.0
+const TILE_GAP: float = 8.0
+const STRIP_BTN_W: float = 96.0
+const STRIP_BTN_H: float = 48.0
+const DUEL_VERBS: PackedStringArray = ["SPAR", "DUEL", "BATTLE", "FIGHT", "CHALLENGE", "RAID"]
 
 signal move_vector_changed(vec: Vector2)
 signal strike_pressed
@@ -37,30 +43,29 @@ signal touch_mode_changed(enabled: bool)
 
 
 # =============================================================================
-# Inner Control 1: Left Floating Optical Virtual Thumbstick (Multi-Touch + Spring)
+# Virtual stick: square well, square knob, one finger by touch index
 # =============================================================================
 class OpticalThumbstick extends Control:
 	signal move_vector_changed(vec: Vector2)
 
-	const OUTER_RADIUS: float = 64.0
-	const KNOB_RADIUS: float = 24.0
 	const MAX_TRAVEL: float = 44.0
-	const PAD_SIZE: float = 140.0
+	const PAD_SIZE: float = 128.0
+	const HIT_GROW: float = 16.0
 
-	var accent_color: Color = UIKit.SIGNAL_TERRACOTTA
+	var accent_color: Color = DS.SIGNAL
 
 	var _active_touch_index: int = -1
 	var _mouse_dragging: bool = false
 	var _target_offset: Vector2 = Vector2.ZERO
 	var _visual_offset: Vector2 = Vector2.ZERO
 	var _move_vector: Vector2 = Vector2.ZERO
-	var _active_t: float = 0.0
 
 	func _ready() -> void:
 		custom_minimum_size = Vector2(PAD_SIZE, PAD_SIZE)
 		size = Vector2(PAD_SIZE, PAD_SIZE)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		set_process(false)
 
 	func get_move_vector() -> Vector2:
 		return _move_vector
@@ -76,7 +81,7 @@ class OpticalThumbstick extends Control:
 		_move_vector = Vector2.ZERO
 		if emit_sig and had_input:
 			move_vector_changed.emit(Vector2.ZERO)
-		queue_redraw()
+		_wake()
 
 	func _input(event: InputEvent) -> void:
 		if not is_visible_in_tree():
@@ -113,7 +118,7 @@ class OpticalThumbstick extends Control:
 	func _gui_input(event: InputEvent) -> void:
 		if not is_visible_in_tree():
 			return
-		# Desktop preview mouse fallback (skip synthetic touch-to-mouse emulation to avoid double handling)
+		# Desktop preview mouse fallback (touch-to-mouse emulation is skipped to avoid double handling).
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.device == InputEvent.DEVICE_ID_EMULATION:
@@ -134,365 +139,124 @@ class OpticalThumbstick extends Control:
 			accept_event()
 
 	func _point_hits_activation(global_pt: Vector2) -> bool:
-		var rect := get_global_rect()
-		var center := rect.position + rect.size * 0.5
-		return center.distance_to(global_pt) <= OUTER_RADIUS + 18.0
+		return get_global_rect().grow(HIT_GROW).has_point(global_pt)
 
 	func _update_from_global_point(global_pt: Vector2) -> void:
-		var local_pt := global_pt - get_global_rect().position
-		_update_from_local_point(local_pt)
+		_update_from_local_point(global_pt - get_global_rect().position)
 
 	func _update_from_local_point(local_pt: Vector2) -> void:
-		var center := size * 0.5
-		var delta := local_pt - center
+		var delta := local_pt - size * 0.5
 		var dist := delta.length()
 		var clamped := delta.limit_length(MAX_TRAVEL)
 		_target_offset = clamped
 		var norm := clamped / MAX_TRAVEL
-		# Tiny 8% inner deadzone for crisp optical zeroing
+		# 8 percent inner deadzone.
 		if dist < MAX_TRAVEL * 0.08:
 			norm = Vector2.ZERO
 		norm = norm.limit_length(1.0)
 		if norm.distance_squared_to(_move_vector) > 0.00002 or (norm == Vector2.ZERO and _move_vector != Vector2.ZERO):
 			_move_vector = norm
 			move_vector_changed.emit(_move_vector)
+		_wake()
+
+	func _wake() -> void:
+		set_process(true)
 		queue_redraw()
 
 	func _process(delta: float) -> void:
-		var target_act: float = 1.0 if is_dragging() else 0.0
-		var need_redraw: bool = false
-		if absf(_active_t - target_act) > 0.005:
-			_active_t = lerpf(_active_t, target_act, clampf(delta * 14.0, 0.0, 1.0))
-			need_redraw = true
+		# Knob spring: runs only until the knob settles, then sleeps.
 		var rate: float = 24.0 if is_dragging() else 15.0
 		if _visual_offset.distance_squared_to(_target_offset) > 0.04:
 			_visual_offset = _visual_offset.lerp(_target_offset, clampf(delta * rate, 0.0, 1.0))
-			need_redraw = true
-		elif _visual_offset != _target_offset:
-			_visual_offset = _target_offset
-			need_redraw = true
-		if need_redraw:
-			queue_redraw()
-
-	func _draw() -> void:
-		if size.x < 40.0 or size.y < 40.0:
-			return
-		var center := size * 0.5
-		var knob_pos := center + _visual_offset
-		var mag := clampf(_visual_offset.length() / MAX_TRAVEL, 0.0, 1.0)
-
-		# 1. Translucent Frosted Obsidian Halo (1:1 parity with Screen 1 Genshin-inspired thumbstick!)
-		var disc_bg := Color(0.05, 0.06, 0.08, 0.34 + 0.22 * _active_t)
-		draw_circle(center, OUTER_RADIUS, disc_bg)
-
-		# 2. Crisp 1px Warm Ivory aperture hairline ring (r = 64 px)
-		var ring_col := Color(UIKit.V3_IVORY.r, UIKit.V3_IVORY.g, UIKit.V3_IVORY.b, 0.32 + 0.36 * _active_t)
-		draw_arc(center, OUTER_RADIUS, 0.0, TAU, 64, ring_col, 1.2, true)
-
-		# 3. 4 minimal cardinal hairlines (zero noisy double-ring clutter)
-		var tick_col := Color(UIKit.V3_IVORY.r, UIKit.V3_IVORY.g, UIKit.V3_IVORY.b, 0.50 + 0.32 * _active_t)
-		for i in range(4):
-			var ang: float = float(i) * (PI * 0.5)
-			var dir := Vector2(cos(ang), sin(ang))
-			draw_line(center + dir * (OUTER_RADIUS - 7.0), center + dir * OUTER_RADIUS, tick_col, 1.15, true)
-
-		# 4. Directional Ember arc when tilted
-		if mag > 0.06:
-			var aim_ang: float = atan2(_visual_offset.y, _visual_offset.x)
-			var arc_col := UIKit.V3_EMBER.lightened(0.12)
-			arc_col.a = 0.50 + 0.50 * mag
-			draw_arc(center, OUTER_RADIUS, aim_ang - 0.50, aim_ang + 0.50, 20, arc_col, 2.4, true)
-			draw_circle(center, 2.2, UIKit.V3_HAIRLINE_HI)
-
-		# 5. Sleek luminous Warm Ivory spring-back thumb nub (r = 24 px, matches Screen 1!)
-		var nub_r: float = KNOB_RADIUS - _active_t * 1.2
-		draw_circle(knob_pos + Vector2(0.0, 3.0), nub_r, Color(0.01, 0.015, 0.025, 0.42))
-		var nub_fill := Color(UIKit.V3_IVORY.r, UIKit.V3_IVORY.g, UIKit.V3_IVORY.b, 0.86 + 0.12 * _active_t)
-		draw_circle(knob_pos, nub_r, nub_fill)
-		draw_arc(knob_pos, nub_r, 0.0, TAU, 36, Color(1.0, 1.0, 1.0, 0.90), 1.2, true)
-		draw_circle(knob_pos, 3.2, UIKit.V3_EMBER if _active_t > 0.25 else Color(0.06, 0.07, 0.10, 0.28))
-
-
-# =============================================================================
-# Inner Control 2: Tactile Circular Optical Action Medallion (STRIKE/DODGE/LOCK)
-# =============================================================================
-class OpticalActionMedallion extends Control:
-	signal pressed
-
-	var icon_kind: String = "strike"  # "strike" | "focus" | "dodge" | "lock_on"
-	var label_text: String = "STRIKE"
-	var radius: float = 34.0
-	var accent_color: Color = UIKit.SIGNAL_TERRACOTTA
-	var is_primary: bool = false
-	var is_active_toggle: bool = false
-	var cooldown_ratio: float = 0.0
-
-	var _touch_index: int = -1
-	var _hovered: bool = false
-	var _pressed_down: bool = false
-	var _press_t: float = 0.0
-	var _ripple_t: float = 1.0
-
-	func configure_medallion(
-		p_icon_kind: String,
-		p_label: String,
-		p_radius: float,
-		p_accent: Color,
-		p_primary: bool = false
-	) -> void:
-		icon_kind = p_icon_kind
-		label_text = p_label
-		radius = p_radius
-		accent_color = p_accent
-		is_primary = p_primary
-		var d: float = radius * 2.0
-		custom_minimum_size = Vector2(d, d)
-		size = Vector2(d, d)
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		queue_redraw()
-
-	func set_accent_color(col: Color) -> void:
-		accent_color = col
-		queue_redraw()
-
-	func set_mode_appearance(p_icon_kind: String, p_label: String) -> void:
-		icon_kind = p_icon_kind
-		label_text = p_label.to_upper()
-		queue_redraw()
-
-	func set_active_toggle(active: bool) -> void:
-		if is_active_toggle != active:
-			is_active_toggle = active
-			queue_redraw()
-
-	func set_cooldown_ratio(r: float) -> void:
-		var clamped := clampf(r, 0.0, 1.0)
-		if absf(clamped - cooldown_ratio) > 0.005:
-			cooldown_ratio = clamped
-			queue_redraw()
-
-	func _ready() -> void:
-		mouse_entered.connect(func():
-			_hovered = true
-			queue_redraw()
-		)
-		mouse_exited.connect(func():
-			_hovered = false
-			if _touch_index == -1:
-				_pressed_down = false
-			queue_redraw()
-		)
-
-	func _trigger_tap() -> void:
-		_ripple_t = 0.0
-		pressed.emit()
-		queue_redraw()
-
-	func _point_inside_circle(global_pt: Vector2) -> bool:
-		var rect := get_global_rect()
-		var center := rect.position + rect.size * 0.5
-		return center.distance_to(global_pt) <= radius + 6.0
-
-	func _input(event: InputEvent) -> void:
-		if not is_visible_in_tree():
-			return
-		if event is InputEventScreenTouch:
-			var st := event as InputEventScreenTouch
-			if st.pressed:
-				if _touch_index == -1 and _point_inside_circle(st.position):
-					_touch_index = st.index
-					_pressed_down = true
-					queue_redraw()
-					var vp := get_viewport()
-					if vp != null:
-						vp.set_input_as_handled()
-			elif st.index == _touch_index:
-				var fire := _point_inside_circle(st.position)
-				_touch_index = -1
-				_pressed_down = false
-				if fire:
-					_trigger_tap()
-				else:
-					queue_redraw()
-				var vp := get_viewport()
-				if vp != null:
-					vp.set_input_as_handled()
-
-	func _gui_input(event: InputEvent) -> void:
-		if not is_visible_in_tree():
-			return
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if mb.device == InputEvent.DEVICE_ID_EMULATION:
-				return
-			if mb.button_index == MOUSE_BUTTON_LEFT:
-				if mb.pressed:
-					_pressed_down = true
-					queue_redraw()
-					accept_event()
-				else:
-					var fire := _pressed_down and Rect2(Vector2.ZERO, size).has_point(mb.position)
-					_pressed_down = false
-					if fire:
-						_trigger_tap()
-					else:
-						queue_redraw()
-					accept_event()
-
-	func _process(delta: float) -> void:
-		var target_p: float = 1.0 if _pressed_down else 0.0
-		var need_redraw: bool = false
-		if absf(_press_t - target_p) > 0.005:
-			_press_t = lerpf(_press_t, target_p, clampf(delta * 22.0, 0.0, 1.0))
-			need_redraw = true
-		if _ripple_t < 1.0:
-			_ripple_t = minf(1.0, _ripple_t + delta * 3.4)
-			need_redraw = true
-		if need_redraw:
-			queue_redraw()
-
-	func _draw() -> void:
-		if size.x < 16.0 or size.y < 16.0:
-			return
-		var center := size * 0.5
-		var r: float = minf(size.x, size.y) * 0.5 - 1.5 - _press_t * 2.0
-
-		# Clean single-ring circular action button (matching desktop HUD restraint)
-		var base_bg: Color
-		if is_primary:
-			base_bg = Color(UIKit.V4_ACCENT.r, UIKit.V4_ACCENT.g, UIKit.V4_ACCENT.b, 0.92 if _hovered else 0.86)
-		elif is_active_toggle:
-			base_bg = UIKit.V4_INK_PRIMARY
 		else:
-			base_bg = UIKit.V4_SURFACE_HI if _hovered else UIKit.V4_GLASS
+			_visual_offset = _target_offset
+			set_process(false)
+		queue_redraw()
 
-		var rim_col: Color = Color(1.0, 1.0, 1.0, 0.35) if is_primary else (UIKit.V4_INK_PRIMARY if is_active_toggle else (UIKit.V4_HAIRLINE_HI if (_hovered or _pressed_down) else UIKit.V4_HAIRLINE))
-		UIKit.draw_anodized_medallion(self, center, r, base_bg, rim_col, Color(0, 0, 0, 0), 1.25)
-
-		# Live 360-degree Leica radial cooldown sweep arc
-		if cooldown_ratio > 0.01:
-			draw_circle(center, r - 1.0, Color(0.02, 0.03, 0.06, 0.48))
-			UIKit.draw_radial_cooldown_arc(self, center, r - 2.0, cooldown_ratio, accent_color.lightened(0.35), 2.4)
-
-		# Tactile tap ripple wave
-		if _ripple_t < 1.0:
-			var rip_r: float = lerpf(r * 0.65, r + 3.0, _ripple_t)
-			var rip_col := accent_color.lightened(0.40)
-			rip_col.a = (1.0 - _ripple_t) * 0.65
-			draw_arc(center, rip_r, 0.0, TAU, 36, rip_col, 1.5, true)
-
-		# Bespoke crisp vector iconography + compact tracked mono caption
-		var fg_alpha: float = 0.50 if cooldown_ratio > 0.01 else 1.0
-		var icon_col := Color(0.98, 0.97, 0.94, 0.96 * fg_alpha)
-		var accent_fg := accent_color.lightened(0.34)
-		accent_fg.a = 0.95 * fg_alpha
-
-		var mono_med := UIKit.font_mono_med()
-		match icon_kind:
-			"focus":
-				var ic := center + Vector2(0.0, -6.5)
-				UIKit.draw_optical_utility_icon(self, "focus", ic, 10.5, icon_col)
-				var fs: int = 8
-				var tw: float = mono_med.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-				draw_string(mono_med, Vector2(center.x - tw * 0.5, center.y + 16.5), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, icon_col)
-			"strike":
-				var ic := center + Vector2(0.0, -6.5)
-				# Dynamic ZZZ / optical slash + diamond kinetic core
-				draw_line(ic + Vector2(-9.5, 6.5), ic + Vector2(9.5, -7.0), icon_col, 2.2, true)
-				draw_line(ic + Vector2(-5.5, 8.5), ic + Vector2(10.0, -2.5), accent_fg, 1.4, true)
-				UIKit.draw_specimen_glyph(self, "diamond", ic + Vector2(-1.0, -1.0), 4.6, icon_col, 1.2, 0.0, true)
-				var fs: int = 8
-				var tw: float = mono_med.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-				draw_string(mono_med, Vector2(center.x - tw * 0.5, center.y + 16.5), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, icon_col)
-			"dodge":
-				var ic := center + Vector2(0.0, -5.0)
-				UIKit.draw_optical_utility_icon(self, "dodge", ic, 8.8, icon_col)
-				var fs: int = 7
-				var tw: float = mono_med.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-				draw_string(mono_med, Vector2(center.x - tw * 0.5, center.y + 13.5), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, icon_col)
-			_:
-				# Lock-On: precision Leica 4-corner optical reticle + center target diamond
-				var ic := center
-				var br: float = 8.5
-				var bl: float = 4.0
-				var lc := accent_fg if is_active_toggle else icon_col
-				draw_line(ic + Vector2(-br, -br), ic + Vector2(-br + bl, -br), lc, 1.5, true)
-				draw_line(ic + Vector2(-br, -br), ic + Vector2(-br, -br + bl), lc, 1.5, true)
-				draw_line(ic + Vector2(br, -br), ic + Vector2(br - bl, -br), lc, 1.5, true)
-				draw_line(ic + Vector2(br, -br), ic + Vector2(br, -br + bl), lc, 1.5, true)
-				draw_line(ic + Vector2(-br, br), ic + Vector2(-br + bl, br), lc, 1.5, true)
-				draw_line(ic + Vector2(-br, br), ic + Vector2(-br, br - bl), lc, 1.5, true)
-				draw_line(ic + Vector2(br, br), ic + Vector2(br - bl, br), lc, 1.5, true)
-				draw_line(ic + Vector2(br, br), ic + Vector2(br, br - bl), lc, 1.5, true)
-				UIKit.draw_specimen_glyph(self, "diamond", ic, 3.6, lc, 1.2, 0.0, is_active_toggle)
+	func _draw() -> void:
+		DS.draw_touch_stick(self, Rect2(Vector2.ZERO, size), _visual_offset / MAX_TRAVEL, is_dragging())
 
 
 # =============================================================================
-# Inner Control 3: Context-Sensitive Glowing Emerald DUEL / INTERACT Pill
+# Action tile: DSTouchTile drawing, tap on release inside (unchanged gesture)
 # =============================================================================
-class InteractActionPill extends Control:
-	signal pressed
-
-	const PILL_HEIGHT: float = 38.0
-	const EMERALD: Color = Color("#34D399")
-
+class TouchActionTile extends DS.DSTouchTile:
+	var is_active_toggle: bool = false
+	var accent_color: Color = DS.SIGNAL
 	var raw_label: String = ""
 	var display_label: String = ""
 
-	var _touch_index: int = -1
-	var _hovered: bool = false
-	var _pressed_down: bool = false
-	var _pulse_clock: float = 0.0
-	var _pop_t: float = 0.0
-
 	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		visible = false
 
-	func set_action_label(label: String) -> void:
-		raw_label = label.strip_edges()
-		if raw_label.is_empty():
+	func set_accent_color(col: Color) -> void:
+		accent_color = col
+
+	func set_mode_appearance(p_glyph: String, p_label: String) -> void:
+		glyph = p_glyph
+		label = p_label.to_upper()
+		queue_redraw()
+
+	func set_active_toggle(is_on: bool) -> void:
+		is_active_toggle = is_on
+		set_active(is_on)
+
+	func set_cooldown_ratio(r: float) -> void:
+		set_cooldown(r)
+
+	func set_action_label(text: String) -> void:
+		## Interact tile: keeps only the verb (the world cue names the target), never a keycap.
+		raw_label = text.strip_edges()
+		var cleaned := _strip_key_tags(raw_label)
+		if cleaned.is_empty():
 			display_label = ""
 			visible = false
-			_touch_index = -1
-			_pressed_down = false
+			_release_touch()
 			return
-		var cleaned := raw_label
-		# Cleanly strip ANY desktop "[F]" hotkey tag (leading or trailing) on touch pill while keeping informative text
-		cleaned = cleaned.replace("[F]", "").replace("[f]", "").strip_edges()
-		display_label = cleaned.to_upper()
-		if display_label.length() > 28:
-			display_label = display_label.left(27).strip_edges() + "…"
-		var f := UIKit.font_mono_med()
-		var tw: float = f.get_string_size(display_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-		var w: float = clampf(ceilf(tw + 44.0), 116.0, 256.0)
-		custom_minimum_size = Vector2(w, PILL_HEIGHT)
-		size = Vector2(w, PILL_HEIGHT)
-		if not visible:
-			_pop_t = 0.0
+		var verb := cleaned.get_slice(" ", 0).to_upper()
+		display_label = verb.left(8)
+		label = display_label
+		glyph = "burst" if DUEL_VERBS.has(verb) else "person"
 		visible = true
 		queue_redraw()
 
+	static func _strip_key_tags(text: String) -> String:
+		## Drops desktop key tags (an open bracket, up to five characters, a close bracket).
+		var out := text
+		var open_at: int = out.find(char(91))
+		while open_at >= 0:
+			var close_at: int = out.find(char(93), open_at)
+			if close_at < 0 or close_at - open_at > 6:
+				break
+			out = out.substr(0, open_at) + out.substr(close_at + 1)
+			open_at = out.find(char(91))
+		return out.strip_edges()
+
+	func _hit(global_pt: Vector2, grow: float) -> bool:
+		return get_global_rect().grow(grow).has_point(global_pt)
+
+	func _release_touch() -> void:
+		_touch_index = -1
+		if _down:
+			_down = false
+			queue_redraw()
+
 	func _input(event: InputEvent) -> void:
-		if not is_visible_in_tree():
+		if disabled or not is_visible_in_tree():
 			return
 		if event is InputEventScreenTouch:
 			var st := event as InputEventScreenTouch
 			if st.pressed:
-				if _touch_index == -1 and get_global_rect().grow(5.0).has_point(st.position):
+				if _touch_index == -1 and _hit(st.position, 6.0):
 					_touch_index = st.index
-					_pressed_down = true
+					_down = true
 					queue_redraw()
 					var vp := get_viewport()
 					if vp != null:
 						vp.set_input_as_handled()
 			elif st.index == _touch_index:
-				var fire := get_global_rect().grow(8.0).has_point(st.position)
-				_touch_index = -1
-				_pressed_down = false
-				queue_redraw()
+				var fire := _hit(st.position, 8.0)
+				_release_touch()
 				if fire:
 					pressed.emit()
 				var vp := get_viewport()
@@ -500,7 +264,7 @@ class InteractActionPill extends Control:
 					vp.set_input_as_handled()
 
 	func _gui_input(event: InputEvent) -> void:
-		if not is_visible_in_tree():
+		if disabled or not is_visible_in_tree():
 			return
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
@@ -508,168 +272,19 @@ class InteractActionPill extends Control:
 				return
 			if mb.button_index == MOUSE_BUTTON_LEFT:
 				if mb.pressed:
-					_pressed_down = true
+					_down = true
 					queue_redraw()
-					accept_event()
 				else:
-					var fire := _pressed_down and Rect2(Vector2.ZERO, size).has_point(mb.position)
-					_pressed_down = false
+					var fire := _down and Rect2(Vector2.ZERO, size).has_point(mb.position)
+					_down = false
 					queue_redraw()
 					if fire:
 						pressed.emit()
-					accept_event()
-
-	# Static v4 prompt pill - redraws only on input/label change (0 idle redraws!).
-
-	func _draw() -> void:
-		if not visible or size.x < 40.0 or size.y < 18.0:
-			return
-		var inset: float = 1.0 if _pressed_down else 0.0
-		var r := Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0))
-
-		# Clean v4 Warm Ivory contextual prompt plate (zero neon mint border!)
-		UIKit.draw_v4_plate(self, r, UIKit.V4_RADIUS_MD, UIKit.V4_INK_PRIMARY, UIKit.V4_INK_PRIMARY, 1.0, 0.24)
-
-		var cy := r.position.y + r.size.y * 0.5
-		var gx := r.position.x + 17.0
-		draw_circle(Vector2(gx, cy), 3.4, UIKit.V4_ACCENT)
-
-		var med := UIKit.font_medium()
-		var base_y := cy + (med.get_ascent(11) - med.get_descent(11)) * 0.5 - 0.5
-		draw_string(med, Vector2(gx + 11.0, base_y), display_label, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 38.0, 11, UIKit.V4_BG_SOLID)
+				accept_event()
 
 
 # =============================================================================
-# Inner Control 4: Sleek Compact City Switcher & Photo Shutter Mini-Pill
-# =============================================================================
-class StripMiniPill extends Control:
-	signal pressed
-
-	var caption: String = "NYC"
-	var accent_color: Color = Color("#DE7A56")
-	var is_active: bool = false
-	var show_camera_icon: bool = false
-
-	var _touch_index: int = -1
-	var _hovered: bool = false
-	var _pressed_down: bool = false
-
-	func configure_pill(p_caption: String, p_accent: Color, p_active: bool = false, p_camera_icon: bool = false) -> void:
-		caption = p_caption.to_upper()
-		accent_color = p_accent
-		is_active = p_active
-		show_camera_icon = p_camera_icon
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var f := UIKit.font_mono_med()
-		var tw: float = f.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-		var icon_w: float = 16.0 if show_camera_icon else 0.0
-		var w: float = ceilf(maxf(44.0, tw + 18.0 + icon_w))
-		custom_minimum_size = Vector2(w, 24.0)
-		size = Vector2(w, 24.0)
-		queue_redraw()
-
-	func set_active(active: bool) -> void:
-		if is_active != active:
-			is_active = active
-			queue_redraw()
-
-	func _ready() -> void:
-		mouse_entered.connect(func():
-			_hovered = true
-			queue_redraw()
-		)
-		mouse_exited.connect(func():
-			_hovered = false
-			if _touch_index == -1:
-				_pressed_down = false
-			queue_redraw()
-		)
-
-	func _input(event: InputEvent) -> void:
-		if not is_visible_in_tree():
-			return
-		if event is InputEventScreenTouch:
-			var st := event as InputEventScreenTouch
-			if st.pressed:
-				if _touch_index == -1 and get_global_rect().grow(3.0).has_point(st.position):
-					_touch_index = st.index
-					_pressed_down = true
-					queue_redraw()
-					var vp := get_viewport()
-					if vp != null:
-						vp.set_input_as_handled()
-			elif st.index == _touch_index:
-				var fire := get_global_rect().grow(6.0).has_point(st.position)
-				_touch_index = -1
-				_pressed_down = false
-				queue_redraw()
-				if fire:
-					pressed.emit()
-				var vp := get_viewport()
-				if vp != null:
-					vp.set_input_as_handled()
-
-	func _gui_input(event: InputEvent) -> void:
-		if not is_visible_in_tree():
-			return
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if mb.device == InputEvent.DEVICE_ID_EMULATION:
-				return
-			if mb.button_index == MOUSE_BUTTON_LEFT:
-				if mb.pressed:
-					_pressed_down = true
-					queue_redraw()
-					accept_event()
-				else:
-					var fire := _pressed_down and Rect2(Vector2.ZERO, size).has_point(mb.position)
-					_pressed_down = false
-					queue_redraw()
-					if fire:
-						pressed.emit()
-					accept_event()
-
-	func _draw() -> void:
-		if size.x < 24.0 or size.y < 16.0:
-			return
-		var inset: float = 0.8 if _pressed_down else 0.0
-		var r := Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0))
-		var cy := r.position.y + r.size.y * 0.5
-
-		var bg: Color
-		var border: Color
-		var fg: Color
-		if is_active:
-			bg = UIKit.V4_INK_PRIMARY
-			border = UIKit.V4_INK_PRIMARY
-			fg = UIKit.V4_BG_SOLID
-		else:
-			bg = Color(1.0, 1.0, 1.0, 0.10) if _hovered else Color(1.0, 1.0, 1.0, 0.0)
-			border = Color(0, 0, 0, 0)
-			fg = UIKit.V4_INK_PRIMARY if _hovered else UIKit.V4_INK_SECONDARY
-
-		UIKit.draw_v4_plate(self, r, UIKit.V4_RADIUS_SM, bg, border, 1.0 if border.a > 0.01 else 0.0)
-
-		var f := UIKit.font_medium()
-		var tw: float = f.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-		var base_y := cy + (f.get_ascent(9) - f.get_descent(9)) * 0.5 - 0.5
-
-		if show_camera_icon:
-			var total_w: float = 13.0 + 4.5 + tw
-			var start_x: float = r.position.x + (r.size.x - total_w) * 0.5
-			var cam_rect := Rect2(Vector2(start_x, cy - 3.8), Vector2(12.5, 8.2))
-			draw_rect(cam_rect, fg, false, 1.2)
-			draw_rect(Rect2(Vector2(start_x + 2.4, cy - 5.4), Vector2(4.0, 1.8)), fg, true)
-			draw_arc(Vector2(start_x + 6.4, cy + 0.3), 2.3, 0.0, TAU, 14, fg, 1.2, true)
-			draw_string(f, Vector2(start_x + 16.5, base_y), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, fg)
-		else:
-			var tx := r.position.x + (r.size.x - tw) * 0.5
-			draw_string(f, Vector2(tx, base_y), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, fg)
-
-
-# =============================================================================
-# MobileTouchControls Root State & Lifecycle
+# Root state
 # =============================================================================
 var auto_show_on_mobile: bool = true
 var _force_visible: bool = false
@@ -677,27 +292,26 @@ var _active_city_id: String = CITY_NYC
 var _interact_label: String = ""
 var _photo_mode: bool = false
 var _control_mode: String = "synchro"
-var _accent_color: Color = UIKit.SIGNAL_TERRACOTTA
+var _accent_color: Color = DS.SIGNAL
 var _bound_hud: Node = null
 
 var _thumbstick: OpticalThumbstick = null
-var _btn_strike: OpticalActionMedallion = null
-var _btn_dodge: OpticalActionMedallion = null
-var _btn_lock_on: OpticalActionMedallion = null
-var _btn_interact: InteractActionPill = null
+var _btn_strike: TouchActionTile = null
+var _btn_dodge: TouchActionTile = null
+var _btn_lock_on: TouchActionTile = null
+var _btn_interact: TouchActionTile = null
 
 var _city_strip_panel: PanelContainer = null
-var _btn_city_nyc: StripMiniPill = null
-var _btn_city_tokyo: StripMiniPill = null
-var _btn_city_london: StripMiniPill = null
-var _btn_city_seoul: StripMiniPill = null
-var _btn_raid: StripMiniPill = null
-var _btn_photo: StripMiniPill = null
+var _btn_city_nyc: DS.DSButton = null
+var _btn_city_tokyo: DS.DSButton = null
+var _btn_city_london: DS.DSButton = null
+var _btn_city_seoul: DS.DSButton = null
+var _btn_raid: DS.DSButton = null
+var _btn_photo: DS.DSButton = null
 
 
 func _ready() -> void:
 	name = "MobileTouchControls"
-	UIKit.ensure_fonts()
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_controls()
@@ -726,97 +340,73 @@ func _on_viewport_size_changed() -> void:
 	_layout_controls()
 
 
+func _make_tile(node_name: String, glyph: String, caption: String) -> TouchActionTile:
+	var t := TouchActionTile.new()
+	t.name = node_name
+	t.configure(glyph, caption, ACTION_TILE.y)
+	t.custom_minimum_size = ACTION_TILE
+	t.size = ACTION_TILE
+	add_child(t)
+	return t
+
+
+func _make_strip_button(node_name: String, caption: String, glyph_dot: bool = false) -> DS.DSButton:
+	var b := DS.make_button(caption, DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "", STRIP_BTN_H, false, glyph_dot)
+	b.name = node_name
+	b.custom_minimum_size = Vector2(STRIP_BTN_W, STRIP_BTN_H)
+	return b
+
+
 func _build_controls() -> void:
-	# 1. Left Floating Optical Virtual Thumbstick
+	# 1. Virtual stick.
 	_thumbstick = OpticalThumbstick.new()
 	_thumbstick.name = "VirtualThumbstick"
 	_thumbstick.accent_color = _accent_color
 	_thumbstick.move_vector_changed.connect(func(v: Vector2): move_vector_changed.emit(v))
 	add_child(_thumbstick)
 
-	# 2. Right Ergonomic Action Arc (STRIKE, DODGE, LOCK-ON, Context-Sensitive DUEL/INTERACT)
-	_btn_strike = OpticalActionMedallion.new()
-	_btn_strike.name = "StrikeMedallion"
-	_btn_strike.configure_medallion("strike", "STRIKE", 34.0, _accent_color, true)
+	# 2. Action row: interact, lock, dodge, strike (strike sits under the right thumb).
+	_btn_strike = _make_tile("StrikeTile", "strike", "STRIKE")
 	_btn_strike.pressed.connect(func(): strike_pressed.emit())
-	add_child(_btn_strike)
-
-	_btn_dodge = OpticalActionMedallion.new()
-	_btn_dodge.name = "DodgeMedallion"
-	_btn_dodge.configure_medallion("dodge", "DODGE", 26.0, Color("#3EC8FF"), false)
+	_btn_dodge = _make_tile("DodgeTile", "dodge", "DODGE")
 	_btn_dodge.pressed.connect(func(): dodge_pressed.emit())
-	add_child(_btn_dodge)
-
-	_btn_lock_on = OpticalActionMedallion.new()
-	_btn_lock_on.name = "LockOnMedallion"
-	_btn_lock_on.configure_medallion("lock_on", "LOCK", 22.0, Color("#7FA8FF"), false)
+	_btn_lock_on = _make_tile("LockOnTile", "target", "LOCK")
 	_btn_lock_on.pressed.connect(func(): lock_on_pressed.emit())
-	add_child(_btn_lock_on)
-
-	_btn_interact = InteractActionPill.new()
-	_btn_interact.name = "InteractActionPill"
+	_btn_interact = _make_tile("InteractTile", "person", "")
+	_btn_interact.visible = false
 	_btn_interact.pressed.connect(func(): interact_pressed.emit())
-	add_child(_btn_interact)
 
-	# 3. Compact Top-Center 1-Tap Global City Switcher & Leica PHOTO Mode Strip
-	_city_strip_panel = PanelContainer.new()
+	# 3. City, event and photo buttons on one plate, top right.
+	_city_strip_panel = DS.make_plate(DS.PLATE, DS.SPACE_SM, DS.SPACE_SM)
 	_city_strip_panel.name = "CityPhotoStrip"
 	_city_strip_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_city_strip_panel.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_v4_panel(UIKit.V4_GLASS, UIKit.V4_HAIRLINE, UIKit.V4_RADIUS_MD, 4, 4, 8)
-	)
 	add_child(_city_strip_panel)
+	var grid := GridContainer.new()
+	grid.name = "CityPhotoGrid"
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", int(TILE_GAP))
+	grid.add_theme_constant_override("v_separation", int(TILE_GAP))
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_city_strip_panel.add_child(grid)
 
-	var strip_row := HBoxContainer.new()
-	strip_row.name = "CityPhotoRow"
-	strip_row.add_theme_constant_override("separation", 3)
-	strip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_city_strip_panel.add_child(strip_row)
-
-	_btn_city_nyc = StripMiniPill.new()
-	_btn_city_nyc.name = "CityPillNYC"
-	_btn_city_nyc.configure_pill("NYC", UIKit.SIGNAL_TERRACOTTA, true, false)
+	_btn_city_nyc = _make_strip_button("CityNYC", "NYC")
 	_btn_city_nyc.pressed.connect(func(): _on_city_pill_tapped(CITY_NYC))
-	strip_row.add_child(_btn_city_nyc)
-
-	_btn_city_tokyo = StripMiniPill.new()
-	_btn_city_tokyo.name = "CityPillTokyo"
-	_btn_city_tokyo.configure_pill("TOKYO", Color("#E84A78"), false, false)
+	grid.add_child(_btn_city_nyc)
+	_btn_city_tokyo = _make_strip_button("CityTokyo", "Tokyo")
 	_btn_city_tokyo.pressed.connect(func(): _on_city_pill_tapped(CITY_TOKYO))
-	strip_row.add_child(_btn_city_tokyo)
-
-	_btn_city_london = StripMiniPill.new()
-	_btn_city_london.name = "CityPillLondon"
-	_btn_city_london.configure_pill("LONDON", UIKit.OPTICAL_COBALT, false, false)
+	grid.add_child(_btn_city_tokyo)
+	_btn_city_london = _make_strip_button("CityLondon", "London")
 	_btn_city_london.pressed.connect(func(): _on_city_pill_tapped(CITY_LONDON))
-	strip_row.add_child(_btn_city_london)
-
-	_btn_city_seoul = StripMiniPill.new()
-	_btn_city_seoul.name = "CityPillSeoul"
-	_btn_city_seoul.configure_pill("SEOUL", UIKit.POISE_AMBER, false, false)
+	grid.add_child(_btn_city_london)
+	_btn_city_seoul = _make_strip_button("CitySeoul", "Seoul")
 	_btn_city_seoul.pressed.connect(func(): _on_city_pill_tapped(CITY_SEOUL))
-	strip_row.add_child(_btn_city_seoul)
-
-	var divider := ColorRect.new()
-	divider.name = "StripDivider"
-	divider.color = UIKit.HAIRLINE_IVORY
-	divider.custom_minimum_size = Vector2(1.0, 16.0)
-	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip_row.add_child(divider)
-
-	_btn_raid = StripMiniPill.new()
-	_btn_raid.name = "RaidBossPill"
-	_btn_raid.configure_pill("EVENT", UIKit.SHATTER_CRIMSON, false, false)
+	grid.add_child(_btn_city_seoul)
+	_btn_raid = _make_strip_button("RaidEvent", "Event")
 	_btn_raid.pressed.connect(func(): raid_boss_pressed.emit())
-	strip_row.add_child(_btn_raid)
-
-	_btn_photo = StripMiniPill.new()
-	_btn_photo.name = "PhotoModePill"
-	_btn_photo.configure_pill("PHOTO", UIKit.SIGNAL_TERRACOTTA, false, true)
+	grid.add_child(_btn_raid)
+	_btn_photo = _make_strip_button("PhotoMode", "Photo")
 	_btn_photo.pressed.connect(func(): set_photo_mode(not _photo_mode, true))
-	strip_row.add_child(_btn_photo)
+	grid.add_child(_btn_photo)
 
 	set_active_city(_active_city_id)
 	_layout_controls()
@@ -857,7 +447,7 @@ func set_control_mode(mode: String) -> void:
 	_control_mode = "trainer" if mode.strip_edges().to_lower() == "trainer" else "synchro"
 	if _btn_strike != null:
 		if _control_mode == "trainer":
-			_btn_strike.set_mode_appearance("focus", "FOCUS")
+			_btn_strike.set_mode_appearance("strike", "FOCUS")
 		else:
 			_btn_strike.set_mode_appearance("strike", "STRIKE")
 
@@ -1017,6 +607,30 @@ func _compute_safe_insets(vp_size: Vector2) -> Dictionary:
 	return {"left": left, "right": right, "top": top, "bottom": bottom}
 
 
+func get_zone_rects() -> Dictionary:
+	## Contract C2 touch layer: the visible touch controls in viewport pixels, by Play HUD zone.
+	## The stick owns bottom-left, the action row bottom-right; the city plate sits top right
+	## (its own `top_right` key, outside every Play HUD zone budget).
+	var out: Dictionary = {
+		"top_left": [] as Array[Rect2],
+		"top_center": [] as Array[Rect2],
+		"top_right": [] as Array[Rect2],
+		"bottom_left": [] as Array[Rect2],
+		"bottom_center": [] as Array[Rect2],
+		"bottom_right": [] as Array[Rect2],
+	}
+	if not is_visible_in_tree():
+		return out
+	if _thumbstick != null and _thumbstick.visible:
+		(out["bottom_left"] as Array).append(_thumbstick.get_global_rect())
+	for t in [_btn_interact, _btn_lock_on, _btn_dodge, _btn_strike]:
+		if t != null and (t as Control).visible:
+			(out["bottom_right"] as Array).append((t as Control).get_global_rect())
+	if _city_strip_panel != null and _city_strip_panel.visible:
+		(out["top_right"] as Array).append(_city_strip_panel.get_global_rect())
+	return out
+
+
 func _layout_controls() -> void:
 	var vp_sz := size
 	if vp_sz.x < 100.0 or vp_sz.y < 100.0:
@@ -1029,57 +643,31 @@ func _layout_controls() -> void:
 	var w: float = vp_sz.x
 	var h: float = vp_sz.y
 	var safe := _compute_safe_insets(vp_sz)
-	var sl: float = float(safe["left"])
-	var sr: float = float(safe["right"])
-	var st: float = float(safe["top"])
-	var sb: float = float(safe["bottom"])
+	var mx: float = DS.compute_safe_margin_x(w, EDGE_MARGIN)
+	var ml: float = mx + float(safe["left"])
+	var mr: float = mx + float(safe["right"])
+	var mt: float = float(DS.MARGIN) + float(safe["top"])
+	var mb: float = float(DS.MARGIN) + float(safe["bottom"])
 
-	# 1. Left Floating Optical Virtual Thumbstick (bottom-left safe zone, clear of HUD hint pill & top card)
+	# 1. Stick: bottom left, under the left thumb.
 	if _thumbstick != null:
-		var ts_sz := Vector2(OpticalThumbstick.PAD_SIZE, OpticalThumbstick.PAD_SIZE)
-		_thumbstick.size = ts_sz
-		_thumbstick.position = Vector2(
-			28.0 + sl,
-			clampf(h - 52.0 - sb - ts_sz.y, 168.0, h - ts_sz.y - 16.0)
-		)
+		var ts := Vector2(OpticalThumbstick.PAD_SIZE, OpticalThumbstick.PAD_SIZE)
+		_thumbstick.size = ts
+		_thumbstick.position = Vector2(roundf(ml), roundf(h - mb - ts.y))
 
-	# 2. Right Ergonomic Action Arc (strictly above ScanmonHUD CombatPillDock [y >= h - 114] & below Top-Right HUD [y <= 148])
-	var dock_ceiling: float = h - sb - 128.0
-	if _btn_strike != null:
-		var sc := Vector2(w - sr - 62.0, dock_ceiling - 34.0)
-		_btn_strike.size = Vector2(68.0, 68.0)
-		_btn_strike.position = sc - Vector2(34.0, 34.0)
+	# 2. Action row, right aligned, one gap above the Play HUD touch dock band.
+	var row_y: float = roundf(h - float(safe["bottom"]) - HUD_TOUCH_DOCK_BAND - float(DS.SPACE_MD) - ACTION_TILE.y)
+	var x: float = roundf(w - mr - ACTION_TILE.x)
+	for t in [_btn_strike, _btn_dodge, _btn_lock_on, _btn_interact]:
+		if t == null:
+			continue
+		var c := t as Control
+		c.size = ACTION_TILE
+		c.position = Vector2(x, row_y)
+		x -= ACTION_TILE.x + TILE_GAP
 
-	if _btn_dodge != null:
-		var dc := Vector2(w - sr - 138.0, dock_ceiling - 26.0)
-		_btn_dodge.size = Vector2(52.0, 52.0)
-		_btn_dodge.position = dc - Vector2(26.0, 26.0)
-
-	if _btn_lock_on != null:
-		var lc := Vector2(w - sr - 58.0, dock_ceiling - 106.0)
-		_btn_lock_on.size = Vector2(44.0, 44.0)
-		_btn_lock_on.position = lc - Vector2(22.0, 22.0)
-
-	if _btn_interact != null:
-		var iw: float = maxf(_btn_interact.size.x, _btn_interact.custom_minimum_size.x)
-		if iw < 40.0:
-			iw = 140.0
-		var ih: float = InteractActionPill.PILL_HEIGHT
-		_btn_interact.size = Vector2(iw, ih)
-		_btn_interact.position = Vector2(
-			w - sr - 108.0 - iw,
-			dock_ceiling - 74.0 - ih
-		)
-
-	# 3. Compact Top-Center 1-Tap Global City Switcher & Leica PHOTO Mode Strip (docked cleanly below toast)
+	# 3. City plate: top right, below the top margin, clear of the top-center zone.
 	if _city_strip_panel != null:
-		var strip_min := _city_strip_panel.get_combined_minimum_size()
-		var strip_w: float = maxf(strip_min.x, 232.0)
-		var strip_h: float = maxf(strip_min.y, 32.0)
-		_city_strip_panel.size = Vector2(strip_w, strip_h)
-		var centered_x: float = roundf((w - strip_w) * 0.5)
-		var min_clear_x: float = 354.0 + sl
-		var max_clear_x: float = w - 426.0 - sr - strip_w
-		if max_clear_x >= min_clear_x:
-			centered_x = clampf(centered_x, min_clear_x, max_clear_x)
-		_city_strip_panel.position = Vector2(centered_x, 56.0 + st)
+		var strip_sz := _city_strip_panel.get_combined_minimum_size()
+		_city_strip_panel.size = strip_sz
+		_city_strip_panel.position = Vector2(roundf(w - mr - strip_sz.x), roundf(mt))

@@ -15,6 +15,7 @@ const PlayerCtrlCls = preload("res://combat/player_controller.gd")
 const MobileTouchCls = preload("res://ui/mobile_touch_controls.gd")
 const HUDCls = preload("res://ui/hud.gd")
 const TitleScreenCls = preload("res://ui/title_screen.gd")
+const UnifiedDS = preload("res://ui/design_system.gd")
 
 var _passed: int = 0
 var _total: int = 0
@@ -331,13 +332,14 @@ func _test_mobile_touch_controls() -> void:
 					self_overlaps.append("%s x %s" % [keys[i], keys[j]])
 		_assert(self_overlaps.is_empty(), "[%s] ZERO pairwise overlaps among mobile controls (%s)" % [tag, ", ".join(self_overlaps)])
 
-		# Non-overlap against exact ScanmonHUD anchored zones!
+		# Non-overlap against the Play HUD zone budgets (contract C2, ScanmonDS.hud_zone_rects).
+		# In touch mode the stick owns bottom-left, so the ticker budget is not checked here.
+		var c2_zones: Dictionary = UnifiedDS.hud_zone_rects(vp_res)
 		var hud_zones := {
-			"hud_top_left_card": Rect2(20.0, 18.0, 326.0, 130.0),
-			"hud_top_toast": Rect2(vp_res.x * 0.5 - 228.0, 18.0, 456.0, 30.0),
-			"hud_top_right_rival_nav": Rect2(vp_res.x - 418.0, 18.0, 398.0, 130.0),
-			"hud_bottom_right_combat_dock": Rect2(vp_res.x - 430.0, vp_res.y - 114.0, 410.0, 96.0),
-			"hud_bottom_left_hint_bar": Rect2(20.0, vp_res.y - 44.0, 520.0, 26.0),
+			"hud_top_left": c2_zones["top_left"],
+			"hud_top_center": c2_zones["top_center"],
+			"hud_bottom_center": c2_zones["bottom_center"],
+			"hud_bottom_right": c2_zones["bottom_right"],
 		}
 		var hud_overlaps: Array[String] = []
 		for mk in rects.keys():
