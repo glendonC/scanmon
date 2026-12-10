@@ -265,7 +265,7 @@ class TacticalCalloutOverlay extends Control:
 			var r: Rect2 = lp["rect"]
 			if bool(lp.get("focus", false)):
 				DS.draw_plate(self, r, DS.PLATE, DS.HAIRLINE_HI)
-				DS.draw_text(self, Rect2(r.position.x + 12.0, r.position.y, r.size.x - 24.0, r.size.y - 2.0), String(lp["text"]), DS.Type.LABEL, DS.INK)
+				DS.draw_text(self, Rect2(r.position.x + 12.0, r.position.y, r.size.x - 24.0, r.size.y - 2.0), String(lp["text"]).to_upper(), DS.Type.CAPTION, DS.INK)
 				DS.draw_underline(self, r)
 			else:
 				DS.draw_plate(self, r)
@@ -280,6 +280,17 @@ class TacticalCalloutOverlay extends Control:
 		elif emphasis:
 			state = DS.MarkerState.CURRENT
 		DS.draw_map_marker(self, tile, "", state)
+
+
+## The "you are here" mark of a city cell: the same 8 px signal pip the current map marker carries.
+class HerePip extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(8.0, 8.0)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		DS.draw_pip(self, size * 0.5, 8.0, DS.SIGNAL)
 
 
 # -----------------------------------------------------------------------------
@@ -2566,6 +2577,10 @@ func _update_atlas_callout_projections(vp_sz: Vector2) -> void:
 		var sp: Vector2 = _map_camera.unproject_position(anc_3d)
 		if not _marker_point_free(sp, bounds, chrome):
 			continue
+		# A marker always carries a label: cities of other continents show no bare tile. They stay
+		# reachable through the continent tabs and by hovering their wedge on the disc.
+		if not labeled.has(cid):
+			continue
 		var cname: String = String(spec.get("name", cid))
 		var is_focus: bool = (cid == focus_cid)
 		var tile := _tile_rect(sp, MARKER_TILE_LG if (is_focus or cid == _atlas_active_city_id) else MARKER_TILE_SM)
@@ -2576,20 +2591,19 @@ func _update_atlas_callout_projections(vp_sz: Vector2) -> void:
 			"hit_rect": tile,
 			"visible": true,
 		})
-		if labeled.has(cid):
-			if is_focus:
-				labels.append(_focus_label_for(cname, tile, cid, cid))
-			else:
-				var l_sz := _caption_plate_size(cname)
-				labels.append({
-					"id": "city_" + cid,
-					"text": cname,
-					"rect": Rect2(Vector2(sp.x - l_sz.x * 0.5, tile.position.y - LABEL_GAP_PX - l_sz.y), l_sz),
-					"owner_id": cid,
-					"city_id": cid,
-					"focus": false,
-					"strong": cid == _atlas_active_city_id,
-				})
+		if is_focus:
+			labels.append(_focus_label_for(cname, tile, cid, cid))
+		else:
+			var l_sz := _caption_plate_size(cname)
+			labels.append({
+				"id": "city_" + cid,
+				"text": cname,
+				"rect": Rect2(Vector2(sp.x - l_sz.x * 0.5, tile.position.y - LABEL_GAP_PX - l_sz.y), l_sz),
+				"owner_id": cid,
+				"city_id": cid,
+				"focus": false,
+				"strong": cid == _atlas_active_city_id,
+			})
 
 	_solve_marker_layout([atlas_out], labels, chrome, bounds)
 
@@ -2626,7 +2640,9 @@ static func _caption_plate_size(text: String) -> Vector2:
 
 
 func _focus_label_for(text: String, owner_rect: Rect2, owner_id: String, city_id: String) -> Dictionary:
-	var w: float = ceilf((DS.text_size(text, DS.Type.LABEL).x + float(DS.SPACE_XL)) / 4.0) * 4.0
+	## The focused label is the same CAPTION caps as every other marker label; only its plate is
+	## taller, brighter and underlined.
+	var w: float = ceilf((DS.text_size(text.to_upper(), DS.Type.CAPTION).x + float(DS.SPACE_XL)) / 4.0) * 4.0
 	var h: float = float(FOCUS_LABEL_H)
 	var oc: Vector2 = owner_rect.get_center()
 	return {
@@ -2983,13 +2999,22 @@ func select_continent_tab(continent: String, open_atlas: bool = true) -> void:
 		cell.name = "CityPortalBtn_%s" % cid
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.body.add_theme_constant_override("separation", DS.SQUARE)
+		var n_row := DS.make_row(6)
+		n_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.body.add_child(n_row)
+		if is_here:
+			# The current city is marked like the map marker: one signal pip, no extra words.
+			var here := HerePip.new()
+			here.name = "CityHerePip"
+			n_row.add_child(here)
 		var n_lbl := DS.make_label(String(c_spec.get("name", cid)), DS.Type.LABEL, DS.INK)
 		n_lbl.name = "CityNameLbl"
+		n_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		n_lbl.clip_text = true
 		n_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		cell.body.add_child(n_lbl)
+		n_row.add_child(n_lbl)
 		var country_s: String = String(c_spec.get("country", ""))
-		var s_lbl := DS.make_label(("%s · Here" % country_s) if is_here else country_s, DS.Type.CAPTION, DS.INK_3)
+		var s_lbl := DS.make_label(country_s, DS.Type.CAPTION, DS.INK_3)
 		s_lbl.name = "CitySubLbl"
 		s_lbl.clip_text = true
 		s_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

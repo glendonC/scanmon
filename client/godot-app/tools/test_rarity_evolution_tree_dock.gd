@@ -604,7 +604,10 @@ func _test_full_main_controller_integration_and_zero_leaks() -> void:
 	_assert(w_disc != null and int(w_disc.get_disc_metrics().get("wedge_count", 0)) == 14 and w_disc.count_raw_primitives() == 0,
 		"MainController World Atlas mounts Floating 14-City Diorama Disc with 0 raw primitives")
 	mc.map_intro_screen.set_atlas_preview_state(-34.0, "nyc_manhattan_lower", 2.0, false)
-	_assert(mc.map_intro_screen.get_visible_label_rects().size() >= 10, "Floating World Disc projects clean zero-overlap city pills")
+	# The atlas draws a marker only where it also draws a label (the selected continent plus the
+	# current city), so the count is markers plus labels of those cities, not one tile per city.
+	var atlas_rects: int = mc.map_intro_screen.get_visible_label_rects().size()
+	_assert(atlas_rects >= 6 and atlas_rects % 2 == 0, "Floating World Disc projects labeled city markers (%d rects, one label per marker)" % atlas_rects)
 	mc.map_intro_screen.deactivate(true)
 	mc.apply_time_of_day("twilight")
 	var sky_m := mc._world_env.environment.sky.sky_material as ShaderMaterial

@@ -380,6 +380,27 @@ func _check_atlas(map: Control, vp: Vector2, tag: String) -> void:
 	var labels: Array[Rect2] = map.get_visible_label_rects()
 	_assert(labels.size() >= 8, "%s: projects city markers and labels (%d)" % [tag, labels.size()])
 	_pairwise_clear(labels, tag, "atlas labels or markers")
+	# Every atlas marker carries a label (no bare tiles), and city cells never cut their meta line.
+	var owners: Dictionary = {}
+	for lp in map._callout_overlay.label_plates:
+		owners[String(lp.get("owner_id", ""))] = true
+	var bare: int = 0
+	for al in map._callout_overlay.atlas_labels:
+		if not owners.has(String(al.get("city_id", ""))):
+			bare += 1
+	_assert(bare == 0, "%s: every atlas marker carries a label (%d bare)" % [tag, bare])
+	var cut: Array[String] = []
+	var here_pips: int = 0
+	for cid in map._continent_city_buttons.keys():
+		var cell: Control = map._continent_city_buttons[cid]
+		if cell.find_child("CityHerePip", true, false) != null:
+			here_pips += 1
+		var sub_lbl := cell.find_child("CitySubLbl", true, false) as Label
+		if sub_lbl != null and sub_lbl.is_visible_in_tree():
+			if sub_lbl.text.contains("·") or DS.text_size(sub_lbl.text.to_upper(), DS.Type.CAPTION).x > sub_lbl.size.x + 0.5:
+				cut.append(sub_lbl.text)
+	_assert(cut.is_empty(), "%s: city cell meta lines fit and carry the country alone %s" % [tag, str(cut)])
+	_assert(here_pips <= 1, "%s: at most one city cell carries the here pip (%d)" % [tag, here_pips])
 	_labels_clear_of_chrome(labels, chrome, vp, tag)
 	var card_r: Rect2 = map._atlas_hero_card.get_global_rect()
 	var margin_x: float = DS.compute_safe_margin_x(vp.x, float(DS.MARGIN))
