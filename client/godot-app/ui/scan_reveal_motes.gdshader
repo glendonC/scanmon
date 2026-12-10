@@ -64,15 +64,18 @@ void vertex() {
 	// The burst: out from the creature's middle, slowed by the air, pulled down.
 	float bt = max(dt, 0.0);
 	float az = s * 6.2831 * 5.0 + h2 * 3.0;
-	float el = mix(-0.15, 1.15, h1);
+	// Directions are spread evenly over the sphere from a little under level to straight up, and
+	// each square starts at its own distance, already moving: the burst is wide from its first
+	// frame instead of a bright clump over the creature.
+	float el = asin(mix(-0.22, 0.97, h1));
 	vec3 dir = normalize(vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el)));
 	float speed = u_burst_speed * (0.35 + h3 * 0.95);
-	float travel = speed * (1.0 - exp(-3.2 * bt)) / 3.2;
-	vec3 burst_pos = base + vec3(0.0, u_height * 0.5, 0.0) + dir * (u_height * 0.42 + travel) - vec3(0.0, 0.55 * bt * bt, 0.0);
+	float travel = speed * (1.0 - exp(-3.2 * (bt + 0.06))) / 3.2;
+	vec3 burst_pos = base + vec3(0.0, u_height * 0.5, 0.0) + dir * (u_height * (0.30 + 0.80 * h4) + travel) - vec3(0.0, 0.55 * bt * bt, 0.0);
 	burst_pos.y = max(burst_pos.y, u_origin_y + 0.02);
 	// Nothing flies while the picture holds at the impact: the burst starts as the hold lets go.
 	float burst_a = smoothstep(0.0, 0.07, dt) * exp(-1.9 * bt) * (1.0 - u_rain * 0.5);
-	float burst_size = mix(1.6, 0.55, clamp(bt * 1.2, 0.0, 1.0));
+	float burst_size = mix(1.25, 0.55, clamp(bt * 1.2, 0.0, 1.0));
 
 	// Drifting: a slow rise around the creature that never ends and never repeats in step.
 	float d_loop = fract(TIME * (0.035 + h1 * 0.04) + s * 3.0);

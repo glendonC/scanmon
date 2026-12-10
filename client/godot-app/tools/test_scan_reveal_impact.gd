@@ -16,6 +16,7 @@ const ScanCls = preload("res://ui/scan_screen.gd")
 const AudioCls = preload("res://audio/scanmon_audio_engine.gd")
 const StoreCls = preload("res://sim_core/progression_store.gd")
 const RoomClientCls = preload("res://net/room_sync_client.gd")
+const MainCls = preload("res://scenes/main_controller.gd")
 
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
 const TIERS: PackedStringArray = ["common", "uncommon", "rare", "epic", "mythic"]
@@ -63,6 +64,9 @@ func _run() -> void:
 	for res in RESOLUTIONS:
 		await _test_handoff(res)
 	_test_discoverer_name()
+	_test_landing_light()
+	for res in RESOLUTIONS:
+		await _test_tell_and_wide(res)
 	_test_long_wait_rows()
 	for res in RESOLUTIONS:
 		await _test_long_wait(res)
@@ -1081,4 +1085,99 @@ func _test_discoverer_name() -> void:
 	server_keys.sort()
 	client_keys.sort()
 	_assert(server_keys.size() == 13 and ",".join(PackedStringArray(server_keys)) == ",".join(PackedStringArray(client_keys)) and not server_keys.has("first_discoverer_name"), "the fields sent to a room are exactly the ones the server's room check allows (server %s; game %s)" % [",".join(PackedStringArray(server_keys)), ",".join(PackedStringArray(client_keys))])
+
+
+# =============================================================================
+# 11. The tell is alive and says nothing; a wide screen gives the creature the height
+# =============================================================================
+func _test_tell_and_wide(res: Vector2) -> void:
+	var tag := "tell and layout %dx%d" % [int(res.x), int(res.y)]
+	print("\n[11] ", tag)
+	var before := _orphans()
+	var sv := _make_viewport(res)
+	var host := _make_host(sv, res)
+	var em := EmergeCls.new()
+	host.add_child(em)
+	await _settle(3)
+	var common: Dictionary = _with_tier(_blueprints[0], "common")
+	var mythic: Dictionary = _with_tier(_blueprints[0], "mythic")
+	var B := EmergeCls.Beat
+
+	# The tell: the room draws in, in neutral colour. Two rarities that share a pace (common and
+	# uncommon, epic and mythic) have the very same tell.
+	var stage: Node = null
+	var seen: Array = []
+	for tier in ["common", "uncommon", "epic", "mythic"]:
+		var tier_bp: Dictionary = _with_tier(_blueprints[0], tier)
+		_hold_at(em, tier_bp, B.SILHOUETTE, 0.0)
+		var t_r: float = em.get_beat_start(B.RARITY)
+		var widths: Array[float] = []
+		var gains: Array[float] = []
+		var pulls: Array[float] = []
+		var pulses: Array[float] = []
+		var neutral: bool = true
+		for i in range(1, 12):
+			_hold_at_time(em, tier_bp, t_r * float(i) / 12.0)
+			stage = em.get_stage_fx()
+			widths.append((stage._beam as Node3D).scale.x)
+			gains.append(_f(stage, "beam", "u_gain"))
+			pulls.append(_f(stage, "motes", "u_pull"))
+			pulses.append(_f(stage, "floor", "u_pulse"))
+			neutral = neutral and _c(stage, "beam", "u_color").is_equal_approx(DS.INK_2) and is_equal_approx(_f(stage, "room", "u_halo_size"), 0.30) and is_zero_approx(_f(stage, "floor", "u_marks")) and is_zero_approx(_f(stage, "motes", "u_tier_k"))
+		seen.append(str([widths, gains, pulls, pulses]))
+		var wraps: int = 0
+		for i in range(1, pulses.size()):
+			if pulses[i] < pulses[i - 1]:
+				wraps += 1
+		_assert(neutral, "%s: through the whole tell the room stays neutral and shows no rarity" % tag)
+		_assert(widths[10] < widths[5] and widths[5] < widths[2] and gains[10] > gains[5] and gains[5] > gains[2], "%s: the column tightens and brightens as the tell builds (width %.2f to %.2f, light %.2f to %.2f)" % [tag, widths[2], widths[10], gains[2], gains[10]])
+		_assert(pulls[10] > pulls[5] and pulls[5] > pulls[0] and pulls[0] >= 1.0, "%s: the squares spiral in faster and faster (%.2f to %.2f)" % [tag, pulls[0], pulls[10]])
+		_assert(pulses.min() >= 0.0 and pulses.max() < 1.0 and wraps == 2, "%s: three rings run in along the floor, each quicker than the last (%d restarts)" % [tag, wraps])
+	_assert(seen.size() == 4 and seen[0] == seen[1] and seen[2] == seen[3], "%s: an uncommon creature's tell is the common one's and a mythic one's is the epic one's, value for value" % tag)
+	_hold_at(em, common, B.RARITY, 0.3)
+	_assert(_f(em.get_stage_fx(), "floor", "u_pulse") < 0.0, "%s: the rings stop when the rarity is shown" % tag)
+	_hold_at(em, mythic, B.RARITY, 0.3)
+	_assert(_f(em.get_stage_fx(), "room", "u_halo_size") > 0.45 and (em.get_stage_fx()._beam as Node3D).scale.x > 0.0, "%s: from the rarity beat on the room does show how rare it is" % tag)
+
+	# The layout: on a wide, short screen the plate goes beside the creature.
+	var plate := _find_named(em, "EmergenceInfoPlate") as Control
+	var card := _find_named(em, "RevealCard") as Control
+	var skip := _find_named(em, "SkipRevealButton") as Control
+	_hold_at(em, common, B.NAME, 0.4)
+	await _settle(2)
+	var subject: Rect2 = em.get_subject_rect()
+	var wide: bool = res.x / res.y >= EmergeCls.WIDE_ASPECT
+	_assert(em.is_plate_beside() == wide, "%s: the plate goes beside the creature only on a wide screen (%s)" % [tag, str(em.is_plate_beside())])
+	_assert(not plate.get_global_rect().intersects(subject) and not skip.get_global_rect().intersects(subject) and Rect2(Vector2.ZERO, res).encloses(plate.get_global_rect()) and Rect2(Vector2.ZERO, res).encloses(subject), "%s: nothing covers the creature's square and all of it is on screen (%s)" % [tag, str(subject)])
+	if wide:
+		_assert(subject.size.y >= res.y * 0.74 and plate.get_global_rect().end.x <= subject.position.x and is_equal_approx(subject.get_center().x, res.x * 0.5), "%s: the creature has three quarters of the height, centred, with the plate at its left (%.0f px of %.0f)" % [tag, subject.size.y, res.y])
+	else:
+		_assert(plate.get_global_rect().position.y >= subject.end.y and absf(plate.get_global_rect().get_center().x - subject.get_center().x) <= 1.0, "%s: the plate stays centred under the creature (%.1f, %.1f)" % [tag, plate.get_global_rect().get_center().x, subject.get_center().x])
+	_hold_at(em, common, B.MOVES, 0.2)
+	await _settle(2)
+	var with_card: Rect2 = em.get_subject_rect()
+	_assert(em.is_plate_beside() == wide and not card.get_global_rect().intersects(with_card) and not plate.get_global_rect().intersects(with_card) and not plate.get_global_rect().intersects(card.get_global_rect()) and with_card.size.x >= 300.0, "%s: with the card on screen the creature keeps its square between plate and card (%s)" % [tag, str(with_card)])
+	if wide:
+		_assert(is_equal_approx(with_card.size.y, subject.size.y), "%s: the creature does not shrink when the card arrives (%.0f, %.0f)" % [tag, subject.size.y, with_card.size.y])
+
+	_free_host(sv, host)
+	await _settle(2)
+	_assert(_orphans() == before, "%s: nothing is left behind (%d orphans before, %d after)" % [tag, before, _orphans()])
+
+
+# =============================================================================
+# 12. Landing in the world: the new creature is seen in the light
+# =============================================================================
+func _test_landing_light() -> void:
+	print("\n[12] landing in the world")
+	# The game's own sun: light travelling down, toward -x and -z.
+	var travel := Vector3(-0.4156, -0.6691, -0.6161)
+	var yaw: float = MainCls.yaw_down_sun(travel, 1.0)
+	var ahead := Vector3(sin(yaw), 0.0, cos(yaw))
+	var flat := Vector3(travel.x, 0.0, travel.z).normalized()
+	_assert(ahead.dot(flat) > 0.999, "the player lands looking the way the sunlight travels, so what is ahead is lit (%.3f)" % ahead.dot(flat))
+	# The camera sits behind the player, so a creature ahead shows it the side the sun reaches.
+	var to_camera: Vector3 = -ahead
+	_assert(to_camera.dot(-travel.normalized()) > 0.5, "the side of the creature that faces the camera faces the sun (%.2f)" % to_camera.dot(-travel.normalized()))
+	_assert(is_equal_approx(MainCls.yaw_down_sun(Vector3(0.1, -0.99, 0.05), 1.0), 1.0) and is_equal_approx(MainCls.yaw_down_sun(Vector3.DOWN, -2.0), -2.0), "with the sun overhead the player keeps the facing they had")
 

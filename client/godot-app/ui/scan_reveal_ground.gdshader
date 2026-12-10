@@ -23,6 +23,10 @@ uniform float u_mark_gain : hint_range(0.0, 4.0) = 1.0;
 uniform float u_shock = -1.0;
 uniform float u_shock_reach : hint_range(1.0, 12.0) = 6.0;
 uniform float u_shock2 = -1.0;
+// The tell, before anything is known: a ring that runs in along the grid, 0 at the edge to 1
+// at the middle. Under 0 is off. It is drawn in the grid's own neutral colour.
+uniform float u_pulse = -1.0;
+uniform float u_pulse_reach : hint_range(0.5, 12.0) = 3.2;
 
 varying vec3 v_world;
 
@@ -60,6 +64,10 @@ void fragment() {
 	// Far away the lines are thinner than a pixel: let them go instead of shimmering.
 	grid *= 1.0 - smoothstep(0.10, 0.45, max(fw.x, fw.y));
 	col += u_line * grid * u_grid * 0.5;
+	float pulse_on = step(0.0, u_pulse) * step(u_pulse, 1.0);
+	float pulse_at = (1.0 - u_pulse) * u_pulse_reach;
+	float pulse = exp(-pow((d - pulse_at) / 0.34, 2.0)) * sin(u_pulse * 3.1416) * pulse_on;
+	col += u_line * (grid * 2.1 + 0.045) * pulse;
 
 	// The pool of light the creature stands in.
 	float pool = exp(-(r * r) / (u_pool_size * u_pool_size));

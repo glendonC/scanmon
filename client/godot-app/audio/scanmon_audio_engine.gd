@@ -6528,7 +6528,9 @@ func _synth_reveal_charge() -> AudioStreamWAV:
 	for i in range(n):
 		if (i & 15) == 0:
 			var u: float = float(i) * inv_n
-			env = u * u * (1.0 - smoothstep(0.90, 1.0, u)) * 0.5
+			# Present from the first beat on (the tell lasts 0.6 s of this cue), still rising to
+			# the same peak.
+			env = pow(u, 1.25) * (1.0 - smoothstep(0.90, 1.0, u)) * 0.5
 			f = lerpf(55.0, 82.41, u * u)
 		var body: float = lut[int(p_a) & LUT_MASK] * 0.60 + lut[int(p_c) & LUT_MASK] * 0.10
 		buf_l[i] += (body + lut[int(p_b) & LUT_MASK] * 0.26) * env

@@ -48,6 +48,10 @@ const CATCH_UP_S: float = 0.35
 const SHOCK_S: float = 0.9
 const MARK_STEP_S: float = 0.14
 const MARK_RISE_S: float = 0.08
+## The tell: how many rings run in along the floor before the rarity is shown, each quicker
+## than the one before.
+const TELL_PULSES: float = 3.0
+const TELL_QUICKEN: float = 1.6
 ## How fast the gathering squares turn while the scan waits, against 1 in the reveal.
 const IDLE_CLOCK_RATE: float = 0.6
 ## The longest the waiting stage keeps its squares turning without a new report (seconds).
@@ -295,6 +299,7 @@ func set_subject(foot_y: float, height_m: float, extent_m: float) -> void:
 		_ground_mat.set_shader_parameter("u_mark_gap", maxf(0.12, _extent_m * 0.13))
 		_ground_mat.set_shader_parameter("u_pool_size", maxf(0.7, _extent_m * 1.05))
 		_ground_mat.set_shader_parameter("u_shock_reach", maxf(3.0, _extent_m * 4.2))
+		_ground_mat.set_shader_parameter("u_pulse_reach", maxf(1.8, _extent_m * 2.4))
 	if _motes_mat != null:
 		_motes_mat.set_shader_parameter("u_origin_y", _foot_y)
 		_motes_mat.set_shader_parameter("u_height", _height_m)
@@ -358,6 +363,7 @@ func set_idle(build_up: float) -> void:
 	_run_idle_clock(k > 0.001)
 	_put_room(DS.INK_2, lerpf(0.10, 0.16, k), 0.0, 0.0, 0.0)
 	_put_floor(DS.INK_2, 0.16 + 0.20 * k, lerpf(0.22, 0.20, k), 0.0, 1.0, -1.0, -1.0, DS.INK)
+	_ground_mat.set_shader_parameter("u_pulse", -1.0)
 	_put_beam(DS.INK_2, 0.42 * k, lerpf(1.3, 0.82, k))
 	_motes_mat.set_shader_parameter("u_t", 0.0)
 	_motes_mat.set_shader_parameter("u_impact_t", 99.0)
@@ -416,6 +422,12 @@ func set_time(t: float) -> void:
 	var after: float = 1.0 if t >= t_i else 0.0
 	var wake: float = maxf(_prebuilt, smoothstep(0.0, minf(0.5, maxf(0.1, t_r)), t))
 	var rarity_k: float = smoothstep(t_r, t_r + 0.18, t)
+	# The tell: before anything is known the room draws in. The squares spiral faster, the
+	# column tightens and brightens, and rings run in along the floor, each quicker than the
+	# last. All of it neutral: it says something is coming, not what.
+	var tell: float = smoothstep(0.0, maxf(0.1, t_r), t)
+	var held: float = tell * (1.0 - rarity_k)
+	var pulse: float = fposmod(TELL_PULSES * pow(clampf(t / maxf(0.1, t_r), 0.0, 1.0), TELL_QUICKEN), 1.0) if t >= 0.0 and t < t_r else -1.0
 	var flare: float = _decay(t - t_r, 0.22)
 	var entr: float = clampf((t - t_e) / maxf(0.01, t_i - t_e), 0.0, 1.0)
 	var breath: float = smoothstep(t_i - 0.14, t_i - 0.02, t) * (1.0 - after)
@@ -449,11 +461,12 @@ func set_time(t: float) -> void:
 	elif _rank >= 2 and dt >= 0.14:
 		shock2 = (dt - 0.14) / 1.0
 	_put_floor(room_col, lerpf(0.16 + 0.20 * wake, 0.28, after), pool, _marks, mark_gain, shock, shock2, DS.INK.lerp(_tier_color, 0.55))
+	_ground_mat.set_shader_parameter("u_pulse", pulse)
 
 	# The column: wakes neutral, flares with the rarity, tightens, holds its breath, then is gone.
-	var beam_before: float = wake * (0.42 + (0.25 + 0.07 * rank_f) * rarity_k + 0.7 * flare + 0.45 * entr) * (1.0 - 0.65 * breath)
+	var beam_before: float = wake * (0.42 + 0.24 * held + (0.25 + 0.07 * rank_f) * rarity_k + 0.7 * flare + 0.45 * entr) * (1.0 - 0.65 * breath)
 	var beam_gain: float = lerpf(beam_before, (0.5 + 0.1 * rank_f) * _decay(t - t_i, 0.05), after) + disc * 0.5
-	var beam_width: float = (lerpf(1.3, 0.82, wake) + 0.10 * _rank_shown) * (1.0 - 0.22 * entr) * (1.0 + after * dt * 14.0)
+	var beam_width: float = (lerpf(1.3, 0.82, wake) * (1.0 - 0.40 * held) + 0.10 * _rank_shown) * (1.0 - 0.22 * entr) * (1.0 + after * dt * 14.0)
 	if disc > 0.0:
 		beam_width = 1.25
 	_put_beam(before_col.lerp(DS.INK, maxf(after, disc)), beam_gain, beam_width)
@@ -463,8 +476,8 @@ func set_time(t: float) -> void:
 	_motes_mat.set_shader_parameter("u_impact_t", t_i)
 	_motes_mat.set_shader_parameter("u_clock", _idle_clock)
 	_motes_mat.set_shader_parameter("u_idle", 1.0 - wake)
-	_motes_mat.set_shader_parameter("u_gather", wake * 0.85)
-	_motes_mat.set_shader_parameter("u_pull", 1.0 + 1.6 * entr)
+	_motes_mat.set_shader_parameter("u_gather", wake * (0.85 + 0.15 * tell))
+	_motes_mat.set_shader_parameter("u_pull", 1.0 + 0.9 * tell + 1.6 * entr)
 	_motes_mat.set_shader_parameter("u_tier_k", rarity_k)
 	_motes_mat.set_shader_parameter("u_drift", lerpf(0.45, 0.7, wake))
 	_motes_mat.set_shader_parameter("u_rain", (wake * 0.45 * (1.0 - after) + disc) if _first else 0.0)

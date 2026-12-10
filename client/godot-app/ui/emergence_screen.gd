@@ -83,6 +83,8 @@ const STAT_ROWS: Array[Dictionary] = [
 const MOVE_SLOT_WORDS: Dictionary = {"basic": "Basic", "core_1": "Core", "core_2": "Core", "signature": "Signature"}
 const SHELL_SHADER: Shader = preload("res://shaders/creature_reveal_shell.gdshader")
 const INFO_W: float = 480.0
+## From this width to height on, the name plate goes beside the creature instead of under it.
+const WIDE_ASPECT: float = 2.0
 const SKIP_W: float = 148.0
 const FACTS_W: float = 400.0
 const FACT_INTERVAL_S: float = 0.16
@@ -1034,12 +1036,30 @@ func is_meet_enabled() -> bool:
 	return _btn_reveal != null and not _btn_reveal.disabled
 
 
+func is_plate_beside() -> bool:
+	## On a wide, short screen the name plate sits beside the creature instead of under it, so
+	## the creature is framed in the full height. It is decided for the tightest moment of the
+	## reveal (the card on screen), so it never changes while a reveal plays.
+	if size.y < 10.0 or size.x / size.y < WIDE_ASPECT:
+		return false
+	var full_h: float = size.y - ScanScreenCls.FLOW_TOP - float(DS.SPACE_XL) * 3.0
+	var free_w: float = size.x - (ScanScreenCls.PANEL_W + ScanScreenCls.FLOW_MARGIN) - ScanScreenCls.FLOW_MARGIN - INFO_W - float(DS.SPACE_XL) * 2.0
+	return full_h >= 300.0 and free_w >= full_h
+
+
 func get_subject_rect() -> Rect2:
-	## The square the creature is framed in: under the header, above the name plate, and to the
-	## left of the card once the card is on screen.
+	## The square the creature is framed in: under the header, above the name plate (or beside it
+	## on a wide screen), and to the left of the card once the card is on screen.
 	var k: float = clampf(_card_k, 0.0, 1.0)
 	var region_w: float = size.x - k * (ScanScreenCls.PANEL_W + ScanScreenCls.FLOW_MARGIN)
 	var top: float = ScanScreenCls.FLOW_TOP
+	if is_plate_beside():
+		var full_h: float = size.y - top - float(DS.SPACE_XL) * 3.0
+		var left: float = ScanScreenCls.FLOW_MARGIN + INFO_W + float(DS.SPACE_XL)
+		var right: float = region_w - float(DS.SPACE_XL)
+		var wide_side: float = minf(full_h, right - left)
+		var cx: float = clampf(region_w * 0.5, left + wide_side * 0.5, right - wide_side * 0.5)
+		return Rect2(roundf(cx - wide_side * 0.5), roundf(top + float(DS.SPACE_XL) + (full_h - wide_side) * 0.5), wide_side, wide_side)
 	var bottom: float = size.y - float(DS.SPACE_XL) - _stamp_full_h
 	var avail_h: float = maxf(0.0, bottom - top - float(DS.SPACE_XL) * 2.0)
 	var side: float = minf(avail_h, region_w - float(DS.SPACE_XXXL) * 2.0)
@@ -1589,9 +1609,14 @@ func _layout_reveal() -> void:
 	## The creature and its plate sit in the middle of whatever the card leaves free.
 	var region_w: float = size.x - clampf(_card_k, 0.0, 1.0) * (ScanScreenCls.PANEL_W + ScanScreenCls.FLOW_MARGIN)
 	if _info_plate != null:
-		var cx: float = roundf(region_w * 0.5)
-		_info_plate.offset_left = cx - INFO_W * 0.5
-		_info_plate.offset_right = cx + INFO_W * 0.5
+		if is_plate_beside():
+			# Wide screen: the plate sits at the creature's left, low, like a caption.
+			_info_plate.offset_right = get_subject_rect().position.x - float(DS.SPACE_XL)
+			_info_plate.offset_left = _info_plate.offset_right - INFO_W
+		else:
+			var cx: float = roundf(region_w * 0.5)
+			_info_plate.offset_left = cx - INFO_W * 0.5
+			_info_plate.offset_right = cx + INFO_W * 0.5
 	_update_stage_framing()
 
 

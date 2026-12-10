@@ -1992,12 +1992,25 @@ func _on_emergence_reveal_specimen(bp: Dictionary) -> void:
 	if bp.is_empty():
 		set_ui_screen(SCREEN_PLAY, true)
 		return
+	# The player lands with the sun behind them, so the creature they have just met is seen in the
+	# light, in the colours its reveal showed, and not as a grey shape against the light.
+	if player != null and _sun_light != null and is_instance_valid(_sun_light) and _sun_light.visible and _sun_light.light_energy > 0.2:
+		player._facing_yaw = yaw_down_sun(-_sun_light.global_transform.basis.z, player._facing_yaw)
 	_take_creature(bp, _pending_emergence_is_new)
 	# The companion stands ahead and to the right of the trainer: look from behind so it is in view.
 	if player != null:
 		player.recenter_camera_behind_character()
 	# The reveal has already shown and voiced the creature: no second fanfare here.
 	set_ui_screen(SCREEN_PLAY, true)
+
+
+static func yaw_down_sun(sun_travel: Vector3, fallback_yaw: float) -> float:
+	## The facing that looks the way the sunlight travels, so what is ahead is seen lit. With
+	## the sun nearly overhead every side is lit alike and the facing is left as it was.
+	var flat := Vector2(sun_travel.x, sun_travel.z)
+	if flat.length() < 0.25:
+		return fallback_yaw
+	return atan2(flat.x, flat.y)
 
 
 func _take_creature(bp: Dictionary, hatched: bool) -> void:
