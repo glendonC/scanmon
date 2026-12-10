@@ -1297,11 +1297,17 @@ func _discovery_chips(bp: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	if disc_kind == "pioneer":
 		out.append("First discovery")
-		var p_id: String = String(disc_info.get("pioneer", "")).strip_edges()
-		if p_id.to_lower().begins_with("pioneer_"):
-			p_id = p_id.substr(8)
-		if not p_id.is_empty():
-			out.append("Pioneer: %s" % p_id)
+		# A player never sees a player id. The discoverer is named only when the creature's record
+		# carries a display name, and never when that name is the id or the start of it.
+		var p_name: String = ""
+		for src in [bp, bp.get("discovery", null), bp.get("discovery_metadata", null)]:
+			if p_name.is_empty() and typeof(src) == TYPE_DICTIONARY:
+				var raw_name: Variant = (src as Dictionary).get("first_discoverer_name", "")
+				if typeof(raw_name) == TYPE_STRING:
+					p_name = (raw_name as String).strip_edges()
+		var p_id: String = String(disc_info.get("pioneer", "")).strip_edges().to_lower()
+		if not p_name.is_empty() and not (p_name.length() >= 4 and p_id.begins_with(p_name.to_lower())):
+			out.append("Pioneer: %s" % p_name)
 	elif disc_kind == "variant":
 		out.append("Material form variant")
 	return out

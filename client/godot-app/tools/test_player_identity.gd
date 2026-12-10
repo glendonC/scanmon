@@ -9,6 +9,8 @@ extends SceneTree
 ##   5. A save made under the old shared id still loads with every creature.
 ##   6. Live, only when asked: two real room clients on a running local server both stay
 ##      connected and each sees the other.
+##   7. The creature screen never shows a player id: the first discovery chips name the
+##      discoverer only when the creature's record carries a display name.
 ##
 ## Run: /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_player_identity.gd
 ##
@@ -21,6 +23,9 @@ const PlatformBridgeCls = preload("res://platform/platform_bridge.gd")
 const RoomCoordCls = preload("res://scenes/room_multiplayer_coordinator.gd")
 const RoomClientCls = preload("res://net/room_sync_client.gd")
 const ProgressionStoreCls = preload("res://sim_core/progression_store.gd")
+const InspectionScreenCls = preload("res://ui/inspection_screen.gd")
+const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
+const DS = preload("res://ui/design_system.gd")
 
 const OLD_SHARED_ID: String = "player_local_dev"
 const OVERRIDE_ENV: String = "SCANMON_PLAYER_ID"
@@ -77,6 +82,7 @@ func _run_all() -> void:
 	await _test_scan_sends_own_id()
 	_test_old_save_still_loads()
 	await _test_live_room()
+	await _test_no_player_id_on_creature_screen()
 	_cleanup()
 	for _i in range(4):
 		await process_frame
@@ -168,7 +174,7 @@ func _cleanup() -> void:
 # -----------------------------------------------------------------------------
 
 func _test_two_installs_join_as_two_players() -> void:
-	print("\n[1/6] Two installs with default settings join as two players...")
+	print("\n[1/7] Two installs with default settings join as two players...")
 	var bridge_a := _new_client("a")
 	var bridge_b := _new_client("b")
 	var rec_a := RecordingRoomClient.new()
@@ -195,7 +201,7 @@ func _test_two_installs_join_as_two_players() -> void:
 # -----------------------------------------------------------------------------
 
 func _test_id_shape_and_restart() -> void:
-	print("\n[2/6] The id is random, URL safe and kept across a restart...")
+	print("\n[2/7] The id is random, URL safe and kept across a restart...")
 	var first := _new_client("restart")
 	var id: String = String(first.player_id)
 	_assert(_server_accepts(id), "the id passes the server's rules unchanged: URL safe, at most %d characters (got '%s')" % [SERVER_MAX_ID_LEN, id])
@@ -240,7 +246,7 @@ func _test_id_shape_and_restart() -> void:
 # -----------------------------------------------------------------------------
 
 func _test_override_for_a_second_window() -> void:
-	print("\n[3/6] One process can be told to be another player...")
+	print("\n[3/7] One process can be told to be another player...")
 	var window_one := _new_client("shared")
 	var saved_id: String = String(window_one.player_id)
 
@@ -316,7 +322,7 @@ func _read_scan_player_header(bridge: Node) -> String:
 
 
 func _test_scan_sends_own_id() -> void:
-	print("\n[4/6] Each install sends its own id on a scan...")
+	print("\n[4/7] Each install sends its own id on a scan...")
 	var bridge_a := _new_client("a")
 	var bridge_b := _new_client("b")
 	bridge_a.auto_poll = false
@@ -345,7 +351,7 @@ func _old_creature(n: int) -> Dictionary:
 
 
 func _test_old_save_still_loads() -> void:
-	print("\n[5/6] A save made under the old shared id still loads...")
+	print("\n[5/7] A save made under the old shared id still loads...")
 	var save_path: String = "user://test_identity_%d_save.json" % OS.get_process_id()
 	var creatures_path: String = "%s_creatures.json" % save_path.get_basename()
 	_paths.append(save_path)
@@ -383,9 +389,9 @@ func _peer_ids(client: Node) -> Array[String]:
 
 func _test_live_room() -> void:
 	if OS.get_environment("SCANMON_IDENTITY_LIVE").strip_edges() != "1":
-		print("\n[6/6] Live room: skipped (set SCANMON_IDENTITY_LIVE=1 with a server running, see the top of this file)")
+		print("\n[6/7] Live room: skipped (set SCANMON_IDENTITY_LIVE=1 with a server running, see the top of this file)")
 		return
-	print("\n[6/6] Live room: two default clients on a running server...")
+	print("\n[6/7] Live room: two default clients on a running server...")
 	var room: String = OS.get_environment("SCANMON_IDENTITY_ROOM").strip_edges()
 	if room.is_empty():
 		room = "NYC1"
@@ -428,3 +434,125 @@ func _test_live_room() -> void:
 	coord_b.dispose()
 	for _i in range(6):
 		await process_frame
+
+
+# -----------------------------------------------------------------------------
+# 7. No player id on the creature screen
+# -----------------------------------------------------------------------------
+
+func _discovery_chip_texts(scr: Node) -> Array[String]:
+	## The chips of the two rows that tell a creature's discovery.
+	var out: Array[String] = []
+	for row_name in ["_stage_discovery_row", "_origin_pioneer_row"]:
+		var row: Variant = scr.get(row_name)
+		if not (row is Node):
+			continue
+		for c in (row as Node).get_children():
+			if c is DS.DSStatChip and not c.is_queued_for_deletion():
+				out.append(("%s %s" % [(c as DS.DSStatChip).label, (c as DS.DSStatChip).value]).strip_edges())
+	return out
+
+
+func _screen_texts(scr: Node) -> Array[String]:
+	## Every piece of text the screen holds, shown or not.
+	var out: Array[String] = []
+	var stack: Array[Node] = [scr]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n.is_queued_for_deletion():
+			continue
+		if n is Label:
+			out.append((n as Label).text)
+		elif n is RichTextLabel:
+			out.append((n as RichTextLabel).text)
+		elif n is Button:
+			out.append((n as Button).text)
+		elif n is DS.DSStatChip:
+			out.append("%s %s" % [(n as DS.DSStatChip).label, (n as DS.DSStatChip).value])
+	return out
+
+
+func _has_text(texts: Array[String], wanted: String) -> bool:
+	## The design system draws chip text in capitals, so letter case does not count.
+	for t in texts:
+		if t.to_lower() == wanted.to_lower():
+			return true
+	return false
+
+
+func _first_text_with(texts: Array[String], needles: Array[String]) -> String:
+	for t in texts:
+		for needle in needles:
+			if not needle.is_empty() and t.to_lower().contains(needle.to_lower()):
+				return t
+	return ""
+
+
+func _test_no_player_id_on_creature_screen() -> void:
+	print("\n[7/7] The creature screen never shows a player id...")
+	var golden: Array = Assembler.load_golden_blueprints()
+	_assert(not golden.is_empty(), "a bundled creature loads for the creature screen")
+	if golden.is_empty():
+		return
+	var install_id: String = String(_new_client("chip").player_id)
+	# [what the record says about its discoverer, the display name it carries, the chip expected beside "First discovery"]
+	var cases: Array = [
+		[install_id, "", ""],
+		[OLD_SHARED_ID, "", ""],
+		["pioneer_seojun", "", ""],
+		["ply_pioneer_toaster_nyc", "", ""],
+		["player_commuter", "", ""],
+		["", "", ""],
+		[install_id, "Ada", "Pioneer: Ada"],
+		[install_id, install_id, ""],
+		[install_id, install_id.left(16).to_upper(), ""],
+	]
+	var bps: Array = []
+	for c in cases:
+		var bp: Dictionary = (golden[0] as Dictionary).duplicate(true)
+		bp["encounter_mode"] = "FIRST_DISCOVERY_GENESIS"
+		bp["is_first_discovery"] = true
+		if not String(c[0]).is_empty():
+			bp["first_discoverer_player_id"] = String(c[0])
+		if not String(c[1]).is_empty():
+			bp["first_discoverer_name"] = String(c[1])
+		bps.append(bp)
+
+	var store_path: String = "user://test_identity_%d_studio.json" % OS.get_process_id()
+	_paths.append(store_path)
+	_paths.append("%s_creatures.json" % store_path.get_basename())
+	var scr := InspectionScreenCls.new()
+	scr.name = "IdentityStudioUnderTest"
+	root.add_child(scr)
+	scr.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	scr.position = Vector2.ZERO
+	scr.size = Vector2(1280, 720)
+	scr.set_progression_store(ProgressionStoreCls.new(store_path, false))
+	scr.set_blueprints(bps, 0)
+	for i in range(cases.size()):
+		scr.show_specimen(i, false)
+		for _f in range(2):
+			await process_frame
+		var id: String = String(cases[i][0])
+		var shown_name: String = String(cases[i][1])
+		var want: String = String(cases[i][2])
+		var chips: Array[String] = _discovery_chip_texts(scr)
+		var what: String = "discoverer '%s'%s" % [id, (" named '%s'" % shown_name) if not shown_name.is_empty() else ""]
+		_assert(_has_text(chips, "First discovery"), "%s: the chips still say First discovery (chips %s)" % [what, str(chips)])
+		var needles: Array[String] = ["ply_", "player_", "pioneer_", OLD_SHARED_ID, id]
+		if id.begins_with("pioneer_"):
+			needles.append(id.substr(8))
+		var leak: String = _first_text_with(chips, needles)
+		_assert(leak.is_empty(), "%s: no player id reaches the discovery chips (found '%s')" % [what, leak])
+		var leak_anywhere: String = _first_text_with(_screen_texts(scr), ["ply_", OLD_SHARED_ID, id])
+		_assert(leak_anywhere.is_empty(), "%s: no player id is anywhere on the creature screen (found '%s')" % [what, leak_anywhere])
+		if want.is_empty():
+			_assert(_first_text_with(chips, ["Pioneer:"]).is_empty(), "%s: no discoverer is named when the record carries no display name (chips %s)" % [what, str(chips)])
+		else:
+			_assert(_has_text(chips, want), "%s: the discoverer's display name is shown (chips %s)" % [what, str(chips)])
+	for _f in range(2):
+		await process_frame
+	root.remove_child(scr)
+	scr.free()
