@@ -465,3 +465,56 @@ async def test_anthropic_species_enricher_zero_photo_and_non_mutation():
     )
     with pytest.raises(ProviderSchemaError):
         await bad_enricher.enrich_species(bp)
+
+
+def test_reply_cut_off_at_max_tokens_is_reported_as_cut_off_not_as_bad_json():
+    from scanmon_gateway.providers.base import ProviderSchemaError, complete_text_or_raise
+
+    truncated = {
+        "stop_reason": "max_tokens",
+        "content": [{"type": "text", "text": '{"object_category_generic": "turnta'}],
+        "usage": {"output_tokens": 1024},
+    }
+    with pytest.raises(ProviderSchemaError, match="cut off at the max_tokens limit"):
+        complete_text_or_raise(truncated, label="Anthropic vision")
+
+
+def test_declined_reply_is_reported_with_its_category():
+    from scanmon_gateway.providers.base import ProviderSchemaError, complete_text_or_raise
+
+    declined = {
+        "stop_reason": "refusal",
+        "stop_details": {"type": "refusal", "category": "cyber"},
+        "content": [],
+    }
+    with pytest.raises(ProviderSchemaError, match="declined by the model .category=cyber."):
+        complete_text_or_raise(declined, label="Opus Genesis")
+
+
+def test_whole_reply_joins_only_its_text_blocks():
+    from scanmon_gateway.providers.base import complete_text_or_raise
+
+    whole = {
+        "stop_reason": "end_turn",
+        "content": [
+            {"type": "thinking", "thinking": ""},
+            {"type": "text", "text": '{"a": '},
+            {"type": "text", "text": "1}"},
+        ],
+    }
+    assert complete_text_or_raise(whole, label="Enricher") == '{"a": 1}'
+
+
+def test_model_calls_leave_room_for_thinking_plus_the_reply():
+    from scanmon_gateway.providers.anthropic_claude import (
+        ENRICHER_MAX_TOKENS,
+        VISION_MAX_TOKENS,
+        AnthropicClaudeVisionProvider,
+    )
+    from scanmon_gateway.providers.opus_genesis import OPUS_GENESIS_MAX_TOKENS
+
+    assert VISION_MAX_TOKENS >= 4096
+    assert ENRICHER_MAX_TOKENS >= 4096
+    assert OPUS_GENESIS_MAX_TOKENS >= 8192
+    assert AnthropicClaudeVisionProvider(api_key="test")._max_tokens == VISION_MAX_TOKENS
+

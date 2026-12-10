@@ -207,3 +207,76 @@ def test_24h_re_encounter_dedup_window(tmp_path):
         now=t0 + timedelta(hours=25),
     )
     assert miss_25h is None
+
+
+def test_database_made_before_rarity_tiers_accepts_every_tier_after_reopen(tmp_path):
+    db_path = tmp_path / "scanmon.sqlite3"
+    store = ContentAddressedBlobStore(tmp_path / "blobs")
+    SQLiteRepository(db_path, store)
+
+    # Rebuild the file the way an older gateway left it: both tables capped at 975..1000.
+    conn = sqlite3.connect(db_path, isolation_level=None)
+    version = conn.execute("PRAGMA schema_version;").fetchone()[0]
+    conn.execute("PRAGMA writable_schema = ON;")
+    conn.execute(
+        "UPDATE sqlite_master SET sql = replace(sql, 'BETWEEN 840 AND 1560', 'BETWEEN 975 AND 1000') "
+        "WHERE type = 'table';"
+    )
+    conn.execute(f"PRAGMA schema_version = {version + 1};")
+    conn.execute("PRAGMA writable_schema = OFF;")
+    conn.close()
+
+    def table_sql() -> str:
+        with sqlite3.connect(db_path) as check:
+            rows = check.execute(
+                "SELECT sql FROM sqlite_master WHERE name IN ('species_templates', 'creature_specimens');"
+            ).fetchall()
+        return " ".join(r[0] for r in rows)
+
+    assert table_sql().count("BETWEEN 975 AND 1000") == 2
+
+    repo = SQLiteRepository(db_path, store)
+
+    assert "BETWEEN 975 AND 1000" not in table_sql()
+    assert table_sql().count("BETWEEN 840 AND 1560") == 2
+
+    ir = make_species_ir("kilnmug", scan_id="scn_legacy_db_001", pdq_hex="0" * 64)
+    blueprint = compile_creature_blueprint(ir, specimen_id="spc_common_tier").blueprint
+    common = blueprint.model_copy(
+        update={"combat_budget": blueprint.combat_budget.model_copy(update={"total_pts": 875})}
+    )
+    repo.save_novel_scan_and_specimen(
+        player_id="player_legacy",
+        ir=ir,
+        blueprint=common,
+        aspect_bucket="square",
+        dominant_lab_bucket="L3_a2_b2",
+        scale_band="handheld_8_20cm",
+        cache_hit=False,
+        meta=ProviderMeta(
+            provider_name="anthropic_claude",
+            model_id="claude-haiku-5-5",
+            is_mock=False,
+            input_tokens=800,
+            output_tokens=400,
+            cache_read_tokens=0,
+            cache_creation_tokens=0,
+            cost_micro_usd=2240,
+            latency_ms=420,
+        ),
+    )
+    with sqlite3.connect(db_path) as check:
+        saved = check.execute(
+            "SELECT power_budget_pts FROM creature_specimens WHERE specimen_id = 'spc_common_tier';"
+        ).fetchone()
+    assert saved == (875,)
+
+
+def test_runtime_built_shells_default_to_the_data_folder_not_the_authored_assets(monkeypatch):
+    from scanmon_gateway.config import GATEWAY_ROOT, REPO_ROOT, GatewaySettings
+
+    monkeypatch.delenv("SCANMON_SHELLS_DIR", raising=False)
+    authored = REPO_ROOT / "tools" / "creature-lab" / "outputs" / "shells"
+    for settings in (GatewaySettings(), GatewaySettings.from_env()):
+        assert settings.shells_dir == GATEWAY_ROOT / "data" / "shells"
+        assert not settings.shells_dir.is_relative_to(authored)

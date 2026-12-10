@@ -14,7 +14,7 @@ import io
 import math
 import warnings
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from PIL import Image, UnidentifiedImageError
 
@@ -56,6 +56,30 @@ class ProviderTransientError(GatewayProviderError):
 
 class ProviderSchemaError(GatewayProviderError):
     """Raised when provider output fails strict PhysicalIR schema validation."""
+
+
+def complete_text_or_raise(body_json: dict[str, Any], *, label: str) -> str:
+    """Join the text blocks of a Messages API reply, refusing a reply that is not whole.
+
+    `max_tokens` caps thinking plus visible text, so a reply that stops for that reason
+    carries truncated JSON, and a declined request carries no usable JSON at all.
+    """
+    stop_reason = body_json.get("stop_reason")
+    if stop_reason == "max_tokens":
+        usage = body_json.get("usage") or {}
+        raise ProviderSchemaError(
+            f"{label} reply was cut off at the max_tokens limit "
+            f"(output_tokens={usage.get('output_tokens')}); raise max_tokens for this call"
+        )
+    if stop_reason == "refusal":
+        details = body_json.get("stop_details")
+        category = details.get("category") if isinstance(details, dict) else None
+        raise ProviderSchemaError(f"{label} request was declined by the model (category={category})")
+    return "".join(
+        str(block.get("text", ""))
+        for block in body_json.get("content", [])
+        if isinstance(block, dict) and block.get("type") == "text"
+    )
 
 
 @dataclass(frozen=True, slots=True)

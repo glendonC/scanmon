@@ -8,6 +8,9 @@ from pathlib import Path
 
 GATEWAY_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = GATEWAY_ROOT.parent.parent
+# Bodies built for species discovered at run time are data, not authored assets, so they are
+# written beside the database. The authored shells under tools/creature-lab stay read only.
+RUNTIME_SHELLS_DIR = GATEWAY_ROOT / "data" / "shells"
 SCHEMAS_DIR = REPO_ROOT / "schemas"
 
 MAX_UPLOAD_BYTES = 262_144  # 256 KiB hard upload cap
@@ -32,7 +35,7 @@ class GatewaySettings:
     s3_prefix: str = "scanmon"
     s3_endpoint_url: str | None = None
     s3_region: str = "auto"
-    shells_dir: Path = REPO_ROOT / "tools" / "creature-lab" / "outputs" / "shells"
+    shells_dir: Path = RUNTIME_SHELLS_DIR
     async_shell_synthesis: bool = True
     host: str = "127.0.0.1"
     port: int = 8787
@@ -55,7 +58,7 @@ class GatewaySettings:
         shells_dir = (
             (Path(shells_raw) if Path(shells_raw).is_absolute() else (REPO_ROOT / shells_raw))
             if shells_raw.strip()
-            else (REPO_ROOT / "tools" / "creature-lab" / "outputs" / "shells")
+            else RUNTIME_SHELLS_DIR
         )
 
         api_key = os.getenv("ANTHROPIC_API_KEY") or None

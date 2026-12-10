@@ -42,12 +42,16 @@ from scanmon_gateway.providers.base import (
     ProviderTransientError,
     SpendLimitReachedError,
     VisionToIRResult,
+    complete_text_or_raise,
 )
 
 ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_API_VERSION = "2023-06-01"
 DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
 DEFAULT_ENRICHER_MODEL = "claude-opus-5-5"
+# max_tokens caps thinking plus the visible reply, so these leave room for both.
+VISION_MAX_TOKENS = 8192
+ENRICHER_MAX_TOKENS = 8192
 PROMPT_VERSION = "ir_haiku_v1.1"
 ENRICHER_PROMPT_VERSION = "species_enricher_opus_v1.0"
 
@@ -721,15 +725,6 @@ async def _post_anthropic_messages(
     raise ProviderTransientError(f"Anthropic retries exhausted: {last_error}")
 
 
-def _extract_text_from_message(body_json: dict[str, Any]) -> str:
-    content_blocks = body_json.get("content", [])
-    chunks: list[str] = []
-    for block in content_blocks:
-        if isinstance(block, dict) and block.get("type") == "text":
-            chunks.append(str(block.get("text", "")))
-    return "".join(chunks)
-
-
 class AnthropicClaudeVisionProvider:
     """Async Anthropic Claude 5.5 Vision->IR adapter using httpx."""
 
@@ -744,7 +739,7 @@ class AnthropicClaudeVisionProvider:
         endpoint_url: str = ANTHROPIC_MESSAGES_URL,
         timeout_seconds: float = 25.0,
         max_retries: int = 3,
-        max_tokens: int = 1024,
+        max_tokens: int = VISION_MAX_TOKENS,
         effort: str | None = "low",
         transport: httpx.AsyncBaseTransport | None = None,
         sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -862,7 +857,7 @@ class AnthropicClaudeVisionProvider:
             rng=self._rng,
         )
 
-        json_text = _extract_text_from_message(body_json)
+        json_text = complete_text_or_raise(body_json, label="Anthropic vision")
         try:
             raw_ir = json.loads(json_text)
         except ValueError as exc:
@@ -989,7 +984,7 @@ class AnthropicSpeciesEnricher:
         endpoint_url: str = ANTHROPIC_MESSAGES_URL,
         timeout_seconds: float = 45.0,
         max_retries: int = 3,
-        max_tokens: int = 1600,
+        max_tokens: int = ENRICHER_MAX_TOKENS,
         effort: str | None = "medium",
         transport: httpx.AsyncBaseTransport | None = None,
         sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -1114,7 +1109,7 @@ class AnthropicSpeciesEnricher:
             rng=self._rng,
         )
 
-        json_text = _extract_text_from_message(body_json)
+        json_text = complete_text_or_raise(body_json, label="Enricher")
         try:
             raw = json.loads(json_text)
         except ValueError as exc:

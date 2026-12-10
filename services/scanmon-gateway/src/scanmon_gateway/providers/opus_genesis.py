@@ -61,11 +61,14 @@ from scanmon_gateway.providers.base import (
     ProviderSchemaError,
     ProviderTransientError,
     SpendLimitReachedError,
+    complete_text_or_raise,
 )
 
 ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_API_VERSION = "2023-06-01"
 DEFAULT_OPUS_MODEL = "claude-opus-5-5"
+# max_tokens caps thinking plus the visible reply, so this leaves room for both.
+OPUS_GENESIS_MAX_TOKENS = 16000
 GENESIS_PROMPT_VERSION = "species_genesis_opus_v2.0_compositional"
 
 # Official Anthropic Claude Opus 5.5 rate card in integer micro-USD per 1,000,000 tokens
@@ -1285,7 +1288,7 @@ class OpusGenesisSynthesizer:
         )
         return {
             "model": self.model_id,
-            "max_tokens": 4096,
+            "max_tokens": OPUS_GENESIS_MAX_TOKENS,
             "system": [
                 {
                     "type": "text",
@@ -1394,12 +1397,7 @@ class OpusGenesisSynthesizer:
                 if not isinstance(body_json, dict):
                     raise ProviderSchemaError("Opus Genesis returned non-JSON payload")
 
-                text_blocks = [
-                    str(b.get("text", ""))
-                    for b in body_json.get("content", [])
-                    if isinstance(b, dict) and b.get("type") == "text"
-                ]
-                json_text = "".join(text_blocks).strip()
+                json_text = complete_text_or_raise(body_json, label="Opus Genesis").strip()
                 try:
                     parsed = json.loads(json_text)
                 except ValueError as exc:

@@ -27,6 +27,8 @@ from scanmon_gateway.storage.blob_store import ContentAddressedBlobStore, Stored
 from scanmon_gateway.storage.uuidv7 import generate_uuidv7, utc_day_str, utc_now, utc_now_iso
 
 MIGRATION_0001_PATH = Path(__file__).resolve().parent / "migrations" / "0001_init.sql"
+_LEGACY_POWER_BUDGET_CHECK = "power_budget_pts BETWEEN 975 AND 1000"
+_CURRENT_POWER_BUDGET_CHECK = "power_budget_pts BETWEEN 840 AND 1560"
 SPECIES_ENRICHMENTS_FIXTURE_PATH = GATEWAY_ROOT / "fixtures" / "species_enrichments_v1.json"
 CACHE_MAX_PDQ_HAMMING = 20
 RE_ENCOUNTER_WINDOW_HOURS = 24
@@ -203,6 +205,45 @@ class SQLiteRepository:
         with self._connect() as conn:
             conn.executescript(sql)
             conn.executescript(_SPECIES_ENRICHMENTS_DDL)
+        self._widen_legacy_power_budget_checks()
+
+    def _widen_legacy_power_budget_checks(self) -> None:
+        """Bring a database made before the rarity tiers up to the current point range.
+
+        Such a file still holds `power_budget_pts BETWEEN 975 AND 1000`, which rejects every
+        creature that is not in the uncommon tier. SQLite cannot alter a CHECK, and widening one
+        leaves stored rows valid, so the stored table definitions are rewritten in place.
+        """
+        conn = sqlite3.connect(self._db_path, timeout=10.0, isolation_level=None)
+        with closing(conn):
+            stale = conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND instr(sql, ?) > 0;",
+                (_LEGACY_POWER_BUDGET_CHECK,),
+            ).fetchone()[0]
+            if not stale:
+                return
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                schema_version = int(conn.execute("PRAGMA schema_version;").fetchone()[0])
+                conn.execute("PRAGMA writable_schema = ON;")
+                conn.execute(
+                    "UPDATE sqlite_master SET sql = replace(sql, ?, ?) "
+                    "WHERE type = 'table' AND instr(sql, ?) > 0;",
+                    (
+                        _LEGACY_POWER_BUDGET_CHECK,
+                        _CURRENT_POWER_BUDGET_CHECK,
+                        _LEGACY_POWER_BUDGET_CHECK,
+                    ),
+                )
+                conn.execute(f"PRAGMA schema_version = {schema_version + 1};")
+                conn.execute("PRAGMA writable_schema = OFF;")
+                verdict = conn.execute("PRAGMA integrity_check;").fetchone()[0]
+                if verdict != "ok":
+                    raise sqlite3.DatabaseError(f"power budget CHECK upgrade failed: {verdict}")
+                conn.execute("COMMIT;")
+            except BaseException:
+                conn.execute("ROLLBACK;")
+                raise
 
     def _seed_canonical_species(self) -> None:
         now_iso = utc_now_iso()
