@@ -1,0 +1,33 @@
+{
+  "schema_version": "scanmon.visual_theme.v1",
+  "theme_id": "direction_a_sunlit_sculpture",
+  "status": "PROVISIONAL",
+  "display_name": "Direction A: Sunlit Living Sculpture (Light Editorial + Material Color Fields)",
+  "style_stylization_curve": 0.62,
+  "palette": {
+    "ui_surface_hex": "#FAF8F5",
+    "ui_ink_hex": "#182026",
+    "ui_accent_hex": "#E47C5B",
+    "world_fog_hex": "#DCE8F2",
+    "world_stone_hex": "#D8CFC2",
+    "world_iron_hex": "#4E545A",
+    "world_foliage_hex": "#6E8B67"
+  },
+  "typography": {
+    "display_family": "Geist",
+    "body_family": "Geist",
+    "mono_family": "Geist Mono",
+    "license": "SIL OFL 1.1"
+  },
+  "lighting": {
+    "sun_tint_hex": "#FFF6E8",
+    "shadow_fill_hex": "#7A8FA8",
+    "rim_tint_hex": "#CFE6FF",
+    "fog_density": 0.0022
+  },
+  "combat_feel": {
+    "hitstop_light_ms": 32,
+    "hitstop_heavy_ms": 75,
+    "camera_trauma_scale": 0.65
+  }
+}
