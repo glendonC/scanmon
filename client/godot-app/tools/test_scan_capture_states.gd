@@ -650,15 +650,19 @@ func _test_stage(res: Vector2) -> void:
 	var finished: Array[int] = [0]
 	scan.handoff_finished.connect(func(): finished[0] += 1)
 	var steps: int = 0
+	var min_alpha: float = handoff.get_photo_alpha()
 	while scan.is_handoff_active() and steps < 200:
 		handoff.advance(1.0 / 120.0)
 		steps += 1
+		if scan.is_handoff_active():
+			min_alpha = minf(min_alpha, handoff.get_photo_alpha())
 		var r: Rect2 = handoff.get_photo_rect()
 		var d: float = r.get_center().distance_to(to.get_center()) + absf(r.size.x - to.size.x)
 		if d > last_d + 0.01:
 			converges = false
 		last_d = d
 	_assert(converges and last_d < 0.5, "%s: the photo closes on the photo frame every step and ends on it (%.2f px off)" % [tag, last_d])
+	_assert(is_equal_approx(min_alpha, 1.0), "%s: with no photo shown under it the layer stays solid to the end (%.2f)" % [tag, min_alpha])
 	_assert(finished[0] == 1 and not scan.is_handoff_active() and is_equal_approx(handoff.get_elapsed(), HandoffCls.TOTAL_S) or absf(handoff.get_elapsed() - HandoffCls.TOTAL_S) < 0.02, "%s: the hand-off ends after %.2f s (%.2f)" % [tag, HandoffCls.TOTAL_S, handoff.get_elapsed()])
 	_assert(scan.get_capture_state() == ScanCls.CaptureState.IDLE and not view.visible and not overlay.picture_hidden and overlay.picture_texture == scan.get_staged_photo_texture(), "%s: after the hand-off the photo rests in the photo frame" % tag)
 	_assert(scan.get_subject_rect().is_equal_approx(Rect2(crop.position + region.position, crop.size)), "%s: the subject rect is the photo frame again" % tag)
@@ -735,10 +739,13 @@ func _test_manual_shutter_and_switch() -> void:
 	scan.set_process(false)
 	var sent_at: Array[int] = []
 	# The game hides the camera screen and shows the next one inside this very signal.
-	scan.camera_photo_scan_requested.connect(func(_img: Image):
+	scan.camera_photo_scan_requested.connect(func(img: Image):
 		sent_at.append(Time.get_ticks_usec())
 		scan.visible = false
-		next.visible = true)
+		next.visible = true
+		# Like the game: the next stage shows the photo in the same call.
+		peer.picture_kind = 2
+		peer.picture_texture = ImageTexture.create_from_image(img))
 
 	# The very first frame: no probe has been read, the shutter still works.
 	_assert(scan.get_capture_signal().samples == 0 and scan.get_capture_state() == ScanCls.CaptureState.SEARCHING, "the stage opens searching with no probe read yet")
@@ -760,8 +767,14 @@ func _test_manual_shutter_and_switch() -> void:
 	var want: Rect2 = Rect2(peer.get_global_position() + peer.get_crop_rect().position, peer.get_crop_rect().size)
 	var goal: Dictionary = scan.get_handoff_target()
 	_assert((goal.get("rect", Rect2()) as Rect2).is_equal_approx(want) and not bool(goal.get("mirrored", true)), "the photo is sent to the next stage's photo frame, not mirrored like that stage (%s)" % str(goal))
-	handoff.advance(HandoffCls.TOTAL_S - 0.01)
+	_assert(bool(goal.get("under", false)), "the hand-off knows the next stage already shows the photo under it")
+	handoff.advance(HandoffCls.HOLD_S + HandoffCls.MOVE_S)
+	_assert(handoff.get_photo_rect().is_equal_approx(want) and is_equal_approx(handoff.get_photo_alpha(), 1.0), "the photo comes to rest on the next stage's photo with the layer still solid (%s, %.2f)" % [str(handoff.get_photo_rect()), handoff.get_photo_alpha()])
+	handoff.advance(HandoffCls.SETTLE_S * 0.5)
+	var half_alpha: float = handoff.get_photo_alpha()
+	handoff.advance(HandoffCls.SETTLE_S * 0.5 - 0.01)
 	_assert(handoff.get_photo_rect().is_equal_approx(want), "the photo is at rest on the next stage's photo before the layer lets go (%s)" % str(handoff.get_photo_rect()))
+	_assert(absf(half_alpha - 0.5) < 0.05 and handoff.get_photo_alpha() < 0.25 and handoff.get_photo_alpha() > 0.0, "at rest the layer dissolves onto the next stage's photo instead of cutting (%.2f then %.2f)" % [half_alpha, handoff.get_photo_alpha()])
 	handoff.advance(0.02)
 	_assert(not handoff.visible and not scan.is_handoff_active(), "the layer hides once the photo is handed over")
 

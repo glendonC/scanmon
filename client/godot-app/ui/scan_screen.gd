@@ -687,9 +687,11 @@ func was_last_shot_auto() -> bool:
 
 func set_handoff_target(provider: Callable) -> void:
 	## Where the frozen photo comes to rest. `provider` returns a Dictionary with "rect" (in
-	## screen coordinates) and "mirrored" (whether that stage shows the photo mirrored). With no
-	## provider the photo goes to the "PhotoOverlay" of the screen beside this one, and to this
-	## screen's own framing square when there is none.
+	## screen coordinates), "mirrored" (whether that stage shows the photo mirrored) and,
+	## optionally, "under" (true when that stage already shows the photo there, so the hand-off
+	## may dissolve onto it instead of cutting). With no provider the photo goes to the
+	## "PhotoOverlay" of the screen beside this one, and to this screen's own framing square
+	## when there is none.
 	_handoff_target = provider
 
 
@@ -712,7 +714,8 @@ func get_handoff_target() -> Dictionary:
 	if _handoff_peer != null and _handoff_peer.is_visible_in_tree():
 		var peer := _handoff_peer as StageOverlay
 		var pc: Rect2 = peer.get_crop_rect()
-		return {"rect": Rect2(peer.get_global_position() + pc.position, pc.size), "mirrored": peer.picture_mirrored}
+		var shown: bool = peer.picture_kind != 0 and peer.picture_texture != null and not peer.picture_hidden
+		return {"rect": Rect2(peer.get_global_position() + pc.position, pc.size), "mirrored": peer.picture_mirrored, "under": shown}
 	if _overlay != null:
 		var crop: Rect2 = _overlay.get_crop_rect()
 		return {"rect": Rect2(_overlay.get_global_position() + crop.position, crop.size), "mirrored": true}

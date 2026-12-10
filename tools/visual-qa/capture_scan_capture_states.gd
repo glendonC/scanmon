@@ -158,7 +158,9 @@ func _on_photo_requested(img: Image) -> void:
 	var decoded := Image.new()
 	if decoded.load_jpg_from_buffer(jpeg) == OK:
 		tex = ImageTexture.create_from_image(decoded)
-	_em.call("begin_scan", tex)
+	# As the game does for a photo taken with the camera: the next stage is told so, shows it
+	# mirrored like the camera did and holds its tag until the hand-off says it has landed.
+	_em.call("begin_scan", tex, decoded if tex != null else null, true)
 	_main.call("set_ui_screen", "EMERGENCE", true)
 
 

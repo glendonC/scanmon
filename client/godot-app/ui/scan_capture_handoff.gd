@@ -20,7 +20,10 @@ extends CanvasLayer
 ##   0.20 s  flash gone (FLASH_S)
 ##   0.50 s  the photo is at rest on the target rect (HOLD_S + MOVE_S)
 ##   0.56 s  the layer hides and `finished` fires (TOTAL_S)
-## The target is asked for every frame, so a target that moves is followed.
+## The target is asked for every frame, so a target that moves is followed. Where the target
+## says the next stage already shows the photo under the layer ("under"), the layer dissolves
+## over the last 0.06 s, so whatever that stage has drawn on its photo by then (a scan line, a
+## band of light) fades in instead of appearing in one frame.
 
 signal finished
 
@@ -148,6 +151,7 @@ func begin(photo: Texture2D, from: Rect2, subject: Rect2, target: Callable, with
 	_subject = subject
 	_target = target
 	_with_flash = with_flash
+	_canvas.modulate.a = 1.0
 	_t = 0.0
 	_fresh = true
 	_active = true
@@ -175,6 +179,11 @@ func get_photo_rect() -> Rect2:
 
 func get_target_rect() -> Rect2:
 	return _last_target
+
+
+func get_photo_alpha() -> float:
+	## How solid the layer is: 1 until the photo is at rest, then falling where it dissolves.
+	return _canvas.modulate.a
 
 
 func get_elapsed() -> float:
@@ -229,4 +238,7 @@ func _apply() -> void:
 	_canvas.shock = clampf(_t / SHOCK_S, 0.0, 1.0)
 	_canvas.dim = ViewCls.DIM_LOCKED * (1.0 - clampf(_t / (HOLD_S + MOVE_S * 0.5), 0.0, 1.0))
 	_canvas.stamp_alpha = clampf((_t - 0.03) / 0.04, 0.0, 1.0) * (1.0 - clampf((_t - HOLD_S - MOVE_S * 0.3) / (MOVE_S * 0.45), 0.0, 1.0))
+	# At rest on a stage that shows the same photo underneath, the layer dissolves onto it.
+	var settle: float = clampf((_t - HOLD_S - MOVE_S) / SETTLE_S, 0.0, 1.0)
+	_canvas.modulate.a = (1.0 - settle) if bool(goal.get("under", false)) else 1.0
 	_canvas.queue_redraw()
