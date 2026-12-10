@@ -1,0 +1,345 @@
+{
+  "city_id": "austin_soco",
+  "name": "Austin",
+  "country": "United States",
+  "continent": "North America",
+  "district_title": "SOUTH CONGRESS \u00b7 LIVE-OAK MUSIC STRIP",
+  "landmark_glb": "res://assets/world/cities/landmarks/landmark_austin_soco_marquee.glb",
+  "landmark_pos": [
+    0.0,
+    0.08,
+    -16.5
+  ],
+  "landmark_scale": 1.15,
+  "spawn_pos": [
+    0.0,
+    0.08,
+    14.0
+  ],
+  "plaza_color": "#C4B49C",
+  "plaza_accent": "#FF7A3C",
+  "street_color": "#484C52",
+  "building_palette": [
+    "#D8C8AE",
+    "#B67658",
+    "#C8B89C",
+    "#789896",
+    "#C48A68"
+  ],
+  "roof_color": "#5A5248",
+  "foliage_kind": "live_oak",
+  "foliage_color": "#4A7242",
+  "weather_kind": "warm_firefly_motes",
+  "weather_color": "#FFD064",
+  "has_rails": false,
+  "has_banners": false,
+  "water_edge": "",
+  "tod_day": {
+    "sun_color": "#FFF2DA",
+    "sun_energy": 1.28,
+    "sky_top": "#3680C8",
+    "sky_horizon": "#CDE2F2",
+    "fog": "#CDE2F2"
+  },
+  "trainers": [
+    {
+      "id": "trainer_caleb",
+      "name": "Caleb",
+      "role": "SOCO AMP TECH & LUTHIER",
+      "species_id": "species_scrollquaver",
+      "species_name": "Scrollquaver",
+      "spawn_pos": [
+        -9.5,
+        0.08,
+        -6.0
+      ],
+      "beacon_color": "#FF7A3C",
+      "coat": "#6E4632",
+      "scarf": "#28A8A0",
+      "trousers": "#2A3446",
+      "skin": "#D6B092",
+      "hair": "#4A3424"
+    },
+    {
+      "id": "trainer_elena_atx",
+      "name": "Elena",
+      "role": "CONGRESS AVE ARCADE SCOUT",
+      "species_id": "species_thumbstrider",
+      "species_name": "Thumbstrider",
+      "spawn_pos": [
+        9.6,
+        0.08,
+        -5.4
+      ],
+      "beacon_color": "#3CE0D0",
+      "coat": "#246670",
+      "scarf": "#F28444",
+      "trousers": "#282C34",
+      "skin": "#C89A78",
+      "hair": "#241B19"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b_w_0",
+      "cx": -36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 11.5,
+      "color": "#D8C8AE"
+    },
+    {
+      "id": "b_w_1",
+      "cx": -36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.5,
+      "color": "#B67658"
+    },
+    {
+      "id": "b_w_2",
+      "cx": -36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.5,
+      "color": "#C8B89C"
+    },
+    {
+      "id": "b_w_3",
+      "cx": -36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#789896"
+    },
+    {
+      "id": "b_w_4",
+      "cx": -36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#C48A68"
+    },
+    {
+      "id": "b_e_5",
+      "cx": 36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.0,
+      "color": "#D8C8AE"
+    },
+    {
+      "id": "b_e_6",
+      "cx": 36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 15.0,
+      "color": "#B67658"
+    },
+    {
+      "id": "b_e_7",
+      "cx": 36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 22.0,
+      "color": "#C8B89C"
+    },
+    {
+      "id": "b_e_8",
+      "cx": 36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.0,
+      "color": "#789896"
+    },
+    {
+      "id": "b_e_9",
+      "cx": 36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 23.0,
+      "color": "#C48A68"
+    },
+    {
+      "id": "b_n_10",
+      "cx": -22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 17.0,
+      "color": "#D8C8AE"
+    },
+    {
+      "id": "b_n_11",
+      "cx": -8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 23.0,
+      "color": "#B67658"
+    },
+    {
+      "id": "b_n_12",
+      "cx": 8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 15.0,
+      "color": "#C8B89C"
+    },
+    {
+      "id": "b_n_13",
+      "cx": 22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 21.0,
+      "color": "#789896"
+    },
+    {
+      "id": "b_s_14",
+      "cx": -26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#C48A68"
+    },
+    {
+      "id": "b_s_15",
+      "cx": -12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#D8C8AE"
+    },
+    {
+      "id": "b_s_16",
+      "cx": 12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 13.5,
+      "color": "#B67658"
+    },
+    {
+      "id": "b_s_17",
+      "cx": 26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 18.5,
+      "color": "#C8B89C"
+    }
+  ],
+  "props": [
+    {
+      "id": "austin_soco_hydrant_w",
+      "kind": "fire_hydrant",
+      "x": -18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "austin_soco_hydrant_e",
+      "kind": "fire_hydrant",
+      "x": 18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "austin_soco_lamp_nw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "austin_soco_lamp_ne",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "austin_soco_lamp_sw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "austin_soco_lamp_se",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "austin_soco_bell_c",
+      "kind": "bronze_bell",
+      "x": 8.2,
+      "z": -12.5,
+      "radius": 0.85
+    },
+    {
+      "id": "austin_soco_kiosk_w",
+      "kind": "glass_kiosk",
+      "x": -21.5,
+      "z": -2.0,
+      "radius": 0.9
+    },
+    {
+      "id": "austin_soco_kiosk_e",
+      "kind": "glass_kiosk",
+      "x": 21.5,
+      "z": -2.0,
+      "radius": 0.9
+    }
+  ],
+  "trees": [
+    [
+      -21.0,
+      -21.0
+    ],
+    [
+      -14.0,
+      -22.0
+    ],
+    [
+      14.0,
+      -22.0
+    ],
+    [
+      21.0,
+      -21.0
+    ],
+    [
+      -22.5,
+      4.5
+    ],
+    [
+      22.5,
+      4.5
+    ],
+    [
+      -21.5,
+      20.5
+    ],
+    [
+      21.5,
+      20.5
+    ]
+  ]
+}

@@ -1,0 +1,345 @@
+{
+  "city_id": "rosario_parana",
+  "name": "Rosario",
+  "country": "Argentina",
+  "continent": "South America",
+  "district_title": "FLAG MEMORIAL \u00b7 PARAN\u00c1 RAMBLA",
+  "landmark_glb": "res://assets/world/cities/landmarks/landmark_rosario_flag_memorial.glb",
+  "landmark_pos": [
+    0.0,
+    0.08,
+    -17.0
+  ],
+  "landmark_scale": 1.15,
+  "spawn_pos": [
+    0.0,
+    0.08,
+    14.0
+  ],
+  "plaza_color": "#C4BDB0",
+  "plaza_accent": "#6BC4EE",
+  "street_color": "#4E545C",
+  "building_palette": [
+    "#D8CFC0",
+    "#C4B4A0",
+    "#B8C4CC",
+    "#D2C6B4",
+    "#A8B2BA"
+  ],
+  "roof_color": "#646B74",
+  "foliage_kind": "jacaranda",
+  "foliage_color": "#7B62C6",
+  "weather_kind": "jacaranda_petals",
+  "weather_color": "#9B82E6",
+  "has_rails": false,
+  "has_banners": false,
+  "water_edge": "east",
+  "tod_day": {
+    "sun_color": "#FFF4E4",
+    "sun_energy": 1.24,
+    "sky_top": "#3C82CA",
+    "sky_horizon": "#C8DFEE",
+    "fog": "#C8DFEE"
+  },
+  "trainers": [
+    {
+      "id": "trainer_mateo",
+      "name": "Mateo",
+      "role": "PARAN\u00c1 RAMBLA SKATER",
+      "species_id": "species_grindply",
+      "species_name": "Grindply",
+      "spawn_pos": [
+        -9.6,
+        0.08,
+        -6.0
+      ],
+      "beacon_color": "#6BC4EE",
+      "coat": "#2C6498",
+      "scarf": "#F2F4F8",
+      "trousers": "#2A2E36",
+      "skin": "#D6B094",
+      "hair": "#241D1A"
+    },
+    {
+      "id": "trainer_valentina",
+      "name": "Valentina",
+      "role": "JACARANDA PLAZA ARCHIVIST",
+      "species_id": "species_scrollquaver",
+      "species_name": "Scrollquaver",
+      "spawn_pos": [
+        9.8,
+        0.08,
+        -5.6
+      ],
+      "beacon_color": "#B08CF5",
+      "coat": "#664C94",
+      "scarf": "#E6D8C4",
+      "trousers": "#262832",
+      "skin": "#DEBCA2",
+      "hair": "#2E221D"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b_w_0",
+      "cx": -36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 11.5,
+      "color": "#D8CFC0"
+    },
+    {
+      "id": "b_w_1",
+      "cx": -36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.5,
+      "color": "#C4B4A0"
+    },
+    {
+      "id": "b_w_2",
+      "cx": -36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.5,
+      "color": "#B8C4CC"
+    },
+    {
+      "id": "b_w_3",
+      "cx": -36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#D2C6B4"
+    },
+    {
+      "id": "b_w_4",
+      "cx": -36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#A8B2BA"
+    },
+    {
+      "id": "b_e_5",
+      "cx": 36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.0,
+      "color": "#D8CFC0"
+    },
+    {
+      "id": "b_e_6",
+      "cx": 36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 15.0,
+      "color": "#C4B4A0"
+    },
+    {
+      "id": "b_e_7",
+      "cx": 36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 22.0,
+      "color": "#B8C4CC"
+    },
+    {
+      "id": "b_e_8",
+      "cx": 36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.0,
+      "color": "#D2C6B4"
+    },
+    {
+      "id": "b_e_9",
+      "cx": 36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 23.0,
+      "color": "#A8B2BA"
+    },
+    {
+      "id": "b_n_10",
+      "cx": -22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 17.0,
+      "color": "#D8CFC0"
+    },
+    {
+      "id": "b_n_11",
+      "cx": -8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 23.0,
+      "color": "#C4B4A0"
+    },
+    {
+      "id": "b_n_12",
+      "cx": 8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 15.0,
+      "color": "#B8C4CC"
+    },
+    {
+      "id": "b_n_13",
+      "cx": 22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 21.0,
+      "color": "#D2C6B4"
+    },
+    {
+      "id": "b_s_14",
+      "cx": -26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#A8B2BA"
+    },
+    {
+      "id": "b_s_15",
+      "cx": -12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#D8CFC0"
+    },
+    {
+      "id": "b_s_16",
+      "cx": 12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 13.5,
+      "color": "#C4B4A0"
+    },
+    {
+      "id": "b_s_17",
+      "cx": 26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 18.5,
+      "color": "#B8C4CC"
+    }
+  ],
+  "props": [
+    {
+      "id": "rosario_parana_hydrant_w",
+      "kind": "fire_hydrant",
+      "x": -18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "rosario_parana_hydrant_e",
+      "kind": "fire_hydrant",
+      "x": 18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "rosario_parana_lamp_nw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "rosario_parana_lamp_ne",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "rosario_parana_lamp_sw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "rosario_parana_lamp_se",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "rosario_parana_bell_c",
+      "kind": "bronze_bell",
+      "x": 8.2,
+      "z": -12.5,
+      "radius": 0.85
+    },
+    {
+      "id": "rosario_parana_kiosk_w",
+      "kind": "glass_kiosk",
+      "x": -21.5,
+      "z": -2.0,
+      "radius": 0.9
+    },
+    {
+      "id": "rosario_parana_kiosk_e",
+      "kind": "glass_kiosk",
+      "x": 21.5,
+      "z": -2.0,
+      "radius": 0.9
+    }
+  ],
+  "trees": [
+    [
+      -21.0,
+      -21.0
+    ],
+    [
+      -14.0,
+      -22.0
+    ],
+    [
+      14.0,
+      -22.0
+    ],
+    [
+      21.0,
+      -21.0
+    ],
+    [
+      -22.5,
+      4.5
+    ],
+    [
+      22.5,
+      4.5
+    ],
+    [
+      -21.5,
+      20.5
+    ],
+    [
+      21.5,
+      20.5
+    ]
+  ]
+}

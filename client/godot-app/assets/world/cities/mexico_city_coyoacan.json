@@ -1,0 +1,351 @@
+{
+  "city_id": "mexico_city_coyoacan",
+  "name": "Mexico City",
+  "country": "Mexico",
+  "continent": "North America",
+  "district_title": "COYOAC\u00c1N & ROMA NORTE \u00b7 PAPEL PICADO PLAZA",
+  "landmark_glb": "res://assets/world/cities/landmarks/landmark_mexico_city_kiosco.glb",
+  "landmark_pos": [
+    0.0,
+    0.08,
+    -16.5
+  ],
+  "landmark_scale": 1.15,
+  "spawn_pos": [
+    0.0,
+    0.08,
+    14.0
+  ],
+  "plaza_color": "#B8A692",
+  "plaza_accent": "#E66444",
+  "street_color": "#524C4A",
+  "building_palette": [
+    "#CE6C50",
+    "#DFAA58",
+    "#B85242",
+    "#467698",
+    "#D69464"
+  ],
+  "roof_color": "#6E3A2C",
+  "foliage_kind": "jacaranda",
+  "foliage_color": "#7E60C8",
+  "weather_kind": "jacaranda_petals",
+  "weather_color": "#A486EE",
+  "has_rails": false,
+  "has_banners": true,
+  "banner_colors": [
+    "#E83474",
+    "#F8AC24",
+    "#24B8CE",
+    "#42B468"
+  ],
+  "water_edge": "",
+  "tod_day": {
+    "sun_color": "#FFF3DE",
+    "sun_energy": 1.26,
+    "sky_top": "#3C7EC6",
+    "sky_horizon": "#D4DFEC",
+    "fog": "#D4DFEC"
+  },
+  "trainers": [
+    {
+      "id": "trainer_frida",
+      "name": "Paloma",
+      "role": "COYOAC\u00c1N CERAMICIST",
+      "species_id": "species_glazebough",
+      "species_name": "Glazebough",
+      "spawn_pos": [
+        -9.4,
+        0.08,
+        -6.0
+      ],
+      "beacon_color": "#E66444",
+      "coat": "#265C92",
+      "scarf": "#E84878",
+      "trousers": "#2B2C34",
+      "skin": "#C49472",
+      "hair": "#1A1617"
+    },
+    {
+      "id": "trainer_diego_mx",
+      "name": "Emiliano",
+      "role": "ROMA NORTE VINYL SCOUT",
+      "species_id": "species_crustspring",
+      "species_name": "Crustspring",
+      "spawn_pos": [
+        9.6,
+        0.08,
+        -5.2
+      ],
+      "beacon_color": "#F5B844",
+      "coat": "#A64A36",
+      "scarf": "#E8C664",
+      "trousers": "#2D2E34",
+      "skin": "#BA8A68",
+      "hair": "#1D1816"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b_w_0",
+      "cx": -36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 11.5,
+      "color": "#CE6C50"
+    },
+    {
+      "id": "b_w_1",
+      "cx": -36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.5,
+      "color": "#DFAA58"
+    },
+    {
+      "id": "b_w_2",
+      "cx": -36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.5,
+      "color": "#B85242"
+    },
+    {
+      "id": "b_w_3",
+      "cx": -36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#467698"
+    },
+    {
+      "id": "b_w_4",
+      "cx": -36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#D69464"
+    },
+    {
+      "id": "b_e_5",
+      "cx": 36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.0,
+      "color": "#CE6C50"
+    },
+    {
+      "id": "b_e_6",
+      "cx": 36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 15.0,
+      "color": "#DFAA58"
+    },
+    {
+      "id": "b_e_7",
+      "cx": 36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 22.0,
+      "color": "#B85242"
+    },
+    {
+      "id": "b_e_8",
+      "cx": 36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.0,
+      "color": "#467698"
+    },
+    {
+      "id": "b_e_9",
+      "cx": 36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 23.0,
+      "color": "#D69464"
+    },
+    {
+      "id": "b_n_10",
+      "cx": -22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 17.0,
+      "color": "#CE6C50"
+    },
+    {
+      "id": "b_n_11",
+      "cx": -8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 23.0,
+      "color": "#DFAA58"
+    },
+    {
+      "id": "b_n_12",
+      "cx": 8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 15.0,
+      "color": "#B85242"
+    },
+    {
+      "id": "b_n_13",
+      "cx": 22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 21.0,
+      "color": "#467698"
+    },
+    {
+      "id": "b_s_14",
+      "cx": -26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#D69464"
+    },
+    {
+      "id": "b_s_15",
+      "cx": -12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#CE6C50"
+    },
+    {
+      "id": "b_s_16",
+      "cx": 12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 13.5,
+      "color": "#DFAA58"
+    },
+    {
+      "id": "b_s_17",
+      "cx": 26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 18.5,
+      "color": "#B85242"
+    }
+  ],
+  "props": [
+    {
+      "id": "mexico_city_coyoacan_hydrant_w",
+      "kind": "fire_hydrant",
+      "x": -18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "mexico_city_coyoacan_hydrant_e",
+      "kind": "fire_hydrant",
+      "x": 18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "mexico_city_coyoacan_lamp_nw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "mexico_city_coyoacan_lamp_ne",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "mexico_city_coyoacan_lamp_sw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "mexico_city_coyoacan_lamp_se",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "mexico_city_coyoacan_bell_c",
+      "kind": "bronze_bell",
+      "x": 8.2,
+      "z": -12.5,
+      "radius": 0.85
+    },
+    {
+      "id": "mexico_city_coyoacan_kiosk_w",
+      "kind": "glass_kiosk",
+      "x": -21.5,
+      "z": -2.0,
+      "radius": 0.9
+    },
+    {
+      "id": "mexico_city_coyoacan_kiosk_e",
+      "kind": "glass_kiosk",
+      "x": 21.5,
+      "z": -2.0,
+      "radius": 0.9
+    }
+  ],
+  "trees": [
+    [
+      -21.0,
+      -21.0
+    ],
+    [
+      -14.0,
+      -22.0
+    ],
+    [
+      14.0,
+      -22.0
+    ],
+    [
+      21.0,
+      -21.0
+    ],
+    [
+      -22.5,
+      4.5
+    ],
+    [
+      22.5,
+      4.5
+    ],
+    [
+      -21.5,
+      20.5
+    ],
+    [
+      21.5,
+      20.5
+    ]
+  ]
+}

@@ -1,0 +1,345 @@
+{
+  "city_id": "santiago_lastarria",
+  "name": "Santiago",
+  "country": "Chile",
+  "continent": "South America",
+  "district_title": "BARRIO LASTARRIA \u00b7 ANDES PASEO",
+  "landmark_glb": "res://assets/world/cities/landmarks/landmark_santiago_lastarria_arch.glb",
+  "landmark_pos": [
+    0.0,
+    0.08,
+    -16.5
+  ],
+  "landmark_scale": 1.15,
+  "spawn_pos": [
+    0.0,
+    0.08,
+    14.0
+  ],
+  "plaza_color": "#B6AFA2",
+  "plaza_accent": "#8AB8EC",
+  "street_color": "#4A4E56",
+  "building_palette": [
+    "#DECBB2",
+    "#C89E82",
+    "#D6C4A4",
+    "#A4B2BE",
+    "#CEB094"
+  ],
+  "roof_color": "#7D4838",
+  "foliage_kind": "paseo_plane",
+  "foliage_color": "#4E7C48",
+  "weather_kind": "andes_crisp_air",
+  "weather_color": "#D8ECFF",
+  "has_rails": false,
+  "has_banners": false,
+  "water_edge": "",
+  "tod_day": {
+    "sun_color": "#FFF6EA",
+    "sun_energy": 1.25,
+    "sky_top": "#3476C2",
+    "sky_horizon": "#C8DEF2",
+    "fog": "#C8DEF2"
+  },
+  "trainers": [
+    {
+      "id": "trainer_camila",
+      "name": "Camila",
+      "role": "LASTARRIA PRINTMAKER",
+      "species_id": "species_shutterhop",
+      "species_name": "Shutterhop",
+      "spawn_pos": [
+        -9.2,
+        0.08,
+        -6.2
+      ],
+      "beacon_color": "#8AB8EC",
+      "coat": "#8E3E36",
+      "scarf": "#DFCBB0",
+      "trousers": "#282D36",
+      "skin": "#D6B094",
+      "hair": "#221A18"
+    },
+    {
+      "id": "trainer_diego",
+      "name": "Diego",
+      "role": "CORDILLERA FIELD ACOUSTICIAN",
+      "species_id": "species_glazebough",
+      "species_name": "Glazebough",
+      "spawn_pos": [
+        9.6,
+        0.08,
+        -5.2
+      ],
+      "beacon_color": "#58C894",
+      "coat": "#2C4C44",
+      "scarf": "#C88A44",
+      "trousers": "#2D3036",
+      "skin": "#C69C7C",
+      "hair": "#1C1817"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b_w_0",
+      "cx": -36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 11.5,
+      "color": "#DECBB2"
+    },
+    {
+      "id": "b_w_1",
+      "cx": -36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.5,
+      "color": "#C89E82"
+    },
+    {
+      "id": "b_w_2",
+      "cx": -36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.5,
+      "color": "#D6C4A4"
+    },
+    {
+      "id": "b_w_3",
+      "cx": -36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#A4B2BE"
+    },
+    {
+      "id": "b_w_4",
+      "cx": -36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#CEB094"
+    },
+    {
+      "id": "b_e_5",
+      "cx": 36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.0,
+      "color": "#DECBB2"
+    },
+    {
+      "id": "b_e_6",
+      "cx": 36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 15.0,
+      "color": "#C89E82"
+    },
+    {
+      "id": "b_e_7",
+      "cx": 36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 22.0,
+      "color": "#D6C4A4"
+    },
+    {
+      "id": "b_e_8",
+      "cx": 36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.0,
+      "color": "#A4B2BE"
+    },
+    {
+      "id": "b_e_9",
+      "cx": 36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 23.0,
+      "color": "#CEB094"
+    },
+    {
+      "id": "b_n_10",
+      "cx": -22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 17.0,
+      "color": "#DECBB2"
+    },
+    {
+      "id": "b_n_11",
+      "cx": -8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 23.0,
+      "color": "#C89E82"
+    },
+    {
+      "id": "b_n_12",
+      "cx": 8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 15.0,
+      "color": "#D6C4A4"
+    },
+    {
+      "id": "b_n_13",
+      "cx": 22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 21.0,
+      "color": "#A4B2BE"
+    },
+    {
+      "id": "b_s_14",
+      "cx": -26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#CEB094"
+    },
+    {
+      "id": "b_s_15",
+      "cx": -12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#DECBB2"
+    },
+    {
+      "id": "b_s_16",
+      "cx": 12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 13.5,
+      "color": "#C89E82"
+    },
+    {
+      "id": "b_s_17",
+      "cx": 26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 18.5,
+      "color": "#D6C4A4"
+    }
+  ],
+  "props": [
+    {
+      "id": "santiago_lastarria_hydrant_w",
+      "kind": "fire_hydrant",
+      "x": -18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "santiago_lastarria_hydrant_e",
+      "kind": "fire_hydrant",
+      "x": 18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "santiago_lastarria_lamp_nw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "santiago_lastarria_lamp_ne",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "santiago_lastarria_lamp_sw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "santiago_lastarria_lamp_se",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "santiago_lastarria_bell_c",
+      "kind": "bronze_bell",
+      "x": 8.2,
+      "z": -12.5,
+      "radius": 0.85
+    },
+    {
+      "id": "santiago_lastarria_kiosk_w",
+      "kind": "glass_kiosk",
+      "x": -21.5,
+      "z": -2.0,
+      "radius": 0.9
+    },
+    {
+      "id": "santiago_lastarria_kiosk_e",
+      "kind": "glass_kiosk",
+      "x": 21.5,
+      "z": -2.0,
+      "radius": 0.9
+    }
+  ],
+  "trees": [
+    [
+      -21.0,
+      -21.0
+    ],
+    [
+      -14.0,
+      -22.0
+    ],
+    [
+      14.0,
+      -22.0
+    ],
+    [
+      21.0,
+      -21.0
+    ],
+    [
+      -22.5,
+      4.5
+    ],
+    [
+      22.5,
+      4.5
+    ],
+    [
+      -21.5,
+      20.5
+    ],
+    [
+      21.5,
+      20.5
+    ]
+  ]
+}

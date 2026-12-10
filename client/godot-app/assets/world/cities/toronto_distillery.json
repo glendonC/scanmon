@@ -1,0 +1,345 @@
+{
+  "city_id": "toronto_distillery",
+  "name": "Toronto",
+  "country": "Canada",
+  "continent": "North America",
+  "district_title": "DISTILLERY & KENSINGTON \u00b7 STREETCAR PLAZA",
+  "landmark_glb": "res://assets/world/cities/landmarks/landmark_toronto_distillery_arch.glb",
+  "landmark_pos": [
+    0.0,
+    0.08,
+    -16.5
+  ],
+  "landmark_scale": 1.15,
+  "spawn_pos": [
+    0.0,
+    0.08,
+    14.0
+  ],
+  "plaza_color": "#8E7A6E",
+  "plaza_accent": "#D85848",
+  "street_color": "#40444C",
+  "building_palette": [
+    "#9A4E3C",
+    "#884434",
+    "#B08268",
+    "#7C4236",
+    "#A4644E"
+  ],
+  "roof_color": "#3C4048",
+  "foliage_kind": "autumn_maple",
+  "foliage_color": "#C85632",
+  "weather_kind": "maple_breeze",
+  "weather_color": "#E87A44",
+  "has_rails": true,
+  "has_banners": false,
+  "water_edge": "south",
+  "tod_day": {
+    "sun_color": "#FFF3E0",
+    "sun_energy": 1.22,
+    "sky_top": "#3C7EC4",
+    "sky_horizon": "#C2DAF0",
+    "fog": "#C2DAF0"
+  },
+  "trainers": [
+    {
+      "id": "trainer_noah",
+      "name": "Noah",
+      "role": "KENSINGTON RETRO TECH",
+      "species_id": "species_thumbstrider",
+      "species_name": "Thumbstrider",
+      "spawn_pos": [
+        -9.6,
+        0.08,
+        -6.0
+      ],
+      "beacon_color": "#D85848",
+      "coat": "#2D3C54",
+      "scarf": "#C83E38",
+      "trousers": "#262A32",
+      "skin": "#D6B498",
+      "hair": "#28201B"
+    },
+    {
+      "id": "trainer_maya_to",
+      "name": "Nadia",
+      "role": "DISTILLERY ROASTER SCOUT",
+      "species_id": "species_percolark",
+      "species_name": "Percolark",
+      "spawn_pos": [
+        9.6,
+        0.08,
+        -5.2
+      ],
+      "beacon_color": "#E6A84C",
+      "coat": "#6E3A32",
+      "scarf": "#DEC8A6",
+      "trousers": "#2A2C34",
+      "skin": "#AA7C5A",
+      "hair": "#1A1617"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b_w_0",
+      "cx": -36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 11.5,
+      "color": "#9A4E3C"
+    },
+    {
+      "id": "b_w_1",
+      "cx": -36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.5,
+      "color": "#884434"
+    },
+    {
+      "id": "b_w_2",
+      "cx": -36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.5,
+      "color": "#B08268"
+    },
+    {
+      "id": "b_w_3",
+      "cx": -36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#7C4236"
+    },
+    {
+      "id": "b_w_4",
+      "cx": -36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#A4644E"
+    },
+    {
+      "id": "b_e_5",
+      "cx": 36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.0,
+      "color": "#9A4E3C"
+    },
+    {
+      "id": "b_e_6",
+      "cx": 36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 15.0,
+      "color": "#884434"
+    },
+    {
+      "id": "b_e_7",
+      "cx": 36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 22.0,
+      "color": "#B08268"
+    },
+    {
+      "id": "b_e_8",
+      "cx": 36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.0,
+      "color": "#7C4236"
+    },
+    {
+      "id": "b_e_9",
+      "cx": 36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 23.0,
+      "color": "#A4644E"
+    },
+    {
+      "id": "b_n_10",
+      "cx": -22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 17.0,
+      "color": "#9A4E3C"
+    },
+    {
+      "id": "b_n_11",
+      "cx": -8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 23.0,
+      "color": "#884434"
+    },
+    {
+      "id": "b_n_12",
+      "cx": 8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 15.0,
+      "color": "#B08268"
+    },
+    {
+      "id": "b_n_13",
+      "cx": 22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 21.0,
+      "color": "#7C4236"
+    },
+    {
+      "id": "b_s_14",
+      "cx": -26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#A4644E"
+    },
+    {
+      "id": "b_s_15",
+      "cx": -12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#9A4E3C"
+    },
+    {
+      "id": "b_s_16",
+      "cx": 12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 13.5,
+      "color": "#884434"
+    },
+    {
+      "id": "b_s_17",
+      "cx": 26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 18.5,
+      "color": "#B08268"
+    }
+  ],
+  "props": [
+    {
+      "id": "toronto_distillery_hydrant_w",
+      "kind": "fire_hydrant",
+      "x": -18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "toronto_distillery_hydrant_e",
+      "kind": "fire_hydrant",
+      "x": 18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "toronto_distillery_lamp_nw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "toronto_distillery_lamp_ne",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "toronto_distillery_lamp_sw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "toronto_distillery_lamp_se",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "toronto_distillery_bell_c",
+      "kind": "bronze_bell",
+      "x": 8.2,
+      "z": -12.5,
+      "radius": 0.85
+    },
+    {
+      "id": "toronto_distillery_kiosk_w",
+      "kind": "glass_kiosk",
+      "x": -21.5,
+      "z": -2.0,
+      "radius": 0.9
+    },
+    {
+      "id": "toronto_distillery_kiosk_e",
+      "kind": "glass_kiosk",
+      "x": 21.5,
+      "z": -2.0,
+      "radius": 0.9
+    }
+  ],
+  "trees": [
+    [
+      -21.0,
+      -21.0
+    ],
+    [
+      -14.0,
+      -22.0
+    ],
+    [
+      14.0,
+      -22.0
+    ],
+    [
+      21.0,
+      -21.0
+    ],
+    [
+      -22.5,
+      4.5
+    ],
+    [
+      22.5,
+      4.5
+    ],
+    [
+      -21.5,
+      20.5
+    ],
+    [
+      21.5,
+      20.5
+    ]
+  ]
+}

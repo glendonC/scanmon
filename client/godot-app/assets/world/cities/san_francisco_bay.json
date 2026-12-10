@@ -1,0 +1,345 @@
+{
+  "city_id": "san_francisco_bay",
+  "name": "San Francisco",
+  "country": "United States",
+  "continent": "North America",
+  "district_title": "VICTORIAN BAY PLAZA \u00b7 CABLE-CAR TURNAROUND",
+  "landmark_glb": "res://assets/world/cities/landmarks/landmark_sf_cablecar_victorian.glb",
+  "landmark_pos": [
+    0.0,
+    0.08,
+    -16.5
+  ],
+  "landmark_scale": 1.15,
+  "spawn_pos": [
+    0.0,
+    0.08,
+    14.0
+  ],
+  "plaza_color": "#A8AEAE",
+  "plaza_accent": "#D84836",
+  "street_color": "#444A52",
+  "building_palette": [
+    "#8EB2A4",
+    "#DFCEB4",
+    "#B89CC2",
+    "#94B2C8",
+    "#DFAA96"
+  ],
+  "roof_color": "#464C54",
+  "foliage_kind": "cypress",
+  "foliage_color": "#386848",
+  "weather_kind": "bay_coastal_mist",
+  "weather_color": "#DCEAF4",
+  "has_rails": true,
+  "has_banners": false,
+  "water_edge": "north",
+  "tod_day": {
+    "sun_color": "#FFF6E8",
+    "sun_energy": 1.22,
+    "sky_top": "#387EC6",
+    "sky_horizon": "#C6DCEC",
+    "fog": "#C6DCEC"
+  },
+  "trainers": [
+    {
+      "id": "trainer_chloe_sf",
+      "name": "Chloe",
+      "role": "NOB HILL OPTICS SCOUT",
+      "species_id": "species_shutterhop",
+      "species_name": "Shutterhop",
+      "spawn_pos": [
+        -9.4,
+        0.08,
+        -6.0
+      ],
+      "beacon_color": "#D84836",
+      "coat": "#B83C30",
+      "scarf": "#EDE6D6",
+      "trousers": "#262C34",
+      "skin": "#DFBE9F",
+      "hair": "#3C281E"
+    },
+    {
+      "id": "trainer_liam_sf",
+      "name": "Liam",
+      "role": "EMBARCADERO BOARD SHAPER",
+      "species_id": "species_grindply",
+      "species_name": "Grindply",
+      "spawn_pos": [
+        9.6,
+        0.08,
+        -5.2
+      ],
+      "beacon_color": "#4AC4D8",
+      "coat": "#2C5868",
+      "scarf": "#E6A648",
+      "trousers": "#2E323A",
+      "skin": "#D6B498",
+      "hair": "#3A2C22"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b_w_0",
+      "cx": -36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 11.5,
+      "color": "#8EB2A4"
+    },
+    {
+      "id": "b_w_1",
+      "cx": -36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.5,
+      "color": "#DFCEB4"
+    },
+    {
+      "id": "b_w_2",
+      "cx": -36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.5,
+      "color": "#B89CC2"
+    },
+    {
+      "id": "b_w_3",
+      "cx": -36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#94B2C8"
+    },
+    {
+      "id": "b_w_4",
+      "cx": -36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#DFAA96"
+    },
+    {
+      "id": "b_e_5",
+      "cx": 36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.0,
+      "color": "#8EB2A4"
+    },
+    {
+      "id": "b_e_6",
+      "cx": 36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 15.0,
+      "color": "#DFCEB4"
+    },
+    {
+      "id": "b_e_7",
+      "cx": 36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 22.0,
+      "color": "#B89CC2"
+    },
+    {
+      "id": "b_e_8",
+      "cx": 36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.0,
+      "color": "#94B2C8"
+    },
+    {
+      "id": "b_e_9",
+      "cx": 36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 23.0,
+      "color": "#DFAA96"
+    },
+    {
+      "id": "b_n_10",
+      "cx": -22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 17.0,
+      "color": "#8EB2A4"
+    },
+    {
+      "id": "b_n_11",
+      "cx": -8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 23.0,
+      "color": "#DFCEB4"
+    },
+    {
+      "id": "b_n_12",
+      "cx": 8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 15.0,
+      "color": "#B89CC2"
+    },
+    {
+      "id": "b_n_13",
+      "cx": 22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 21.0,
+      "color": "#94B2C8"
+    },
+    {
+      "id": "b_s_14",
+      "cx": -26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#DFAA96"
+    },
+    {
+      "id": "b_s_15",
+      "cx": -12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#8EB2A4"
+    },
+    {
+      "id": "b_s_16",
+      "cx": 12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 13.5,
+      "color": "#DFCEB4"
+    },
+    {
+      "id": "b_s_17",
+      "cx": 26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 18.5,
+      "color": "#B89CC2"
+    }
+  ],
+  "props": [
+    {
+      "id": "san_francisco_bay_hydrant_w",
+      "kind": "fire_hydrant",
+      "x": -18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "san_francisco_bay_hydrant_e",
+      "kind": "fire_hydrant",
+      "x": 18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "san_francisco_bay_lamp_nw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "san_francisco_bay_lamp_ne",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "san_francisco_bay_lamp_sw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "san_francisco_bay_lamp_se",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "san_francisco_bay_bell_c",
+      "kind": "bronze_bell",
+      "x": 8.2,
+      "z": -12.5,
+      "radius": 0.85
+    },
+    {
+      "id": "san_francisco_bay_kiosk_w",
+      "kind": "glass_kiosk",
+      "x": -21.5,
+      "z": -2.0,
+      "radius": 0.9
+    },
+    {
+      "id": "san_francisco_bay_kiosk_e",
+      "kind": "glass_kiosk",
+      "x": 21.5,
+      "z": -2.0,
+      "radius": 0.9
+    }
+  ],
+  "trees": [
+    [
+      -21.0,
+      -21.0
+    ],
+    [
+      -14.0,
+      -22.0
+    ],
+    [
+      14.0,
+      -22.0
+    ],
+    [
+      21.0,
+      -21.0
+    ],
+    [
+      -22.5,
+      4.5
+    ],
+    [
+      22.5,
+      4.5
+    ],
+    [
+      -21.5,
+      20.5
+    ],
+    [
+      21.5,
+      20.5
+    ]
+  ]
+}

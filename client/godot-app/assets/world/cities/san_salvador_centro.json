@@ -1,0 +1,350 @@
+{
+  "city_id": "san_salvador_centro",
+  "name": "San Salvador",
+  "country": "El Salvador",
+  "continent": "North America",
+  "district_title": "CENTRO HIST\u00d3RICO \u00b7 PALACIO NACIONAL",
+  "landmark_glb": "res://assets/world/cities/landmarks/landmark_san_salvador_palacio.glb",
+  "landmark_pos": [
+    0.0,
+    0.08,
+    -16.5
+  ],
+  "landmark_scale": 1.15,
+  "spawn_pos": [
+    0.0,
+    0.08,
+    14.0
+  ],
+  "plaza_color": "#C6BEB2",
+  "plaza_accent": "#54B6E8",
+  "street_color": "#4E5258",
+  "building_palette": [
+    "#EAE4D8",
+    "#D6CBB8",
+    "#C8D6DE",
+    "#E2D4BC",
+    "#D0C4B4"
+  ],
+  "roof_color": "#6E4A3E",
+  "foliage_kind": "tropical_palm",
+  "foliage_color": "#387E46",
+  "weather_kind": "tropical_breeze",
+  "weather_color": "#DCEEF8",
+  "has_rails": false,
+  "has_banners": true,
+  "banner_colors": [
+    "#2E7CC8",
+    "#F4F6FA",
+    "#48B4E4"
+  ],
+  "water_edge": "",
+  "tod_day": {
+    "sun_color": "#FFF5E4",
+    "sun_energy": 1.26,
+    "sky_top": "#2E7BC6",
+    "sky_horizon": "#CBE0EC",
+    "fog": "#CBE0EC"
+  },
+  "trainers": [
+    {
+      "id": "trainer_sofia",
+      "name": "Sof\u00eda",
+      "role": "PLAZA BARRIOS ARCHITECT",
+      "species_id": "species_glazebough",
+      "species_name": "Glazebough",
+      "spawn_pos": [
+        -9.2,
+        0.08,
+        -6.2
+      ],
+      "beacon_color": "#54B6E8",
+      "coat": "#24649A",
+      "scarf": "#EFE8DC",
+      "trousers": "#282D36",
+      "skin": "#C49472",
+      "hair": "#1C1717"
+    },
+    {
+      "id": "trainer_javier",
+      "name": "Javier",
+      "role": "QUEZALTEPEC TRAIL SCOUT",
+      "species_id": "species_lacelope",
+      "species_name": "Lacelope",
+      "spawn_pos": [
+        9.6,
+        0.08,
+        -5.2
+      ],
+      "beacon_color": "#52C886",
+      "coat": "#3E6B4E",
+      "scarf": "#E6A648",
+      "trousers": "#2E2C28",
+      "skin": "#B88664",
+      "hair": "#1A1615"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b_w_0",
+      "cx": -36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 11.5,
+      "color": "#EAE4D8"
+    },
+    {
+      "id": "b_w_1",
+      "cx": -36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.5,
+      "color": "#D6CBB8"
+    },
+    {
+      "id": "b_w_2",
+      "cx": -36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.5,
+      "color": "#C8D6DE"
+    },
+    {
+      "id": "b_w_3",
+      "cx": -36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#E2D4BC"
+    },
+    {
+      "id": "b_w_4",
+      "cx": -36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#D0C4B4"
+    },
+    {
+      "id": "b_e_5",
+      "cx": 36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.0,
+      "color": "#EAE4D8"
+    },
+    {
+      "id": "b_e_6",
+      "cx": 36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 15.0,
+      "color": "#D6CBB8"
+    },
+    {
+      "id": "b_e_7",
+      "cx": 36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 22.0,
+      "color": "#C8D6DE"
+    },
+    {
+      "id": "b_e_8",
+      "cx": 36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.0,
+      "color": "#E2D4BC"
+    },
+    {
+      "id": "b_e_9",
+      "cx": 36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 23.0,
+      "color": "#D0C4B4"
+    },
+    {
+      "id": "b_n_10",
+      "cx": -22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 17.0,
+      "color": "#EAE4D8"
+    },
+    {
+      "id": "b_n_11",
+      "cx": -8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 23.0,
+      "color": "#D6CBB8"
+    },
+    {
+      "id": "b_n_12",
+      "cx": 8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 15.0,
+      "color": "#C8D6DE"
+    },
+    {
+      "id": "b_n_13",
+      "cx": 22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 21.0,
+      "color": "#E2D4BC"
+    },
+    {
+      "id": "b_s_14",
+      "cx": -26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#D0C4B4"
+    },
+    {
+      "id": "b_s_15",
+      "cx": -12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#EAE4D8"
+    },
+    {
+      "id": "b_s_16",
+      "cx": 12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 13.5,
+      "color": "#D6CBB8"
+    },
+    {
+      "id": "b_s_17",
+      "cx": 26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 18.5,
+      "color": "#C8D6DE"
+    }
+  ],
+  "props": [
+    {
+      "id": "san_salvador_centro_hydrant_w",
+      "kind": "fire_hydrant",
+      "x": -18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "san_salvador_centro_hydrant_e",
+      "kind": "fire_hydrant",
+      "x": 18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "san_salvador_centro_lamp_nw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "san_salvador_centro_lamp_ne",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "san_salvador_centro_lamp_sw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "san_salvador_centro_lamp_se",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "san_salvador_centro_bell_c",
+      "kind": "bronze_bell",
+      "x": 8.2,
+      "z": -12.5,
+      "radius": 0.85
+    },
+    {
+      "id": "san_salvador_centro_kiosk_w",
+      "kind": "glass_kiosk",
+      "x": -21.5,
+      "z": -2.0,
+      "radius": 0.9
+    },
+    {
+      "id": "san_salvador_centro_kiosk_e",
+      "kind": "glass_kiosk",
+      "x": 21.5,
+      "z": -2.0,
+      "radius": 0.9
+    }
+  ],
+  "trees": [
+    [
+      -21.0,
+      -21.0
+    ],
+    [
+      -14.0,
+      -22.0
+    ],
+    [
+      14.0,
+      -22.0
+    ],
+    [
+      21.0,
+      -21.0
+    ],
+    [
+      -22.5,
+      4.5
+    ],
+    [
+      22.5,
+      4.5
+    ],
+    [
+      -21.5,
+      20.5
+    ],
+    [
+      21.5,
+      20.5
+    ]
+  ]
+}

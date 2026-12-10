@@ -1,0 +1,350 @@
+{
+  "city_id": "peshawar_bazaar",
+  "name": "Peshawar",
+  "country": "Pakistan",
+  "continent": "Asia",
+  "district_title": "QISSA KHWANI BAZAAR \u00b7 JHAROKA COURTYARD",
+  "landmark_glb": "res://assets/world/cities/landmarks/landmark_peshawar_jharoka_arch.glb",
+  "landmark_pos": [
+    0.0,
+    0.08,
+    -16.0
+  ],
+  "landmark_scale": 1.15,
+  "spawn_pos": [
+    0.0,
+    0.08,
+    14.0
+  ],
+  "plaza_color": "#B89A74",
+  "plaza_accent": "#E69B3A",
+  "street_color": "#6E5A46",
+  "building_palette": [
+    "#C69E72",
+    "#AE8056",
+    "#D4B48C",
+    "#8C5E3E",
+    "#C48D5E"
+  ],
+  "roof_color": "#6E4A30",
+  "foliage_kind": "courtyard_cypress",
+  "foliage_color": "#3C6E42",
+  "weather_kind": "warm_lantern_motes",
+  "weather_color": "#FFD484",
+  "has_rails": false,
+  "has_banners": true,
+  "banner_colors": [
+    "#D8542A",
+    "#E8B036",
+    "#1F8078"
+  ],
+  "water_edge": "",
+  "tod_day": {
+    "sun_color": "#FFEAD0",
+    "sun_energy": 1.28,
+    "sky_top": "#4A7EC0",
+    "sky_horizon": "#E6D2B8",
+    "fog": "#E4D2BA"
+  },
+  "trainers": [
+    {
+      "id": "trainer_tariq",
+      "name": "Tariq",
+      "role": "QISSA KHWANI BRASS SMITH",
+      "species_id": "species_percolark",
+      "species_name": "Percolark",
+      "spawn_pos": [
+        -9.2,
+        0.08,
+        -6.0
+      ],
+      "beacon_color": "#E69B3A",
+      "coat": "#2E4E5E",
+      "scarf": "#D99432",
+      "trousers": "#3A312A",
+      "skin": "#BD8E6A",
+      "hair": "#1C1816"
+    },
+    {
+      "id": "trainer_zara",
+      "name": "Zara",
+      "role": "BAZAAR STORYTELLER SCOUT",
+      "species_id": "species_scrollquaver",
+      "species_name": "Scrollquaver",
+      "spawn_pos": [
+        9.8,
+        0.08,
+        -5.5
+      ],
+      "beacon_color": "#48C4B4",
+      "coat": "#8E2E3A",
+      "scarf": "#E4BE68",
+      "trousers": "#2A2830",
+      "skin": "#C49774",
+      "hair": "#1B1618"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b_w_0",
+      "cx": -36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 11.5,
+      "color": "#C69E72"
+    },
+    {
+      "id": "b_w_1",
+      "cx": -36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.5,
+      "color": "#AE8056"
+    },
+    {
+      "id": "b_w_2",
+      "cx": -36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.5,
+      "color": "#D4B48C"
+    },
+    {
+      "id": "b_w_3",
+      "cx": -36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#8C5E3E"
+    },
+    {
+      "id": "b_w_4",
+      "cx": -36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#C48D5E"
+    },
+    {
+      "id": "b_e_5",
+      "cx": 36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.0,
+      "color": "#C69E72"
+    },
+    {
+      "id": "b_e_6",
+      "cx": 36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 15.0,
+      "color": "#AE8056"
+    },
+    {
+      "id": "b_e_7",
+      "cx": 36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 22.0,
+      "color": "#D4B48C"
+    },
+    {
+      "id": "b_e_8",
+      "cx": 36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.0,
+      "color": "#8C5E3E"
+    },
+    {
+      "id": "b_e_9",
+      "cx": 36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 23.0,
+      "color": "#C48D5E"
+    },
+    {
+      "id": "b_n_10",
+      "cx": -22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 17.0,
+      "color": "#C69E72"
+    },
+    {
+      "id": "b_n_11",
+      "cx": -8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 23.0,
+      "color": "#AE8056"
+    },
+    {
+      "id": "b_n_12",
+      "cx": 8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 15.0,
+      "color": "#D4B48C"
+    },
+    {
+      "id": "b_n_13",
+      "cx": 22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 21.0,
+      "color": "#8C5E3E"
+    },
+    {
+      "id": "b_s_14",
+      "cx": -26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#C48D5E"
+    },
+    {
+      "id": "b_s_15",
+      "cx": -12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#C69E72"
+    },
+    {
+      "id": "b_s_16",
+      "cx": 12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 13.5,
+      "color": "#AE8056"
+    },
+    {
+      "id": "b_s_17",
+      "cx": 26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 18.5,
+      "color": "#D4B48C"
+    }
+  ],
+  "props": [
+    {
+      "id": "peshawar_bazaar_hydrant_w",
+      "kind": "fire_hydrant",
+      "x": -18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "peshawar_bazaar_hydrant_e",
+      "kind": "fire_hydrant",
+      "x": 18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "peshawar_bazaar_lamp_nw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "peshawar_bazaar_lamp_ne",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "peshawar_bazaar_lamp_sw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "peshawar_bazaar_lamp_se",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "peshawar_bazaar_bell_c",
+      "kind": "bronze_bell",
+      "x": 8.2,
+      "z": -12.5,
+      "radius": 0.85
+    },
+    {
+      "id": "peshawar_bazaar_kiosk_w",
+      "kind": "glass_kiosk",
+      "x": -21.5,
+      "z": -2.0,
+      "radius": 0.9
+    },
+    {
+      "id": "peshawar_bazaar_kiosk_e",
+      "kind": "glass_kiosk",
+      "x": 21.5,
+      "z": -2.0,
+      "radius": 0.9
+    }
+  ],
+  "trees": [
+    [
+      -21.0,
+      -21.0
+    ],
+    [
+      -14.0,
+      -22.0
+    ],
+    [
+      14.0,
+      -22.0
+    ],
+    [
+      21.0,
+      -21.0
+    ],
+    [
+      -22.5,
+      4.5
+    ],
+    [
+      22.5,
+      4.5
+    ],
+    [
+      -21.5,
+      20.5
+    ],
+    [
+      21.5,
+      20.5
+    ]
+  ]
+}

@@ -1,0 +1,345 @@
+{
+  "city_id": "manta_malecon",
+  "name": "Manta",
+  "country": "Ecuador",
+  "continent": "South America",
+  "district_title": "PLAYA MURCI\u00c9LAGO \u00b7 PACIFIC MALEC\u00d3N",
+  "landmark_glb": "res://assets/world/cities/landmarks/landmark_manta_malecon_sail.glb",
+  "landmark_pos": [
+    0.0,
+    0.08,
+    -16.5
+  ],
+  "landmark_scale": 1.15,
+  "spawn_pos": [
+    0.0,
+    0.08,
+    14.0
+  ],
+  "plaza_color": "#D4C6AA",
+  "plaza_accent": "#34C4D8",
+  "street_color": "#58626B",
+  "building_palette": [
+    "#ECE6DA",
+    "#C4DCE4",
+    "#E6CEAA",
+    "#D6E2E6",
+    "#E0B894"
+  ],
+  "roof_color": "#4E7484",
+  "foliage_kind": "tropical_palm",
+  "foliage_color": "#348C4E",
+  "weather_kind": "pacific_sea_breeze",
+  "weather_color": "#C6F0FA",
+  "has_rails": false,
+  "has_banners": false,
+  "water_edge": "north",
+  "tod_day": {
+    "sun_color": "#FFF6E4",
+    "sun_energy": 1.28,
+    "sky_top": "#2480C8",
+    "sky_horizon": "#C4E4F2",
+    "fog": "#C4E4F2"
+  },
+  "trainers": [
+    {
+      "id": "trainer_lucia",
+      "name": "Luc\u00eda",
+      "role": "MALEC\u00d3N SURF PHOTOGRAPHER",
+      "species_id": "species_grindply",
+      "species_name": "Grindply",
+      "spawn_pos": [
+        -9.4,
+        0.08,
+        -6.0
+      ],
+      "beacon_color": "#34C4D8",
+      "coat": "#1F748A",
+      "scarf": "#F29C54",
+      "trousers": "#2B323A",
+      "skin": "#C49270",
+      "hair": "#1C1717"
+    },
+    {
+      "id": "trainer_carlos",
+      "name": "Carlos",
+      "role": "HARBOR BOATWRIGHT",
+      "species_id": "species_crustspring",
+      "species_name": "Crustspring",
+      "spawn_pos": [
+        9.4,
+        0.08,
+        -5.4
+      ],
+      "beacon_color": "#F5A24C",
+      "coat": "#D87A3E",
+      "scarf": "#EFE6D6",
+      "trousers": "#28303A",
+      "skin": "#B4805C",
+      "hair": "#1B1715"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b_w_0",
+      "cx": -36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 11.5,
+      "color": "#ECE6DA"
+    },
+    {
+      "id": "b_w_1",
+      "cx": -36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.5,
+      "color": "#C4DCE4"
+    },
+    {
+      "id": "b_w_2",
+      "cx": -36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.5,
+      "color": "#E6CEAA"
+    },
+    {
+      "id": "b_w_3",
+      "cx": -36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#D6E2E6"
+    },
+    {
+      "id": "b_w_4",
+      "cx": -36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#E0B894"
+    },
+    {
+      "id": "b_e_5",
+      "cx": 36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.0,
+      "color": "#ECE6DA"
+    },
+    {
+      "id": "b_e_6",
+      "cx": 36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 15.0,
+      "color": "#C4DCE4"
+    },
+    {
+      "id": "b_e_7",
+      "cx": 36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 22.0,
+      "color": "#E6CEAA"
+    },
+    {
+      "id": "b_e_8",
+      "cx": 36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.0,
+      "color": "#D6E2E6"
+    },
+    {
+      "id": "b_e_9",
+      "cx": 36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 23.0,
+      "color": "#E0B894"
+    },
+    {
+      "id": "b_n_10",
+      "cx": -22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 17.0,
+      "color": "#ECE6DA"
+    },
+    {
+      "id": "b_n_11",
+      "cx": -8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 23.0,
+      "color": "#C4DCE4"
+    },
+    {
+      "id": "b_n_12",
+      "cx": 8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 15.0,
+      "color": "#E6CEAA"
+    },
+    {
+      "id": "b_n_13",
+      "cx": 22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 21.0,
+      "color": "#D6E2E6"
+    },
+    {
+      "id": "b_s_14",
+      "cx": -26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#E0B894"
+    },
+    {
+      "id": "b_s_15",
+      "cx": -12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#ECE6DA"
+    },
+    {
+      "id": "b_s_16",
+      "cx": 12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 13.5,
+      "color": "#C4DCE4"
+    },
+    {
+      "id": "b_s_17",
+      "cx": 26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 18.5,
+      "color": "#E6CEAA"
+    }
+  ],
+  "props": [
+    {
+      "id": "manta_malecon_hydrant_w",
+      "kind": "fire_hydrant",
+      "x": -18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "manta_malecon_hydrant_e",
+      "kind": "fire_hydrant",
+      "x": 18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "manta_malecon_lamp_nw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "manta_malecon_lamp_ne",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "manta_malecon_lamp_sw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "manta_malecon_lamp_se",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "manta_malecon_bell_c",
+      "kind": "bronze_bell",
+      "x": 8.2,
+      "z": -12.5,
+      "radius": 0.85
+    },
+    {
+      "id": "manta_malecon_kiosk_w",
+      "kind": "glass_kiosk",
+      "x": -21.5,
+      "z": -2.0,
+      "radius": 0.9
+    },
+    {
+      "id": "manta_malecon_kiosk_e",
+      "kind": "glass_kiosk",
+      "x": 21.5,
+      "z": -2.0,
+      "radius": 0.9
+    }
+  ],
+  "trees": [
+    [
+      -21.0,
+      -21.0
+    ],
+    [
+      -14.0,
+      -22.0
+    ],
+    [
+      14.0,
+      -22.0
+    ],
+    [
+      21.0,
+      -21.0
+    ],
+    [
+      -22.5,
+      4.5
+    ],
+    [
+      22.5,
+      4.5
+    ],
+    [
+      -21.5,
+      20.5
+    ],
+    [
+      21.5,
+      20.5
+    ]
+  ]
+}

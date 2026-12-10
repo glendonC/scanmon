@@ -1,0 +1,350 @@
+{
+  "city_id": "nouakchott_atlantic",
+  "name": "Nouakchott",
+  "country": "Mauritania",
+  "continent": "Africa",
+  "district_title": "ATLANTIC BOARDWALK \u00b7 SAHARAN MARKET",
+  "landmark_glb": "res://assets/world/cities/landmarks/landmark_nouakchott_pirogue_arch.glb",
+  "landmark_pos": [
+    0.0,
+    0.08,
+    -16.0
+  ],
+  "landmark_scale": 1.15,
+  "spawn_pos": [
+    0.0,
+    0.08,
+    14.0
+  ],
+  "plaza_color": "#D4B688",
+  "plaza_accent": "#2E84B8",
+  "street_color": "#9A805E",
+  "building_palette": [
+    "#DEC298",
+    "#C89E6C",
+    "#E6D2B0",
+    "#B88456",
+    "#D6B07E"
+  ],
+  "roof_color": "#A67C52",
+  "foliage_kind": "date_palm",
+  "foliage_color": "#3C7A46",
+  "weather_kind": "saharan_breeze",
+  "weather_color": "#F2D49E",
+  "has_rails": false,
+  "has_banners": true,
+  "banner_colors": [
+    "#1E68A8",
+    "#E8B238",
+    "#248C56"
+  ],
+  "water_edge": "west",
+  "tod_day": {
+    "sun_color": "#FFF0D4",
+    "sun_energy": 1.32,
+    "sky_top": "#347CC4",
+    "sky_horizon": "#E8DCC2",
+    "fog": "#E8DCC4"
+  },
+  "trainers": [
+    {
+      "id": "trainer_aminata",
+      "name": "Aminata",
+      "role": "ATLANTIC HARBOR NAVIGATOR",
+      "species_id": "species_tockwind",
+      "species_name": "Tockwind",
+      "spawn_pos": [
+        -9.4,
+        0.08,
+        -6.4
+      ],
+      "beacon_color": "#E8A648",
+      "coat": "#1E6696",
+      "scarf": "#E6B442",
+      "trousers": "#362E28",
+      "skin": "#7C523B",
+      "hair": "#171414"
+    },
+    {
+      "id": "trainer_sidi",
+      "name": "Sidi",
+      "role": "SAHARAN ACOUSTIC SCOUT",
+      "species_id": "species_shutterhop",
+      "species_name": "Shutterhop",
+      "spawn_pos": [
+        9.6,
+        0.08,
+        -5.0
+      ],
+      "beacon_color": "#3CB896",
+      "coat": "#D8C8AE",
+      "scarf": "#247664",
+      "trousers": "#302D2A",
+      "skin": "#8A5E44",
+      "hair": "#191616"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b_w_0",
+      "cx": -36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 11.5,
+      "color": "#DEC298"
+    },
+    {
+      "id": "b_w_1",
+      "cx": -36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.5,
+      "color": "#C89E6C"
+    },
+    {
+      "id": "b_w_2",
+      "cx": -36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.5,
+      "color": "#E6D2B0"
+    },
+    {
+      "id": "b_w_3",
+      "cx": -36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#B88456"
+    },
+    {
+      "id": "b_w_4",
+      "cx": -36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#D6B07E"
+    },
+    {
+      "id": "b_e_5",
+      "cx": 36.0,
+      "cz": -28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 21.0,
+      "color": "#DEC298"
+    },
+    {
+      "id": "b_e_6",
+      "cx": 36.0,
+      "cz": -14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 15.0,
+      "color": "#C89E6C"
+    },
+    {
+      "id": "b_e_7",
+      "cx": 36.0,
+      "cz": 0.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 22.0,
+      "color": "#E6D2B0"
+    },
+    {
+      "id": "b_e_8",
+      "cx": 36.0,
+      "cz": 14.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 16.0,
+      "color": "#B88456"
+    },
+    {
+      "id": "b_e_9",
+      "cx": 36.0,
+      "cz": 28.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 23.0,
+      "color": "#D6B07E"
+    },
+    {
+      "id": "b_n_10",
+      "cx": -22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 17.0,
+      "color": "#DEC298"
+    },
+    {
+      "id": "b_n_11",
+      "cx": -8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 23.0,
+      "color": "#C89E6C"
+    },
+    {
+      "id": "b_n_12",
+      "cx": 8.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 15.0,
+      "color": "#E6D2B0"
+    },
+    {
+      "id": "b_n_13",
+      "cx": 22.0,
+      "cz": -38.0,
+      "w": 12.5,
+      "d": 12.0,
+      "h": 21.0,
+      "color": "#B88456"
+    },
+    {
+      "id": "b_s_14",
+      "cx": -26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 14.5,
+      "color": "#D6B07E"
+    },
+    {
+      "id": "b_s_15",
+      "cx": -12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 19.5,
+      "color": "#DEC298"
+    },
+    {
+      "id": "b_s_16",
+      "cx": 12.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 13.5,
+      "color": "#C89E6C"
+    },
+    {
+      "id": "b_s_17",
+      "cx": 26.0,
+      "cz": 38.0,
+      "w": 12.0,
+      "d": 11.5,
+      "h": 18.5,
+      "color": "#E6D2B0"
+    }
+  ],
+  "props": [
+    {
+      "id": "nouakchott_atlantic_hydrant_w",
+      "kind": "fire_hydrant",
+      "x": -18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "nouakchott_atlantic_hydrant_e",
+      "kind": "fire_hydrant",
+      "x": 18.5,
+      "z": 10.5,
+      "radius": 0.55
+    },
+    {
+      "id": "nouakchott_atlantic_lamp_nw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "nouakchott_atlantic_lamp_ne",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": -14.0,
+      "radius": 0.45
+    },
+    {
+      "id": "nouakchott_atlantic_lamp_sw",
+      "kind": "street_lamp",
+      "x": -18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "nouakchott_atlantic_lamp_se",
+      "kind": "street_lamp",
+      "x": 18.0,
+      "z": 16.0,
+      "radius": 0.45
+    },
+    {
+      "id": "nouakchott_atlantic_bell_c",
+      "kind": "bronze_bell",
+      "x": 8.2,
+      "z": -12.5,
+      "radius": 0.85
+    },
+    {
+      "id": "nouakchott_atlantic_kiosk_w",
+      "kind": "glass_kiosk",
+      "x": -21.5,
+      "z": -2.0,
+      "radius": 0.9
+    },
+    {
+      "id": "nouakchott_atlantic_kiosk_e",
+      "kind": "glass_kiosk",
+      "x": 21.5,
+      "z": -2.0,
+      "radius": 0.9
+    }
+  ],
+  "trees": [
+    [
+      -21.0,
+      -21.0
+    ],
+    [
+      -14.0,
+      -22.0
+    ],
+    [
+      14.0,
+      -22.0
+    ],
+    [
+      21.0,
+      -21.0
+    ],
+    [
+      -22.5,
+      4.5
+    ],
+    [
+      22.5,
+      4.5
+    ],
+    [
+      -21.5,
+      20.5
+    ],
+    [
+      21.5,
+      20.5
+    ]
+  ]
+}

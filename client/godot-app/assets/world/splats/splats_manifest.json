@@ -1,0 +1,95 @@
+{
+  "format": "SCSPLAT1",
+  "cities": {
+    "seoul_hongdae": {
+      "file": "res://assets/world/splats/seoul_hongdae.scsplat",
+      "splat_count": 8600,
+      "byte_size": 154836,
+      "sha256": "fa7894d190e7675ca1f2cb9dd995c31e39c5f94e490558d209e98a78b0b63fbd"
+    },
+    "singapore_marina": {
+      "file": "res://assets/world/splats/singapore_marina.scsplat",
+      "splat_count": 10300,
+      "byte_size": 185436,
+      "sha256": "7bc1c1691f7bc3da4ae22be15cbde237e4492d29a416869717cfb07abf4c4f53"
+    },
+    "peshawar_bazaar": {
+      "file": "res://assets/world/splats/peshawar_bazaar.scsplat",
+      "splat_count": 10076,
+      "byte_size": 181404,
+      "sha256": "8794521bd3f8c32f21f0dec393f91787e73377958a5ac4891c53e6aa5b4c56cd"
+    },
+    "nouakchott_atlantic": {
+      "file": "res://assets/world/splats/nouakchott_atlantic.scsplat",
+      "splat_count": 9060,
+      "byte_size": 163116,
+      "sha256": "91e0be5daa7fb2b6dccd4eb651260f5920a727fdba17741e4c835fceccbaa528"
+    },
+    "london_soho": {
+      "file": "res://assets/world/splats/london_soho.scsplat",
+      "splat_count": 8600,
+      "byte_size": 154836,
+      "sha256": "7296c2085c60e2c3762a3530f0d093d0f5373b4bfc5653a3b6dc0bed8f273895"
+    },
+    "rosario_parana": {
+      "file": "res://assets/world/splats/rosario_parana.scsplat",
+      "splat_count": 8600,
+      "byte_size": 154836,
+      "sha256": "b810bf193c86b4ae4ced79854b01f0555b7a192cf7b6bb0ff761066c81b94f58"
+    },
+    "santiago_lastarria": {
+      "file": "res://assets/world/splats/santiago_lastarria.scsplat",
+      "splat_count": 9000,
+      "byte_size": 162036,
+      "sha256": "3c264467d65cdd01d0e5f481051c2f2dc62e514d1aa3382c9711d0eebf47705f"
+    },
+    "manta_malecon": {
+      "file": "res://assets/world/splats/manta_malecon.scsplat",
+      "splat_count": 8802,
+      "byte_size": 158472,
+      "sha256": "0865c5ee799b756eec1b1691998635b0215d42ac335aa079961e66e04e7d5aef"
+    },
+    "nyc_manhattan_lower": {
+      "file": "res://assets/world/splats/nyc_manhattan_lower.scsplat",
+      "splat_count": 8636,
+      "byte_size": 155484,
+      "sha256": "01a56856286dfb1183a24e68c5a327f138953c8b1b13cc23aa750759413c71b0"
+    },
+    "toronto_distillery": {
+      "file": "res://assets/world/splats/toronto_distillery.scsplat",
+      "splat_count": 8866,
+      "byte_size": 159624,
+      "sha256": "c6ff6859d82e7e16fbf77692e0db1d26b48a50cf15fb0dce41bb40851575a898"
+    },
+    "san_salvador_centro": {
+      "file": "res://assets/world/splats/san_salvador_centro.scsplat",
+      "splat_count": 9122,
+      "byte_size": 164232,
+      "sha256": "881c396906fa90b8c2bd207b80a310f4af2123e135c480a24d87111ad00f7901"
+    },
+    "austin_soco": {
+      "file": "res://assets/world/splats/austin_soco.scsplat",
+      "splat_count": 8600,
+      "byte_size": 154836,
+      "sha256": "134417d62a1034a5e9c9e9b1ef118cae2c1262a1b01754d2b200eb5a1108f9e0"
+    },
+    "mexico_city_coyoacan": {
+      "file": "res://assets/world/splats/mexico_city_coyoacan.scsplat",
+      "splat_count": 9031,
+      "byte_size": 162594,
+      "sha256": "ec68aa6dfec01fc0d1330d08c26ff9b317bb4b925f4781f74920dca43d6fc238"
+    },
+    "san_francisco_bay": {
+      "file": "res://assets/world/splats/san_francisco_bay.scsplat",
+      "splat_count": 9150,
+      "byte_size": 164736,
+      "sha256": "6aa1acfe8e861b42925071630883252f8d28bcf6b2483ab5b65c4c1dddb13595"
+    },
+    "tokyo_shibuya": {
+      "file": "res://assets/world/splats/tokyo_shibuya.scsplat",
+      "splat_count": 8600,
+      "byte_size": 154836,
+      "sha256": "c1da94347f8ca5b3f4f4b609152fcb4bb50b70cfc9f233710de6738d847f7f24"
+    }
+  }
+}
