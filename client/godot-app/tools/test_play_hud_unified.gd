@@ -636,6 +636,42 @@ func _test_main_integration() -> void:
 	main.set_play_hud_visible(true, &"dialogue")
 	_assert(main.hud.visible, "C4: the HUD returns once every reason is released")
 
+	# --- Photo mode: every exit path hands the Play HUD back whole, overlay processing included ---
+	_assert(main.combat_overlay.is_processing(), "Photo: the combat overlay processes while the Play HUD shows")
+	main._set_photo_mode_active(true)
+	_assert(main.photo_mode_active and not main.is_play_hud_visible() and not main.hud.visible, "Photo: entering photo mode hides the Play HUD")
+	_assert(not main.combat_overlay.is_processing(), "Photo: the combat overlay stops processing while hidden")
+	# The usual exit: the photo controller closes itself (its own P or ESC handler) and only signals.
+	main.photo_mode_ctrl.close_photo_mode()
+	_assert(not main.photo_mode_active and main.is_play_hud_visible() and main.hud.visible and main.combat_overlay_layer.visible, "Photo: the controller's own close restores the Play HUD")
+	_assert(main.combat_overlay.is_processing() == main.is_play_hud_visible(), "Photo: after the controller's own close the overlay processes again (processing %s, visible %s)" % [main.combat_overlay.is_processing(), main.is_play_hud_visible()])
+	main._set_photo_mode_active(true)
+	main._set_photo_mode_active(false)
+	_assert(main.hud.visible and main.combat_overlay.is_processing() == main.is_play_hud_visible(), "Photo: the toggle exit restores the overlay too")
+	# A photo exit under another hider must not un-hide the HUD.
+	main.set_play_hud_visible(false, &"test")
+	main._set_photo_mode_active(true)
+	main.photo_mode_ctrl.close_photo_mode()
+	_assert(not main.hud.visible and not main.combat_overlay_layer.visible and main.combat_overlay.is_processing() == main.is_play_hud_visible(), "Photo: closing photo mode keeps the HUD hidden while another reason holds it")
+	main.set_play_hud_visible(true, &"test")
+	_assert(main.hud.visible and main.combat_overlay.is_processing(), "Photo: the HUD returns once that reason is released")
+
+	# --- Raid victory alert: its primary action reaches the boss controller's group photo ---
+	var photo_reqs: Array = []
+	var on_photo := func(): photo_reqs.append(true)
+	main.coop_boss.raid_group_photo_requested.connect(on_photo)
+	main.hud.show_priority_banner("kaiju_victory", "victory", "KAIJU DOWN", "Raid clear", "P", "GROUP PHOTO", "", "", 8.0, {})
+	_assert(String(main.hud.get_active_priority_banner().get("id", "")) == "kaiju_victory", "Victory: the raid result is the HUD alert")
+	main.hud.priority_banner_action.emit("kaiju_victory", "secondary", {})
+	_assert(photo_reqs.is_empty() and main.hud.get_active_priority_banner().is_empty(), "Victory: a non-primary action only dismisses the alert")
+	main.hud.show_priority_banner("kaiju_victory", "victory", "KAIJU DOWN", "Raid clear", "P", "GROUP PHOTO", "", "", 8.0, {})
+	main.hud.priority_banner_action.emit("kaiju_victory", "primary", {})
+	_assert(photo_reqs.size() == 1, "Victory: the alert's primary action requests the raid group photo (got %d)" % photo_reqs.size())
+	_assert(main.hud.get_active_priority_banner().is_empty(), "Victory: acting on the alert clears it")
+	main.coop_boss.raid_group_photo_requested.disconnect(on_photo)
+	if main.photo_mode_active:
+		main._set_photo_mode_active(false)
+
 	# --- [TAB] navigation overlay hides the Play HUD and restores it on close ---
 	main.open_director("activities")
 	_assert(main.director_overlay != null and main.director_overlay.is_open(), "[TAB] opens the navigation overlay")

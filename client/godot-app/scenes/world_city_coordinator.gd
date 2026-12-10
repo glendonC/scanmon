@@ -198,10 +198,7 @@ func wire_world_signals() -> void:
 			mc.photo_mode_active = false
 			if mc.mobile_touch_controls != null:
 				mc.mobile_touch_controls.set_photo_mode(false, false)
-			if mc.hud != null:
-				mc.hud.visible = (mc.current_ui_screen == mc.SCREEN_PLAY)
-			if mc.combat_overlay_layer != null:
-				mc.combat_overlay_layer.visible = (mc.current_ui_screen == mc.SCREEN_PLAY)
+			mc._apply_play_hud_visibility()
 		)
 
 	# 4-District NYC Map Intro + Global City Warp + Time-of-Day
@@ -760,10 +757,7 @@ func set_photo_mode_active(enabled: bool) -> void:
 		var active_t := get_active_city_trainers()
 		if active_t != null:
 			active_t.clear_group_photo_pose()
-	if mc.hud != null:
-		mc.hud.visible = (not enabled) and (mc.current_ui_screen == mc.SCREEN_PLAY)
-	if mc.combat_overlay_layer != null:
-		mc.combat_overlay_layer.visible = (not enabled) and (mc.current_ui_screen == mc.SCREEN_PLAY)
+	mc._apply_play_hud_visibility()
 	if mc.mobile_touch_controls != null:
 		mc.mobile_touch_controls.set_photo_mode(enabled, false)
 	if mc.photo_mode_ctrl != null:

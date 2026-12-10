@@ -452,10 +452,6 @@ func trigger_nearby_npc_interaction() -> void:
 		var qinfo: Dictionary = mc.quest_store.get_quest_for_npc(tid) if mc.quest_store != null else {}
 		var is_rec: bool = mc.progression_store.is_raid_ally_recruited(tid) if mc.progression_store != null else false
 		var raid_on: bool = (mc.coop_boss != null and mc.coop_boss.is_boss_active()) or (mc.community_event != null and mc.community_event.is_event_active())
-		if mc.hud != null:
-			mc.hud.visible = false
-		if mc.combat_overlay_layer != null:
-			mc.combat_overlay_layer.visible = false
 		if mc.combat_overlay != null and mc.combat_overlay.has_method("clear_interact_focus_target"):
 			mc.combat_overlay.clear_interact_focus_target()
 		# v7 3D Over-the-Shoulder Interaction Focus Pull + real Metal 4.0 DOF Bokeh on the NPC!
@@ -470,6 +466,7 @@ func trigger_nearby_npc_interaction() -> void:
 			mc.optical_companion_3d.set_mood("listening")
 			mc.optical_companion_3d.set_look_target(npc_pos + Vector3(0.0, 1.42, 0.0), true)
 		mc.npc_dialogue_overlay.open_for_npc(info, qinfo, is_rec, raid_on)
+		mc._apply_play_hud_visibility()
 		mc._sync_player_controls_for_modals()
 		if mc.audio_engine != null:
 			mc.audio_engine.play_dialogue_sfx("open")
