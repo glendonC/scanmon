@@ -58,6 +58,7 @@ from scanmon_gateway.domain.models import (
 from scanmon_gateway.providers.anthropic_claude import (
     _TIMING_LOG,
     _post_anthropic_messages,
+    compute_anthropic_cost_micro_usd,
     _shared_client,
     complete_top_level_fields,
 )
@@ -76,6 +77,13 @@ ANTHROPIC_API_VERSION = "2023-06-01"
 DEFAULT_OPUS_MODEL = "claude-opus-5-5"
 # max_tokens caps thinking plus the visible reply, so this leaves room for both.
 OPUS_GENESIS_MAX_TOKENS = 16000
+GENESIS_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+# Models that take `speed: "fast"` on the Messages API (fast mode docs, Dec 2026).
+FAST_MODE_MODELS = ("claude-opus-5-5", "claude-fable-5-2", "claude-mythos-5-2")
+# Fast mode doubles every price of these models, cache reads and writes included.
+FAST_MODE_PRICE_MULTIPLIER = 2
+# Models whose thinking cannot be turned off: `thinking: disabled` is an HTTP 400 on them.
+ALWAYS_THINKING_MODELS = ("claude-opus-5-5", "claude-fable-5-2", "claude-mythos-5-2")
 GENESIS_PROMPT_VERSION = "species_genesis_opus_v2.0_compositional"
 
 # Official Anthropic Claude Opus 5.5 rate card in integer micro-USD per 1,000,000 tokens
@@ -1227,6 +1235,31 @@ def proposal_from_partial_reply(
         return None
 
 
+def body_spec_payload(
+    proposal: OpusGenesisProposal,
+    *,
+    species_id: str,
+    species_slug: str,
+    display_name: str,
+    object_archetype_key: str,
+    dominant_material: str,
+) -> dict[str, Any]:
+    """What the Blender body build is given for a new species.
+
+    The same dict `route_and_compile_species` builds from the finished proposal, so a build
+    started from the streamed body spec can be told apart from one that read another reply.
+    """
+    return {
+        "species_id": species_id,
+        "species_slug": species_slug,
+        "display_name": display_name,
+        "object_archetype_key": object_archetype_key,
+        "rig_archetype": proposal.rig_archetype,
+        "dominant_material": dominant_material,
+        "parametric_shell_spec": proposal.parametric_shell_spec.model_dump(mode="json"),
+    }
+
+
 def unique_species_id(species_slug: str, existing_ids: set[str]) -> tuple[str, str]:
     """(species id, slug) for a new species: the slug, numbered if the id is already taken.
 
@@ -1259,9 +1292,45 @@ class OpusGenesisSynthesizer:
         transport: httpx.AsyncBaseTransport | None = None,
         sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
         rng: random.Random | None = None,
+        effort: str | None = None,
+        speed: str | None = None,
+        thinking: str | None = None,
+        cache_ttl_1h: bool = False,
     ) -> None:
+        """`effort`, `speed` and `thinking` left at None send the request as it always was.
+
+        A value the model cannot take is dropped here with a warning, never sent: a refused
+        request would fail the scan.
+        """
         self._api_key = api_key if api_key is not None else os.getenv("ANTHROPIC_API_KEY")
         self.model_id = model_id
+        model_key = (model_id or "").strip().lower()
+        effort = (effort or "").strip().lower() or None
+        if effort is not None and effort not in GENESIS_EFFORTS:
+            _TIMING_LOG.warning("species design: unknown effort %r ignored", effort)
+            effort = None
+        speed = (speed or "").strip().lower() or None
+        if speed == "standard":
+            speed = None
+        if speed is not None and (
+            speed != "fast" or not model_key.startswith(FAST_MODE_MODELS)
+        ):
+            _TIMING_LOG.warning(
+                "species design: speed %r is not available on %s, ignored", speed, model_id
+            )
+            speed = None
+        thinking = (thinking or "").strip().lower() or None
+        if thinking in {"default", "adaptive"}:
+            thinking = None
+        if thinking == "disabled" and model_key.startswith(ALWAYS_THINKING_MODELS):
+            _TIMING_LOG.warning(
+                "species design: thinking cannot be turned off on %s, ignored", model_id
+            )
+            thinking = None
+        self._effort = effort
+        self._speed = speed
+        self._thinking = thinking
+        self._cache_ttl_1h = cache_ttl_1h
         self._endpoint_url = endpoint_url or anthropic_messages_url()
         self._timeout_seconds = timeout_seconds
         self._max_retries = max_retries
@@ -1304,14 +1373,26 @@ class OpusGenesisSynthesizer:
             "and all 4 ability concepts. Respect every 1000-pt budget and 4-Law counterplay rule.\n\n"
             + json.dumps(summary, indent=2, sort_keys=True)
         )
-        return {
+        output_config: dict[str, Any] = {
+            "format": {
+                "type": "json_schema",
+                "schema": self._wire_schema,
+            }
+        }
+        if self._effort:
+            output_config["effort"] = self._effort
+        payload: dict[str, Any] = {
             "model": self.model_id,
             "max_tokens": OPUS_GENESIS_MAX_TOKENS,
             "system": [
                 {
                     "type": "text",
                     "text": OPUS_GENESIS_SYSTEM_PROMPT,
-                    "cache_control": {"type": "ephemeral"},
+                    "cache_control": (
+                        {"type": "ephemeral", "ttl": "1h"}
+                        if self._cache_ttl_1h
+                        else {"type": "ephemeral"}
+                    ),
                 }
             ],
             "messages": [
@@ -1320,12 +1401,22 @@ class OpusGenesisSynthesizer:
                     "content": [{"type": "text", "text": user_text}],
                 }
             ],
-            "output_config": {
-                "format": {
-                    "type": "json_schema",
-                    "schema": self._wire_schema,
-                }
-            },
+            "output_config": output_config,
+        }
+        if self._thinking:
+            payload["thinking"] = {"type": self._thinking}
+        if self._speed:
+            payload["speed"] = self._speed
+        return payload
+
+    @property
+    def request_settings(self) -> dict[str, Any]:
+        """The settings this designer sends, for the health page and the timing tables."""
+        return {
+            "effort": self._effort or "default",
+            "speed": self._speed or "standard",
+            "thinking": self._thinking or "default",
+            "cache_ttl": "1h" if self._cache_ttl_1h else "5m",
         }
 
     # The pipeline may pass `on_partial` to hear the reply's fields as they are written.
@@ -1407,7 +1498,8 @@ class OpusGenesisSynthesizer:
         timing["total_ms"] = latency_ms
         _TIMING_LOG.info(
             "species design timing first_byte_ms=%s first_text_ms=%s name_ms=%s body_spec_ms=%s "
-            "total_ms=%s output_tokens=%s input_tokens=%s cache_read=%s cache_write=%s model=%s",
+            "total_ms=%s output_tokens=%s input_tokens=%s cache_read=%s cache_write=%s model=%s "
+            "effort=%s speed=%s",
             timing.get("first_byte_ms"),
             timing.get("first_text_ms"),
             timing.get("name_ms"),
@@ -1418,6 +1510,8 @@ class OpusGenesisSynthesizer:
             usage.get("cache_read_input_tokens"),
             usage.get("cache_creation_input_tokens"),
             self.model_id,
+            self._effort or "default",
+            usage.get("speed") or "standard",
         )
 
         json_text = complete_text_or_raise(body_json, label="Opus Genesis").strip()
@@ -1446,12 +1540,17 @@ class OpusGenesisSynthesizer:
         out_tok = int(usage.get("output_tokens", 0))
         cache_read = int(usage.get("cache_read_input_tokens", 0))
         cache_write = int(usage.get("cache_creation_input_tokens", 0))
-        cost_micro = compute_opus_cost_micro_usd(
+        # Priced by the model that answered and the speed the reply says it ran at.
+        cost_micro = compute_anthropic_cost_micro_usd(
             input_tokens=in_tok,
             output_tokens=out_tok,
             cache_read_tokens=cache_read,
             cache_creation_tokens=cache_write,
+            model_id=self.model_id,
+            cache_ttl_1h=self._cache_ttl_1h,
         )
+        if str(usage.get("speed") or "") == "fast":
+            cost_micro *= FAST_MODE_PRICE_MULTIPLIER
         meta = ProviderMeta(
             provider_name=self.provider_name,
             model_id=self.model_id,

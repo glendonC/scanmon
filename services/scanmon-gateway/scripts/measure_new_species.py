@@ -113,6 +113,16 @@ def paid_gate(
         f"calls {'billed to the real model' if billed else 'not billed (stand-in or fixture)'}.",
         f"Server budget left today: ${left:.2f}.",
     ]
+    design = health.get("species_design") or {}
+    if design.get("enabled"):
+        knobs = design.get("settings") or {}
+        lines.insert(
+            2,
+            f"Species design: {design.get('model_id')}, effort {knobs.get('effort', 'default')}, "
+            f"speed {knobs.get('speed', 'standard')}, thinking {knobs.get('thinking', 'default')}, "
+            f"prompt cache {knobs.get('cache_ttl', '5m')}, early body start "
+            f"{'on' if design.get('early_body_build') else 'off'}.",
+        )
     if billed and total > left:
         lines.append(
             "The budget left is smaller than this plan: once it is spent the server stops "
@@ -170,6 +180,14 @@ def row_from_job(label: str, job: dict[str, Any], *, wall_ms: int) -> dict[str, 
         "body_spec_ms": _span(marks, "design_sent", "design_body_spec"),
         "design_ms": _span(marks, "design_sent", "design_done"),
         "body_build_ms": _span(marks, "body_start", "body_done"),
+        # How long before the design reply was whole Blender began (early body start only).
+        "body_head_start_ms": (
+            int(marks["design_done"]) - int(marks["body_start"])
+            if "design_done" in marks
+            and "body_start" in marks
+            and int(marks["body_start"]) < int(marks["design_done"])
+            else None
+        ),
         "body_after_creature_ms": (
             int(marks["body_done"]) - done if "body_done" in marks and done is not None else None
         ),
@@ -248,6 +266,7 @@ COLUMNS: tuple[tuple[str, str], ...] = (
     ("body spec", "body_spec_ms"),
     ("design", "design_ms"),
     ("body build", "body_build_ms"),
+    ("head start", "body_head_start_ms"),
     ("body after", "body_after_creature_ms"),
     ("out tok", "design_output_tokens"),
     ("cost $", "cost_usd"),
@@ -290,7 +309,8 @@ named       photo received to the species id and name being in species_preview
 1st byte, thinking, name, body spec, design
             from the species design request being sent: first byte back, first word of the
             reply (the model has stopped thinking), name whole, body spec whole, reply whole
-body build  the Blender body build itself
+body build  from Blender starting on the body to the body being saved
+head start  how long before the design reply was whole Blender began (early body start on)
 body after  how long after the creature was ready its own body arrived"""
 
 

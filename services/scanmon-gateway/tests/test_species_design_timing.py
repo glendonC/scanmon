@@ -384,6 +384,13 @@ async def test_health_says_whether_species_design_is_on(tmp_path):
         "enabled": True,
         "model_id": "claude-opus-5-5",
         "is_mock": False,
+        "settings": {
+            "effort": "default",
+            "speed": "standard",
+            "thinking": "default",
+            "cache_ttl": "5m",
+        },
+        "early_body_build": False,
     }
     assert health["model_calls_billed"] is True
 

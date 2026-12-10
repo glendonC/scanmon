@@ -241,6 +241,8 @@ class ScanJob:
     # What is final about the species before the creature is ready; see `set_species_preview`.
     species_preview: dict[str, Any] | None = None
     preview_withdrawn: bool = False
+    # A new species' own body once it is built and saved, which is after the creature is ready.
+    species_body: dict[str, Any] | None = None
 
     def _elapsed_ms(self) -> int:
         end = self.finished_monotonic if self.finished_monotonic is not None else time.monotonic()
@@ -305,6 +307,13 @@ class ScanJob:
         if self.species_preview.get("species_id") is not None:
             self.mark("species_named")
 
+    def set_species_body(self, body: dict[str, Any]) -> None:
+        """The new species' own body is saved. The same words go to the room as an event.
+
+        A client that reads it here cannot miss it, whenever the event went out.
+        """
+        self.species_body = dict(body)
+
     def _withdraw_species_preview(self) -> None:
         self.species_preview = None
         self.preview_withdrawn = True
@@ -347,6 +356,7 @@ class ScanJob:
             "seen": self.seen,
             "species_preview": dict(self.species_preview) if self.species_preview else None,
             "result": self.result,
+            "species_body": self.species_body,
             "error": self.error,
             "timing": dict(self.marks),
         }

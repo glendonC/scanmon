@@ -121,7 +121,7 @@ def get_claude_model_pricing(model_id: str) -> ClaudeModelPricing:
     for prefix, pricing in CLAUDE_MODEL_PRICING.items():
         if normalized.startswith(prefix):
             return pricing
-    if "fable" in normalized:
+    if "fable" in normalized or "mythos" in normalized:
         return CLAUDE_MODEL_PRICING["claude-fable-5-2"]
     if "opus" in normalized:
         return CLAUDE_MODEL_PRICING["claude-opus-5-5"]
@@ -683,6 +683,7 @@ async def _post_anthropic_messages(
     t0 = time.perf_counter()
     last_error: Exception | None = None
     effort_fallback_attempted = False
+    speed_fallback_attempted = False
 
     owned_client = client is None
     if client is None:
@@ -725,6 +726,24 @@ async def _post_anthropic_messages(
 
             if resp.status_code in (401, 403):
                 raise ProviderAuthError(f"Anthropic authentication failed (HTTP {resp.status_code})")
+
+            # Fast mode has limits of its own and is not on every model. The same request is
+            # sent again at standard speed at once, rather than waiting for fast capacity.
+            if (
+                active_payload.get("speed") == "fast"
+                and not speed_fallback_attempted
+                and (
+                    resp.status_code in (429, 529)
+                    or (resp.status_code == 400 and "speed" in body_text.lower())
+                )
+            ):
+                speed_fallback_attempted = True
+                _TIMING_LOG.warning(
+                    "fast mode refused (HTTP %s); sending the request at standard speed",
+                    resp.status_code,
+                )
+                active_payload = {k: v for k, v in active_payload.items() if k != "speed"}
+                continue
 
             # Clean fallback if a model rejects output_config.effort
             if (

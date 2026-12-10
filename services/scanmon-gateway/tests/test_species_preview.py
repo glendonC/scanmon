@@ -289,7 +289,9 @@ async def test_new_species_job_shares_the_name_before_the_design_reply_is_whole(
     assert result["blueprint"]["species_id"] == "species_strumhollow"
     assert result["blueprint"]["display_name"] == "Strumhollow"
     assert result["first_discovery"] is True
-    assert done["timing"]["species_named"] <= done["timing"]["design_done"]
+    # Both on the job's own clock: the name was shared before the design step was over.
+    stage_at = {stage["id"]: stage["at_ms"] for stage in done["stages"]}
+    assert done["timing"]["species_named"] <= stage_at["building_body"]
 
 
 @pytest.mark.asyncio

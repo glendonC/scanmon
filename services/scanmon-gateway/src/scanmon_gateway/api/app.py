@@ -64,6 +64,7 @@ from scanmon_gateway.providers.anthropic_claude import AnthropicClaudeVisionProv
 from scanmon_gateway.providers.opus_genesis import (
     OpusGenesisProvider,
     OpusGenesisSynthesizer,
+    body_spec_payload,
     proposal_from_partial_reply,
     unique_species_id,
 )
@@ -107,6 +108,9 @@ class _ScanSpeciesDesigner:
     `on_species_preview` is told the new species' id and name as soon as the reply has streamed
     the name, long before the reply is whole. `existing_species_ids` gives the ids already
     taken, read at the moment the call starts, as the routing does.
+
+    `on_body_spec` is given what the body build needs as soon as the reply has streamed the body
+    spec, so the build can start while the rest of the reply is still being written.
     """
 
     def __init__(
@@ -116,47 +120,73 @@ class _ScanSpeciesDesigner:
         on_mark: Callable[..., int],
         on_species_preview: Callable[[dict[str, Any] | None], None] | None = None,
         existing_species_ids: Callable[[], set[str]] | None = None,
+        on_body_spec: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         self._inner = inner
         self._on_mark = on_mark
         self._on_species_preview = on_species_preview
         self._existing_species_ids = existing_species_ids
+        self._on_body_spec = on_body_spec
         self.provider_name = inner.provider_name
         self.model_id = inner.model_id
         self.is_mock = inner.is_mock
 
     async def synthesize_species(self, **kwargs: Any) -> Any:
-        sent_ms = self._on_mark("design_sent")
+        wants_body = self._on_body_spec is not None
         if (
-            self._on_species_preview is not None
+            (self._on_species_preview is not None or wants_body)
             and self._existing_species_ids is not None
             and getattr(self._inner, "supports_partial", False)
         ):
             kind = str(kwargs["object_archetype_key"])
             taken = self._existing_species_ids()
-            named = False
+            # (species id, slug, name) from the first name the reply streamed. The designer keeps
+            # that name even when a broken stream is started again and picks another.
+            named: tuple[str, str, str] | None = None
+            body_started = False
 
             def _on_partial(fields: dict[str, Any]) -> None:
-                nonlocal named
-                if named or "display_name" not in fields:
+                nonlocal named, body_started
+                if "display_name" not in fields:
+                    return
+                body_due = wants_body and not body_started and "shell_spec" in fields
+                if named is not None and not body_due:
                     return
                 proposal = proposal_from_partial_reply(fields, object_archetype_key=kind)
                 if proposal is None:
                     return
-                named = True
-                species_id, _slug = unique_species_id(proposal.species_slug, taken)
-                assert self._on_species_preview is not None
-                self._on_species_preview(
-                    {
-                        "first_discovery": True,
-                        "object_kind": kind,
-                        "species_id": species_id,
-                        "display_name": proposal.display_name,
-                        "body_family": None,
-                    }
-                )
+                if named is None:
+                    species_id, slug = unique_species_id(proposal.species_slug, taken)
+                    named = (species_id, slug, proposal.display_name)
+                    if self._on_species_preview is not None:
+                        self._on_species_preview(
+                            {
+                                "first_discovery": True,
+                                "object_kind": kind,
+                                "species_id": species_id,
+                                "display_name": proposal.display_name,
+                                "body_family": None,
+                            }
+                        )
+                if body_due:
+                    body_started = True
+                    assert self._on_body_spec is not None
+                    self._on_body_spec(
+                        body_spec_payload(
+                            proposal,
+                            species_id=named[0],
+                            species_slug=named[1],
+                            display_name=named[2],
+                            object_archetype_key=kind,
+                            dominant_material=kwargs[
+                                "ir"
+                            ].inferred.material_family_dist.dominant_family(),
+                        )
+                    )
 
             kwargs["on_partial"] = _on_partial
+        # Marked last, so the moments the designer reports count from the same instant.
+        sent_ms = self._on_mark("design_sent")
         result = await self._inner.synthesize_species(**kwargs)
         timing = getattr(result, "timing", None) or {}
         for mark, key in (
@@ -340,7 +370,14 @@ def create_app(
         and not vision_provider.is_mock
         and cfg.anthropic_api_key
     ):
-        active_genesis_provider = OpusGenesisSynthesizer(api_key=cfg.anthropic_api_key)
+        active_genesis_provider = OpusGenesisSynthesizer(
+            api_key=cfg.anthropic_api_key,
+            model_id=cfg.genesis_model,
+            effort=cfg.genesis_effort or None,
+            speed=cfg.genesis_speed or None,
+            thinking=cfg.genesis_thinking or None,
+            cache_ttl_1h=cfg.genesis_cache_ttl == "1h",
+        )
 
     model_calls_billed = anthropic_messages_url() == DEFAULT_ANTHROPIC_MESSAGES_URL and (
         not vision_provider.is_mock
@@ -479,6 +516,9 @@ def create_app(
                 "enabled": active_genesis_provider is not None,
                 "model_id": getattr(active_genesis_provider, "model_id", None),
                 "is_mock": bool(getattr(active_genesis_provider, "is_mock", True)),
+                # effort, speed, thinking, cache_ttl: what the design request is sent with.
+                "settings": getattr(active_genesis_provider, "request_settings", None),
+                "early_body_build": cfg.early_body_build,
             },
             # True when a scan can reach the real Messages API, so a scan can cost money.
             "model_calls_billed": model_calls_billed,
@@ -948,12 +988,15 @@ def create_app(
         on_partial_seen: Callable[[dict[str, Any]], None] | None = None,
         on_mark: Callable[..., int] | None = None,
         on_species_preview: Callable[[dict[str, Any] | None], None] | None = None,
+        on_species_body: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         """Run one scan from a checked image to the reply. Raises HTTPException on every refusal.
 
         `on_mark(name, at_ms=None)` hears the moments inside the slow steps of a first discovery.
         `on_species_preview` hears what is final about the species before the creature is ready;
         None withdraws what was said.
+        `on_species_body` hears a new species' own body once it is built and saved, which is
+        after this call has returned.
         """
         nonlocal in_flight_reserved_micro_usd
 
@@ -1226,6 +1269,14 @@ def create_app(
                     )
                     if cfg.daily_budget_micro_usd <= 0 or cur_spend_micro >= cfg.daily_budget_micro_usd:
                         effective_genesis_provider = None
+            # Bodies started before their species was saved. One the routing does not claim
+            # (the design failed, or gave another answer) is forgotten when the routing ends.
+            early_body_ids: list[str] = []
+
+            def _start_body_early(body_spec: dict[str, Any]) -> None:
+                if shell_worker.start_early(shell_spec_payload=body_spec, on_event=on_mark):
+                    early_body_ids.append(str(body_spec["species_id"]))
+
             if effective_genesis_provider is not None and on_mark is not None:
                 effective_genesis_provider = _ScanSpeciesDesigner(
                     effective_genesis_provider,
@@ -1234,6 +1285,9 @@ def create_app(
                     existing_species_ids=lambda: {
                         r.species_id for r in growth_repository.list_all_species_templates()
                     },
+                    on_body_spec=(
+                        _start_body_early if use_async_shell and cfg.early_body_build else None
+                    ),
                 )
 
             try:
@@ -1272,6 +1326,7 @@ def create_app(
                         shell_spec_payload=growth_res.pending_shell_spec,
                         room_code=target_room_code,
                         on_event=on_mark,
+                        on_ready=on_species_body,
                     )
             except ValueError:
                 # Offline fixture mode or budget-capped genesis gracefully falls back
@@ -1283,6 +1338,9 @@ def create_app(
                 )
                 compiled_bp = compiled.blueprint
                 compiled_m1_rig = compiled.m1_playable_rig
+            finally:
+                for early_id in early_body_ids:
+                    shell_worker.drop_early(early_id)
 
             # 8. Local-First Persistence (SQLite WAL STRICT + SHA-256 JSON Blob Store)
             _stage("saving")
@@ -1342,6 +1400,7 @@ def create_app(
                 on_partial_seen=job.set_partial_seen,
                 on_mark=job.mark,
                 on_species_preview=job.set_species_preview,
+                on_species_body=job.set_species_body,
             )
         except HTTPException as exc:
             job.fail(exc.status_code, exc.detail)

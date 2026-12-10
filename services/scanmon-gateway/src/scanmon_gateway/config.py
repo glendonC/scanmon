@@ -33,6 +33,19 @@ class GatewaySettings:
     vision_cache_ttl: str = "1h"
     # Off: an object of an unseen kind gets a creature compiled by rules, with no design call.
     genesis_enabled: bool = True
+    # Settings of the species design call. An empty value leaves the model's own default.
+    genesis_model: str = "claude-opus-5-5"
+    # "low" | "medium" | "high" | "xhigh" | "max". The default of claude-opus-5-5 is medium.
+    genesis_effort: str = ""
+    # "fast": the same model writes up to 2.5 times faster, at twice the price.
+    genesis_speed: str = ""
+    genesis_thinking: str = ""
+    # "1h" keeps the design prompt cached for an hour (written at 2x input instead of 1.25x).
+    genesis_cache_ttl: str = "5m"
+    # On: Blender starts on a new species' body as soon as the design reply has written the body
+    # spec, instead of after the whole reply. Off until the game can take a body that is ready
+    # before the creature has been revealed.
+    early_body_build: bool = False
     daily_budget_usd: float = 2.50
     db_backend: str = "sqlite"  # "sqlite" | "postgres"
     database_url: str | None = None
@@ -87,6 +100,13 @@ class GatewaySettings:
             vision_cache_ttl=os.getenv("SCANMON_VISION_CACHE_TTL", "1h").strip().lower(),
             genesis_enabled=os.getenv("SCANMON_GENESIS", "on").strip().lower()
             not in {"0", "off", "false", "no"},
+            genesis_model=os.getenv("SCANMON_GENESIS_MODEL", "").strip() or "claude-opus-5-5",
+            genesis_effort=os.getenv("SCANMON_GENESIS_EFFORT", "").strip().lower(),
+            genesis_speed=os.getenv("SCANMON_GENESIS_SPEED", "").strip().lower(),
+            genesis_thinking=os.getenv("SCANMON_GENESIS_THINKING", "").strip().lower(),
+            genesis_cache_ttl=os.getenv("SCANMON_GENESIS_CACHE_TTL", "5m").strip().lower(),
+            early_body_build=os.getenv("SCANMON_EARLY_BODY", "off").strip().lower()
+            in {"1", "on", "true", "yes"},
             daily_budget_usd=float(os.getenv("SCANMON_DAILY_BUDGET_USD", "2.50")),
             db_backend=db_backend,
             database_url=database_url,
