@@ -1,0 +1,12 @@
+[configuration]
+
+entry_symbol = "scanmon_capture_gdextension_entry"
+compatibility_minimum = "4.2"
+reloadable = false
+
+[libraries]
+
+ios.debug = "res://ios/plugins/ScanmonCapturePlugin.xcframework"
+ios.release = "res://ios/plugins/ScanmonCapturePlugin.xcframework"
+macos.debug = "res://ios/plugins/libScanmonCaptureDesktopNoop.dylib"
+macos.release = "res://ios/plugins/libScanmonCaptureDesktopNoop.dylib"
