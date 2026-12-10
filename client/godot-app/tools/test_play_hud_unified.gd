@@ -856,6 +856,9 @@ func _test_main_integration() -> void:
 	# Street barks are cut (round 1 P1-6): a bark request shows no bare world text.
 	if main.pedestrian_crowd != null and not main.pedestrian_crowd.agents.is_empty():
 		main.pedestrian_crowd._show_speech_bubble(main.pedestrian_crowd.agents[0], "Hydrant pressure is shaking the Arch", "rumor", 3.6)
+		# The per-frame step must keep it hidden too while the timer runs.
+		main.pedestrian_crowd._step_agent_speech_bubble(main.pedestrian_crowd.agents[0], 0.016, main.pedestrian_crowd.agents[0]["pos"] as Vector3)
+		_assert(float(main.pedestrian_crowd.agents[0]["bubble_timer"]) > 0.0, "World: the bark timer still runs for the walker state logic")
 	var bark_shown: bool = false
 	for bubble in main.find_children("StreetSpeechBubble", "", true, false):
 		bark_shown = bark_shown or (bubble as Node3D).visible

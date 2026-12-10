@@ -17,7 +17,6 @@ extends Node3D
 ##      `boss_damage_event`, `boss_state_event`, `boss_weakpoint_broken_event`,
 ##      `boss_defeated_event`) matching `services/scanmon-gateway/src/scanmon_gateway/api/rooms.py` 1:1.
 
-const UIKit = preload("res://ui/ui_theme_kit.gd")
 
 signal boss_spawned(boss_state: Dictionary)
 signal boss_state_changed(boss_state: Dictionary)

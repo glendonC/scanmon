@@ -19,7 +19,6 @@ extends Node3D
 ## Strictly 100% procedural `ArrayMesh` VFX - ZERO raw Godot primitives anywhere!
 
 const CoopBossCls = preload("res://combat/coop_boss_controller.gd")
-const UIKit = preload("res://ui/ui_theme_kit.gd")
 
 enum EventPhase {
 	IDLE,

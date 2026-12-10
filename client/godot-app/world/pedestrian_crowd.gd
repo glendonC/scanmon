@@ -12,7 +12,6 @@ extends Node3D
 ## Low-clutter reactive city & Kaiju event rumor bubbles (<= 2 visible at once, faded beyond 16 m).
 ## STRICTLY ZERO raw Godot PrimitiveMesh instances (100% procedural ArrayMesh / GLB!).
 
-const UIKit = preload("res://ui/ui_theme_kit.gd")
 
 enum PedState { STROLL, FLEE, SPECTATE, PHOTOGRAPH, SOCIAL_PAUSE, LISTEN_BUSKER }
 
@@ -1222,7 +1221,7 @@ func _show_speech_bubble(ag: Dictionary, text: String, kind: String, duration_s:
 	b_root.visible = false
 
 
-func _step_agent_speech_bubble(ag: Dictionary, dt: float, ref_pos: Vector3) -> void:
+func _step_agent_speech_bubble(ag: Dictionary, dt: float, _ref_pos: Vector3) -> void:
 	var t: float = float(ag["bubble_timer"])
 	var b_root: Node3D = ag.get("bubble_root", null)
 	if b_root == null or not is_instance_valid(b_root):
@@ -1239,27 +1238,9 @@ func _step_agent_speech_bubble(ag: Dictionary, dt: float, ref_pos: Vector3) -> v
 		ag["bubble_kind"] = ""
 		return
 
-	var pos: Vector3 = ag["pos"] as Vector3
-	var dist: float = Vector2(pos.x - ref_pos.x, pos.z - ref_pos.z).length()
-	if dist > BUBBLE_MAX_DIST_M:
-		b_root.visible = false
-		return
-
-	b_root.visible = true
-	var dist_alpha: float = 1.0
-	if dist > BUBBLE_FADE_START_M:
-		dist_alpha = clampf(1.0 - (dist - BUBBLE_FADE_START_M) / maxf(BUBBLE_MAX_DIST_M - BUBBLE_FADE_START_M, 0.1), 0.0, 1.0)
-	var time_alpha: float = clampf(t / 0.45, 0.0, 1.0)
-	var alpha: float = dist_alpha * time_alpha
-
-	var lbl: Label3D = ag.get("bubble_label", null)
-	if lbl != null and is_instance_valid(lbl):
-		var c := lbl.modulate
-		lbl.modulate = Color(c.r, c.g, c.b, alpha)
-		lbl.outline_modulate = Color(0.05, 0.07, 0.11, 0.96 * alpha)
-	var bg_mat: StandardMaterial3D = ag.get("bubble_backdrop_mat", null)
-	if bg_mat != null:
-		bg_mat.albedo_color = Color(0.05, 0.07, 0.11, 0.82 * alpha)
+	# Street barks are cut (see _show_speech_bubble): the timer keeps running for the walker
+	# state logic and the bubble stays hidden.
+	b_root.visible = false
 
 
 func _end_photograph_state(ag: Dictionary) -> void:
