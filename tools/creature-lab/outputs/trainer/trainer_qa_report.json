@@ -1,0 +1,494 @@
+{
+  "status": "PASS",
+  "blender_version": "5.2.3 LTS",
+  "glb_path": "tools/creature-lab/outputs/trainer/hero_trainer.glb",
+  "godot_glb_path": "client/godot-app/assets/creatures/trainer/hero_trainer.glb",
+  "glb_bytes": 719764,
+  "glb_kb": 702.89,
+  "sha256": "24f9f831826f8da361cdf23a18693e3c57917dbb4daaabd9ddd8f2c87a7f1934",
+  "godot_copy_byte_identical": true,
+  "budgets": {
+    "total_triangles": 6400,
+    "max_triangles": 7000,
+    "default_visible_triangles": 3732,
+    "total_vertices": 7517,
+    "max_glb_bytes": 2097152
+  },
+  "dimensions_gltf_yup_m": {
+    "all_meshes_min_y_m": -0.0,
+    "all_meshes_max_y_m": 1.72221,
+    "all_meshes_height_m": 1.72221,
+    "default_visible_min_y_m": -0.0,
+    "default_visible_max_y_m": 1.72,
+    "default_visible_height_m": 1.72,
+    "target_height_m": 1.72,
+    "ground_contact_error_mm": 0.0
+  },
+  "geometry_integrity": {
+    "nan_vertices": 0,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "orphan_skin_vertices": 0,
+    "max_bone_influences_per_vertex": 4,
+    "max_skin_weight_error": 1e-07
+  },
+  "bones": [
+    "Root",
+    "Pelvis",
+    "Spine",
+    "Chest",
+    "Neck",
+    "Head",
+    "Scanner_Root",
+    "Shoulder_L",
+    "UpperArm_L",
+    "LowerArm_L",
+    "Hand_L",
+    "Shoulder_R",
+    "UpperArm_R",
+    "LowerArm_R",
+    "Hand_R",
+    "Hand_R_Socket",
+    "UpperLeg_L",
+    "LowerLeg_L",
+    "Foot_L",
+    "UpperLeg_R",
+    "LowerLeg_R",
+    "Foot_R"
+  ],
+  "mesh_nodes": [
+    "Body_Base",
+    "Hair_Beanie",
+    "Hair_Bob",
+    "Hair_Cap",
+    "Hair_Ponytail",
+    "Hair_Waves",
+    "Mesh_Eyes",
+    "Mesh_Scanner_Body",
+    "Mesh_Scanner_Lens",
+    "Mesh_Scanner_Strap",
+    "Outfit_Bomber",
+    "Outfit_Parka",
+    "Outfit_TechVest",
+    "Outfit_Trench",
+    "Outfit_Varsity"
+  ],
+  "materials": [
+    "Mat_Trainer_Skin",
+    "Mat_Trainer_Jacket_Accent",
+    "Mat_Trainer_Pants",
+    "Mat_Trainer_Shoes",
+    "Mat_Trainer_ShoeSole",
+    "Mat_Trainer_Hair",
+    "Mat_Trainer_Eyes",
+    "Mat_Scanner_Body",
+    "Mat_Scanner_Accent",
+    "Mat_Scanner_Lens",
+    "Mat_Scanner_Amber",
+    "Mat_Trainer_Jacket_Primary"
+  ],
+  "animations": [
+    "Idle",
+    "Walk",
+    "Sprint",
+    "Toss_Deploy",
+    "Command_Point",
+    "Camera_Aim",
+    "Cheer"
+  ],
+  "animation_details": {
+    "Idle": {
+      "channels": 66,
+      "samplers": 66
+    },
+    "Walk": {
+      "channels": 66,
+      "samplers": 66
+    },
+    "Sprint": {
+      "channels": 66,
+      "samplers": 66
+    },
+    "Toss_Deploy": {
+      "channels": 66,
+      "samplers": 66
+    },
+    "Command_Point": {
+      "channels": 66,
+      "samplers": 66
+    },
+    "Camera_Aim": {
+      "channels": 66,
+      "samplers": 66
+    },
+    "Cheer": {
+      "channels": 66,
+      "samplers": 66
+    }
+  },
+  "pose_sanity_checks": {
+    "Camera_Aim": {
+      "frame": 26,
+      "scanner_gltf_xyz": [
+        0.0,
+        1.447,
+        0.317
+      ],
+      "hand_r_gltf_xyz": [
+        -0.077,
+        1.44,
+        0.187
+      ],
+      "hand_l_gltf_xyz": [
+        0.052,
+        1.598,
+        0.18
+      ],
+      "head_gltf_xyz": [
+        -0.002,
+        1.435,
+        0.066
+      ]
+    },
+    "Command_Point": {
+      "frame": 20,
+      "scanner_gltf_xyz": [
+        -0.073,
+        1.019,
+        0.21
+      ],
+      "hand_r_gltf_xyz": [
+        -0.076,
+        1.243,
+        0.6
+      ],
+      "hand_l_gltf_xyz": [
+        0.179,
+        0.704,
+        0.228
+      ],
+      "head_gltf_xyz": [
+        0.001,
+        1.44,
+        0.129
+      ]
+    },
+    "Toss_Deploy": {
+      "frame": 22,
+      "scanner_gltf_xyz": [
+        0.001,
+        0.997,
+        0.245
+      ],
+      "hand_r_gltf_xyz": [
+        0.173,
+        1.359,
+        0.573
+      ],
+      "hand_l_gltf_xyz": [
+        0.159,
+        0.679,
+        -0.042
+      ],
+      "head_gltf_xyz": [
+        0.03,
+        1.426,
+        0.198
+      ]
+    },
+    "Cheer": {
+      "frame": 16,
+      "scanner_gltf_xyz": [
+        -0.094,
+        1.113,
+        0.167
+      ],
+      "hand_r_gltf_xyz": [
+        -0.231,
+        1.753,
+        0.133
+      ],
+      "hand_l_gltf_xyz": [
+        0.241,
+        1.9,
+        0.182
+      ],
+      "head_gltf_xyz": [
+        -0.003,
+        1.484,
+        -0.034
+      ]
+    },
+    "Walk": {
+      "frame": 17,
+      "scanner_gltf_xyz": [
+        -0.11,
+        1.051,
+        0.159
+      ],
+      "hand_r_gltf_xyz": [
+        -0.213,
+        0.814,
+        -0.056
+      ],
+      "hand_l_gltf_xyz": [
+        0.126,
+        0.757,
+        0.4
+      ],
+      "head_gltf_xyz": [
+        0.004,
+        1.46,
+        0.058
+      ]
+    }
+  },
+  "per_mesh_breakdown": {
+    "Body_Base": {
+      "triangles": 1816,
+      "vertices": 1971,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 4,
+      "max_weight_error": 1e-07,
+      "materials": [
+        "Mat_Trainer_Skin",
+        "Mat_Trainer_Jacket_Accent",
+        "Mat_Trainer_Pants",
+        "Mat_Trainer_Shoes",
+        "Mat_Trainer_ShoeSole",
+        "Mat_Trainer_Hair"
+      ],
+      "min_y_gltf_m": -0.0,
+      "max_y_gltf_m": 1.691
+    },
+    "Hair_Beanie": {
+      "triangles": 304,
+      "vertices": 411,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 1,
+      "max_weight_error": 0.0,
+      "materials": [
+        "Mat_Trainer_Hair",
+        "Mat_Trainer_Jacket_Accent"
+      ],
+      "min_y_gltf_m": 1.45922,
+      "max_y_gltf_m": 1.72221
+    },
+    "Hair_Bob": {
+      "triangles": 264,
+      "vertices": 283,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 1,
+      "max_weight_error": 0.0,
+      "materials": [
+        "Mat_Trainer_Hair"
+      ],
+      "min_y_gltf_m": 1.42459,
+      "max_y_gltf_m": 1.718
+    },
+    "Hair_Cap": {
+      "triangles": 308,
+      "vertices": 389,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 1,
+      "max_weight_error": 0.0,
+      "materials": [
+        "Mat_Trainer_Hair",
+        "Mat_Trainer_Jacket_Accent"
+      ],
+      "min_y_gltf_m": 1.45058,
+      "max_y_gltf_m": 1.7194
+    },
+    "Hair_Ponytail": {
+      "triangles": 292,
+      "vertices": 308,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 1,
+      "max_weight_error": 0.0,
+      "materials": [
+        "Mat_Trainer_Hair",
+        "Mat_Trainer_Jacket_Accent"
+      ],
+      "min_y_gltf_m": 1.41326,
+      "max_y_gltf_m": 1.71937
+    },
+    "Hair_Waves": {
+      "triangles": 352,
+      "vertices": 370,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 1,
+      "max_weight_error": 0.0,
+      "materials": [
+        "Mat_Trainer_Hair"
+      ],
+      "min_y_gltf_m": 1.44185,
+      "max_y_gltf_m": 1.72
+    },
+    "Mesh_Eyes": {
+      "triangles": 160,
+      "vertices": 104,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 1,
+      "max_weight_error": 0.0,
+      "materials": [
+        "Mat_Trainer_Eyes"
+      ],
+      "min_y_gltf_m": 1.55151,
+      "max_y_gltf_m": 1.58449
+    },
+    "Mesh_Scanner_Body": {
+      "triangles": 328,
+      "vertices": 605,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 1,
+      "max_weight_error": 0.0,
+      "materials": [
+        "Mat_Scanner_Body",
+        "Mat_Scanner_Accent",
+        "Mat_Scanner_Lens",
+        "Mat_Scanner_Amber"
+      ],
+      "min_y_gltf_m": 1.01128,
+      "max_y_gltf_m": 1.13814
+    },
+    "Mesh_Scanner_Lens": {
+      "triangles": 224,
+      "vertices": 257,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 1,
+      "max_weight_error": 0.0,
+      "materials": [
+        "Mat_Scanner_Body",
+        "Mat_Scanner_Accent",
+        "Mat_Scanner_Lens"
+      ],
+      "min_y_gltf_m": 1.02736,
+      "max_y_gltf_m": 1.10476
+    },
+    "Mesh_Scanner_Strap": {
+      "triangles": 164,
+      "vertices": 186,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 3,
+      "max_weight_error": 1e-07,
+      "materials": [
+        "Mat_Scanner_Accent"
+      ],
+      "min_y_gltf_m": 1.04947,
+      "max_y_gltf_m": 1.38883
+    },
+    "Outfit_Bomber": {
+      "triangles": 388,
+      "vertices": 444,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 4,
+      "max_weight_error": 1e-07,
+      "materials": [
+        "Mat_Trainer_Jacket_Primary",
+        "Mat_Trainer_Jacket_Accent"
+      ],
+      "min_y_gltf_m": 0.88216,
+      "max_y_gltf_m": 1.402
+    },
+    "Outfit_Parka": {
+      "triangles": 688,
+      "vertices": 882,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 4,
+      "max_weight_error": 1e-07,
+      "materials": [
+        "Mat_Trainer_Jacket_Primary",
+        "Mat_Trainer_Jacket_Accent"
+      ],
+      "min_y_gltf_m": 0.77393,
+      "max_y_gltf_m": 1.41399
+    },
+    "Outfit_TechVest": {
+      "triangles": 224,
+      "vertices": 306,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 3,
+      "max_weight_error": 1e-07,
+      "materials": [
+        "Mat_Trainer_Jacket_Primary",
+        "Mat_Trainer_Jacket_Accent"
+      ],
+      "min_y_gltf_m": 0.8975,
+      "max_y_gltf_m": 1.42
+    },
+    "Outfit_Trench": {
+      "triangles": 476,
+      "vertices": 505,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 4,
+      "max_weight_error": 1e-07,
+      "materials": [
+        "Mat_Trainer_Jacket_Primary",
+        "Mat_Trainer_Jacket_Accent"
+      ],
+      "min_y_gltf_m": 0.79,
+      "max_y_gltf_m": 1.404
+    },
+    "Outfit_Varsity": {
+      "triangles": 412,
+      "vertices": 496,
+      "nan_verts": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "orphan_skin_verts": 0,
+      "max_bone_influences": 4,
+      "max_weight_error": 1e-07,
+      "materials": [
+        "Mat_Trainer_Jacket_Primary",
+        "Mat_Trainer_Jacket_Accent"
+      ],
+      "min_y_gltf_m": 0.88216,
+      "max_y_gltf_m": 1.402
+    }
+  },
+  "failures": [],
+  "qa_elapsed_s": 0.104,
+  "total_build_s": 1.496
+}
