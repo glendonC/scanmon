@@ -70,7 +70,6 @@ from scanmon_gateway.providers.opus_genesis import (
     unique_species_id,
 )
 from scanmon_gateway.providers.base import (
-    DEFAULT_ANTHROPIC_MESSAGES_URL,
     DecompressionBombError,
     ImagePrecheckError,
     PayloadTooLargeError,
@@ -80,7 +79,6 @@ from scanmon_gateway.providers.base import (
     ProviderTransientError,
     SpendLimitReachedError,
     VisionToIRProvider,
-    anthropic_messages_url,
     run_image_precheck,
     scale_band_from_cm,
 )
@@ -381,9 +379,11 @@ def create_app(
             attempt_deadline_seconds=cfg.genesis_attempt_timeout_s,
         )
 
-    model_calls_billed = anthropic_messages_url() == DEFAULT_ANTHROPIC_MESSAGES_URL and (
-        not vision_provider.is_mock
-        or (active_genesis_provider is not None and not active_genesis_provider.is_mock)
+    # True whenever a real provider is set up, whatever URL its calls go to: a stand-in, a
+    # proxy and the real API cannot be told apart from here, and a client that is told "not
+    # billed" spends without asking.
+    model_calls_billed = not vision_provider.is_mock or (
+        active_genesis_provider is not None and not active_genesis_provider.is_mock
     )
 
     # Allowed root directories for content-addressed GET /v1/shells/{sha256}.glb resolution

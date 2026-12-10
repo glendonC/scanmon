@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import io
+import ipaddress
 import os
 import statistics
 import sys
@@ -32,6 +33,7 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from PIL import Image, ImageColor, ImageDraw, ImageOps
@@ -99,11 +101,42 @@ async def fetch_health(client: httpx.AsyncClient) -> dict[str, Any]:
     return resp.json()
 
 
+def is_local_url(url: str) -> bool:
+    """Whether the server is on this machine: `localhost` or a loopback address, nothing else."""
+    try:
+        host = urlsplit(url).hostname
+    except ValueError:
+        return False
+    if not host:
+        return False
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def remote_refusal(url: str, allow_remote: bool) -> str | None:
+    """Why this URL is not used, or None when it may be. Checked before anything is sent."""
+    if allow_remote or is_local_url(url):
+        return None
+    return (
+        f"{url} is not on this machine. The room token and the photos would be sent to it, "
+        "and its model calls may be billed. Nothing was sent. Run again with --allow-remote "
+        "if that server is the one you mean."
+    )
+
+
 def paid_gate(
     health: dict[str, Any], *, calls: int, usd_each: float, paid: bool, what: str
 ) -> tuple[bool, str]:
-    """Whether the run may start, and the plan and cost to print either way."""
-    billed = bool(health.get("model_calls_billed", not health.get("is_mock", True)))
+    """Whether the run may start, and the plan and cost to print either way.
+
+    A server is taken as billed unless it plainly says `model_calls_billed: false`: one that
+    says nothing, or says null, could be the real thing.
+    """
+    billed = health.get("model_calls_billed") is not False
     total = calls * usd_each
     left = float(health.get("daily_budget_usd", 0.0)) - float(health.get("today_spend_usd", 0.0))
     lines = [
@@ -352,6 +385,9 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--drawn", type=int, default=0, help="use N drawn shapes (plumbing only)")
     parser.add_argument("--paid", action="store_true", help="go ahead although it costs money")
+    parser.add_argument(
+        "--allow-remote", action="store_true", help="use a server that is not on this machine"
+    )
     parser.add_argument("--dry-run", action="store_true", help="print the plan and cost, send nothing")
     parser.add_argument("--timeout", type=float, default=240.0, help="seconds to wait for a creature")
     parser.add_argument("--body-wait", type=float, default=120.0, help="seconds to wait for a body")
@@ -364,6 +400,10 @@ async def main_async(argv: list[str]) -> int:
     photos += [(f"drawn_{i + 1}", drawn_photo(i)) for i in range(args.drawn)]
     if not photos:
         print("Give at least one --photo, or --drawn N for a plumbing check.", file=sys.stderr)
+        return EXIT_CANNOT_RUN
+    refusal = remote_refusal(args.url, args.allow_remote)
+    if refusal is not None:
+        print(refusal)
         return EXIT_CANNOT_RUN
 
     async with httpx.AsyncClient(base_url=args.url, timeout=30.0) as client:

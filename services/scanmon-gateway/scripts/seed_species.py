@@ -165,6 +165,9 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         help="comma-separated object names to seed (default: the nine event objects)",
     )
     parser.add_argument("--paid", action="store_true", help="go ahead although it costs money")
+    parser.add_argument(
+        "--allow-remote", action="store_true", help="use a server that is not on this machine"
+    )
     parser.add_argument("--dry-run", action="store_true", help="print the plan and cost, send no photo")
     parser.add_argument("--timeout", type=float, default=240.0, help="seconds to wait for a creature")
     parser.add_argument("--body-wait", type=float, default=180.0, help="seconds to wait for a body")
@@ -260,6 +263,11 @@ async def main_async(argv: list[str]) -> int:
         f"{checks} check photos at about $0.002). An object the index already holds costs "
         "about $0.002 instead. A check photo read as another kind costs $0.127."
     )
+
+    refusal = measure.remote_refusal(args.url, args.allow_remote)
+    if refusal is not None:
+        print(refusal)
+        return measure.EXIT_CANNOT_RUN
 
     async with httpx.AsyncClient(base_url=args.url, timeout=30.0) as client:
         health = await measure.fetch_health(client)
