@@ -1,15 +1,20 @@
+# ui-system: unified
 class_name OpticalCompanionWidget
 extends Control
-## LUMI - Sculptural Luminous Optical Companion Widget (v7.2 Craft Edition).
+## Lumi, the companion. She is the one round form on screen (spec section 2) and she is drawn one way:
+## an azure body in the signal color with one ink outline, two ink eyes, and a small crest that tells
+## her five forms apart. Mood changes her eyes, never her hue. Her label and her one prompt are plates.
 ##
-## Fuses high-craft luminous holographic minimalism (pearlescent radial bloom,
-## delicate precision dot-matrix shimmer, thin orbital lens halo, cursor/world
-## eye-gaze tracking) with designer vinyl/plush companion silhouettes (`libraries.dev/bots`
-## tactile 3D-shaded Ghost, Mech, Star & Clover shells).
-## ZERO crude stick spikes, ZERO chunky MS-Paint blobs, ZERO heavy box frames!
+## Play HUD companion: `set_prompt(dict)` shows the one contextual prompt on a
+## `DSPromptPlate` to her left, and `get_zone_rects()` reports her visible rects. Both stay inside the
+## bottom-right zone budget, so she never comes closer than 24 px to the action dock.
+## Nothing runs per frame: she redraws when her form, mood, gaze, hover or prompt changes.
+
+const DS = preload("res://ui/design_system.gd")
 
 signal companion_clicked
 signal companion_hovered(is_hover: bool)
+signal prompt_activated(action_id: String)
 
 const FORM_ORDER: Array[String] = [
 	"halftone_bust",
@@ -27,60 +32,89 @@ const FORM_LABELS: Dictionary = {
 	"clover_sprite": "CLOVER",
 }
 
-const MOOD_PALETTES: Dictionary = {
-	"calm": {"core": Color("#F4F8FF"), "mid": Color("#7EC8F8"), "rim": Color("#5B7CFA"), "label": "CALM"},
-	"curious": {"core": Color("#F5FCFF"), "mid": Color("#56D8F5"), "rim": Color("#38BDF8"), "label": "CURIOUS"},
-	"listening": {"core": Color("#F6F4FF"), "mid": Color("#9B8CFF"), "rim": Color("#7C6BFF"), "label": "LISTENING"},
-	"excited": {"core": Color("#FFFBF0"), "mid": Color("#FFD166"), "rim": Color("#F59E0B"), "label": "EXCITED"},
-	"alert": {"core": Color("#FFF5F5"), "mid": Color("#F05252"), "rim": Color("#D9141E"), "label": "ALERT"},
-	"proud": {"core": Color("#F2FFF9"), "mid": Color("#52E5A8"), "rim": Color("#10B981"), "label": "PROUD"},
-	"thinking": {"core": Color("#FFFDF4"), "mid": Color("#F6B756"), "rim": Color("#E0569C"), "label": "THINKING"},
-	"sleeping": {"core": Color("#EEF2FA"), "mid": Color("#7F8EA8"), "rim": Color("#52607A"), "label": "RESTING"},
-	"combat": {"core": Color("#FFF7F2"), "mid": Color("#F26D4B"), "rim": Color("#D9141E"), "label": "COMBAT"},
-	"guide": {"core": Color("#F2FAFF"), "mid": Color("#64D8FF"), "rim": Color("#3B82F6"), "label": "GUIDING"},
+const MOOD_LABELS: Dictionary = {
+	"calm": "CALM",
+	"curious": "CURIOUS",
+	"listening": "LISTENING",
+	"excited": "EXCITED",
+	"alert": "ALERT",
+	"proud": "PROUD",
+	"thinking": "THINKING",
+	"sleeping": "RESTING",
+	"combat": "COMBAT",
+	"guide": "GUIDING",
 }
+
+## Kept for callers that read a mood color: every mood is the one signal color now.
+const MOOD_PALETTES: Dictionary = {
+	"calm": {"core": DS.SIGNAL_HI, "mid": DS.SIGNAL, "rim": DS.SIGNAL, "label": "CALM"},
+	"curious": {"core": DS.SIGNAL_HI, "mid": DS.SIGNAL, "rim": DS.SIGNAL, "label": "CURIOUS"},
+	"listening": {"core": DS.SIGNAL_HI, "mid": DS.SIGNAL, "rim": DS.SIGNAL, "label": "LISTENING"},
+	"excited": {"core": DS.SIGNAL_HI, "mid": DS.SIGNAL, "rim": DS.SIGNAL, "label": "EXCITED"},
+	"alert": {"core": DS.SIGNAL_HI, "mid": DS.SIGNAL, "rim": DS.SIGNAL, "label": "ALERT"},
+	"proud": {"core": DS.SIGNAL_HI, "mid": DS.SIGNAL, "rim": DS.SIGNAL, "label": "PROUD"},
+	"thinking": {"core": DS.SIGNAL_HI, "mid": DS.SIGNAL, "rim": DS.SIGNAL, "label": "THINKING"},
+	"sleeping": {"core": DS.SIGNAL_HI, "mid": DS.SIGNAL, "rim": DS.SIGNAL, "label": "RESTING"},
+	"combat": {"core": DS.SIGNAL_HI, "mid": DS.SIGNAL, "rim": DS.SIGNAL, "label": "COMBAT"},
+	"guide": {"core": DS.SIGNAL_HI, "mid": DS.SIGNAL, "rim": DS.SIGNAL, "label": "GUIDING"},
+}
+
+const ZONE_KEYS: Array[String] = ["top_left", "top_center", "bottom_left", "bottom_center", "bottom_right", "world"]
+## Bottom-right budget is 344 x 72: Lumi (56) plus one gap (8) leaves this much for the prompt plate.
+const PROMPT_GAP: float = 8.0
+const PROMPT_MAX_W: float = 280.0
+const GAZE_REDRAW_STEP: float = 0.02
+
+
+class LumiPrompt extends DS.DSPromptPlate:
+	## The system prompt plate, held to the width the bottom-right zone leaves beside Lumi.
+	func fit_width(max_w: float) -> void:
+		var sb: StyleBox = get_theme_stylebox("panel")
+		var chrome: float = sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)
+		if _keycap.visible:
+			chrome += _keycap.custom_minimum_size.x + float(DS.SPACE_MD)
+		var one_line_w: float = DS.text_size(_text.text, DS.Type.LABEL).x + 2.0
+		_text.custom_minimum_size = Vector2(minf(max_w - chrome, one_line_w), 0.0)
+		reset_size()
+
 
 var form_id: String = "halftone_bust"
 var mood_id: String = "calm"
 var interactive: bool = true
 var show_backdrop_plate: bool = false
 
-var _clock: float = 0.0
-var _draw_accum: float = 0.0
 var _gaze_cur: Vector2 = Vector2.ZERO
-var _gaze_target: Vector2 = Vector2.ZERO
-var _world_gaze_timer: float = 0.0
-var _blink_timer: float = 2.6
-var _blink_amt: float = 0.0
 var _morph_t: float = 0.0
-var _hover_t: float = 0.0
 var _hovered: bool = false
-var _col_core: Color = Color("#F4F8FF")
-var _col_mid: Color = Color("#7EC8F8")
-var _col_rim: Color = Color("#5B7CFA")
+var _hud_docked: bool = false
+var _gaze_timer: Timer = null
+var _prompt: LumiPrompt = null
+var _prompt_action: String = ""
+
+
+func _init() -> void:
+	custom_minimum_size = Vector2(DS.LUMI_SIZE, DS.LUMI_SIZE)
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP if interactive else Control.MOUSE_FILTER_IGNORE
 	if interactive:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	mouse_entered.connect(func():
-		_hovered = true
-		companion_hovered.emit(true)
-	)
-	mouse_exited.connect(func():
-		_hovered = false
-		companion_hovered.emit(false)
-	)
-	visibility_changed.connect(_sync_active_process)
-	_sync_active_process()
+	mouse_entered.connect(_set_hovered.bind(true))
+	mouse_exited.connect(_set_hovered.bind(false))
+	resized.connect(_place_prompt)
 
 
-func _sync_active_process() -> void:
-	var vis: bool = is_visible_in_tree() if is_inside_tree() else visible
-	set_process(vis)
+func _set_hovered(val: bool) -> void:
+	if _hovered != val:
+		_hovered = val
+		companion_hovered.emit(val)
+		queue_redraw()
 
 
+# =============================================================================
+# Form, mood, gaze
+# =============================================================================
 func set_form(p_form: String) -> void:
 	var norm := p_form.strip_edges().to_lower()
 	if not FORM_LABELS.has(norm):
@@ -99,39 +133,146 @@ func cycle_form() -> String:
 
 func set_mood(p_mood: String) -> void:
 	var norm := p_mood.strip_edges().to_lower()
-	if not MOOD_PALETTES.has(norm):
+	if not MOOD_LABELS.has(norm):
 		norm = "calm"
-	mood_id = norm
-	queue_redraw()
+	if mood_id != norm:
+		mood_id = norm
+		queue_redraw()
 
 
 func get_mood_label() -> String:
-	var pal: Dictionary = MOOD_PALETTES.get(mood_id, MOOD_PALETTES["calm"])
-	return String(pal.get("label", "CALM"))
+	return String(MOOD_LABELS.get(mood_id, "CALM"))
 
 
 func set_world_target_screen_pos(screen_pt: Vector2, hold_s: float = 0.55) -> void:
+	## Lumi looks at a point on screen for hold_s, then looks ahead again. Safe to call every frame:
+	## it restarts one timer and only redraws when the gaze really moves.
 	if not is_inside_tree():
 		return
-	var my_center: Vector2 = get_global_rect().get_center()
-	var d: Vector2 = screen_pt - my_center
-	if d.length_squared() > 4.0:
-		_gaze_target = (d / maxf(180.0, d.length())).limit_length(1.0)
-		_world_gaze_timer = hold_s
+	var d: Vector2 = screen_pt - get_lumi_rect().get_center()
+	if d.length_squared() <= 4.0:
+		return
+	_set_gaze((d / maxf(180.0, d.length())).limit_length(1.0))
+	if _gaze_timer == null:
+		_gaze_timer = Timer.new()
+		_gaze_timer.one_shot = true
+		_gaze_timer.timeout.connect(_set_gaze.bind(Vector2.ZERO))
+		add_child(_gaze_timer)
+	_gaze_timer.start(maxf(hold_s, 0.05))
 
 
-func set_preview_state(p_form: String, p_mood: String, p_gaze: Vector2 = Vector2(-0.18, -0.06), p_clock: float = 1.2) -> void:
+func _set_gaze(gaze: Vector2) -> void:
+	if _gaze_cur.distance_to(gaze) >= GAZE_REDRAW_STEP or (gaze == Vector2.ZERO and _gaze_cur != Vector2.ZERO):
+		_gaze_cur = gaze
+		queue_redraw()
+
+
+func set_preview_state(p_form: String, p_mood: String, p_gaze: Vector2 = Vector2(-0.18, -0.06), _p_clock: float = 1.2) -> void:
 	set_form(p_form)
 	set_mood(p_mood)
-	_clock = p_clock
 	_gaze_cur = p_gaze.limit_length(1.0)
-	_gaze_target = _gaze_cur
 	_morph_t = 1.0 if mood_id == "thinking" else 0.0
-	var pal: Dictionary = MOOD_PALETTES.get(mood_id, MOOD_PALETTES["calm"])
-	_col_core = pal["core"] as Color
-	_col_mid = pal["mid"] as Color
-	_col_rim = pal["rim"] as Color
 	queue_redraw()
+
+
+# =============================================================================
+# Play HUD companion: one prompt plate and zone rects
+# =============================================================================
+func set_prompt(prompt: Dictionary) -> void:
+	## Keys: `text`, `key` (or `keycap`), `speaker` (default LUMI), `action_id`. An empty dict or an
+	## empty text clears the prompt. There is never more than one.
+	_hud_docked = true
+	var text: String = String(prompt.get("text", "")).strip_edges()
+	if text.is_empty():
+		_prompt_action = ""
+		if _prompt != null and _prompt.visible:
+			_prompt.visible = false
+		return
+	if _prompt == null:
+		_prompt = LumiPrompt.new()
+		_prompt.name = "LumiPromptPlate"
+		_prompt.mouse_filter = Control.MOUSE_FILTER_STOP if interactive else Control.MOUSE_FILTER_IGNORE
+		_prompt.gui_input.connect(_on_prompt_input)
+		_prompt.resized.connect(_place_prompt)
+		_prompt.minimum_size_changed.connect(_place_prompt)
+		add_child(_prompt)
+	var key: String = String(prompt.get("key", prompt.get("keycap", ""))).strip_edges().to_upper()
+	var speaker: String = String(prompt.get("speaker", "LUMI")).strip_edges()
+	_prompt_action = String(prompt.get("action_id", ""))
+	_prompt.set_prompt(text, key, speaker)
+	_prompt.fit_width(PROMPT_MAX_W)
+	_prompt.visible = true
+	_place_prompt()
+	queue_redraw()
+
+
+func get_prompt_text() -> String:
+	return _prompt.get_prompt_text() if (_prompt != null and _prompt.visible) else ""
+
+
+func has_prompt() -> bool:
+	return _prompt != null and _prompt.visible
+
+
+func get_lumi_rect() -> Rect2:
+	## Lumi's own square in viewport pixels.
+	var local: Rect2 = _lumi_local_rect()
+	return Rect2(global_position + local.position, local.size)
+
+
+func get_prompt_rect() -> Rect2:
+	## The prompt plate in viewport pixels, or an empty rect when no prompt shows.
+	if not has_prompt():
+		return Rect2()
+	return Rect2(global_position + _prompt.position, _prompt.size)
+
+
+func get_zone_rects() -> Dictionary:
+	## Visible parts keyed by Play HUD zone, each an Array[Rect2] in viewport pixels.
+	_hud_docked = true
+	var out: Dictionary = {}
+	for k in ZONE_KEYS:
+		var rects: Array[Rect2] = []
+		out[k] = rects
+	if not is_inside_tree() or not is_visible_in_tree():
+		return out
+	var mine: Array[Rect2] = out["bottom_right"]
+	mine.append(get_lumi_rect())
+	if has_prompt():
+		mine.append(get_prompt_rect())
+	return out
+
+
+func _lumi_local_rect() -> Rect2:
+	## Docked in the HUD she is LUMI_SIZE, in the bottom-right corner of her slot. Anywhere else she
+	## fills her rect, centered.
+	if _hud_docked:
+		var d: float = minf(float(DS.LUMI_SIZE), minf(size.x, size.y))
+		return Rect2(size.x - d, size.y - d, d, d)
+	var side: float = minf(size.x, size.y)
+	return Rect2((size.x - side) * 0.5, (size.y - side) * 0.5, side, side)
+
+
+func _place_prompt() -> void:
+	## The plate is always exactly its minimum size (a wrapped label settles one frame late), and it
+	## sits left of Lumi on her baseline.
+	if _prompt == null or not _prompt.visible:
+		return
+	var want_size: Vector2 = _prompt.get_combined_minimum_size()
+	if not _prompt.size.is_equal_approx(want_size):
+		_prompt.size = want_size
+	var lumi: Rect2 = _lumi_local_rect()
+	var want := Vector2(roundf(lumi.position.x - PROMPT_GAP - want_size.x), roundf(size.y - want_size.y))
+	if not _prompt.position.is_equal_approx(want):
+		_prompt.position = want
+
+
+func _on_prompt_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+			prompt_activated.emit(_prompt_action)
+			_prompt.accept_event()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -144,294 +285,95 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 
 
-func _process(delta: float) -> void:
-	if not visible:
-		set_process(false)
-		return
-	var dt: float = minf(delta, 0.05)
-	_clock += dt
+# =============================================================================
+# Drawing: one body, one outline, one pair of eyes, one crest per form
+# =============================================================================
+func _disc(center: Vector2, radius: float, col: Color) -> void:
+	draw_circle(center, radius, col, true, -1.0, true)  # ds-allow: Lumi's body is the one sanctioned round form
 
-	# Smooth mood color & thinking-orb morph transitions
-	var pal: Dictionary = MOOD_PALETTES.get(mood_id, MOOD_PALETTES["calm"])
-	var w_col: float = clampf(dt * 6.5, 0.0, 1.0)
-	_col_core = _col_core.lerp(pal["core"] as Color, w_col)
-	_col_mid = _col_mid.lerp(pal["mid"] as Color, w_col)
-	_col_rim = _col_rim.lerp(pal["rim"] as Color, w_col)
 
-	var target_morph: float = 1.0 if mood_id == "thinking" else 0.0
-	_morph_t = lerpf(_morph_t, target_morph, clampf(dt * 7.0, 0.0, 1.0))
-	_hover_t = lerpf(_hover_t, 1.0 if _hovered else 0.0, clampf(dt * 8.0, 0.0, 1.0))
-
-	# Smooth cursor/world gaze tracking
-	if _world_gaze_timer > 0.0:
-		_world_gaze_timer = maxf(0.0, _world_gaze_timer - dt)
-	elif is_inside_tree():
-		var m_local: Vector2 = get_local_mouse_position() - size * 0.5
-		if m_local.length_squared() > 9.0:
-			_gaze_target = (m_local / maxf(160.0, m_local.length())).limit_length(1.0)
-		else:
-			_gaze_target = Vector2.ZERO
-	_gaze_cur = _gaze_cur.lerp(_gaze_target, clampf(dt * 8.5, 0.0, 1.0))
-
-	# Natural organic blinking
-	if mood_id == "sleeping":
-		_blink_amt = lerpf(_blink_amt, 1.0, clampf(dt * 6.0, 0.0, 1.0))
-	else:
-		_blink_timer -= dt
-		if _blink_timer <= 0.0:
-			_blink_amt = 1.0
-			if _blink_timer <= -0.11:
-				_blink_amt = 0.0
-				_blink_timer = randf_range(2.6, 5.2)
-		else:
-			_blink_amt = lerpf(_blink_amt, 0.0, clampf(dt * 18.0, 0.0, 1.0))
-
-	# Cap redraw rate (~30 Hz) to stay feather-light on CPU/Metal
-	_draw_accum += dt
-	if _draw_accum >= 0.032:
-		_draw_accum = 0.0
-		queue_redraw()
+func _arc(center: Vector2, radius: float, from_rad: float, to_rad: float, col: Color, width: float) -> void:
+	draw_arc(center, radius, from_rad, to_rad, 28, col, width, true)  # ds-allow: Lumi's outline and closed eyes
 
 
 func _draw() -> void:
-	if size.x < 14.0 or size.y < 14.0:
+	var box: Rect2 = _lumi_local_rect()
+	var d: float = box.size.x
+	if d < 12.0:
 		return
-	var unit: float = minf(size.x, size.y)
-	var bob_y: float = sin(_clock * 2.3) * unit * 0.032
-	var center: Vector2 = size * 0.5 + Vector2(0.0, bob_y)
+	if show_backdrop_plate:
+		DS.draw_plate(self, box)
+	var c: Vector2 = box.get_center()
+	var r: float = d * 0.34
+	var stroke: float = maxf(1.5, d / 28.0)
+	var ink: Color = DS.INK_ON_SIGNAL
+	var outline: Color = DS.INK if _hovered else DS.PLATE
 
-	# Soft ambient glow halo behind Lumi - NEVER an ugly thick dark box or neon ring!
-	for gi in range(5):
-		var frac: float = float(gi) / 4.0
-		var gr: float = unit * lerpf(0.46, 0.24, frac)
-		var ga: float = lerpf(0.055, 0.16, frac) * (1.0 + _hover_t * 0.25)
-		var gc: Color = _col_rim.lerp(_col_mid, frac)
-		gc.a = ga
-		draw_circle(center, gr, gc)
-
-	if _morph_t > 0.06:
-		_draw_thinking_orb(center, unit, _morph_t)
-	if _morph_t < 0.94:
-		var body_a: float = 1.0 - _morph_t
-		match form_id:
-			"plush_ghost":
-				_draw_plush_ghost(center, unit, body_a)
-			"vinyl_mech":
-				_draw_vinyl_mech(center, unit, body_a)
-			"star_charm":
-				_draw_star_charm(center, unit, body_a)
-			"clover_sprite":
-				_draw_clover_sprite(center, unit, body_a)
-			_:
-				_draw_prism_spirit(center, unit, body_a)
+	_disc(c, d * 0.47, DS.SIGNAL_WASH)
+	_draw_crest(c, r, d, stroke, outline)
+	_disc(c, r + stroke, outline)
+	_disc(c, r, DS.SIGNAL)
+	_disc(c + Vector2(0.0, -r * 0.14), r * 0.70, DS.SIGNAL_HI)
+	_draw_face(c + _gaze_cur * r * 0.26, r, stroke, ink)
 
 
-func _draw_prism_spirit(center: Vector2, unit: float, alpha: float) -> void:
-	## Sculptural luminous pearlescent spirit (Apple/Rive holographic glass craft - ZERO spiky alien!)
-	var r: float = unit * (0.29 + _hover_t * 0.015)
-
-	# 1. Delicate tilted optical astrolabe ring orbiting smoothly around Lumi
-	var tilt: float = 0.34
-	var ring_rx: float = r * 1.46
-	var ring_ry: float = r * 0.44
-	var rot_a: float = -0.26 + sin(_clock * 0.9) * 0.06
-	var ca: float = cos(rot_a); var sa: float = sin(rot_a)
-	var ring_pts := PackedVector2Array()
-	for i in range(41):
-		var th: float = (float(i) / 40.0) * TAU
-		var lx: float = cos(th) * ring_rx
-		var ly: float = sin(th) * ring_ry
-		ring_pts.append(center + Vector2(lx * ca - ly * sa, lx * sa + ly * ca + r * tilt * 0.2))
-	var ring_c := Color(_col_core.r, _col_core.g, _col_core.b, 0.38 * alpha)
-	draw_polyline(ring_pts, ring_c, maxf(1.0, unit * 0.014), true)
-
-	# Tiny orbiting optical satellite pearl on the ring
-	var sat_th: float = _clock * 1.35
-	var slx: float = cos(sat_th) * ring_rx
-	var sly: float = sin(sat_th) * ring_ry
-	var sat_p := center + Vector2(slx * ca - sly * sa, slx * sa + sly * ca + r * tilt * 0.2)
-	draw_circle(sat_p, maxf(1.8, unit * 0.026), Color(1.0, 1.0, 1.0, 0.90 * alpha))
-
-	# 2. Smooth 3D-shaded pearlescent glass core sphere (layered radial highlights)
-	var dark_edge := _col_rim.darkened(0.32)
-	dark_edge.a = 0.92 * alpha
-	draw_circle(center, r, dark_edge)
-
-	var mid_body := _col_mid.lerp(_col_rim, 0.28)
-	mid_body.a = 0.94 * alpha
-	draw_circle(center - Vector2(r * 0.05, r * 0.06), r * 0.93, mid_body)
-
-	var hi_body := _col_core.lerp(_col_mid, 0.36)
-	hi_body.a = 0.88 * alpha
-	draw_circle(center - Vector2(r * 0.14, r * 0.18), r * 0.68, hi_body)
-
-	# Top-left silky specular glass highlight crescent
-	var spec_c := Color(1.0, 1.0, 1.0, 0.68 * alpha)
-	draw_circle(center - Vector2(r * 0.26, r * 0.30), r * 0.28, spec_c)
-
-	# 3. Delicate fine iridescent precision dot-matrix shimmer (subtle Rive halftone texture!)
-	var rings: Array[Array] = [[0.76, 14], [0.96, 20]]
-	for rd in rings:
-		var rr: float = r * float(rd[0])
-		var cnt: int = int(rd[1])
-		for k in range(cnt):
-			var ang: float = (float(k) / float(cnt)) * TAU + _clock * 0.18
-			var pt := center + Vector2(cos(ang) * rr, sin(ang) * rr)
-			var shimmer: float = 0.35 + 0.65 * (0.5 + 0.5 * sin(_clock * 2.6 + float(k) * 0.9))
-			var dc := Color(1.0, 1.0, 1.0, 0.32 * shimmer * alpha)
-			draw_circle(pt, maxf(0.85, unit * 0.011), dc)
-
-	# Crisp subtle glass rim highlight
-	draw_arc(center, r, 0.0, TAU, 36, Color(1.0, 1.0, 1.0, 0.52 * alpha), maxf(1.0, unit * 0.015), true)
-
-	# 4. Expressive crystal-glowing twin eyes tracking cursor/world!
-	_draw_expressive_eyes(center + _gaze_cur * (r * 0.26), r * 0.34, r * 0.15, Color(1.0, 1.0, 1.0, alpha), true, alpha)
+func _draw_crest(c: Vector2, r: float, d: float, stroke: float, outline: Color) -> void:
+	## The crest is the only thing that differs between forms. Same color, same outline, same bounds.
+	match form_id:
+		"plush_ghost":
+			for sx in [-1.0, 1.0]:
+				var ear: Vector2 = c + Vector2(sx * r * 0.72, -r * 0.78)
+				_disc(ear, r * 0.30 + stroke, outline)
+				_disc(ear, r * 0.30, DS.SIGNAL)
+		"vinyl_mech":
+			var top: Vector2 = c + Vector2(0.0, -r - d * 0.10)
+			draw_line(c + Vector2(0.0, -r), top, outline, stroke + 2.0)
+			DS.draw_pip(self, top, maxf(4.0, d * 0.11) + 2.0, outline)
+			DS.draw_pip(self, top, maxf(4.0, d * 0.11), DS.SIGNAL)
+		"star_charm":
+			for ang in [-0.25, 0.25, 0.75, 1.25]:
+				var p: Vector2 = c + Vector2.from_angle(PI * ang) * (r + d * 0.085)
+				DS.draw_pip(self, p, maxf(3.0, d * 0.07) + 2.0, outline)
+				DS.draw_pip(self, p, maxf(3.0, d * 0.07), DS.SIGNAL_HI)
+		"clover_sprite":
+			for sx in [-1.0, 1.0]:
+				var leaf: Vector2 = c + Vector2(sx * r * 0.24, -r * 1.02)
+				_disc(leaf, r * 0.24 + stroke, outline)
+				_disc(leaf, r * 0.24, DS.SIGNAL)
+		_:
+			pass
 
 
-func _draw_thinking_orb(center: Vector2, unit: float, morph_a: float) -> void:
-	## Sleek kinetic light-core orb with counter-rotating precision rings (ZERO cartoon spikes!)
-	var bounce_c: Vector2 = center + Vector2(0.0, -absf(sin(_clock * 5.2)) * unit * 0.055 * morph_a)
-	var r: float = unit * 0.23
-
-	# Two delicate counter-rotating precision orbital rings
-	for ri in range(2):
-		var dir_s: float = 1.0 if ri == 0 else -1.0
-		var ang_r: float = _clock * (1.8 if ri == 0 else 1.25) * dir_s + float(ri) * 1.1
-		var rx: float = r * (1.58 if ri == 0 else 1.34)
-		var ry: float = r * (0.52 if ri == 0 else 0.72)
-		var ca: float = cos(ang_r); var sa: float = sin(ang_r)
-		var pts := PackedVector2Array()
-		for i in range(37):
-			var th: float = (float(i) / 36.0) * TAU
-			var lx: float = cos(th) * rx
-			var ly: float = sin(th) * ry
-			pts.append(bounce_c + Vector2(lx * ca - ly * sa, lx * sa + ly * ca))
-		var rc: Color = _col_mid if ri == 0 else _col_rim
-		rc.a = 0.76 * morph_a
-		draw_polyline(pts, rc, maxf(1.2, unit * 0.018), true)
-		# Orbiting light mote
-		var mth: float = _clock * 3.4 * dir_s
-		var mlx: float = cos(mth) * rx
-		var mly: float = sin(mth) * ry
-		draw_circle(bounce_c + Vector2(mlx * ca - mly * sa, mlx * sa + mly * ca), maxf(2.0, unit * 0.028), Color(1.0, 1.0, 1.0, 0.95 * morph_a))
-
-	# Smooth glowing amber-rose thinking sphere
-	var outer_c := _col_rim
-	outer_c.a = 0.94 * morph_a
-	draw_circle(bounce_c, r, outer_c)
-	var inner_c := _col_mid.lerp(_col_core, 0.45)
-	inner_c.a = 0.95 * morph_a
-	draw_circle(bounce_c - Vector2(r * 0.12, r * 0.14), r * 0.74, inner_c)
-	draw_circle(bounce_c - Vector2(r * 0.24, r * 0.26), r * 0.26, Color(1.0, 1.0, 1.0, 0.75 * morph_a))
-	draw_arc(bounce_c, r, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.65 * morph_a), 1.2, true)
-	_draw_expressive_eyes(bounce_c + _gaze_cur * (r * 0.20), r * 0.34, r * 0.13, Color(1.0, 1.0, 1.0, morph_a), true, morph_a)
-
-
-func _draw_plush_ghost(center: Vector2, unit: float, alpha: float) -> void:
-	## Sculptural soft-shaded tactile vinyl/plush ghost (`libraries.dev/bots` aesthetic!)
-	var r: float = unit * 0.30
-	var pts := PackedVector2Array()
-	# Smooth dome top
-	for i in range(21):
-		var a: float = PI + (float(i) / 20.0) * PI
-		pts.append(center + Vector2(cos(a) * r, sin(a) * r * 0.96 - r * 0.08))
-	# Smooth undulating 3-scallop plush skirt
-	var skirt_y: float = center.y + r * 0.78
-	for j in range(25):
-		var u: float = float(j) / 24.0
-		var x: float = lerpf(center.x + r, center.x - r, u)
-		var wave: float = sin(u * PI * 3.0 + _clock * 2.2) * r * 0.14
-		pts.append(Vector2(x, skirt_y + wave))
-	# Soft drop shadow
-	var sh_pts := PackedVector2Array()
-	for p in pts:
-		sh_pts.append(p + Vector2(0.0, unit * 0.03))
-	draw_colored_polygon(sh_pts, Color(0.04, 0.06, 0.12, 0.26 * alpha))
-	# Matte porcelain-white body + directional 3D specular highlight
-	draw_colored_polygon(pts, Color(0.955, 0.962, 0.985, 0.98 * alpha))
-	draw_circle(center + Vector2(-r * 0.26, -r * 0.34), r * 0.36, Color(1.0, 1.0, 1.0, 0.80 * alpha))
-	draw_circle(center + Vector2(r * 0.22, r * 0.28), r * 0.34, Color(_col_rim.r, _col_rim.g, _col_rim.b, 0.12 * alpha))
-	var outline := pts.duplicate()
-	outline.append(pts[0])
-	draw_polyline(outline, Color(0.75, 0.80, 0.90, 0.55 * alpha), 1.1, true)
-	# Glossy dark-obsidian pill eyes with tiny white specular catchlights
-	_draw_expressive_eyes(center + Vector2(0.0, -r * 0.04) + _gaze_cur * (r * 0.24), r * 0.34, r * 0.15, Color(0.08, 0.10, 0.16, alpha), false, alpha)
-
-
-func _draw_vinyl_mech(center: Vector2, unit: float, alpha: float) -> void:
-	## Designer glossy satin-white/slate mini-robot with sapphire visor (`libraries.dev/bots` aesthetic!)
-	var w: float = unit * 0.56
-	var h: float = unit * 0.48
-	var rect := Rect2(center - Vector2(w * 0.5, h * 0.5), Vector2(w, h))
-	# Minimal twin antennae
-	var ant_c := Color(0.86, 0.90, 0.96, 0.90 * alpha)
-	draw_line(Vector2(center.x - w * 0.22, rect.position.y), Vector2(center.x - w * 0.26, rect.position.y - h * 0.20), ant_c, 1.8, true)
-	draw_line(Vector2(center.x + w * 0.22, rect.position.y), Vector2(center.x + w * 0.26, rect.position.y - h * 0.20), ant_c, 1.8, true)
-	draw_circle(Vector2(center.x - w * 0.26, rect.position.y - h * 0.22), maxf(2.0, unit * 0.03), Color(_col_mid.r, _col_mid.g, _col_mid.b, alpha))
-	draw_circle(Vector2(center.x + w * 0.26, rect.position.y - h * 0.22), maxf(2.0, unit * 0.03), Color(_col_mid.r, _col_mid.g, _col_mid.b, alpha))
-	# Rounded glossy body
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.93, 0.95, 0.98, 0.98 * alpha)
-	sb.border_color = Color(0.68, 0.74, 0.84, 0.60 * alpha)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(int(roundf(unit * 0.12)))
-	draw_style_box(sb, rect)
-	# Dark sapphire glass visor
-	var vr := rect.grow(-unit * 0.085)
-	var vsb := StyleBoxFlat.new()
-	vsb.bg_color = Color(0.06, 0.09, 0.15, 0.96 * alpha)
-	vsb.set_corner_radius_all(int(roundf(unit * 0.07)))
-	draw_style_box(vsb, vr)
-	# Glowing cyan visor eyes
-	_draw_expressive_eyes(center + _gaze_cur * (w * 0.12), w * 0.19, h * 0.14, Color(_col_mid.r, _col_mid.g, _col_mid.b, alpha), true, alpha)
-
-
-func _draw_star_charm(center: Vector2, unit: float, alpha: float) -> void:
-	## Sculptural warm-gold 3D puffy star charm
-	var r_out: float = unit * 0.34
-	var r_in: float = unit * 0.19
-	var pts := PackedVector2Array()
-	for i in range(40):
-		var a: float = -PI * 0.5 + (float(i) / 40.0) * TAU
-		var rad: float = lerpf(r_in, r_out, pow(0.5 + 0.5 * cos(float(i) / 40.0 * TAU * 5.0), 1.4))
-		pts.append(center + Vector2(cos(a) * rad, sin(a) * rad))
-	draw_colored_polygon(pts, Color(0.98, 0.80, 0.34, 0.98 * alpha))
-	draw_circle(center - Vector2(r_out * 0.16, r_out * 0.20), r_out * 0.34, Color(1.0, 0.95, 0.76, 0.65 * alpha))
-	_draw_expressive_eyes(center + _gaze_cur * (r_out * 0.18), r_out * 0.25, r_out * 0.13, Color(0.14, 0.10, 0.06, alpha), false, alpha)
-
-
-func _draw_clover_sprite(center: Vector2, unit: float, alpha: float) -> void:
-	## Soft 4-petal translucent aqua-mint glass charm
-	var leaf_r: float = unit * 0.175
-	var off: float = unit * 0.13
-	var leaf_c := Color(0.38, 0.86, 0.82, 0.95 * alpha)
-	for d in [Vector2(-off, -off), Vector2(off, -off), Vector2(-off, off), Vector2(off, off)]:
-		draw_circle(center + d, leaf_r, leaf_c)
-		draw_circle(center + d - Vector2(leaf_r * 0.25, leaf_r * 0.25), leaf_r * 0.42, Color(0.84, 1.0, 0.98, 0.50 * alpha))
-	draw_circle(center, leaf_r * 0.88, Color(0.46, 0.90, 0.86, 0.96 * alpha))
-	_draw_expressive_eyes(center + _gaze_cur * (unit * 0.07), unit * 0.10, unit * 0.048, Color(0.06, 0.14, 0.18, alpha), false, alpha)
-
-
-func _draw_expressive_eyes(center: Vector2, eye_sep: float, eye_r: float, col: Color, is_luminous: bool, alpha: float) -> void:
-	var lx: float = center.x - eye_sep
-	var rx: float = center.x + eye_sep
-	var cy: float = center.y
-	if _blink_amt > 0.55:
-		# Soft sleeping/blinking curved crescent arcs
-		for ex in [lx, rx]:
-			draw_arc(Vector2(ex, cy + eye_r * 0.2), eye_r * 1.15, PI * 1.15, PI * 1.85, 12, col, maxf(1.4, eye_r * 0.42), true)
-		return
-	var ry: float = eye_r * (1.35 if mood_id != "combat" else 0.92) * (1.0 - _blink_amt * 0.85)
-	var rx_e: float = eye_r * 0.82
-	for ex in [lx, rx]:
-		if is_luminous:
-			draw_circle(Vector2(ex, cy), maxf(rx_e, ry) * 1.65, Color(col.r, col.g, col.b, 0.26 * alpha))
-		# Clean pill eye polygon
-		var epts := PackedVector2Array()
-		for k in range(16):
-			var th: float = (float(k) / 16.0) * TAU
-			epts.append(Vector2(ex + cos(th) * rx_e, cy + sin(th) * ry))
-		draw_colored_polygon(epts, col)
-		# Crisp specular catchlight on dark eyes
-		if not is_luminous:
-			draw_circle(Vector2(ex - rx_e * 0.28, cy - ry * 0.30), maxf(1.0, rx_e * 0.32), Color(1.0, 1.0, 1.0, 0.92 * alpha))
+func _draw_face(c: Vector2, r: float, stroke: float, ink: Color) -> void:
+	var eye_dx: float = r * 0.34
+	var eye_y: float = -r * 0.06
+	var eye_r: float = r * 0.13
+	var left: Vector2 = c + Vector2(-eye_dx, eye_y)
+	var right: Vector2 = c + Vector2(eye_dx, eye_y)
+	var line_w: float = maxf(1.5, stroke)
+	var mood: String = "thinking" if _morph_t >= 0.5 else mood_id
+	match mood:
+		"proud":
+			_arc(left, eye_r * 1.25, PI, TAU, ink, line_w)
+			_arc(right, eye_r * 1.25, PI, TAU, ink, line_w)
+		"sleeping":
+			draw_line(left + Vector2(-eye_r * 1.2, 0.0), left + Vector2(eye_r * 1.2, 0.0), ink, line_w)
+			draw_line(right + Vector2(-eye_r * 1.2, 0.0), right + Vector2(eye_r * 1.2, 0.0), ink, line_w)
+		"alert", "combat":
+			draw_line(left + Vector2(-eye_r * 1.2, -eye_r * 0.9), left + Vector2(eye_r * 1.2, eye_r * 0.3), ink, line_w + 0.5)
+			draw_line(right + Vector2(eye_r * 1.2, -eye_r * 0.9), right + Vector2(-eye_r * 1.2, eye_r * 0.3), ink, line_w + 0.5)
+		"excited":
+			_disc(left, eye_r * 1.35, ink)
+			_disc(right, eye_r * 1.35, ink)
+		"curious":
+			_disc(left, eye_r, ink)
+			_disc(right + Vector2(0.0, -eye_r * 0.3), eye_r * 1.35, ink)
+		"thinking":
+			_disc(left + Vector2(0.0, -eye_r * 0.8), eye_r, ink)
+			_disc(right + Vector2(0.0, -eye_r * 0.8), eye_r, ink)
+			var pip: float = maxf(2.0, roundf(r * 0.12))
+			for i in range(3):
+				DS.draw_pip(self, c + Vector2((float(i) - 1.0) * pip * 2.0, r * 0.46), pip, ink)
+		_:
+			_disc(left, eye_r, ink)
+			_disc(right, eye_r, ink)
