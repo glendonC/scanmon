@@ -21,6 +21,7 @@ const ScanScreenCls = preload("res://ui/scan_screen.gd")
 const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
 const RigDriver = preload("res://creatures/creature_rig_driver.gd")
 const ProgressionStoreCls = preload("res://sim_core/progression_store.gd")
+const RevealStageCls = preload("res://ui/scan_reveal_stage.gd")
 
 signal reveal_specimen_pressed(blueprint: Dictionary)
 signal rescan_pressed
@@ -32,6 +33,10 @@ signal fact_revealed(index: int)
 ## "stats", "moves", "done", and "stat" or "move" for each one dealt onto the card. `info` carries
 ## what a sound needs: tier, index, first_discovery, and for "done" skipped and voiced.
 signal reveal_beat(beat_id: String, info: Dictionary)
+## A moment inside a beat that has a sound of its own: "impact" when the creature lands solid
+## (the hit-stop starts here), then "call" when the hold is over and the creature calls out.
+## `info` carries tier, rank and first_discovery.
+signal reveal_cue(cue_id: String, info: Dictionary)
 
 enum Phase { IDLE, WAITING, FAILED, REVEAL }
 
@@ -55,6 +60,13 @@ const CARD_IN_S: float = 0.35
 const SPIN_S: float = 1.5
 const SWEEP_S: float = 0.7
 const REST_YAW: float = 0.58
+## The name lands like a stamp: it arrives large, slams to its size, and the plate flashes once.
+const NAME_STAMP_S: float = 0.14
+const STAMP_FLASH_S: float = 0.10
+## The creature calls out this long after the hit-stop lets go.
+const CALL_LEAD_S: float = 0.03
+## How far behind the creature the floor is taken to meet the wall, for the wall's band of light.
+const FLOOR_REACH_M: float = 7.0
 const STAT_FULL: float = 150.0
 const STAT_ROWS: Array[Dictionary] = [
 	{"key": "coherence_max", "label": "Health"},
@@ -250,6 +262,19 @@ var _shell_meshes: Array[MeshInstance3D] = []
 var _shell_saved: Array = []
 var _shell_on: bool = false
 var _stage_rim: DirectionalLight3D = null
+var _stage_key: DirectionalLight3D = null
+var _stage_env: Environment = null
+var _stage_fx: RevealStageCls = null
+var _cam_base: Vector3 = Vector3(0.0, 0.0, 2.75)
+var _foot_y: float = 0.0
+var _mid_y: float = 0.42
+var _tall_m: float = 1.0
+var _rarity_rank: int = 0
+var _impact_fired: bool = false
+var _call_fired: bool = false
+var _driver_held: bool = false
+var _stamp_flash: ColorRect = null
+var _species_lbl: Label = null
 
 var _sub_container: SubViewportContainer = null
 var _sub_viewport: SubViewport = null
@@ -300,6 +325,7 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	_free_driver()
+	_free_stage_fx()
 
 
 func _sync_active_state() -> void:
@@ -308,6 +334,13 @@ func _sync_active_state() -> void:
 		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
 	if _driver != null and is_instance_valid(_driver):
 		_driver.set_process(active)
+	# The reveal's stage (wall, floor, column, squares) exists only while this screen is on.
+	if not active:
+		_free_stage_fx()
+	elif _phase != Phase.IDLE:
+		_ensure_stage_fx()
+		if _phase == Phase.REVEAL:
+			_apply_reveal()
 
 
 # =============================================================================
@@ -326,6 +359,11 @@ func begin_scan(photo: Texture2D) -> void:
 	_wait_rows = [{"id": "sent", "label": "Photo sent", "state": "current"}]
 	_clear_analysis()
 	_start_scan_pass()
+	if is_visible_in_tree():
+		_ensure_stage_fx()
+	if _stage_fx != null:
+		_stage_fx.set_idle(0.0)
+	_apply_camera_fx()
 	if _photo_overlay != null:
 		_photo_overlay.picture_kind = 2
 		_photo_overlay.picture_texture = photo
@@ -577,6 +615,8 @@ func set_preview_state(bp: Dictionary, progress: float, _shader_time: float = 1.
 	_next_beat = Beat.DONE + 1
 	_stats_fired = _stat_rows.size()
 	_moves_fired = _move_rows.size()
+	_impact_fired = true
+	_call_fired = true
 	_apply_reveal()
 
 
@@ -590,6 +630,8 @@ func skip_reveal() -> void:
 	_next_beat = Beat.DONE + 1
 	_stats_fired = _stat_rows.size()
 	_moves_fired = _move_rows.size()
+	_impact_fired = true
+	_call_fired = true
 	_apply_reveal()
 	reveal_beat.emit("done", {"tier": _rarity_tier, "first_discovery": _reveal_first, "skipped": true, "voiced": _voiced})
 
@@ -719,6 +761,8 @@ func _enter_reveal(bp: Dictionary, discovery_meta: Dictionary) -> void:
 	_stats_fired = 0
 	_moves_fired = 0
 	_voiced = false
+	_impact_fired = false
+	_call_fired = false
 	_card_k = -1.0
 	_title_beat = -1
 	_reveal_first = bool(_discovery_meta.get("is_first_discovery", false))
@@ -732,6 +776,8 @@ func _enter_reveal(bp: Dictionary, discovery_meta: Dictionary) -> void:
 		if i != Beat.DISCOVERY or _reveal_first:
 			at += _beat_len[i]
 	_beat_start[Beat.DONE] = at
+	_ensure_stage_fx()
+	_sync_stage_look()
 	_sync_phase_ui()
 
 
@@ -760,6 +806,25 @@ func get_creature_visible_at() -> float:
 	return get_beat_start(Beat.VOICE)
 
 
+func get_impact_time() -> float:
+	## Seconds into the reveal at which the creature lands: the flash, the wave, the pop, the kick.
+	return get_beat_start(Beat.VOICE)
+
+
+func get_hitstop_s() -> float:
+	## How long the picture holds at the impact. The reveal is no longer for it.
+	return RevealStageCls.hitstop_s(_rarity_rank)
+
+
+func get_stage_fx() -> RevealStageCls:
+	## The reveal's stage, or null while this screen is off.
+	return _stage_fx
+
+
+func get_name_stamp_scale() -> float:
+	return _name_lbl.scale.x if _name_lbl != null else 1.0
+
+
 static func origin_phrase(bp: Dictionary) -> String:
 	## The object the creature came from, as the server named it, with an article: "a glazed
 	## ceramic coffee mug". A trailing "with ..." detail is left off and long names keep their
@@ -786,6 +851,7 @@ func _apply_blueprint_visuals(bp: Dictionary) -> void:
 	_rarity_tier = ProgressionStoreCls.get_blueprint_rarity_tier(bp)
 	var rarity: Dictionary = ProgressionStoreCls.get_rarity_meta(_rarity_tier)
 	_rarity_color = Color.html(String(rarity.get("color", ""))) if Color.html_is_valid(String(rarity.get("color", ""))) else DS.INK_2
+	_rarity_rank = int(rarity.get("rank_order", 0))
 	if _rarity_chip != null:
 		_rarity_chip.configure("Rarity", String(rarity.get("label", _rarity_tier)).to_upper(), _rarity_color)
 	if _name_lbl != null:
@@ -844,6 +910,9 @@ func _mount_creature(bp: Dictionary, species: String) -> void:
 		foot_y = box.position.y
 		tall_m = clampf(box.size.y, 0.25, 3.0)
 		_subject_m = clampf(maxf(box.size.y, maxf(box.size.x, box.size.z)) * 1.14, 0.5, 3.4)
+	_foot_y = foot_y
+	_mid_y = mid_y
+	_tall_m = tall_m
 	if _turntable_pivot != null:
 		_turntable_pivot.position = Vector3(0.0, mid_y, 0.0)
 	if _shell_mat != null:
@@ -853,10 +922,51 @@ func _mount_creature(bp: Dictionary, species: String) -> void:
 	_sync_active_state()
 
 
+func _ensure_stage_fx() -> void:
+	## Builds the reveal's stage if it is not there. It is built while the scan still waits, so
+	## its shaders are ready before the first beat needs them.
+	if _stage_fx != null or _stage_root == null:
+		return
+	_stage_fx = RevealStageCls.new()
+	_stage_fx.name = "RevealStageFX"
+	_stage_root.add_child(_stage_fx)
+	_stage_fx.setup(_stage_cam, _stage_key, _stage_env)
+	_sync_stage_look()
+	_apply_camera_fx()
+
+
+func _free_stage_fx() -> void:
+	if _stage_fx == null:
+		return
+	if is_instance_valid(_stage_fx):
+		_stage_fx.teardown()
+		if _stage_fx.get_parent() != null:
+			_stage_fx.get_parent().remove_child(_stage_fx)
+		_stage_fx.free()
+	_stage_fx = null
+	if _stage_cam != null and is_instance_valid(_stage_cam):
+		_stage_cam.rotation.z = 0.0
+
+
+func _sync_stage_look() -> void:
+	## Hands the stage the creature: where it stands, its own colours, its rarity, its beats.
+	if _stage_fx == null:
+		return
+	var palette: Array[Color] = []
+	if not _blueprint.is_empty():
+		for hx in UIKit.extract_four_swatches(_blueprint):
+			if Color.html_is_valid(String(hx)):
+				palette.append(Color.html(String(hx)))
+	_stage_fx.set_subject(_foot_y, _tall_m, _subject_m)
+	_stage_fx.set_look(palette, _rarity_color, _rarity_rank, _reveal_first)
+	_stage_fx.set_beats(_beat_start)
+
+
 func _free_driver() -> void:
 	_shell_meshes.clear()
 	_shell_saved.clear()
 	_shell_on = false
+	_driver_held = false
 	if _driver != null and is_instance_valid(_driver):
 		if _driver.get_parent() != null:
 			_driver.get_parent().remove_child(_driver)
@@ -911,6 +1021,7 @@ func _process(delta: float) -> void:
 	_reveal_t = minf(get_reveal_duration(), _reveal_t + delta)
 	_apply_reveal()
 	_fire_due_beats()
+	_hold_driver(_reveal_t >= get_impact_time() and _reveal_t < get_impact_time() + get_hitstop_s())
 	if _reveal_t >= get_reveal_duration():
 		_auto_running = false
 		set_process(false)
@@ -923,15 +1034,37 @@ func _fire_due_beats() -> void:
 		if beat == Beat.DISCOVERY and not _reveal_first:
 			continue
 		if beat == Beat.DONE:
+			_fire_due_cues()
 			_fire_due_deals()
-		if beat == Beat.VOICE:
-			_voiced = true
-			if _driver != null and is_instance_valid(_driver):
-				_driver.trigger_studio_showcase("pet", _rarity_color)
-		elif beat == Beat.DISCOVERY and _driver != null and is_instance_valid(_driver):
+		if beat == Beat.DISCOVERY and _driver != null and is_instance_valid(_driver):
 			_driver.trigger_studio_showcase("special", _rarity_color)
 		reveal_beat.emit(BEAT_IDS[beat], {"tier": _rarity_tier, "first_discovery": _reveal_first, "skipped": false, "voiced": _voiced})
+	_fire_due_cues()
 	_fire_due_deals()
+
+
+func _fire_due_cues() -> void:
+	## The impact, then the creature's call once the hit-stop has let go.
+	var t_impact: float = get_impact_time()
+	if not _impact_fired and _reveal_t >= t_impact - 0.0001:
+		_impact_fired = true
+		reveal_cue.emit("impact", {"tier": _rarity_tier, "rank": _rarity_rank, "first_discovery": _reveal_first})
+	if not _call_fired and _reveal_t >= t_impact + get_hitstop_s() + CALL_LEAD_S - 0.0001:
+		_call_fired = true
+		_voiced = true
+		_hold_driver(false)
+		if _driver != null and is_instance_valid(_driver):
+			_driver.trigger_studio_showcase("pet", _rarity_color)
+		reveal_cue.emit("call", {"tier": _rarity_tier, "rank": _rarity_rank, "first_discovery": _reveal_first})
+
+
+func _hold_driver(hold: bool) -> void:
+	## The hit-stop: the creature itself stands still for the length of the hold.
+	if hold == _driver_held:
+		return
+	_driver_held = hold
+	if _driver != null and is_instance_valid(_driver):
+		_driver.set_process(not hold and is_visible_in_tree())
 
 
 func _fire_due_deals() -> void:
@@ -979,6 +1112,14 @@ func _apply_reveal() -> void:
 	var t_stats: float = _beat_start[Beat.STATS]
 	var rarity_k: float = smoothstep(t_rarity, t_rarity + 0.25, t)
 	var done: bool = t >= total - 0.0001
+	# The picture's own clock: it holds at the impact (the hit-stop) and then catches up.
+	var tv: float = RevealStageCls.visual_time(t, _beat_start[Beat.VOICE], get_hitstop_s())
+
+	# The stage: the wall of light, the floor and its rarity marks, the column, the squares.
+	if _stage_fx != null:
+		_stage_fx.set_time(t)
+		if _driver != null and is_instance_valid(_driver):
+			_driver.scale = Vector3.ONE * _stage_fx.get_pop_scale()
 
 	# The creature: a dark shape, then its rarity on its edge, then the line that leaves it solid.
 	_set_shell(t < t_stats)
@@ -995,9 +1136,11 @@ func _apply_reveal() -> void:
 	if _turntable_pivot != null:
 		# A slow turn while it is a shape, one full turn as it becomes solid, then it faces the player.
 		var spin_s: float = SPIN_S * _beat_len[Beat.ENTRANCE] / BEAT_LEN_S[Beat.ENTRANCE]
-		var left: float = TAU + (t_entrance - t) * 0.42 if t < t_entrance else TAU * (1.0 - smoothstep(0.0, 1.0, (t - t_entrance) / spin_s))
+		var left: float = TAU + (t_entrance - tv) * 0.42 if tv < t_entrance else TAU * (1.0 - smoothstep(0.0, 1.0, (tv - t_entrance) / spin_s))
 		_spin_yaw = REST_YAW - left
-		_turntable_pivot.rotation = Vector3(ScanScreenCls.STAGE_PITCH, _spin_yaw, 0.0)
+		var pitch: float = ScanScreenCls.STAGE_PITCH + (_stage_fx.get_camera_pitch() if _stage_fx != null else 0.0)
+		_turntable_pivot.rotation = Vector3(pitch, _spin_yaw, 0.0)
+	_apply_camera_fx()
 
 	# The plate under the creature: rarity, then the name, then a new species.
 	if _info_plate != null:
@@ -1006,6 +1149,7 @@ func _apply_reveal() -> void:
 		_name_lbl.visible = t >= t_name
 		_origin_lbl.visible = t >= t_name
 		_discovery_box.visible = _reveal_first and t >= t_discovery
+		_apply_stamps()
 	if _header != null and beat != _title_beat:
 		_title_beat = beat
 		_header.set_title(_reveal_title(beat), "Optical scan")
@@ -1030,6 +1174,64 @@ func _apply_reveal() -> void:
 		_layout_reveal()
 
 
+func _apply_stamps() -> void:
+	## The name, and for a new species its title, land like stamps: large at first, slammed to
+	## size in a few frames, and the plate flashes once as they hit. Called again whenever the
+	## plate lays itself out, because a layout puts every label back to its plain size.
+	if _name_lbl == null or _beat_start.size() <= Beat.DONE:
+		return
+	var t: float = _reveal_t
+	var t_name: float = _beat_start[Beat.NAME]
+	var t_disc: float = _beat_start[Beat.DISCOVERY]
+	var name_k: float = clampf((t - t_name) / NAME_STAMP_S, 0.0, 1.0)
+	_name_lbl.pivot_offset = Vector2(0.0, _name_lbl.size.y * 0.5)
+	_name_lbl.scale = Vector2.ONE * (1.0 + 0.5 * (1.0 - name_k * name_k))
+	_name_lbl.modulate.a = smoothstep(0.0, 0.5, name_k)
+	_origin_lbl.modulate.a = smoothstep(t_name + NAME_STAMP_S, t_name + NAME_STAMP_S + DS.T_BASE, t)
+	var flash: float = exp(-(t - t_name - NAME_STAMP_S) / STAMP_FLASH_S) if t >= t_name + NAME_STAMP_S else 0.0
+	if _reveal_first and _species_lbl != null:
+		var disc_k: float = clampf((t - t_disc) / NAME_STAMP_S, 0.0, 1.0)
+		_species_lbl.pivot_offset = Vector2(0.0, _species_lbl.size.y * 0.5)
+		_species_lbl.scale = Vector2.ONE * (1.0 + 0.5 * (1.0 - disc_k * disc_k))
+		_species_lbl.modulate.a = smoothstep(0.0, 0.5, disc_k)
+		_discovery_lbl.modulate.a = smoothstep(t_disc + NAME_STAMP_S + 0.12, t_disc + NAME_STAMP_S + 0.12 + DS.T_SLOW, t)
+		if t >= t_disc + NAME_STAMP_S:
+			flash = maxf(flash, exp(-(t - t_disc - NAME_STAMP_S) / STAMP_FLASH_S))
+	if _stamp_flash != null:
+		_stamp_flash.color = DS.alpha(DS.INK, 0.22 * flash)
+		_stamp_flash.visible = flash > 0.01 and _info_plate.visible
+		_stamp_flash.position = _info_plate.position
+		_stamp_flash.size = _info_plate.size
+
+
+func _apply_camera_fx() -> void:
+	## The camera's part in the reveal: a slow approach, the kick at the impact and its shake, and
+	## the closer, lower look at a new species. The stage says how much; this applies it on top of
+	## the framing, and tells the wall behind the creature where things sit on screen.
+	if _stage_cam == null:
+		return
+	var gain: float = 1.0
+	var roll: float = 0.0
+	if _stage_fx != null and _phase == Phase.REVEAL:
+		gain = _stage_fx.get_camera_gain()
+		roll = _stage_fx.get_camera_roll()
+	_stage_cam.position = Vector3(0.0, 0.0, _cam_base.z * gain)
+	_stage_cam.h_offset = _cam_base.x * gain
+	_stage_cam.v_offset = _cam_base.y * gain
+	_stage_cam.rotation.z = roll
+	if _stage_fx == null or size.y < 10.0:
+		return
+	# Where the floor's far reach meets the wall, as a height on screen.
+	var subject: Rect2 = get_subject_rect()
+	var down: float = -(_turntable_pivot.rotation.x if _turntable_pivot != null else ScanScreenCls.STAGE_PITCH)
+	var dist: float = _stage_cam.position.z
+	var cam_h: float = maxf(0.05, _mid_y - _foot_y + dist * sin(down))
+	var below: float = atan(cam_h / (dist * cos(down) + FLOOR_REACH_M))
+	var half_tan: float = tan(deg_to_rad(_stage_cam.fov) * 0.5)
+	var horizon_y: float = subject.get_center().y - tan(down - below) / half_tan * size.y * 0.5
+	_stage_fx.set_screen(subject.get_center() / size, size.x / size.y, clampf(horizon_y / size.y, 0.0, 1.0))
+
+
 func _layout_reveal() -> void:
 	## The creature and its plate sit in the middle of whatever the card leaves free.
 	var region_w: float = size.x - clampf(_card_k, 0.0, 1.0) * (ScanScreenCls.PANEL_W + ScanScreenCls.FLOW_MARGIN)
@@ -1044,7 +1246,7 @@ func _reveal_title(beat: int) -> String:
 	var creature: String = ScanScreenCls.clean_copy(String(_blueprint.get("display_name", "your creature")))
 	match beat:
 		Beat.SILHOUETTE:
-			return "Something is taking shape"
+			return "Nobody has seen this before" if _reveal_first else "Something is taking shape"
 		Beat.RARITY, Beat.ENTRANCE, Beat.VOICE:
 			var tier: String = _rarity_tier.to_lower()
 			return "%s %s creature" % ["An" if tier.left(1) in ["a", "e", "i", "o", "u"] else "A", tier]
@@ -1332,6 +1534,8 @@ func _update_stage_framing() -> void:
 	if r.size.x < 10.0:
 		return
 	ScanScreenCls.frame_stage(_stage_cam, _subject_m, r, size, 1.0)
+	_cam_base = Vector3(_stage_cam.h_offset, _stage_cam.v_offset, _stage_cam.position.z)
+	_apply_camera_fx()
 
 
 func _build_ui() -> void:
@@ -1363,6 +1567,10 @@ func _build_ui() -> void:
 	add_child(_top_bar)
 
 	_stage_rim = stage["rim"]
+	_stage_key = stage["key"]
+	for child in _stage_root.get_children():
+		if child is WorldEnvironment:
+			_stage_env = (child as WorldEnvironment).environment
 	_shell_mat = ShaderMaterial.new()
 	_shell_mat.shader = SHELL_SHADER
 	_shell_mat.set_shader_parameter("u_body_color", Color(DS.INPUT, 1.0))
@@ -1381,6 +1589,7 @@ func _build_ui() -> void:
 	add_child(_info_plate)
 
 	var col := DS.make_col(DS.SPACE_SM)
+	col.sort_children.connect(_apply_stamps)
 	_info_plate.add_child(col)
 	_rarity_chip = DS.make_stat_chip("Rarity", "COMMON", DS.INK_2)
 	_rarity_chip.name = "RarityChip"
@@ -1400,16 +1609,24 @@ func _build_ui() -> void:
 	_discovery_box.name = "DiscoveryBox"
 	_discovery_box.visible = false
 	col.add_child(_discovery_box)
+	_discovery_box.sort_children.connect(_apply_stamps)
 	_discovery_box.add_child(DS.make_hairline())
-	var disc_row := DS.make_row(DS.SPACE_MD)
-	_discovery_box.add_child(disc_row)
-	disc_row.add_child(DS.make_label("NEW SPECIES", DS.Type.LABEL, DS.INK))
-	_discovery_lbl = DS.make_label("Nobody has found one before", DS.Type.BODY, DS.INK_2)
+	_species_lbl = DS.make_label("NEW SPECIES", DS.Type.TITLE, DS.INK)
+	_species_lbl.name = "NewSpeciesTitle"
+	_discovery_box.add_child(_species_lbl)
+	_discovery_lbl = DS.make_label("Nobody has found one before", DS.Type.HEADING, DS.INK)
 	_discovery_lbl.name = "DiscoveryLine"
-	_discovery_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_discovery_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_discovery_lbl.clip_text = true
-	disc_row.add_child(_discovery_lbl)
+	_discovery_box.add_child(_discovery_lbl)
+
+	# The flash of a stamp, laid over the whole plate for a few frames.
+	_stamp_flash = ColorRect.new()
+	_stamp_flash.name = "StampFlash"
+	_stamp_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stamp_flash.color = DS.alpha(DS.INK, 0.0)
+	_stamp_flash.visible = false
+	add_child(_stamp_flash)
 
 	# 4. The card: stats and moves are dealt onto it, and the way into the world is at its foot.
 	_card = DS.make_panel(DS.SPACE_XL)

@@ -843,6 +843,7 @@ func _wire_signals() -> void:
 	)
 	emergence_screen.retry_scan_pressed.connect(_on_scan_retry_requested)
 	emergence_screen.reveal_beat.connect(_on_reveal_beat)
+	emergence_screen.reveal_cue.connect(_on_reveal_cue)
 
 	inspection_screen.step_into_nyc_pressed.connect(func():
 		if audio_engine != null:
@@ -2064,18 +2065,33 @@ func restore_scanned_creatures() -> int:
 
 
 func _on_reveal_beat(beat_id: String, info: Dictionary) -> void:
-	## Each beat of the reveal has its sound; the creature's own voice is heard as it becomes solid,
-	## or at the end when the reveal was skipped before that.
+	## Each beat of the reveal has its sound. The creature's own voice is heard right after it
+	## lands (see _on_reveal_cue), or at the end when the reveal was skipped before that.
 	if audio_engine == null:
 		return
 	var skipped_unvoiced: bool = beat_id == "done" and bool(info.get("skipped", false)) and not bool(info.get("voiced", true))
-	if beat_id == "voice" or skipped_unvoiced:
+	if skipped_unvoiced:
 		audio_engine.play_creature_voice_for_blueprint(emergence_screen.get_blueprint(), "discover")
 	var cue: Dictionary = AudioEngineCls.reveal_cue_for_beat(beat_id, info)
 	if not cue.is_empty():
 		audio_engine.play_reveal_sfx(String(cue["key"]), float(cue["pitch"]))
 	if beat_id == "rarity" or beat_id == "name" or beat_id == "discovery":
 		platform_bridge.trigger_haptic("medium" if beat_id != "discovery" else "heavy")
+
+
+func _on_reveal_cue(cue_id: String, info: Dictionary) -> void:
+	## The impact of the reveal: one deep hit as the creature lands (lower for a rarer one), then,
+	## when the hit-stop lets go, the creature's own voice. One sound at a time.
+	if cue_id == "impact" and platform_bridge != null:
+		platform_bridge.trigger_haptic("heavy")
+	if audio_engine == null:
+		return
+	if cue_id == "call":
+		audio_engine.play_creature_voice_for_blueprint(emergence_screen.get_blueprint(), "discover")
+		return
+	var cue: Dictionary = AudioEngineCls.reveal_cue_for_moment(cue_id, info)
+	if not cue.is_empty():
+		audio_engine.play_reveal_sfx(String(cue["key"]), float(cue["pitch"]))
 
 
 func _prewarm_reveal_cues() -> void:

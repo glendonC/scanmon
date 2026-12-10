@@ -138,7 +138,7 @@ const EXTENDED_SFX_KEYS: PackedStringArray = [
 	"cry_percolark",
 	"cry_brothknell",
 	"cry_platenclack",
-	# Scan flow: the creature reveal, beat by beat (11)
+	# Scan flow: the creature reveal, beat by beat (12)
 	"reveal_charge",
 	"reveal_rarity_common",
 	"reveal_rarity_uncommon",
@@ -146,6 +146,7 @@ const EXTENDED_SFX_KEYS: PackedStringArray = [
 	"reveal_rarity_epic",
 	"reveal_rarity_mythic",
 	"reveal_materialize",
+	"reveal_impact",
 	"reveal_name_stamp",
 	"reveal_new_species",
 	"reveal_deal",
@@ -161,6 +162,7 @@ const REVEAL_SFX_KEYS: PackedStringArray = [
 	"reveal_rarity_epic",
 	"reveal_rarity_mythic",
 	"reveal_materialize",
+	"reveal_impact",
 	"reveal_name_stamp",
 	"reveal_new_species",
 	"reveal_deal",
@@ -277,6 +279,7 @@ const ALL_BANK_KEYS: PackedStringArray = [
 	"reveal_rarity_epic",
 	"reveal_rarity_mythic",
 	"reveal_materialize",
+	"reveal_impact",
 	"reveal_name_stamp",
 	"reveal_new_species",
 	"reveal_deal",
@@ -369,6 +372,7 @@ const SOUND_GAIN_DB: Dictionary = {
 	"reveal_rarity_epic": -1.8,
 	"reveal_rarity_mythic": -1.2,
 	"reveal_materialize": -3.2,
+	"reveal_impact": -1.0,
 	"reveal_name_stamp": -2.0,
 	"reveal_new_species": -1.2,
 	"reveal_deal": -7.0,
@@ -1007,6 +1011,14 @@ static func reveal_cue_for_beat(beat_id: String, info: Dictionary = {}) -> Dicti
 			return {"key": "reveal_deal", "pitch": 0.80 + 0.06 * float(int(info.get("index", 0)))}
 		"done":
 			return {"key": "reveal_ready", "pitch": 1.0}
+	return {}
+
+
+## Which cue a moment inside a beat plays: the impact when the creature lands solid, deeper for a
+## rarer creature. {} for a moment with no cue of its own ("call" is the creature's own voice).
+static func reveal_cue_for_moment(cue_id: String, info: Dictionary = {}) -> Dictionary:
+	if cue_id == "impact":
+		return {"key": "reveal_impact", "pitch": 1.0 - 0.04 * float(clampi(int(info.get("rank", 0)), 0, 4))}
 	return {}
 
 
@@ -2532,6 +2544,8 @@ func _synthesize_by_key(key: String) -> AudioStreamWAV:
 			return _synth_reveal_rarity(4)
 		"reveal_materialize":
 			return _synth_reveal_materialize()
+		"reveal_impact":
+			return _synth_reveal_impact()
 		"reveal_name_stamp":
 			return _synth_reveal_name_stamp()
 		"reveal_new_species":
@@ -6576,6 +6590,21 @@ func _synth_reveal_materialize() -> AudioStreamWAV:
 	_add_modal4_stereo(buf_l, buf_r, sr, 0.90, 0.003, 0.7, 1174.66, 0.46, 0.26, 1760.00, 0.24, 0.20, 2349.32, 0.14, 0.14, 587.33, 0.20, 0.30)
 	_add_sub_punch_stereo(buf_l, buf_r, sr, 0.90, 0.22, 0.002, 120.0, 60.0, 0.06, 0.40, 0.10, 0.0, 0.0, 0.02, 0.0, 0.02)
 	return _finalize_stereo_wav(buf_l, buf_r, sr, 0.84, 12500.0, 0.60, 0.14)
+
+
+func _synth_reveal_impact() -> AudioStreamWAV:
+	# The creature lands solid: a short pull of air, then one deep hit with a burst of air and a
+	# bright crack on top, and a low tail that rolls away (0.75 s). Played lower for a rarer one.
+	var sr: int = SAMPLE_RATE
+	var buf_l := _alloc_buf(0.75, sr)
+	var buf_r := _alloc_buf(0.75, sr)
+	_add_svf_noise_stereo(buf_l, buf_r, sr, 0.0, 0.035, 900.0, 2600.0, 6400.0, 2.2, 1, 0.16, 0.030, 0.004, 4551, 0.0, true)
+	var hit: float = 0.036
+	_add_sub_punch_stereo(buf_l, buf_r, sr, hit, 0.46, 0.001, 128.0, 41.0, 0.050, 0.92, 0.17, 256.0, 82.0, 0.035, 0.30, 0.07)
+	_add_svf_noise_stereo(buf_l, buf_r, sr, hit, 0.05, 3200.0, 5200.0, 1500.0, 1.4, 1, 0.46, 0.001, 0.016, 4553, 0.0, true)
+	_add_svf_noise_stereo(buf_l, buf_r, sr, hit + 0.01, 0.60, 2400.0, 900.0, 260.0, 1.1, 1, 0.22, 0.012, 0.24, 4557, 0.0, false)
+	_add_modal4_stereo(buf_l, buf_r, sr, hit, 0.002, 0.5, 98.00, 0.30, 0.34, 146.83, 0.18, 0.28, 1174.66, 0.16, 0.10, 1760.00, 0.10, 0.08)
+	return _finalize_stereo_wav(buf_l, buf_r, sr, 0.90, 12500.0, 0.55, 0.14)
 
 
 func _synth_reveal_name_stamp() -> AudioStreamWAV:
