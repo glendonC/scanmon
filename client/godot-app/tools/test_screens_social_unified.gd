@@ -21,6 +21,7 @@ const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
 const MARKER: String = "# ui-system: unified"
 const FILES: Array[String] = [
 	"res://ui/room_lobby_overlay.gd",
+	"res://ui/species_tree_overlay.gd",
 ]
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
 
@@ -314,7 +315,137 @@ func _test_lobby(res: Vector2, embedded: bool) -> void:
 # 2. Species atlas
 # =============================================================================
 func _test_atlas(res: Vector2) -> void:
-	pass
+	var tag := "atlas @%dx%d" % [int(res.x), int(res.y)]
+	var tmp_save := "user://test_screens_social_atlas.json"
+	var store: ProgressionStoreCls = ProgressionStoreCls.new(tmp_save)
+	store.reset_to_defaults(false)
+	store.add_resonance_xp(20000, "social_atlas_test", false)
+	var before := _orphans()
+	var holder := _make_holder(res)
+	var atlas: AtlasCls = AtlasCls.new()
+	holder.add_child(atlas)
+	atlas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bps: Array = _bps.duplicate()
+	bps.append_array(Assembler.load_wave11_discovered_species())
+	atlas.open_atlas(bps, store)
+	await _frames(6)
+
+	for sig in ["close_requested", "specimen_evolved", "equip_to_slot_requested", "inspect_in_studio_requested"]:
+		_assert(atlas.has_signal(sig), "%s: signal %s preserved" % [tag, sig])
+	_check_common(atlas, res, tag + " tree")
+	var scrim := atlas.find_child("AtlasScrim", true, false) as ColorRect
+	_assert(scrim != null and scrim.color.is_equal_approx(DS.SCRIM), "%s: the world shows through DS.SCRIM" % tag)
+
+	# One tile family, all on screen, none overlapping, clear of the header and footer
+	var canvas = atlas._canvas_view
+	var rects: Array[Rect2] = canvas.get_tile_screen_rects()
+	_assert(rects.size() == atlas.get_filtered_entries().size() and rects.size() >= 14, "%s: one tile per shown species (%d)" % [tag, rects.size()])
+	var same_size := true
+	var inside := true
+	var overlap := 0
+	var union_r := Rect2()
+	var top_bar := (atlas.find_child("AtlasTopBar", true, false) as Control).get_global_rect()
+	var footer := (atlas.find_child("AtlasCanvasFooter", true, false) as Control).get_global_rect()
+	var hits_chrome := 0
+	for i in range(rects.size()):
+		var r: Rect2 = rects[i]
+		if not r.size.is_equal_approx(rects[0].size):
+			same_size = false
+		if not Rect2(Vector2.ZERO, res).encloses(r):
+			inside = false
+		if r.intersects(top_bar) or r.intersects(footer):
+			hits_chrome += 1
+		union_r = r if i == 0 else union_r.merge(r)
+		for j in range(i + 1, rects.size()):
+			if r.grow(-0.5).intersects(rects[j].grow(-0.5)):
+				overlap += 1
+	_assert(same_size, "%s: every species tile is the same size" % tag)
+	_assert(rects.size() > 0 and rects[0].size.y >= 52.0, "%s: tiles read at fit zoom (%s)" % [tag, str(rects[0].size) if rects.size() > 0 else "none"])
+	_assert(inside, "%s: every tile is on screen at fit zoom" % tag)
+	_assert(overlap == 0, "%s: no two tiles overlap (%d)" % [tag, overlap])
+	_assert(hits_chrome == 0, "%s: no tile sits under the header or footer (%d)" % [tag, hits_chrome])
+	_assert(union_r.size.x >= res.x * 0.6 or union_r.size.y >= res.y * 0.6, "%s: the tree uses the screen (%s)" % [tag, str(union_r.size)])
+	var legacy_panels := 0
+	for n in _all_nodes(atlas):
+		var scr: Script = n.get_script()
+		if scr != null and String(scr.resource_path).contains("evolution_stage_panel"):
+			legacy_panels += 1
+	_assert(legacy_panels == 0, "%s: drawer uses DS components, not the legacy stage panel" % tag)
+
+	# Filters and sort are DS tab bars; active filters show as chips
+	var tabs_ok := atlas.find_child("AtlasViewTabs", true, false) is DS.DSTabBar
+	for facet in ["element", "rarity", "locomotion", "stage", "ownership", "sort"]:
+		tabs_ok = tabs_ok and (atlas.find_child("FilterTabs_" + facet, true, false) is DS.DSTabBar)
+	_assert(tabs_ok, "%s: view, filter and sort controls are DS tab bars" % tag)
+	_assert(atlas.find_child("AtlasFiltersButton", true, false) is DS.DSButton, "%s: filters open from a DS button" % tag)
+	atlas._toggle_filters_popover(true)
+	await _frames(2)
+	_check_common(atlas, res, tag + " filters")
+	atlas.set_filter("rarity", "Epic")
+	await _frames(1)
+	var chips := atlas.find_child("AtlasFilterChips", true, false) as Control
+	var chip_n := 0
+	if chips != null:
+		for c in chips.get_children():
+			if c is DS.DSStatChip and not c.is_queued_for_deletion():
+				chip_n += 1
+	_assert(chip_n == 1, "%s: one active filter shows one chip (%d)" % [tag, chip_n])
+	_assert((atlas.find_child("FilterTabs_rarity", true, false) as DS.DSTabBar).get_active_tab() == "Epic", "%s: the rarity tab follows the filter" % tag)
+	atlas.set_filter("rarity", "All")
+	atlas._toggle_filters_popover(false)
+
+	# Drawer: EVOLVE and slot buttons are DS buttons and still work
+	var owned_e: Dictionary = {}
+	for e in atlas._all_entries:
+		if bool(e.get("owned", false)) and int(e.get("evolution_stage", 1)) < 3:
+			owned_e = e
+			break
+	var stage_before: int = int(owned_e.get("evolution_stage", 1))
+	atlas._on_canvas_node_clicked(owned_e)
+	await _frames(3)
+	_assert(atlas.is_inspector_open(), "%s: clicking a tile opens the drawer" % tag)
+	_check_common(atlas, res, tag + " drawer")
+	var drawer := (atlas.find_child("FloatingNodeInspector", true, false) as Control).get_global_rect()
+	_assert(not drawer.intersects(top_bar), "%s: drawer clears the header" % tag)
+	var evolve := atlas.find_child("EvolveButton", true, false)
+	_assert(evolve is DS.DSButton and (evolve as Control).is_visible_in_tree(), "%s: EVOLVE is a visible DS button" % tag)
+	var slots := 0
+	for i in range(3):
+		var b := atlas.find_child("EquipSlotButton_%d" % (i + 1), true, false)
+		if b is DS.DSButton and (b as Control).is_visible_in_tree():
+			slots += 1
+	_assert(slots == 3, "%s: three equip-to-slot DS buttons (%d)" % [tag, slots])
+	var eq := [-1]
+	atlas.equip_to_slot_requested.connect(func(_bp: Dictionary, sl: int): eq[0] = sl)
+	var b2 := atlas.find_child("EquipSlotButton_2", true, false) as DS.DSButton
+	if b2 != null:
+		b2.pressed.emit()
+	_assert(eq[0] == 1, "%s: slot 2 emits equip_to_slot_requested with index 1" % tag)
+	var evolved := [-1]
+	atlas.specimen_evolved.connect(func(_sid: String, st: int, _bp: Dictionary): evolved[0] = st)
+	if evolve is DS.DSButton:
+		_assert(not (evolve as DS.DSButton).disabled, "%s: EVOLVE is enabled with enough XP" % tag)
+		(evolve as DS.DSButton).pressed.emit()
+	_assert(evolved[0] == stage_before + 1, "%s: EVOLVE advances the stage (%d to %d)" % [tag, stage_before, evolved[0]])
+
+	# Grid view draws the same tile family
+	atlas.set_view_mode("grid")
+	await _frames(3)
+	var grid_cards := 0
+	for n in _all_nodes(atlas):
+		if n is AtlasCls.SpeciesGridCard and (n as Control).is_visible_in_tree():
+			grid_cards += 1
+	_assert(grid_cards == atlas.get_filtered_entries().size(), "%s: grid shows one card per species (%d)" % [tag, grid_cards])
+	_check_common(atlas, res, tag + " grid")
+	atlas.set_view_mode("canvas")
+	atlas.close_atlas()
+	_assert(not atlas.is_open(), "%s: closes" % tag)
+
+	_free_holder(holder)
+	await _frames(1)
+	_assert(_orphans() <= before, "%s: frees with 0 orphans (before %d, after %d)" % [tag, before, _orphans()])
+	if FileAccess.file_exists(tmp_save):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_save))
 
 
 # =============================================================================
