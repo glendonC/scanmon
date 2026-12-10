@@ -45,6 +45,11 @@ const WIDE_MIN_W: float = 1600.0
 const DOCK_BTN_H: float = 40.0
 const ORBIT_HOME_YAW: float = 0.78
 const ORBIT_SWAY: float = 0.42
+const CALLOUT_W: float = 184.0
+const CALLOUT_W_WIDE: float = 232.0
+const CALLOUT_WIDE_STAGE: float = 1000.0
+const CALLOUT_LINE_H: float = 18.0
+const CALLOUT_REFRESH_S: float = 0.1
 
 
 # =============================================================================
@@ -107,7 +112,9 @@ class AnatomyOverlay extends Control:
 			var tx: float = box.position.x + float(DS.SPACE_MD)
 			var tw: float = box.size.x - float(DS.SPACE_MD) * 2.0
 			DS.draw_text(self, Rect2(tx, box.position.y + 6.0, tw, 16.0), String(item["title"]).to_upper(), DS.Type.CAPTION, DS.INK_3)
-			DS.draw_text(self, Rect2(tx, box.position.y + 22.0, tw, 20.0), String(item["sub"]), DS.Type.LABEL, DS.INK)
+			var lines: PackedStringArray = item["lines"]
+			for li in range(lines.size()):
+				DS.draw_text(self, Rect2(tx, box.position.y + 22.0 + float(li) * CALLOUT_LINE_H, tw, CALLOUT_LINE_H), lines[li], DS.Type.LABEL, DS.INK)
 
 
 # =============================================================================
@@ -245,6 +252,9 @@ var _orbit_sway_t: float = 0.0
 var _orbit_base_dist: float = 2.85
 var _cam_trauma: float = 0.0
 var _cam_zoom_punch: float = 0.0
+var _anatomy_pull: float = 1.0
+var _drift_before_anatomy: bool = true
+var _anatomy_refresh_t: float = 0.0
 var _spin_velocity_accum: float = 0.0
 var _dizzy_cooldown: float = 0.0
 
@@ -463,7 +473,19 @@ func set_moves_view_mode(show_graph: bool) -> void:
 
 
 func set_anatomy_overlay_enabled(enabled: bool) -> void:
+	var changed: bool = enabled != _anatomy_enabled
 	_anatomy_enabled = enabled
+	if changed:
+		if enabled:
+			# Callouts need a still subject: hold the front three-quarter view, frame for the columns.
+			_drift_before_anatomy = _orbit_auto_drift
+			_orbit_auto_drift = false
+			_orbit_yaw = ORBIT_HOME_YAW
+			_fit_anatomy_camera()
+		else:
+			_orbit_auto_drift = _drift_before_anatomy
+			_anatomy_pull = 1.0
+			_sync_studio_camera()
 	if _anatomy_overlay != null:
 		_anatomy_overlay.show_pins = enabled
 		if enabled:
@@ -490,6 +512,8 @@ func set_studio_orbit(yaw: float, pitch: float = -0.12) -> void:
 	_orbit_pitch = pitch
 	_orbit_auto_drift = false
 	_sync_studio_camera()
+	if _anatomy_enabled:
+		_fit_anatomy_camera()
 	_refresh_anatomy_projections()
 
 
@@ -656,6 +680,7 @@ func _apply_layout() -> void:
 		_stage_mat.set_shader_parameter("light_uv", Vector2(stage_w * 0.5 / size.x, 0.48))
 		_stage_mat.set_shader_parameter("aspect", size.x / maxf(1.0, size.y))
 	if _anatomy_enabled:
+		_fit_anatomy_camera()
 		_refresh_anatomy_projections()
 
 
@@ -1160,6 +1185,8 @@ func _mount_studio_creature(bp: Dictionary) -> void:
 	_orbit_yaw = ORBIT_HOME_YAW
 	_orbit_sway_t = 0.0
 	_sync_studio_camera()
+	if _anatomy_enabled:
+		_fit_anatomy_camera()
 	_refresh_anatomy_projections()
 
 
@@ -1653,7 +1680,7 @@ func _sync_studio_camera() -> void:
 		var shake_y: float = cos(Time.get_ticks_msec() * 0.052) * _cam_trauma * 0.035
 		_turntable_pivot.rotation = Vector3(_orbit_pitch + shake_y, _orbit_yaw + shake_x, 0.0)
 	if _studio_camera != null:
-		_studio_camera.position = Vector3(0.0, 0.0, maxf(1.85, _orbit_base_dist - _cam_zoom_punch))
+		_studio_camera.position = Vector3(0.0, 0.0, maxf(1.85, _orbit_base_dist * _anatomy_pull - _cam_zoom_punch))
 
 
 func _process(delta: float) -> void:
@@ -1690,7 +1717,13 @@ func _process(delta: float) -> void:
 			var pulse_w: float = sin(u * PI) * (1.0 - u * 0.25) if _metamorphosis_rim_timer > 0.0 else 0.0
 			_studio_driver.body_material.set_shader_parameter("rim_strength", clampf(_metamorphosis_base_rim + pulse_w * 0.55, 0.0, 1.0))
 	if _anatomy_enabled:
-		_refresh_anatomy_projections()
+		# Anchors follow the idle animation at 10 Hz; camera moves refresh at once.
+		_anatomy_refresh_t -= delta
+		if cam_dirty or _anatomy_refresh_t <= 0.0:
+			_anatomy_refresh_t = CALLOUT_REFRESH_S
+			# A creature that grows after mounting (spawn pop, stage visuals) only ever pulls back.
+			_fit_anatomy_camera(false)
+			_refresh_anatomy_projections()
 
 
 # =============================================================================
@@ -1752,6 +1785,54 @@ func get_anatomy_callout_rects() -> Array[Rect2]:
 		var r: Rect2 = item["rect"]
 		out.append(Rect2(r.position + origin, r.size))
 	return out
+
+
+func get_anatomy_callouts() -> Array[Dictionary]:
+	## Each callout in global coordinates: plate rect, anchor, knee and the plate edge the leader meets.
+	var out: Array[Dictionary] = []
+	if _anatomy_overlay == null:
+		return out
+	var o: Vector2 = _anatomy_overlay.global_position
+	for item in _anatomy_overlay.callouts:
+		var r: Rect2 = item["rect"]
+		var edge := Vector2(r.position.x if bool(item["on_right"]) else r.end.x, r.get_center().y)
+		out.append({"rect": Rect2(r.position + o, r.size), "anchor": (item["anchor"] as Vector2) + o, "knee": (item["knee"] as Vector2) + o, "edge": edge + o})
+	return out
+
+
+func _callout_w() -> float:
+	var stage_w: float = _left_stage.size.x if _left_stage != null else size.x
+	return CALLOUT_W_WIDE if stage_w >= CALLOUT_WIDE_STAGE else CALLOUT_W
+
+
+func _callout_band() -> Vector2:
+	## Stage-local x range left free between the two callout columns.
+	var stage_w: float = _left_stage.size.x if _left_stage != null else size.x
+	var inset: float = float(DS.MARGIN) + _callout_w() + float(DS.SPACE_LG)
+	return Vector2(inset, stage_w - inset)
+
+
+func _fit_anatomy_camera(from_normal: bool = true) -> void:
+	## Pull the camera back until the creature, framed on the stage middle, fits the band between
+	## the callout columns. Starts from the normal framing so a small creature is not left far away.
+	if _studio_driver == null or not is_instance_valid(_studio_driver) or _left_stage == null:
+		return
+	var band: Vector2 = _callout_band()
+	var band_w: float = maxf(80.0, band.y - band.x)
+	var mid: float = (band.x + band.y) * 0.5
+	var origin_x: float = _left_stage.global_position.x
+	if from_normal:
+		_anatomy_pull = 1.0
+		_sync_studio_camera()
+	for _pass in range(4):
+		var cr: Rect2 = get_creature_screen_rect()
+		if cr.size.x < 1.0:
+			return
+		var need_w: float = 2.0 * maxf(mid - (cr.position.x - origin_x), cr.end.x - origin_x - mid)
+		if need_w <= band_w:
+			return
+		_anatomy_pull = clampf(_anatomy_pull * need_w / (band_w * 0.97), 1.0, 2.2)
+		_sync_studio_camera()
 
 
 func _get_bone_world_pos(bone_names: Array[String], fallback: Vector3) -> Vector3:
@@ -2039,15 +2120,56 @@ func _refresh_anatomy_projections() -> void:
 	_anatomy_overlay.queue_redraw()
 
 
+static func _wrap_lines(text: String, role: int, max_w: float, max_lines: int = 2) -> PackedStringArray:
+	## Greedy word wrap into at most max_lines; the last line ends in an ellipsis if text remains.
+	var out := PackedStringArray()
+	var words := text.strip_edges().split(" ", false)
+	var line: String = ""
+	var wi: int = 0
+	while wi < words.size():
+		var trial: String = words[wi] if line.is_empty() else line + " " + words[wi]
+		if line.is_empty() or DS.text_size(trial, role).x <= max_w:
+			line = trial
+			wi += 1
+			continue
+		out.append(line)
+		line = ""
+		if out.size() == max_lines:
+			break
+	if not line.is_empty() and out.size() < max_lines:
+		out.append(line)
+	elif wi < words.size() and not out.is_empty():
+		var last: String = out[out.size() - 1]
+		while last.length() > 1 and DS.text_size(last + "…", role).x > max_w:
+			last = last.left(last.length() - 1)
+		out[out.size() - 1] = last.strip_edges() + "…"
+	return out
+
+
+func _callout_column_bounds(on_right: bool, stage_sz: Vector2) -> Vector2:
+	## Stage-local y range a callout column may use: under the header (left) or the anatomy toggle
+	## (right), above the toast and dock.
+	var gap: float = float(DS.SPACE_LG)
+	var origin: Vector2 = _left_stage.global_position if _left_stage != null else Vector2.ZERO
+	var y_min: float = float(DS.MARGIN) + 120.0
+	var y_max: float = stage_sz.y - float(DS.MARGIN) - 60.0
+	var top_ctrl: Control = _btn_anatomy_toggle if on_right else _header_plate
+	if top_ctrl != null and top_ctrl.is_visible_in_tree():
+		y_min = top_ctrl.get_global_rect().end.y - origin.y + gap
+	if _dock_plate != null and _dock_plate.is_visible_in_tree():
+		y_max = _dock_plate.get_global_rect().position.y - origin.y - gap
+	return Vector2(y_min, y_max)
+
+
 func _layout_callouts(projected: Array[Dictionary], stage_sz: Vector2) -> Array[Dictionary]:
-	var sum_x: float = 0.0
-	for rec in projected:
-		sum_x += (rec["anchor"] as Vector2).x
-	var pivot_x: float = (sum_x / float(projected.size())) if not projected.is_empty() else (stage_sz.x * 0.50)
+	## Two side columns, at most three plates each, stacked in anchor order with a fixed gap and
+	## pushed back inside the column when they overflow. Each leader runs anchor, knee, plate edge;
+	## the knee sits outside the column, so a leader never crosses a plate.
+	var mid_x: float = stage_sz.x * 0.5
 	var left_items: Array[Dictionary] = []
 	var right_items: Array[Dictionary] = []
 	for rec in projected:
-		if (rec["anchor"] as Vector2).x <= pivot_x:
+		if (rec["anchor"] as Vector2).x <= mid_x:
 			left_items.append(rec)
 		else:
 			right_items.append(rec)
@@ -2057,43 +2179,49 @@ func _layout_callouts(projected: Array[Dictionary], stage_sz: Vector2) -> Array[
 	while right_items.size() > 3:
 		right_items.sort_custom(func(a, b): return a["anchor"].x > b["anchor"].x)
 		left_items.append(right_items.pop_back())
-	left_items.sort_custom(func(a, b): return a["anchor"].y < b["anchor"].y)
-	right_items.sort_custom(func(a, b): return a["anchor"].y < b["anchor"].y)
 
-	var box_h: float = 48.0
+	var plate_w: float = _callout_w()
+	var text_w: float = plate_w - float(DS.SPACE_MD) * 2.0
 	var out: Array[Dictionary] = []
 	for side_pair in [[left_items, false], [right_items, true]]:
 		var arr: Array = side_pair[0]
 		var on_right: bool = side_pair[1]
-		var count: int = arr.size()
-		var y_min: float = stage_sz.y * 0.24
-		var y_max: float = stage_sz.y * 0.74
-		var min_gap: float = box_h + float(DS.SPACE_LG)
-		var ys: Array[float] = []
-		for idx_s in range(count):
-			var target_y: float = clampf((arr[idx_s]["anchor"] as Vector2).y, y_min, y_max)
-			if idx_s > 0:
-				target_y = maxf(target_y, ys[idx_s - 1] + min_gap)
-			ys.append(target_y)
-		if count > 0 and ys[count - 1] > y_max:
-			var overflow: float = ys[count - 1] - y_max
-			for idx_s in range(count - 1, -1, -1):
-				ys[idx_s] = maxf(y_min, ys[idx_s] - overflow)
-				if idx_s > 0 and ys[idx_s] - ys[idx_s - 1] < min_gap:
-					overflow = min_gap - (ys[idx_s] - ys[idx_s - 1])
-				else:
-					overflow = 0.0
-		for idx_s in range(count):
-			var rec: Dictionary = arr[idx_s]
-			var sy: float = ys[idx_s]
-			var w: float = clampf(maxf(DS.text_size(String(rec["title"]).to_upper(), DS.Type.CAPTION).x, DS.text_size(String(rec["sub"]), DS.Type.LABEL).x) + float(DS.SPACE_MD) * 2.0, 140.0, 256.0)
-			var bx: float = (stage_sz.x - float(DS.MARGIN) - w) if on_right else float(DS.MARGIN)
+		if arr.is_empty():
+			continue
+		arr.sort_custom(func(a, b): return a["anchor"].y < b["anchor"].y)
+		var bounds: Vector2 = _callout_column_bounds(on_right, stage_sz)
+		var heights: Array[float] = []
+		var lines_of: Array[PackedStringArray] = []
+		for rec in arr:
+			var lines := _wrap_lines(String(rec["sub"]), DS.Type.LABEL, text_w)
+			lines_of.append(lines)
+			heights.append(30.0 + CALLOUT_LINE_H * float(maxi(1, lines.size())))
+		var gap: float = float(DS.SPACE_SM)
+		# Tops: start centered on each anchor, push down to clear the one above, then pull the
+		# stack back up if it runs past the column bottom.
+		var tops: Array[float] = []
+		for k in range(arr.size()):
+			var t: float = maxf(bounds.x, (arr[k]["anchor"] as Vector2).y - heights[k] * 0.5)
+			if k > 0:
+				t = maxf(t, tops[k - 1] + heights[k - 1] + gap)
+			tops.append(t)
+		var overflow: float = tops[arr.size() - 1] + heights[arr.size() - 1] - bounds.y
+		if overflow > 0.0:
+			for k in range(arr.size() - 1, -1, -1):
+				var limit: float = bounds.y if k == arr.size() - 1 else tops[k + 1] - gap
+				tops[k] = minf(tops[k], limit - heights[k])
+			tops[0] = maxf(tops[0], bounds.x)
+		var bx: float = (stage_sz.x - float(DS.MARGIN) - plate_w) if on_right else float(DS.MARGIN)
+		var knee_x: float = (bx - float(DS.SPACE_LG)) if on_right else (bx + plate_w + float(DS.SPACE_LG))
+		for k in range(arr.size()):
+			var box := Rect2(bx, roundf(tops[k]), plate_w, heights[k])
 			out.append({
-				"anchor": rec["anchor"],
-				"knee": Vector2(bx - float(DS.SPACE_LG) if on_right else bx + w + float(DS.SPACE_LG), sy),
-				"rect": Rect2(bx, sy - box_h * 0.5, w, box_h),
-				"title": rec["title"],
-				"sub": rec["sub"],
+				"anchor": arr[k]["anchor"],
+				"knee": Vector2(knee_x, box.get_center().y),
+				"rect": box,
+				"title": arr[k]["title"],
+				"sub": arr[k]["sub"],
+				"lines": lines_of[k],
 				"on_right": on_right,
 			})
 	return out

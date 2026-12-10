@@ -167,25 +167,27 @@ func _test_resolution(res: Vector2) -> void:
 		_check_chrome(chrome, vp, "%s %s" % [tag, tab])
 		var creature: Rect2 = scr.get_creature_screen_rect()
 		_assert(creature.size.x > 40.0 and creature.size.y > 40.0, "%s %s creature projects onto the stage (%s)" % [tag, tab, str(creature)])
-		_assert(creature.size.y >= res.y * 0.36, "%s %s creature fills the stage (h %.0f of %.0f)" % [tag, tab, creature.size.y, res.y])
+		# Anatomy pulls the camera back to make room for the callout columns.
+		var fill_min: float = 0.28 if tab == "ANATOMY" else 0.36
+		_assert(creature.size.y >= res.y * fill_min, "%s %s creature fills the stage (h %.0f of %.0f)" % [tag, tab, creature.size.y, res.y])
 		for key in chrome.keys():
 			var r: Rect2 = chrome[key]
 			_assert(not r.intersects(creature), "%s %s creature is clear of %s (%s vs %s)" % [tag, tab, key, str(creature), str(r)])
 
-	# Anatomy callouts: no collisions with each other or with chrome.
+	# Anatomy callouts: across specimens and yaws, plates never touch each other, the chrome or the
+	# creature, and no leader crosses another plate.
 	scr.set_tab("ANATOMY")
-	for yaw_i in range(5):
-		scr.set_studio_orbit(InspectionScreenCls.ORBIT_HOME_YAW + float(yaw_i - 2) * 0.2)
-		await _settle(2)
-		var callouts: Array[Rect2] = scr.get_anatomy_callout_rects()
-		_assert(callouts.size() >= 3, "%s yaw %d anatomy shows at least 3 callouts (%d)" % [tag, yaw_i, callouts.size()])
-		var chrome2: Dictionary = scr.get_chrome_rects()
-		for i in range(callouts.size()):
-			_assert(vp.encloses(callouts[i]), "%s yaw %d callout %d inside the viewport" % [tag, yaw_i, i])
-			for j in range(i + 1, callouts.size()):
-				_assert(not callouts[i].grow(2.0).intersects(callouts[j]), "%s yaw %d callouts %d and %d do not intersect" % [tag, yaw_i, i, j])
-			for key in chrome2.keys():
-				_assert(not callouts[i].intersects(chrome2[key]), "%s yaw %d callout %d clear of %s" % [tag, yaw_i, i, key])
+	for spec_i in range(mini(4, _golden.size())):
+		scr.show_specimen(spec_i, false)
+		# Let the mount squash settle in real time; the 10 Hz anatomy refresh refits behind it.
+		await create_timer(0.8).timeout
+		for yaw_i in range(5):
+			scr.set_studio_orbit(InspectionScreenCls.ORBIT_HOME_YAW + float(yaw_i - 2) * 0.2)
+			await _settle(2)
+			_check_callouts(scr, vp, "%s spec %d yaw %d" % [tag, spec_i, yaw_i])
+	scr.show_specimen(0, false)
+	scr.set_tab("SUMMARY")
+	_assert(is_equal_approx(scr._anatomy_pull, 1.0), "%s leaving anatomy restores the normal framing" % tag)
 
 	# Structure: one tab bar, one row family, no retired widgets.
 	var counts := {"tab_bars": 0, "pill": 0, "ds_buttons": 0, "list_rows": 0, "plain_buttons": 0}
@@ -344,3 +346,36 @@ func _check_constellation(scr: InspectionScreenCls, constel: Control) -> void:
 	_assert(plain == 0, "evolution graph uses DSButton only")
 	constel.trigger_attunement_flash()
 	_assert(not constel.is_processing(), "attunement flash runs on a tween, not _process")
+
+
+func _check_callouts(scr: InspectionScreenCls, vp: Rect2, tag: String) -> void:
+	var items: Array[Dictionary] = scr.get_anatomy_callouts()
+	_assert(items.size() >= 3, "%s shows at least 3 callouts (%d)" % [tag, items.size()])
+	var chrome: Dictionary = scr.get_chrome_rects()
+	var creature: Rect2 = scr.get_creature_screen_rect()
+	for i in range(items.size()):
+		var r: Rect2 = items[i]["rect"]
+		_assert(vp.encloses(r), "%s callout %d inside the viewport" % [tag, i])
+		_assert(not r.intersects(creature), "%s callout %d clear of the creature (%s vs %s)" % [tag, i, str(r), str(creature)])
+		for key in chrome.keys():
+			_assert(not r.grow(float(DS.SPACE_SM) - 1.0).intersects(chrome[key]), "%s callout %d keeps 8 px from %s" % [tag, i, key])
+		for j in range(items.size()):
+			if j == i:
+				continue
+			var other: Rect2 = items[j]["rect"]
+			if j > i:
+				_assert(not r.grow(float(DS.SPACE_SM) - 1.0).intersects(other), "%s callouts %d and %d keep 8 px apart" % [tag, i, j])
+			var a: Vector2 = items[i]["anchor"]
+			var k: Vector2 = items[i]["knee"]
+			var e: Vector2 = items[i]["edge"]
+			_assert(not _segment_hits_rect(a, k, other) and not _segment_hits_rect(k, e, other), "%s leader %d does not cross plate %d" % [tag, i, j])
+
+
+static func _segment_hits_rect(p0: Vector2, p1: Vector2, r: Rect2) -> bool:
+	if r.has_point(p0) or r.has_point(p1):
+		return true
+	var c := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for i in range(4):
+		if Geometry2D.segment_intersects_segment(p0, p1, c[i], c[(i + 1) % 4]) != null:
+			return true
+	return false
