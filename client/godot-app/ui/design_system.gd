@@ -117,6 +117,7 @@ const TYPE_FLOOR: int = 12
 const TYPE_FLOOR_HUD: int = 13
 # ds-tokens: end
 
+const ELLIPSIS: String = "\u2026"
 const EXPOSED_WORD: String = "EXPOSED"
 const TOOLTIP_NODE: String = "DSTooltip"
 
@@ -269,6 +270,24 @@ static func draw_text(
 	var px: int = type_size(role, vp_size)
 	var by: float = rect.position.y + rect.size.y * 0.5 + (f.get_ascent(px) - f.get_descent(px)) * 0.5
 	ci.draw_string(f, Vector2(rect.position.x, roundf(by)), text, align, rect.size.x, px, color)
+
+
+static func fit_text(text: String, role: int, max_w: float, vp_size: Vector2 = Vector2.ZERO) -> String:
+	## The text itself when it fits max_w, otherwise its longest prefix plus an ellipsis. Call it on
+	## redraw or on a setter, never per frame.
+	if text.is_empty() or max_w <= 0.0:
+		return text
+	var f := type_font(role)
+	var px: int = type_size(role, vp_size)
+	if f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x <= max_w:
+		return text
+	var n: int = text.length() - 1
+	while n > 1:
+		var cut: String = text.substr(0, n).strip_edges(false, true) + ELLIPSIS
+		if f.get_string_size(cut, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x <= max_w:
+			return cut
+		n -= 1
+	return ELLIPSIS
 
 
 # =============================================================================
@@ -1337,9 +1356,9 @@ static func draw_roster_row(
 		draw_pip(ci, Vector2(x0 + 4.0, rect.position.y + 18.0), 8.0, SIGNAL)
 		nx += 14.0
 	var one_line: bool = sub.is_empty()
-	draw_text(ci, Rect2(nx, rect.position.y + (0.0 if one_line else 7.0), x1 - nx - status_w, rect.size.y if one_line else 22.0), member_name, Type.LABEL, INK_3 if empty else INK)
+	draw_text(ci, Rect2(nx, rect.position.y + (0.0 if one_line else 7.0), x1 - nx - status_w, rect.size.y if one_line else 22.0), fit_text(member_name, Type.LABEL, x1 - nx - status_w), Type.LABEL, INK_3 if empty else INK)
 	if not one_line:
-		draw_text(ci, Rect2(x0, rect.position.y + 28.0, x1 - x0 - status_w, 16.0), sub.to_upper(), Type.CAPTION, INK_3)
+		draw_text(ci, Rect2(x0, rect.position.y + 28.0, x1 - x0 - status_w, 16.0), fit_text(sub.to_upper(), Type.CAPTION, x1 - x0 - status_w), Type.CAPTION, INK_3)
 	draw_hairline(ci, Vector2(rect.position.x, rect.end.y - 1.0), Vector2(rect.end.x, rect.end.y - 1.0))
 	if selected:
 		draw_underline(ci, rect)

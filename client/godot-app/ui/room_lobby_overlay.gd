@@ -10,7 +10,6 @@ extends Control
 ## live roster with portraits and per-peer actions. Gateway URL and LAN token live in the Advanced
 ## Network drawer, collapsed by default, so no raw socket address shows up front.
 
-const UIKit = preload("res://ui/ui_theme_kit.gd")
 const DS = preload("res://ui/design_system.gd")
 const PortraitRendererCls = preload("res://creatures/creature_portrait_renderer.gd")
 
@@ -68,6 +67,11 @@ var _panel: PanelContainer = null
 var _header: DS.DSScreenHeader = null
 var _btn_close: DS.DSButton = null
 var _left_v: VBoxContainer = null
+var _left_scroll: DS.FadedScroll = null
+var _party_card: Control = null
+var _qr_card: Control = null
+var _adv_card: Control = null
+var _qr_fold_spacer: Control = null
 
 # Party card
 var _hero_code: DS.DSCodeDisplay = null
@@ -156,6 +160,7 @@ func _layout_panel() -> void:
 	var h: float = minf(ceilf(want), cap)
 	_panel.size = Vector2(w, h)
 	_panel.position = Vector2(floorf((size.x - w) * 0.5), 0.0 if _embedded_mode else floorf((size.y - h) * 0.5))
+	_fit_qr_fold.call_deferred()
 
 
 # =============================================================================
@@ -235,7 +240,9 @@ func _build_ui() -> void:
 	left_scroll.name = "FireteamLeftScroll"
 	left_scroll.custom_minimum_size = Vector2(LEFT_COL_W, 0.0)
 	left_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_scroll.bottom_inset_px = float(DS.SPACE_LG)
 	body_h.add_child(left_scroll)
+	_left_scroll = left_scroll
 
 	_left_v = DS.make_col(DS.SPACE_MD)
 	_left_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -244,6 +251,12 @@ func _build_ui() -> void:
 	_build_party_card(_left_v)
 	_build_qr_card(_left_v)
 	_build_advanced_card(_left_v)
+	_qr_fold_spacer = Control.new()
+	_qr_fold_spacer.name = "QRFoldSpacer"
+	_qr_fold_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_qr_fold_spacer.visible = false
+	_left_v.add_child(_qr_fold_spacer)
+	left_scroll.resized.connect(_fit_qr_fold)
 	_build_roster_column(body_h)
 	_left_v.minimum_size_changed.connect(_queue_layout)
 	_roster_list.minimum_size_changed.connect(_queue_layout)
@@ -253,6 +266,41 @@ func _queue_layout() -> void:
 	_layout_panel.call_deferred()
 
 
+func _fit_qr_fold() -> void:
+	## A scannable code is never cropped. When the left column is too short to show the whole QR card
+	## under the party card, the card moves under the network row and a spacer pushes it just past the
+	## fold, so at rest it is fully hidden and one scroll shows all of it.
+	if _left_scroll == null or _left_v == null or _party_card == null or _qr_card == null or _adv_card == null or _qr_fold_spacer == null:
+		return
+	var view_h: float = _left_scroll.size.y
+	if view_h < 8.0:
+		return
+	var gap: float = float(DS.SPACE_MD)
+	var party_h: float = _party_card.get_combined_minimum_size().y
+	var qr_h: float = _qr_card.get_combined_minimum_size().y
+	var adv_h: float = _adv_card.get_combined_minimum_size().y
+	var fits: bool = party_h + gap + qr_h <= view_h + 0.5
+	var spacer_h: float = 0.0 if fits else view_h - (party_h + gap + adv_h) - gap * 2.0
+	var want_qr_idx: int = 1 if fits else 3
+	if _qr_card.get_index() != want_qr_idx:
+		_left_v.move_child(_qr_card, want_qr_idx)
+	var show_spacer: bool = spacer_h > 0.5
+	if _qr_fold_spacer.visible != show_spacer:
+		_qr_fold_spacer.visible = show_spacer
+	var want_min := Vector2(0.0, maxf(0.0, floorf(spacer_h)))
+	if _qr_fold_spacer.custom_minimum_size != want_min:
+		_qr_fold_spacer.custom_minimum_size = want_min
+
+
+func is_qr_cropped() -> bool:
+	## True when the QR view is cut by the left scroll viewport (it must be whole or out of view).
+	if _qr_view == null or _left_scroll == null or not _qr_view.is_visible_in_tree():
+		return false
+	var view: Rect2 = _left_scroll.get_global_rect()
+	var qr: Rect2 = _qr_view.get_global_rect()
+	return view.intersects(qr) and not view.grow(0.5).encloses(qr)
+
+
 func _caption(text: String) -> Label:
 	return DS.make_label(text, DS.Type.CAPTION, DS.INK_3)
 
@@ -260,6 +308,7 @@ func _caption(text: String) -> Label:
 func _build_party_card(parent: Control) -> void:
 	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_LG, DS.SPACE_LG)
 	card.name = "PartyCodeHeroCard"
+	_party_card = card
 	card.body.add_theme_constant_override("separation", DS.SPACE_MD)
 	parent.add_child(card)
 
@@ -331,6 +380,7 @@ func _build_party_card(parent: Control) -> void:
 func _build_qr_card(parent: Control) -> void:
 	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_LG, DS.SPACE_LG)
 	card.name = "QRInviteCompanionCard"
+	_qr_card = card
 	parent.add_child(card)
 
 	var row := DS.make_row(DS.SPACE_LG)
@@ -360,6 +410,7 @@ func _build_qr_card(parent: Control) -> void:
 func _build_advanced_card(parent: Control) -> void:
 	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_SM, DS.SPACE_SM)
 	card.name = "AdvancedNetworkDrawerCard"
+	_adv_card = card
 	parent.add_child(card)
 
 	_btn_adv_toggle = DS.make_button("Advanced network", DS.DSButton.Kind.GHOST, DS.SIGNAL, "", float(DS.BTN_H_SM), true)
@@ -752,14 +803,11 @@ func _make_member_card(p: Dictionary) -> DS.DSCard:
 	var pname: String = String(p.get("player_name", p.get("name", "Trainer")))
 	var species: String = String(p.get("species_name", p.get("display_name", "Kilnmug")))
 	var bp: Dictionary = p.get("blueprint", {}) if typeof(p.get("blueprint", null)) == TYPE_DICTIONARY else {}
-	var bp_tax: Dictionary = bp.get("taxonomy", {}) if typeof(bp.get("taxonomy", null)) == TYPE_DICTIONARY else {}
-	var mat_id: String = String(p.get("dominant_material", bp_tax.get("dominant_material", "ceramic_mineral")))
 	var is_first: bool = bool(p.get("is_first_discovery", false))
 	var is_self: bool = bool(p.get("is_self", false))
 	var ping_ms: int = int(p.get("ping_ms", 0 if is_self else 14))
 	var district_s: String = String(p.get("district", "")).strip_edges()
 	var status_s: String = String(p.get("status", "HOST" if is_self else "LIVE")).to_upper()
-	var pal := UIKit.get_material_palette(mat_id)
 	var safe_name := pname.replace(" ", "_")
 
 	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_XS, DS.SPACE_XS)
@@ -767,9 +815,11 @@ func _make_member_card(p: Dictionary) -> DS.DSCard:
 	card.body.add_theme_constant_override("separation", DS.SPACE_SM)
 
 	# Identity: the DS roster row (portrait tile, name, partner line, status on the right)
-	var sub_parts: Array[String] = ["Partner %s" % species, String(pal.get("label", "Scanmon")).capitalize()]
+	# One short line: the partner, plus the first discovery mark. The portrait already shows the
+	# material, and the roster row ends the line with an ellipsis if a long name still overflows.
+	var sub_parts: Array[String] = ["Partner %s" % species]
 	if is_first:
-		sub_parts.append("First discovery")
+		sub_parts.append("First find")
 	var ping_txt: String = ("%d ms" % ping_ms) if ping_ms > 0 else status_s.capitalize()
 	var status_txt: String
 	if is_self:

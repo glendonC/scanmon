@@ -232,6 +232,8 @@ func _test_lobby(res: Vector2, embedded: bool) -> void:
 	_assert(qr != null and qr is DS.QRCodeView and qr.is_visible_in_tree(), "%s: QR invite is the ScanmonDS.QRCodeView on the front surface" % tag)
 	if qr != null:
 		_assert(qr.size.x >= 116.0 and qr.size.y >= 116.0, "%s: QR view at least 116 px (%s)" % [tag, str(qr.size)])
+	# A scannable code is whole or out of view, never cut by the scroll area.
+	_assert(not lobby.is_qr_cropped(), "%s: the QR code is not cropped by the left scroll" % tag)
 	var cards: int = 0
 	var portraits: int = 0
 	for n in _all_nodes(lobby):
@@ -240,6 +242,12 @@ func _test_lobby(res: Vector2, embedded: bool) -> void:
 				cards += 1
 			if String(n.name).begins_with("MemberPortrait") and n is DS.DSRosterRow:
 				portraits += 1
+				# The sub line fits beside the status, so it is never cut mid word.
+				var rr := n as DS.DSRosterRow
+				var status_w: float = DS.text_size(rr.status.to_upper(), DS.Type.CAPTION).x + 12.0 + (24.0 if rr.done else 0.0)
+				var room: float = rr.size.x - 60.0 - 12.0 - status_w
+				var sub_w: float = DS.text_size(rr.sub.to_upper(), DS.Type.CAPTION).x
+				_assert(sub_w <= room + 0.5, "%s: roster sub line '%s' fits (%d of %d px)" % [tag, rr.sub, int(sub_w), int(room)])
 	_assert(cards == 3, "%s: live roster shows 3 member cards (%d)" % [tag, cards])
 	_assert(portraits == 3, "%s: every member card leads with a DS roster row and portrait tile (%d)" % [tag, portraits])
 
