@@ -69,6 +69,7 @@ from scanmon_gateway.providers.base import (
     ProviderMeta,
     ProviderSchemaError,
     anthropic_messages_url,
+    report_unreturned_spend,
     complete_text_or_raise,
 )
 
@@ -81,6 +82,11 @@ OPUS_GENESIS_MAX_TOKENS = 16000
 # A design attempt the API began to answer is billed (about $0.12) and takes about 40 s, so a
 # design is paid for twice at most. Refusals before any answer keep the wider `max_retries`.
 GENESIS_MAX_ANSWERED_ATTEMPTS = 2
+# What a design attempt that was cut is charged for output: a whole design (estimated at 5,100
+# to 5,700 tokens from the measured $0.12). Whether the API bills a cut stream in full is not
+# documented, and thinking is billed without all of it showing in the stream, so the day's
+# budget counts the whole of it and errs toward stopping early.
+GENESIS_INTERRUPTED_OUTPUT_TOKENS = 5700
 GENESIS_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # Models that take `speed: "fast"` on the Messages API (fast mode docs, Dec 2026).
 FAST_MODE_MODELS = ("claude-opus-5-5", "claude-fable-5-2", "claude-mythos-5-2")
@@ -1506,8 +1512,11 @@ class OpusGenesisSynthesizer:
             request_timeout_seconds=self._attempt_deadline_seconds,
             attempt_deadline_seconds=self._attempt_deadline_seconds,
             max_answered_attempts=GENESIS_MAX_ANSWERED_ATTEMPTS,
+            on_unreturned_usage=lambda cut: report_unreturned_spend(self._spent(cut)),
+            interrupted_output_tokens=GENESIS_INTERRUPTED_OUTPUT_TOKENS,
         )
         usage = body_json.get("usage", {}) or {}
+        meta = self._spent(usage, latency_ms=latency_ms, request_id=req_id)
         timing["total_ms"] = latency_ms
         _TIMING_LOG.info(
             "species design timing first_byte_ms=%s first_text_ms=%s name_ms=%s body_spec_ms=%s "
@@ -1527,28 +1536,39 @@ class OpusGenesisSynthesizer:
             usage.get("speed") or "standard",
         )
 
-        json_text = complete_text_or_raise(body_json, label="Opus Genesis").strip()
+        # A reply that cannot be used was still paid for: say so before giving up on it.
         try:
-            parsed = json.loads(json_text)
-        except ValueError as exc:
-            raise ProviderSchemaError(f"Opus Genesis text block invalid JSON: {exc}") from exc
+            json_text = complete_text_or_raise(body_json, label="Opus Genesis").strip()
+            try:
+                parsed = json.loads(json_text)
+            except ValueError as exc:
+                raise ProviderSchemaError(f"Opus Genesis text block invalid JSON: {exc}") from exc
 
-        if not isinstance(parsed, dict):
-            raise ProviderSchemaError("Opus Genesis root JSON must be an object")
+            if not isinstance(parsed, dict):
+                raise ProviderSchemaError("Opus Genesis root JSON must be an object")
 
-        # A name a listener has already been told stays the name, even when the stream broke
-        # after it and the reply that finished chose another.
-        for key, value in announced.items():
-            if value is not None:
-                parsed[key] = value
+            # A name a listener has already been told stays the name, even when the stream broke
+            # after it and the reply that finished chose another.
+            for key, value in announced.items():
+                if value is not None:
+                    parsed[key] = value
 
-        try:
-            proposal = _hydrate_wire_proposal(parsed, object_archetype_key=object_archetype_key)
-        except Exception as exc:
-            raise ProviderSchemaError(
-                f"Opus Genesis output failed proposal validation: {exc}"
-            ) from exc
+            try:
+                proposal = _hydrate_wire_proposal(parsed, object_archetype_key=object_archetype_key)
+            except Exception as exc:
+                raise ProviderSchemaError(
+                    f"Opus Genesis output failed proposal validation: {exc}"
+                ) from exc
+        except Exception:
+            report_unreturned_spend(meta)
+            raise
 
+        return OpusGenesisResult(proposal=proposal, meta=meta, timing=dict(timing))
+
+    def _spent(
+        self, usage: dict[str, Any], *, latency_ms: int = 0, request_id: str | None = None
+    ) -> ProviderMeta:
+        """What one answered attempt cost, from the usage it reported."""
         in_tok = usage_count(usage, "input_tokens")
         out_tok = usage_count(usage, "output_tokens")
         cache_read = usage_count(usage, "cache_read_input_tokens")
@@ -1564,7 +1584,7 @@ class OpusGenesisSynthesizer:
         )
         if str(usage.get("speed") or "") == "fast":
             cost_micro *= FAST_MODE_PRICE_MULTIPLIER
-        meta = ProviderMeta(
+        return ProviderMeta(
             provider_name=self.provider_name,
             model_id=self.model_id,
             is_mock=False,
@@ -1574,9 +1594,8 @@ class OpusGenesisSynthesizer:
             cache_creation_tokens=cache_write,
             cost_micro_usd=cost_micro,
             latency_ms=latency_ms,
-            request_id=req_id,
+            request_id=request_id,
         )
-        return OpusGenesisResult(proposal=proposal, meta=meta, timing=dict(timing))
 
 
 # ---------------------------------------------------------------------------

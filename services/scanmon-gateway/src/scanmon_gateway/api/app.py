@@ -80,6 +80,7 @@ from scanmon_gateway.providers.base import (
     SpendLimitReachedError,
     VisionToIRProvider,
     run_image_precheck,
+    spend_sink,
     scale_band_from_cm,
 )
 from scanmon_gateway.providers.deterministic_fixture import DeterministicFixtureVisionProvider
@@ -110,19 +111,24 @@ class _ScanSpeciesDesigner:
 
     `on_body_spec` is given what the body build needs as soon as the reply has streamed the body
     spec, so the build can start while the rest of the reply is still being written.
+
+    `on_paid` is given the cost of a design the moment it comes back, before anything decides
+    whether the design is used.
     """
 
     def __init__(
         self,
         inner: OpusGenesisProvider,
         *,
-        on_mark: Callable[..., int],
+        on_mark: Callable[..., int] | None = None,
         on_species_preview: Callable[[dict[str, Any] | None], None] | None = None,
         existing_species_ids: Callable[[], set[str]] | None = None,
         on_body_spec: Callable[[dict[str, Any]], None] | None = None,
+        on_paid: Callable[[ProviderMeta], None] | None = None,
     ) -> None:
         self._inner = inner
-        self._on_mark = on_mark
+        self._on_mark = on_mark if on_mark is not None else (lambda *_args, **_kwargs: 0)
+        self._on_paid = on_paid
         self._on_species_preview = on_species_preview
         self._existing_species_ids = existing_species_ids
         self._on_body_spec = on_body_spec
@@ -187,6 +193,9 @@ class _ScanSpeciesDesigner:
         # Marked last, so the moments the designer reports count from the same instant.
         sent_ms = self._on_mark("design_sent")
         result = await self._inner.synthesize_species(**kwargs)
+        paid = getattr(result, "meta", None)
+        if self._on_paid is not None and isinstance(paid, ProviderMeta):
+            self._on_paid(paid)
         timing = getattr(result, "timing", None) or {}
         for mark, key in (
             ("design_first_byte", "first_byte_ms"),
@@ -1102,6 +1111,19 @@ def create_app(
             in_flight_player_scans[player_id] += 1
             reserved_player_slot = True
 
+        # Model calls this scan has paid for that no saved row carries yet. Whatever is still
+        # here when the scan ends, however it ends, goes on the ledger.
+        unsaved_spend: list[ProviderMeta] = []
+
+        def _record_spend(spent: ProviderMeta) -> None:
+            repository.record_cost_entry(meta=spent, scan_id=None)
+
+        def _spend_saved(spent: ProviderMeta | None) -> None:
+            if spent is not None and spent in unsaved_spend:
+                unsaved_spend.remove(spent)
+
+        # Attempts that were cut and replies that could not be used are charged as they happen.
+        sink_token = spend_sink.set(_record_spend)
         try:
             _stage("looking")
             if cached is not None:
@@ -1218,6 +1240,8 @@ def create_app(
 
                 ir = vision_result.ir
                 meta = vision_result.meta
+                if meta.cost_micro_usd > 0:
+                    unsaved_spend.append(meta)
                 known_kind = getattr(vision_result, "known_kind", None)
 
             # 6. Inline Safety & IP Verdict Gate (zero image bytes ever persisted)
@@ -1233,6 +1257,7 @@ def create_app(
                     scale_band=scale_band,
                     meta=meta,
                 )
+                _spend_saved(meta)
                 raise HTTPException(
                     status_code=422,
                     detail={
@@ -1279,10 +1304,11 @@ def create_app(
                 if shell_worker.start_early(shell_spec_payload=body_spec, on_event=on_mark):
                     early_body_ids.append(str(body_spec["species_id"]))
 
-            if effective_genesis_provider is not None and on_mark is not None:
+            if effective_genesis_provider is not None:
                 effective_genesis_provider = _ScanSpeciesDesigner(
                     effective_genesis_provider,
                     on_mark=on_mark,
+                    on_paid=unsaved_spend.append,
                     on_species_preview=on_species_preview,
                     existing_species_ids=lambda: {
                         r.species_id for r in growth_repository.list_all_species_templates()
@@ -1356,10 +1382,20 @@ def create_app(
                 cache_hit=cache_hit,
                 meta=meta,
             )
+            _spend_saved(meta)
             # P1-B: Meter any Branch 3 Opus 5.5 Genesis call in cost_ledger so kill-switch tracks true spend!
             if genesis_meta_out is not None:
                 repository.record_cost_entry(meta=genesis_meta_out, scan_id=scan_id)
+                _spend_saved(genesis_meta_out)
         finally:
+            spend_sink.reset(sink_token)
+            for spent in unsaved_spend:
+                try:
+                    _record_spend(spent)
+                except Exception:  # noqa: BLE001 - the scan's own outcome matters more
+                    logging.getLogger("scanmon_gateway.scan_jobs").exception(
+                        "model spend of scan %s could not be recorded", scan_id
+                    )
             async with quota_lock:
                 if reserved_player_slot:
                     in_flight_player_scans[player_id] = max(

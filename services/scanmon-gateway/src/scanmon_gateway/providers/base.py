@@ -11,9 +11,12 @@ Enforces:
 from __future__ import annotations
 
 import io
+import logging
 import math
 import os
 import warnings
+from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
@@ -41,6 +44,24 @@ def anthropic_messages_url() -> str:
     if not override.startswith(("http://", "https://")):
         raise ValueError(f"{MODEL_URL_ENV} must be an http or https URL, got {override!r}")
     return override
+
+
+# Where a scan hears of model spend that no result will carry back to it: an attempt whose
+# stream was cut, or a whole reply that could not be used. Set by the scan for its own task.
+spend_sink: ContextVar[Callable[["ProviderMeta"], None] | None] = ContextVar(
+    "scanmon_spend_sink", default=None
+)
+
+
+def report_unreturned_spend(meta: "ProviderMeta") -> None:
+    """Tell the scan in progress about a paid call whose cost no result will carry."""
+    sink = spend_sink.get()
+    if sink is None:
+        return
+    try:
+        sink(meta)
+    except Exception:  # noqa: BLE001 - the ledger must not turn one failure into another
+        logging.getLogger("uvicorn.error").exception("model spend could not be recorded")
 
 
 class GatewayProviderError(Exception):

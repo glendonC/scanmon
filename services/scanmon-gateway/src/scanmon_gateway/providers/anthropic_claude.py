@@ -46,6 +46,7 @@ from scanmon_gateway.providers.base import (
     VisionToIRResult,
     anthropic_messages_url,
     complete_text_or_raise,
+    report_unreturned_spend,
 )
 
 # The default. A provider built without an explicit URL asks `anthropic_messages_url()`, which
@@ -56,6 +57,9 @@ DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
 DEFAULT_ENRICHER_MODEL = "claude-opus-5-5"
 # max_tokens caps thinking plus the visible reply, so these leave room for both.
 VISION_MAX_TOKENS = 8192
+# What a photo read that was cut is charged for output: about one whole reply. Thinking is
+# billed but may not show in the stream, so the characters received are not the whole count.
+VISION_INTERRUPTED_OUTPUT_TOKENS = 800
 ENRICHER_MAX_TOKENS = 8192
 PROMPT_VERSION = "ir_haiku_v1.2"
 ENRICHER_PROMPT_VERSION = "species_enricher_opus_v1.0"
@@ -671,6 +675,8 @@ async def _post_anthropic_messages(
     request_timeout_seconds: float | None = None,
     attempt_deadline_seconds: float | None = None,
     max_answered_attempts: int | None = None,
+    on_unreturned_usage: Callable[[dict[str, Any]], None] | None = None,
+    interrupted_output_tokens: int = 0,
 ) -> tuple[dict[str, Any], str | None, int]:
     """Shared hardened POST helper for Anthropic Messages API with effort-fallback and retry discipline.
 
@@ -684,6 +690,13 @@ async def _post_anthropic_messages(
     attempt by the clock: an attempt that runs past it is treated as a stream that broke.
     `max_answered_attempts` caps the attempts the API began to answer. Each of those is billed,
     unlike one refused before it started, so they get a tighter cap than `max_retries`.
+
+    `on_unreturned_usage` is given the usage of every attempt the API began to answer whose
+    reply is not the one returned: the stream was cut, timed out, ended in an error event, or
+    the call was cancelled. Input is as the stream reported it (estimated from the request when
+    it reported nothing); output is the largest of what was reported, what was received, and
+    `interrupted_output_tokens`. Whether a cut stream is billed in full is not documented, so
+    this counts high. The usage of the reply that is returned is the caller's to charge.
     """
     headers = {
         "x-api-key": api_key,
@@ -716,10 +729,21 @@ async def _post_anthropic_messages(
                         request_timeout_seconds,
                         attempt_state,
                     )
-            except (TimeoutError, _StreamInterrupted, httpx.HTTPError) as exc:
-                last_error = exc
+            except BaseException as exc:
                 if attempt_state.get("answered"):
                     answered_attempts += 1
+                    if on_unreturned_usage is not None:
+                        try:
+                            on_unreturned_usage(
+                                _interrupted_usage(
+                                    attempt_state, active_payload, interrupted_output_tokens
+                                )
+                            )
+                        except Exception:  # noqa: BLE001 - never mask the real failure
+                            _TIMING_LOG.exception("a cut attempt's usage could not be reported")
+                if not isinstance(exc, (TimeoutError, _StreamInterrupted, httpx.HTTPError)):
+                    raise
+                last_error = exc
                 paid_enough = (
                     max_answered_attempts is not None
                     and answered_attempts >= max_answered_attempts
@@ -967,12 +991,14 @@ async def _send_messages_request(
                     on_text(whole)
             return _MessagesReply(resp.status_code, resp.headers, raw, parsed)
 
-        if attempt_state is not None:
-            attempt_state["answered"] = True
         message: dict[str, Any] = {}
         usage: dict[str, Any] = {}
         text_parts: list[str] = []
         finished = False
+        if attempt_state is not None:
+            attempt_state["answered"] = True
+            attempt_state["usage"] = usage
+            attempt_state["output_chars"] = 0
         async for line in resp.aiter_lines():
             if not line.startswith("data:"):
                 continue
@@ -988,6 +1014,10 @@ async def _send_messages_request(
                 usage.update(_reported(message.get("usage")))
             elif kind == "content_block_delta":
                 delta = event.get("delta") or {}
+                if attempt_state is not None:
+                    attempt_state["output_chars"] += len(
+                        str(delta.get("text") or delta.get("thinking") or "")
+                    )
                 if delta.get("type") == "text_delta":
                     if timing is not None and "first_text_ms" not in timing:
                         timing["first_text_ms"] = int(round((time.perf_counter() - t0) * 1000))
@@ -1006,6 +1036,39 @@ async def _send_messages_request(
         message["usage"] = usage
         message["content"] = [{"type": "text", "text": "".join(text_parts)}]
         return _MessagesReply(200, resp.headers, "", message)
+
+
+def _estimated_input_tokens(payload: dict[str, Any]) -> int:
+    """A high guess at a request's input tokens, for a stream cut before it reported any."""
+    chars = len(json.dumps(payload.get("output_config") or {}))
+    images = 0
+    blocks: list[Any] = list(payload.get("system") or [])
+    for message in payload.get("messages") or []:
+        content = message.get("content") if isinstance(message, dict) else None
+        blocks += content if isinstance(content, list) else [{"type": "text", "text": content}]
+    for block in blocks:
+        if isinstance(block, dict) and block.get("type") == "image":
+            images += 1
+        elif isinstance(block, dict):
+            chars += len(str(block.get("text") or ""))
+    return -(-chars // 3) + images * 1600
+
+
+def _interrupted_usage(
+    state: dict[str, Any], payload: dict[str, Any], output_floor: int
+) -> dict[str, Any]:
+    """What an attempt that was answered but not finished is charged. Counts high."""
+    usage = dict(state.get("usage") or {})
+    if not any(
+        usage_count(usage, key)
+        for key in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+    ):
+        usage["input_tokens"] = _estimated_input_tokens(payload)
+    received = -(-int(state.get("output_chars") or 0) // 3)
+    usage["output_tokens"] = max(usage_count(usage, "output_tokens"), received, output_floor)
+    if payload.get("speed") == "fast":
+        usage.setdefault("speed", "fast")
+    return usage
 
 
 def _reported(usage: Any) -> dict[str, Any]:
@@ -1222,8 +1285,11 @@ class AnthropicClaudeVisionProvider:
             # Said on the request itself: the shared pool's default belongs to whichever call
             # made the pool first.
             request_timeout_seconds=self._timeout_seconds,
+            on_unreturned_usage=lambda cut: report_unreturned_spend(self._spent(cut)),
+            interrupted_output_tokens=VISION_INTERRUPTED_OUTPUT_TOKENS,
         )
         usage_now = body_json.get("usage", {}) or {}
+        meta = self._spent(usage_now, latency_ms=latency_ms, request_id=req_id)
         self.last_timing = {**timing, "total_ms": latency_ms}
         _TIMING_LOG.info(
             "vision timing first_byte_ms=%s first_text_ms=%s total_ms=%s output_tokens=%s "
@@ -1239,61 +1305,63 @@ class AnthropicClaudeVisionProvider:
             len(known_kinds or []),
         )
 
-        json_text = complete_text_or_raise(body_json, label="Anthropic vision")
+        # A reply that cannot be used was still paid for: say so before giving up on it.
         try:
-            raw_ir = json.loads(json_text)
-        except ValueError as exc:
-            raise ProviderSchemaError(f"Anthropic text block is not valid JSON: {exc}") from exc
+            json_text = complete_text_or_raise(body_json, label="Anthropic vision")
+            try:
+                raw_ir = json.loads(json_text)
+            except ValueError as exc:
+                raise ProviderSchemaError(f"Anthropic text block is not valid JSON: {exc}") from exc
 
-        picked = raw_ir.get("known_kind") if isinstance(raw_ir, dict) else None
-        known_kind = (
-            picked
-            if isinstance(picked, str) and any(picked == key for key, _ in known_kinds or [])
-            else None
-        )
-
-        # Support both compact live wire JSON and full scanmon.ir.v1 mock payloads
-        if isinstance(raw_ir, dict) and raw_ir.get("schema_version") != "scanmon.ir.v1":
-            raw_ir = _hydrate_compact_wire_to_ir_dict(
-                raw_ir,
-                scan_id=scan_id,
-                model_id=self.model_id,
-                precheck=precheck,
-                scale_cm_hint=scale_cm_hint,
-                sensor_depth_available=sensor_depth_available,
-                origin_h3_cell=origin_h3_cell,
+            picked = raw_ir.get("known_kind") if isinstance(raw_ir, dict) else None
+            known_kind = (
+                picked
+                if isinstance(picked, str) and any(picked == key for key, _ in known_kinds or [])
+                else None
             )
-        elif isinstance(raw_ir, dict):
-            raw_ir["scan_id"] = scan_id
-            att = raw_ir.get("integrity_attestation")
-            if isinstance(att, dict):
-                att["pdq_hash_hex"] = precheck.pdq_hash_hex
-                att["sensor_depth_available"] = sensor_depth_available
-                att["origin_h3_cell"] = origin_h3_cell
-            pv = raw_ir.get("pipeline_versions")
-            if isinstance(pv, dict):
-                pv["vision_extractor"] = self.model_id
-                pv["prompt_version"] = PROMPT_VERSION
 
-        try:
-            ir = PhysicalIR.model_validate(raw_ir)
-        except Exception as exc:
-            raise ProviderSchemaError(f"Anthropic output failed PhysicalIR validation: {exc}") from exc
+            # Support both compact live wire JSON and full scanmon.ir.v1 mock payloads
+            if isinstance(raw_ir, dict) and raw_ir.get("schema_version") != "scanmon.ir.v1":
+                raw_ir = _hydrate_compact_wire_to_ir_dict(
+                    raw_ir,
+                    scan_id=scan_id,
+                    model_id=self.model_id,
+                    precheck=precheck,
+                    scale_cm_hint=scale_cm_hint,
+                    sensor_depth_available=sensor_depth_available,
+                    origin_h3_cell=origin_h3_cell,
+                )
+            elif isinstance(raw_ir, dict):
+                raw_ir["scan_id"] = scan_id
+                att = raw_ir.get("integrity_attestation")
+                if isinstance(att, dict):
+                    att["pdq_hash_hex"] = precheck.pdq_hash_hex
+                    att["sensor_depth_available"] = sensor_depth_available
+                    att["origin_h3_cell"] = origin_h3_cell
+                pv = raw_ir.get("pipeline_versions")
+                if isinstance(pv, dict):
+                    pv["vision_extractor"] = self.model_id
+                    pv["prompt_version"] = PROMPT_VERSION
 
-        usage = body_json.get("usage", {}) or {}
+            try:
+                ir = PhysicalIR.model_validate(raw_ir)
+            except Exception as exc:
+                raise ProviderSchemaError(f"Anthropic output failed PhysicalIR validation: {exc}") from exc
+        except Exception:
+            report_unreturned_spend(meta)
+            raise
+
+        return VisionToIRResult(ir=ir, meta=meta, known_kind=known_kind)
+
+    def _spent(
+        self, usage: dict[str, Any], *, latency_ms: int = 0, request_id: str | None = None
+    ) -> ProviderMeta:
+        """What one answered attempt cost, from the usage it reported."""
         in_tok = usage_count(usage, "input_tokens")
         out_tok = usage_count(usage, "output_tokens")
         cache_read = usage_count(usage, "cache_read_input_tokens")
         cache_write = usage_count(usage, "cache_creation_input_tokens")
-        cost_micro = compute_anthropic_cost_micro_usd(
-            input_tokens=in_tok,
-            output_tokens=out_tok,
-            cache_read_tokens=cache_read,
-            cache_creation_tokens=cache_write,
-            model_id=self.model_id,
-            cache_ttl_1h=self._cache_ttl_1h,
-        )
-        meta = ProviderMeta(
+        return ProviderMeta(
             provider_name=self.provider_name,
             model_id=self.model_id,
             is_mock=False,
@@ -1301,11 +1369,17 @@ class AnthropicClaudeVisionProvider:
             output_tokens=out_tok,
             cache_read_tokens=cache_read,
             cache_creation_tokens=cache_write,
-            cost_micro_usd=cost_micro,
+            cost_micro_usd=compute_anthropic_cost_micro_usd(
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                cache_read_tokens=cache_read,
+                cache_creation_tokens=cache_write,
+                model_id=self.model_id,
+                cache_ttl_1h=self._cache_ttl_1h,
+            ),
             latency_ms=latency_ms,
-            request_id=req_id,
+            request_id=request_id,
         )
-        return VisionToIRResult(ir=ir, meta=meta, known_kind=known_kind)
 
 
 # ---------------------------------------------------------------------------
