@@ -365,6 +365,19 @@ func _test_atlas(res: Vector2) -> void:
 	_assert(overlap == 0, "%s: no two tiles overlap (%d)" % [tag, overlap])
 	_assert(hits_chrome == 0, "%s: no tile sits under the header or footer (%d)" % [tag, hits_chrome])
 	_assert(union_r.size.x >= res.x * 0.6 or union_r.size.y >= res.y * 0.6, "%s: the tree uses the screen (%s)" % [tag, str(union_r.size)])
+	# Hover shows the code-anchored DS tooltip under the tile, and leaving clears it
+	if rects.size() > 0:
+		var mm := InputEventMouseMotion.new()
+		mm.position = rects[0].get_center()
+		canvas._gui_input(mm)
+		var tip := canvas.get_node_or_null(DS.TOOLTIP_NODE) as Control
+		_assert(tip is DS.DSTooltip and tip.visible, "%s: hovering a tile shows the DS tooltip" % tag)
+		if tip != null:
+			_assert(tip.global_position.y >= rects[0].end.y or tip.global_position.y + tip.size.y <= rects[0].position.y, "%s: the tooltip sits clear of its tile" % tag)
+		var away := InputEventMouseMotion.new()
+		away.position = Vector2(4.0, res.y - 4.0)
+		canvas._gui_input(away)
+		_assert(tip == null or not tip.visible, "%s: leaving the tile hides the tooltip" % tag)
 	var legacy_panels := 0
 	for n in _all_nodes(atlas):
 		var scr: Script = n.get_script()

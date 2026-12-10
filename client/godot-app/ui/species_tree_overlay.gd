@@ -328,6 +328,7 @@ class InfiniteTaxonomyCanvas extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		clip_contents = true
 		mouse_default_cursor_shape = Control.CURSOR_DRAG
+		mouse_exited.connect(_clear_hover)
 		set_process(false)
 
 	func set_selected_species_id(sid: String) -> void:
@@ -403,6 +404,7 @@ class InfiniteTaxonomyCanvas extends Control:
 		queue_redraw()
 
 	func zoom_by(factor: float, screen_pivot: Vector2 = Vector2(-1.0, -1.0)) -> void:
+		_clear_hover()
 		var pivot: Vector2 = screen_pivot if screen_pivot.x >= 0.0 else (size * 0.5)
 		var world_before: Vector2 = screen_to_world(pivot)
 		_target_zoom = clampf(_target_zoom * factor, MIN_ZOOM, MAX_ZOOM)
@@ -481,6 +483,7 @@ class InfiniteTaxonomyCanvas extends Control:
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventPanGesture:
 			var pg := event as InputEventPanGesture
+			_clear_hover()
 			_target_offset -= pg.delta * 18.0
 			cam_offset = _target_offset
 			queue_redraw()
@@ -525,6 +528,8 @@ class InfiniteTaxonomyCanvas extends Control:
 				var d: Vector2 = mm.position - _last_drag_pos
 				_last_drag_pos = mm.position
 				_drag_moved += d.length()
+				if _drag_moved > 7.0:
+					_clear_hover()
 				_target_offset += d
 				cam_offset = _target_offset
 				queue_redraw()
@@ -535,7 +540,10 @@ class InfiniteTaxonomyCanvas extends Control:
 				if new_hov != _hovered_sid:
 					_hovered_sid = new_hov
 					mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not new_hov.is_empty() else Control.CURSOR_DRAG
-				if not _hovered_sid.is_empty() or new_hov != _hovered_sid:
+					if hit.is_empty():
+						DS.hide_tooltip(self)
+					else:
+						_show_tooltip_for(hit)
 					queue_redraw()
 
 	func _draw() -> void:
@@ -564,42 +572,35 @@ class InfiniteTaxonomyCanvas extends Control:
 				DS.draw_text(self, Rect2(hr.position.x + 12.0, hr.position.y, hr.size.x - cw - 32.0, hr.size.y), String(hd["title"]), DS.Type.CAPTION, DS.INK_2)
 				DS.draw_text(self, Rect2(hr.end.x - cw - 12.0, hr.position.y, cw + 2.0, hr.size.y), cnt, DS.Type.NUM, DS.INK_3)
 		# Species tiles
-		var hovered_node: Dictionary = {}
 		for n in _nodes:
 			var r: Rect2 = _screen_rect(n["rect"] as Rect2)
 			if r.end.x < -8.0 or r.position.x > size.x + 8.0 or r.end.y < -8.0 or r.position.y > size.y + 8.0:
 				continue
 			var sid: String = String(n["species_id"])
 			var is_hov: bool = sid == _hovered_sid
-			if is_hov:
-				hovered_node = n
 			SpeciesTreeOverlay.draw_species_tile(self, r, n["entry"] as Dictionary, n["tex"] as Texture2D, sid == _selected_sid, is_hov, show_text)
-		if not hovered_node.is_empty() and not _dragging:
-			_draw_tooltip(hovered_node["entry"] as Dictionary)
 
-	func _draw_tooltip(e: Dictionary) -> void:
+	func _show_tooltip_for(n: Dictionary) -> void:
+		## Code-anchored DS tooltip under the hovered tile (spec: tooltips are placed by code).
+		var e: Dictionary = n["entry"] as Dictionary
 		var owned: bool = bool(e.get("owned", false))
-		var title := SpeciesTreeOverlay.display_name_of(e)
 		var stage: int = clampi(int(e.get("evolution_stage", 1)), 1, 3)
 		var detail: String
 		if owned:
 			detail = "%s · %d pts · Stage %s" % [SpeciesTreeOverlay.rarity_label_of(e).capitalize(), int(e.get("total_pts", 900)), ROMAN[stage - 1]]
 			if bool(e.get("is_first_discovery", false)):
 				detail += " · Pioneer"
+			detail += "\nClick to inspect, evolve or equip"
 		else:
-			detail = "%s · Undiscovered" % SpeciesTreeOverlay.rarity_label_of(e).capitalize()
-		var hint := "Click to inspect, evolve or equip" if owned else "Click for a real-world scan hint"
-		var tw: float = minf(float(DS.TOOLTIP_MAX_W), maxf(DS.text_size(title, DS.Type.LABEL).x, maxf(DS.text_size(detail, DS.Type.BODY).x, DS.text_size(hint, DS.Type.CAPTION).x)) + 24.0)
-		var th: float = 72.0
-		var tx: float = _mouse_screen.x + 16.0
-		if tx + tw > size.x - float(DS.MARGIN):
-			tx = _mouse_screen.x - tw - 16.0
-		var ty: float = clampf(_mouse_screen.y - th * 0.5, view_insets.position.y, size.y - th - view_insets.size.y)
-		var rect := Rect2(tx, ty, tw, th)
-		DS.draw_plate(self, rect, DS.PANEL, DS.HAIRLINE_HI)
-		DS.draw_text(self, Rect2(tx + 12.0, ty + 6.0, tw - 24.0, 20.0), SpeciesTreeOverlay.fit_text(title, DS.Type.LABEL, tw - 24.0), DS.Type.LABEL, DS.INK)
-		DS.draw_text(self, Rect2(tx + 12.0, ty + 26.0, tw - 24.0, 20.0), SpeciesTreeOverlay.fit_text(detail, DS.Type.BODY, tw - 24.0), DS.Type.BODY, DS.INK_2)
-		DS.draw_text(self, Rect2(tx + 12.0, ty + 46.0, tw - 24.0, 18.0), SpeciesTreeOverlay.fit_text(hint, DS.Type.CAPTION, tw - 24.0), DS.Type.CAPTION, DS.INK_3)
+			detail = "%s · Undiscovered\nClick for a real-world scan hint" % SpeciesTreeOverlay.rarity_label_of(e).capitalize()
+		var r: Rect2 = _screen_rect(n["rect"] as Rect2)
+		DS.show_tooltip_at(Rect2(get_global_rect().position + r.position, r.size), SpeciesTreeOverlay.display_name_of(e), detail, self)
+
+	func _clear_hover() -> void:
+		if not _hovered_sid.is_empty():
+			_hovered_sid = ""
+			queue_redraw()
+		DS.hide_tooltip(self)
 
 
 # =============================================================================
