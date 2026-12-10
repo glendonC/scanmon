@@ -634,6 +634,11 @@ def _is_spend_limit_error(body_text: str, body_json: dict[str, Any] | None) -> b
         if isinstance(err, dict):
             if err.get("type") == "enforced_spend_limit_reached":
                 return True
+            details = err.get("details")
+            if isinstance(details, dict) and details.get("error_code") == (
+                "enforced_spend_limit_reached"
+            ):
+                return True
             if "enforced_spend_limit_reached" in str(err.get("message", "")):
                 return True
     return False
@@ -845,6 +850,37 @@ class _StreamInterrupted(Exception):
     """A streamed reply broke off or carried an error event before it finished."""
 
 
+# Error types that pass on their own, so the same request is worth sending again. Every other
+# type sent inside a stream is final for this call (errors and streaming docs, Dec 2026).
+_PASSING_STREAM_ERRORS = frozenset({"overloaded_error", "api_error", "timeout_error"})
+
+
+def _stream_error(err: Any, raw_line: str) -> Exception:
+    """What an `error` event inside a stream that began with HTTP 200 means for the call.
+
+    Only an error that passes on its own is raised as `_StreamInterrupted`, which the retry
+    loop tries again. A spend limit, a refused request, a credential problem and any type not
+    known here are raised as final. A rate limit is retried only by waiting as long as it
+    says, and inside a stream it says nothing, so it is final too.
+    """
+    err = err if isinstance(err, dict) else {}
+    kind = str(err.get("type") or "unknown")
+    message = str(err.get("message") or "")[:200]
+    if _is_spend_limit_error(raw_line, {"error": err}):
+        return SpendLimitReachedError(
+            "Anthropic enforced_spend_limit_reached inside a stream: aborting with zero retries"
+        )
+    if kind in _PASSING_STREAM_ERRORS:
+        return _StreamInterrupted(f"{kind}: {message}")
+    if kind in {"authentication_error", "permission_error"}:
+        return ProviderAuthError(f"Anthropic refused the stream: {kind}")
+    if kind == "rate_limit_error":
+        return ProviderTransientError(
+            "Anthropic rate limit reached inside a stream; not tried again: no wait was given"
+        )
+    return ProviderSchemaError(f"Anthropic stream error, not tried again: {kind}: {message}")
+
+
 @dataclass(slots=True)
 class _MessagesReply:
     """What the retry loop needs from a reply, whether it was streamed or not."""
@@ -933,8 +969,7 @@ async def _send_messages_request(
             elif kind == "message_stop":
                 finished = True
             elif kind == "error":
-                err = event.get("error") or {}
-                raise _StreamInterrupted(f"{err.get('type')}: {err.get('message')}")
+                raise _stream_error(event.get("error"), line)
         if not finished:
             raise _StreamInterrupted("stream ended before message_stop")
         message["usage"] = usage
