@@ -1,3 +1,5 @@
+<img src="web/mascot.png" width="84" alt="SCANMON mascot" />
+
 # SCANMON
 
 **Scan anything into a Pokémon.**
@@ -45,6 +47,7 @@ Want a shared room with a QR code for phones?
 - `client/godot-app`: Godot 4.7 game (3D creature assembly, 15 cities, combat, audio, UI, iOS capture plugin)
 - `services/scanmon-gateway`: FastAPI server (photo scanning, species growth, WebSocket rooms, `/join/{code}` phone companion)
 - `supabase`: Supabase config, public read-only hatch wall migration with RLS + Realtime, and Edge Functions (`species-lookup`, `hatch-wall-feed`)
+- `web`: Single-viewport static landing and download page with gameplay reel and optional Supabase live feed
 - `schemas`: Shared JSON contracts for readings, blueprints, abilities, species, and world chunks
 - `tools`: Verification gate, LAN launcher, Blender creature and world builders, visual QA captures
 - `docs`: [Architecture](docs/architecture.md) and [Setup guide](docs/setup.md)
