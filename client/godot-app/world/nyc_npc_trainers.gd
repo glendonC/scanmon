@@ -400,6 +400,8 @@ func spawn_trainers(
 			"craft_pulse_timer": 0.0,
 		}
 		trainers.append(rec)
+		# No 3D nametag from birth: a screen that never steps the trainers (the title) must not show one.
+		_apply_3d_nametag_enabled(rec, false)
 
 	return trainers.size()
 
@@ -841,6 +843,7 @@ func start_raid_ally_rally(boss_pos: Vector3, recruited_ids: Array = []) -> int:
 		_set_nametag_status(v_rec, "RAID ALLY")
 		_show_emote(v_rec, "!", DS.INK, 1.45)
 		_raid_visiting_trainers.append(v_rec)
+		_apply_3d_nametag_enabled(v_rec, false)
 
 		# Visiting recruited ally deploys BOTH primary & secondary Scanmon!
 		var p_unit := _spawn_extra_raid_ally_creature(vtid, v_name, v_col, watch_ang - 0.18, unit_cursor, catalog, rim_tint, false)

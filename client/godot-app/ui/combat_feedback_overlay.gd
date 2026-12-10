@@ -51,7 +51,9 @@ const NAME_MAX_W_NEAR: float = 168.0
 const NAME_MAX_W_MID: float = 132.0
 const CUE_LABEL_MAX_W: float = 232.0
 const RETICLE_HALF: float = 22.0
-const WORLD_KEEPOUT_PX: float = 56.0
+const WORLD_KEEPOUT_PX: float = 72.0  # a 56 px body with 8 px of air on every side
+const ENEMY_BODY_FALLBACK_M: float = 1.4
+const ENEMY_BODY_MIN_PX: float = 56.0
 const TAG_ANCHOR_GAP_M: float = 0.2
 const RETICLE_ARM: float = 10.0
 
@@ -1344,10 +1346,28 @@ func _collect_marker_candidates(vp_sz: Vector2) -> Array[Dictionary]:
 			"fighter": true, "hp_ratio": clampf(float(raw.get("hp_ratio", 1.0)), 0.0, 1.0),
 			"staggered": bool(raw.get("staggered", false)), "locked": locked,
 		})
+		if _combat_engaged and kind == "enemy":
+			out[out.size() - 1]["body"] = _enemy_body_rect(raw, wpos, anchor, vp_sz)
 	return out
 
 
-func _place_text_marker(c: Dictionary, tier: int, vp_sz: Vector2, placed: Array[Rect2]) -> Rect2:
+func _enemy_body_rect(raw: Dictionary, wpos: Vector3, anchor: Vector2, vp_sz: Vector2) -> Rect2:
+	## Screen box of an enemy's body, hung under its tag anchor. In a fight it is a keep-out
+	## for every tag that is not an enemy's, so the enemy reads first.
+	var h_px: float = ENEMY_BODY_MIN_PX
+	if raw.has("screen_pos_override"):
+		h_px = float(raw.get("screen_body_h", ENEMY_BODY_MIN_PX))
+	else:
+		var h_m: float = float(raw.get("height_m", 0.0))
+		h_m = h_m + TAG_ANCHOR_GAP_M if h_m > 0.0 else ENEMY_BODY_FALLBACK_M
+		var feet := _project_world_to_screen(wpos - Vector3(0.0, h_m, 0.0), vp_sz)
+		if bool(feet["visible"]):
+			h_px = maxf(ENEMY_BODY_MIN_PX, (feet["pos"] as Vector2).y - anchor.y)
+	var w_px: float = maxf(ENEMY_BODY_MIN_PX, h_px * 1.25)
+	return Rect2(anchor.x - w_px * 0.5, anchor.y, w_px, h_px)
+
+
+func _place_text_marker(c: Dictionary, tier: int, vp_sz: Vector2, placed: Array[Rect2], skip_from: int = 0, skip_to: int = 0) -> Rect2:
 	## Finds a clear spot for a text marker above its anchor. Empty rect when there is none.
 	## Sets c["label"] to the text that fits the tier's plate.
 	var anchor: Vector2 = c["anchor"] as Vector2
@@ -1370,15 +1390,21 @@ func _place_text_marker(c: Dictionary, tier: int, vp_sz: Vector2, placed: Array[
 		# A plate that slid sideways must still sit over its anchor.
 		if anchor.x < r.position.x - 4.0 or anchor.x > r.end.x + 4.0:
 			continue
-		var clear: bool = true
-		for other in placed:
-			if r.intersects(other.grow(MARKER_PAD)):
-				clear = false
-				break
-		if clear:
+		if not _hits_any(r, placed, MARKER_PAD, skip_from, skip_to):
 			c["label"] = label
 			return r
 	return Rect2()
+
+
+func _hits_any(r: Rect2, placed: Array[Rect2], pad: float, skip_from: int, skip_to: int) -> bool:
+	## True when r touches a placed rect. Indexes skip_from up to skip_to (the enemy bodies) are
+	## left out for an enemy's own tag.
+	for i in range(placed.size()):
+		if i >= skip_from and i < skip_to:
+			continue
+		if r.intersects(placed[i].grow(pad)):
+			return true
+	return false
 
 
 func _layout_world_markers(vp_sz: Vector2) -> Array[Dictionary]:
@@ -1400,23 +1426,33 @@ func _layout_world_markers(vp_sz: Vector2) -> Array[Dictionary]:
 			rects.append(cue["rect"] as Rect2)
 	# So are 3D Lumi, the active weakpoint and the lock-on reticle.
 	_append_world_keepouts(rects, vp_sz)
+	# In a fight every enemy body is one too, for every tag that is not an enemy's.
+	var body_from: int = rects.size()
+	if _combat_engaged:
+		for c in cands:
+			if c.has("body"):
+				rects.append(c["body"] as Rect2)
+	var body_to: int = rects.size()
 	var near_n: int = 0
 	var mid_n: int = 0
 	var far_n: int = 0
 	for c in cands:
 		var want: int = int(c["tier"])
-		if _combat_engaged and want == DS.TagTier.MID and String(c["kind"]) == "ally":
-			# In a fight the enemy reads first: allies past the near range drop to pips.
+		var kind_s: String = String(c["kind"])
+		if _combat_engaged and ((want == DS.TagTier.MID and kind_s == "ally") or kind_s == "trainer"):
+			# In a fight the enemy reads first: allies past the near range and every trainer drop to pips.
 			want = DS.TagTier.FAR
+		var sk_from: int = body_from if kind_s == "enemy" else 0
+		var sk_to: int = body_to if kind_s == "enemy" else 0
 		var r := Rect2()
 		var got: int = -1
 		if want == DS.TagTier.NEAR and near_n < DS.TAG_CAP_NEAR:
-			r = _place_text_marker(c, DS.TagTier.NEAR, vp_sz, rects)
+			r = _place_text_marker(c, DS.TagTier.NEAR, vp_sz, rects, sk_from, sk_to)
 			if r.size.x > 0.0:
 				got = DS.TagTier.NEAR
 				near_n += 1
 		if got < 0 and want <= DS.TagTier.MID and mid_n < DS.TAG_CAP_MID:
-			r = _place_text_marker(c, DS.TagTier.MID, vp_sz, rects)
+			r = _place_text_marker(c, DS.TagTier.MID, vp_sz, rects, sk_from, sk_to)
 			if r.size.x > 0.0:
 				got = DS.TagTier.MID
 				mid_n += 1
@@ -1424,11 +1460,7 @@ func _layout_world_markers(vp_sz: Vector2) -> Array[Dictionary]:
 			var anchor: Vector2 = c["anchor"] as Vector2
 			var pip: float = float(DS.TAG_PIP)
 			r = Rect2(roundf(anchor.x - pip * 0.5), roundf(anchor.y - pip - 6.0), pip, pip)
-			var blocked: bool = r.position.y < EDGE_PAD
-			for other in rects:
-				if r.intersects(other.grow(2.0)):
-					blocked = true
-					break
+			var blocked: bool = r.position.y < EDGE_PAD or _hits_any(r, rects, 2.0, sk_from, sk_to)
 			for ko in _hud_keepout_rects:
 				if r.intersects(ko.grow(KEEPOUT_PAD)):
 					blocked = true

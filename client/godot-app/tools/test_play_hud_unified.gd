@@ -658,6 +658,37 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 	_assert(String(calm_tiers.get("ally_slot_1", "")) == "mid" and String(fight_tiers.get("ally_slot_1", "")) == "far" and String(fight_tiers.get("enemy_duel_0", "")) == "mid", "Fight: the mid ally becomes a pip, the enemy keeps its name (calm %s, fight %s)" % [str(calm_tiers), str(fight_tiers)])
 	ov.set_combatant_markers([], Vector3.ZERO)
 
+	# --- Fight: an enemy body is a keep-out for every tag that is not an enemy's (round 2 P1) ---
+	var body_c: Vector2 = vp * 0.5
+	var body_set: Array[Dictionary] = [
+		{"id": "enemy_duel_0", "faction": "enemy", "name": "Voltcoil", "world_pos": Vector3.ZERO, "hp_ratio": 0.8, "distance_m": 6.0, "screen_pos_override": body_c, "screen_body_h": 80.0},
+		{"id": "ally_slot_0", "faction": "ally", "name": "Plushdamper", "world_pos": Vector3.ZERO, "hp_ratio": 1.0, "distance_m": 5.0, "screen_pos_override": body_c + Vector2(20.0, 70.0)},
+	]
+	var body_trainers: Array[Dictionary] = [
+		{"id": "t_on_body", "kind": "trainer", "name": "DEVON", "species": "LACELOPE", "title": "DEVON · LACELOPE", "state": "idle", "faction": "rival", "world_pos": Vector3.ZERO, "distance_m": 5.0, "screen_pos_override": body_c + Vector2(30.0, 50.0)},
+		{"id": "t_aside", "kind": "trainer", "name": "MAYA", "species": "SHUTTERHOP", "title": "MAYA · SHUTTERHOP", "state": "idle", "faction": "rival", "world_pos": Vector3.ZERO, "distance_m": 5.0, "screen_pos_override": body_c + Vector2(320.0, 0.0)},
+	]
+	ov.set_combatant_markers(body_set, Vector3.ZERO)
+	ov.set_world_label_targets(body_trainers, Vector3.ZERO)
+	var calm_body: Dictionary = {}
+	for lay in ov.get_world_marker_layouts(vp):
+		calm_body[String(lay["id"])] = String(lay["tier"])
+	ov.set_combat_engaged(true)
+	var body_rect := Rect2(body_c.x - 50.0, body_c.y, 100.0, 80.0)
+	var fight_body: Dictionary = {}
+	var body_clear: bool = true
+	for lay in ov.get_world_marker_layouts(vp):
+		fight_body[String(lay["id"])] = String(lay["tier"])
+		if String(lay["id"]) != "enemy_duel_0" and (lay["rect"] as Rect2).intersects(body_rect):
+			body_clear = false
+	ov.set_combat_engaged(false)
+	_assert(String(calm_body.get("t_on_body", "")) == "near" and String(calm_body.get("t_aside", "")) == "near", "Calm: trainers in near range carry their near plate (%s)" % str(calm_body))
+	_assert(body_clear and not fight_body.has("t_on_body") and not fight_body.has("ally_slot_0"), "Fight: no tag but the enemy's own sits on the enemy body (%s)" % str(fight_body))
+	_assert(String(fight_body.get("t_aside", "")) == "far", "Fight: a trainer beside the fight drops to a pip (%s)" % str(fight_body))
+	_assert(String(fight_body.get("enemy_duel_0", "")) == "near" or String(fight_body.get("enemy_duel_0", "")) == "mid", "Fight: the enemy keeps its name over its own body (%s)" % str(fight_body))
+	ov.set_combatant_markers([], Vector3.ZERO)
+	ov.set_world_label_targets([], Vector3.ZERO)
+
 	# One feedback slot: callouts queue behind each other, a timed prompt outranks them.
 	ov.reset_combat_state()
 	for i in range(6):
@@ -847,6 +878,17 @@ func _test_main_integration() -> void:
 	main.sync_play_hud_layout()
 	# No interact cue while an encounter header is up (round 1 P1-4): main feeds the rule each frame.
 	var main_src: String = FileAccess.get_file_as_string("res://scenes/main_controller.gd")
+	# Trainers draw no tag of their own in 3D, on any screen (round 2: a 3D tag showed on the title).
+	var tr_mgr: Node = main._get_active_city_trainers()
+	var tr_src: String = FileAccess.get_file_as_string("res://world/nyc_npc_trainers.gd")
+	var tags_hidden: bool = tr_mgr != null and tr_mgr.trainers.size() > 0 and tr_src.contains("_apply_3d_nametag_enabled(rec, false)") and tr_src.contains("_apply_3d_nametag_enabled(v_rec, false)")
+	if tr_mgr != null:
+		for tr in tr_mgr.trainers:
+			for key in ["nametag_backdrop", "nametag_main", "nametag_accent"]:
+				var tag_n: Node3D = (tr as Dictionary).get(key, null)
+				if tag_n != null and is_instance_valid(tag_n) and tag_n.visible:
+					tags_hidden = false
+	_assert(tags_hidden, "Trainers: every 3D nametag node is hidden from the moment the trainer is built")
 	_assert(main_src.contains("top_occ == \"boss\" or top_occ == \"rival\"") and main_src.contains("combat_overlay.set_combat_engaged(fight_on)"), "Main: an encounter header in top-center counts as a fight for the cue and the prompt")
 	main.combat_overlay.set_interact_focus_target({"id": "maya", "title": "TALK · MAYA", "action_key": "F", "world_pos": ahead, "height_m": 1.68})
 	main.combat_overlay.set_combat_engaged(true)
