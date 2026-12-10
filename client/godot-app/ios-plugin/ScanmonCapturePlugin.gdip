@@ -1,0 +1,22 @@
+[config]
+name="ScanmonCaptureBridge"
+binary_type="static"
+binary="ScanmonCapturePlugin.xcframework"
+
+initialization="scanmon_capture_plugin_init"
+deinitialization="scanmon_capture_plugin_deinit"
+
+[dependencies]
+linked=[]
+embedded=[]
+system=["ARKit.framework", "AVFoundation.framework", "CoreMedia.framework", "Vision.framework", "CoreHaptics.framework", "CoreLocation.framework", "SensitiveContentAnalysis.framework", "CoreImage.framework", "ImageIO.framework", "CoreGraphics.framework", "UniformTypeIdentifiers.framework"]
+
+capabilities=["arkit"]
+
+files=[]
+
+linker_flags=["-ObjC"]
+
+[plist]
+NSCameraUsageDescription:string="Scanmon uses the camera and LiDAR sensor strictly on-device to isolate foreground everyday objects onto a neutral #808080 matte for creature compilation. Raw photos are never stored."
+NSLocationWhenInUseUsageDescription:string="Scanmon reads movement speed strictly on-device to enforce the 15 km/h driving safety lock during object scans."
