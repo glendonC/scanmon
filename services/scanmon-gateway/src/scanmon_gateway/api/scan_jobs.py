@@ -52,6 +52,8 @@ PHYSICAL_AXIS_IDS: tuple[str, ...] = (
 )
 
 JOB_TTL_S: float = 900.0
+# What a player is told when a scan was stopped for running too long.
+SCAN_TOO_LONG_DETAIL = "This scan took too long and was stopped. Please scan again."
 MAX_JOBS: int = 512
 
 
@@ -365,10 +367,19 @@ class ScanJob:
 class ScanJobStore:
     """In-memory job table with a time limit and a size limit."""
 
-    def __init__(self, *, ttl_s: float = JOB_TTL_S, max_jobs: int = MAX_JOBS) -> None:
+    def __init__(
+        self,
+        *,
+        ttl_s: float = JOB_TTL_S,
+        max_jobs: int = MAX_JOBS,
+        running_limit_s: float | None = None,
+    ) -> None:
+        """`running_limit_s`: a job still running after this long is marked failed when the
+        table is pruned. The scan itself is stopped by its own limit; this is the backstop."""
         self._jobs: dict[str, ScanJob] = {}
         self._ttl_s = ttl_s
         self._max_jobs = max_jobs
+        self._running_limit_s = running_limit_s
 
     def create(self, player_id: str) -> ScanJob:
         self.prune()
@@ -390,6 +401,15 @@ class ScanJobStore:
     def prune(self, now: float | None = None) -> None:
         """Drop finished jobs past the time limit, then the oldest finished ones over the cap."""
         now = time.monotonic() if now is None else now
+        if self._running_limit_s is not None:
+            for job in self._jobs.values():
+                if (
+                    job.finished_monotonic is None
+                    and now - job.created_monotonic > self._running_limit_s
+                ):
+                    job.fail(504, SCAN_TOO_LONG_DETAIL)
+                    # Kept for the usual time from now, so the client can still read why.
+                    job.finished_monotonic = now
         for job_id, job in list(self._jobs.items()):
             if job.finished_monotonic is not None and now - job.finished_monotonic > self._ttl_s:
                 del self._jobs[job_id]

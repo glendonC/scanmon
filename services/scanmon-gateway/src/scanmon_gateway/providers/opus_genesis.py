@@ -1296,8 +1296,14 @@ class OpusGenesisSynthesizer:
         speed: str | None = None,
         thinking: str | None = None,
         cache_ttl_1h: bool = False,
+        attempt_deadline_seconds: float = 90.0,
     ) -> None:
         """`effort`, `speed` and `thinking` left at None send the request as it always was.
+
+        `attempt_deadline_seconds` is the longest one attempt may run by the clock (one was
+        measured at 42 s). It is also the longest silence allowed inside the stream: how often
+        the API sends keep-alives while the model thinks is not documented, and a shorter
+        silence limit would turn a quiet stretch of thinking into a second, billed attempt.
 
         A value the model cannot take is dropped here with a warning, never sent: a refused
         request would fail the scan.
@@ -1331,6 +1337,7 @@ class OpusGenesisSynthesizer:
         self._speed = speed
         self._thinking = thinking
         self._cache_ttl_1h = cache_ttl_1h
+        self._attempt_deadline_seconds = float(attempt_deadline_seconds)
         self._endpoint_url = endpoint_url or anthropic_messages_url()
         self._timeout_seconds = timeout_seconds
         self._max_retries = max_retries
@@ -1492,7 +1499,8 @@ class OpusGenesisSynthesizer:
             client=None if self._transport is not None else _shared_client(self._timeout_seconds),
             on_text=_on_text,
             timing=timing,
-            request_timeout_seconds=self._timeout_seconds,
+            request_timeout_seconds=self._attempt_deadline_seconds,
+            attempt_deadline_seconds=self._attempt_deadline_seconds,
         )
         usage = body_json.get("usage", {}) or {}
         timing["total_ms"] = latency_ms

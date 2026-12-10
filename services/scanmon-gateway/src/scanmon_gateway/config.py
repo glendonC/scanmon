@@ -46,6 +46,12 @@ class GatewaySettings:
     # spec, instead of after the whole reply. Off until the game can take a body that is ready
     # before the creature has been revealed.
     early_body_build: bool = False
+    # Limits by the clock. One design attempt was measured at 42 s and a whole new-species scan
+    # at about 45 s; a stream that stalls but keeps sending keep-alives would otherwise never end.
+    genesis_attempt_timeout_s: float = 90.0
+    # A whole scan, from the photo being received. Past it the scan fails with a plain message
+    # and the player's place is given back.
+    scan_job_timeout_s: float = 180.0
     daily_budget_usd: float = 2.50
     db_backend: str = "sqlite"  # "sqlite" | "postgres"
     database_url: str | None = None
@@ -107,6 +113,8 @@ class GatewaySettings:
             genesis_cache_ttl=os.getenv("SCANMON_GENESIS_CACHE_TTL", "5m").strip().lower(),
             early_body_build=os.getenv("SCANMON_EARLY_BODY", "off").strip().lower()
             in {"1", "on", "true", "yes"},
+            genesis_attempt_timeout_s=float(os.getenv("SCANMON_GENESIS_ATTEMPT_TIMEOUT_S", "90")),
+            scan_job_timeout_s=float(os.getenv("SCANMON_SCAN_JOB_TIMEOUT_S", "180")),
             daily_budget_usd=float(os.getenv("SCANMON_DAILY_BUDGET_USD", "2.50")),
             db_backend=db_backend,
             database_url=database_url,

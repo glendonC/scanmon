@@ -669,6 +669,7 @@ async def _post_anthropic_messages(
     on_text: Callable[[str], None] | None = None,
     timing: dict[str, int] | None = None,
     request_timeout_seconds: float | None = None,
+    attempt_deadline_seconds: float | None = None,
 ) -> tuple[dict[str, Any], str | None, int]:
     """Shared hardened POST helper for Anthropic Messages API with effort-fallback and retry discipline.
 
@@ -677,7 +678,9 @@ async def _post_anthropic_messages(
     `client` is a long-lived connection pool to reuse; without one a client is made per call.
     `timing` receives `first_byte_ms` and `first_text_ms` for a streamed reply.
     `request_timeout_seconds` sets this call's own timeout on a shared `client`, whose default
-    was chosen by whichever call made it.
+    was chosen by whichever call made it. It limits the gap between two reads, and a stream
+    that keeps sending keep-alives never trips it, so `attempt_deadline_seconds` limits each
+    attempt by the clock: an attempt that runs past it is treated as a stream that broke.
     """
     headers = {
         "x-api-key": api_key,
@@ -696,16 +699,25 @@ async def _post_anthropic_messages(
     try:
         for attempt in range(max_retries + 1):
             try:
-                resp = await _send_messages_request(
-                    client,
-                    endpoint_url,
-                    headers,
-                    active_payload,
-                    on_text,
-                    t0,
-                    timing,
-                    request_timeout_seconds,
-                )
+                async with asyncio.timeout(attempt_deadline_seconds):
+                    resp = await _send_messages_request(
+                        client,
+                        endpoint_url,
+                        headers,
+                        active_payload,
+                        on_text,
+                        t0,
+                        timing,
+                        request_timeout_seconds,
+                    )
+            except TimeoutError as exc:
+                last_error = exc
+                if attempt < max_retries:
+                    await sleep_fn((0.4 * (2**attempt)) + rng.uniform(0.05, 0.25))
+                    continue
+                raise ProviderTransientError(
+                    f"Anthropic call ran past its {attempt_deadline_seconds} s limit"
+                ) from exc
             except _StreamInterrupted as exc:
                 last_error = exc
                 if attempt < max_retries:
@@ -907,8 +919,15 @@ async def _send_messages_request(
     request_timeout_seconds: float | None = None,
 ) -> _MessagesReply:
     """One attempt. A streamed 200 is folded back into the shape of a plain Messages reply."""
+    # The limit is on the gap between reads; connecting gets ten seconds at most.
     extra: dict[str, Any] = (
-        {} if request_timeout_seconds is None else {"timeout": request_timeout_seconds}
+        {}
+        if request_timeout_seconds is None
+        else {
+            "timeout": httpx.Timeout(
+                request_timeout_seconds, connect=min(10.0, request_timeout_seconds)
+            )
+        }
     )
     if on_text is None:
         resp = await client.post(endpoint_url, headers=headers, json=payload, **extra)

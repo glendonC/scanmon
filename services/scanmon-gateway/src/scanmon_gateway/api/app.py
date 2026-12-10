@@ -34,6 +34,7 @@ from scanmon_gateway import __version__
 from scanmon_gateway.api.join_web import create_join_web_router
 from scanmon_gateway.api.rooms import create_rooms_router
 from scanmon_gateway.api.scan_jobs import (
+    SCAN_TOO_LONG_DETAIL,
     ScanJob,
     ScanJobStore,
     known_species_preview,
@@ -377,6 +378,7 @@ def create_app(
             speed=cfg.genesis_speed or None,
             thinking=cfg.genesis_thinking or None,
             cache_ttl_1h=cfg.genesis_cache_ttl == "1h",
+            attempt_deadline_seconds=cfg.genesis_attempt_timeout_s,
         )
 
     model_calls_billed = anthropic_messages_url() == DEFAULT_ANTHROPIC_MESSAGES_URL and (
@@ -433,7 +435,7 @@ def create_app(
     in_flight_reserved_micro_usd = 0
     estimated_scan_reserve_micro_usd = 1_000  # Conservative $0.001 reserve per concurrent remote call
     # Scans the client polls for (x-scan-job: true). Tasks are held so they are not collected mid-run.
-    scan_jobs = ScanJobStore()
+    scan_jobs = ScanJobStore(running_limit_s=cfg.scan_job_timeout_s + 30.0)
     scan_job_tasks: set[asyncio.Task[None]] = set()
 
     app = FastAPI(
@@ -1393,15 +1395,25 @@ def create_app(
     async def _run_scan_job(job: ScanJob, scan_kwargs: dict[str, Any]) -> None:
         """Run a polled scan to its end. Every outcome lands in the job, never in a lost task."""
         try:
-            result = await _execute_scan(
-                **scan_kwargs,
-                on_stage=job.enter_stage,
-                on_seen=job.set_seen,
-                on_partial_seen=job.set_partial_seen,
-                on_mark=job.mark,
-                on_species_preview=job.set_species_preview,
-                on_species_body=job.set_species_body,
+            # The limit stops the scan where it stands; its `finally` blocks give the player's
+            # place and the reserved spend back.
+            result = await asyncio.wait_for(
+                _execute_scan(
+                    **scan_kwargs,
+                    on_stage=job.enter_stage,
+                    on_seen=job.set_seen,
+                    on_partial_seen=job.set_partial_seen,
+                    on_mark=job.mark,
+                    on_species_preview=job.set_species_preview,
+                    on_species_body=job.set_species_body,
+                ),
+                timeout=cfg.scan_job_timeout_s,
             )
+        except TimeoutError:
+            logging.getLogger("scanmon_gateway.scan_jobs").warning(
+                "scan job %s stopped after %.0f s", job.job_id, cfg.scan_job_timeout_s
+            )
+            job.fail(504, SCAN_TOO_LONG_DETAIL)
         except HTTPException as exc:
             job.fail(exc.status_code, exc.detail)
         except Exception:  # noqa: BLE001 - the client must be told, whatever went wrong
@@ -1498,7 +1510,14 @@ def create_app(
             task.add_done_callback(scan_job_tasks.discard)
             return JSONResponse(status_code=202, content=job.to_public())
 
-        payload = await _execute_scan(**scan_kwargs)
+        try:
+            payload = await asyncio.wait_for(
+                _execute_scan(**scan_kwargs), timeout=cfg.scan_job_timeout_s
+            )
+        except TimeoutError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=SCAN_TOO_LONG_DETAIL
+            ) from exc
         return JSONResponse(status_code=200, content=payload)
 
     @app.get("/v1/scans/jobs/{job_id}", dependencies=[Depends(verify_lan_auth)])

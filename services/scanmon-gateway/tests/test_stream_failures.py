@@ -3,11 +3,16 @@ which are not, what is charged, and how long it may run."""
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 
 import httpx
 import pytest
 
+from scanmon_gateway.api.app import create_app
+from scanmon_gateway.api.scan_jobs import ScanJobStore
+from scanmon_gateway.domain.species_growth import make_mock_shell_synthesizer
 from scanmon_gateway.providers.base import (
     ProviderAuthError,
     ProviderSchemaError,
@@ -15,11 +20,17 @@ from scanmon_gateway.providers.base import (
     SpendLimitReachedError,
 )
 from scanmon_gateway.providers.opus_genesis import OpusGenesisSynthesizer
+from tests.conftest import make_test_webp
 from tests.test_species_design_timing import (
+    BASE_URL,
     DESIGN_WIRE,
     GUITAR_AXES,
+    JOB_HEADERS,
+    GuitarVision,
     design_stream_events,
     guitar_ir,
+    make_settings,
+    poll_until,
     sse,
 )
 
@@ -132,3 +143,115 @@ async def test_an_error_that_will_not_pass_is_never_tried_again(kind, raised):
         await design_once(synth)
     assert len(seen) == 1
     assert slept == []
+
+
+# ---------------------------------------------------------------------------
+# A stream that never ends
+# ---------------------------------------------------------------------------
+
+
+class PingingForever(httpx.AsyncByteStream):
+    """A reply that starts, then only sends keep-alive pings: no read ever times out."""
+
+    def __init__(self, head: list[dict]) -> None:
+        self._head = head
+
+    async def __aiter__(self):
+        yield sse(self._head)
+        while True:
+            await asyncio.sleep(0.01)
+            yield sse([{"type": "ping"}])
+
+
+def stalling_transport(seen: list[dict]):
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            stream=PingingForever(design_stream_events(WHOLE_REPLY, finish=False)[:6]),
+            headers={"content-type": "text/event-stream"},
+        )
+
+    return httpx.MockTransport(handler)
+
+
+@pytest.mark.asyncio
+async def test_a_design_attempt_that_stalls_is_stopped_by_its_own_time_limit():
+    seen: list[dict] = []
+
+    async def no_sleep(_seconds: float) -> None:
+        return None
+
+    synth = OpusGenesisSynthesizer(
+        api_key="sk-ant-test-key",
+        transport=stalling_transport(seen),
+        sleep_fn=no_sleep,
+        attempt_deadline_seconds=0.15,
+    )
+    started = time.perf_counter()
+    with pytest.raises(ProviderTransientError):
+        # Without a limit of its own this call never returns; the outer wait is the test's net.
+        await asyncio.wait_for(design_once(synth), timeout=5.0)
+    assert time.perf_counter() - started < 3.0
+    assert 1 <= len(seen) <= 4
+
+
+@pytest.mark.asyncio
+async def test_a_scan_job_that_runs_past_its_limit_fails_cleanly_and_frees_the_player(tmp_path):
+    seen: list[dict] = []
+    app = create_app(
+        settings=make_settings(tmp_path, scan_job_timeout_s=0.3, daily_novel_scan_cap=1),
+        provider=GuitarVision(),
+        genesis_provider=OpusGenesisSynthesizer(
+            api_key="sk-ant-test-key",
+            transport=stalling_transport(seen),
+            attempt_deadline_seconds=60.0,
+        ),
+        shell_synthesizer=make_mock_shell_synthesizer(tmp_path / "shells"),
+    )
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url=BASE_URL) as client:
+        started = await client.post("/v1/scans", content=make_test_webp(), headers=JOB_HEADERS)
+        job_id = started.json()["job_id"]
+        done = await poll_until(client, job_id, lambda b: b["status"] != "running", limit=300)
+        assert done["status"] == "failed"
+        assert done["error"]["status_code"] == 504
+        assert "too long" in done["error"]["detail"]
+        assert done["result"] is None
+        # The player's place is free again: with a cap of one scan a day, a second photo is
+        # still taken (a place that was never given back would refuse it).
+        again = await client.post(
+            "/v1/scans", content=make_test_webp(fg_rgb=(40, 90, 200)), headers=JOB_HEADERS
+        )
+        assert again.status_code == 202
+        second = await poll_until(
+            client, again.json()["job_id"], lambda b: b["status"] != "running", limit=300
+        )
+        assert second["error"]["status_code"] == 504
+
+
+def test_a_running_job_older_than_the_limit_is_failed_and_later_dropped():
+    store = ScanJobStore(ttl_s=10.0, running_limit_s=30.0)
+    job = store.create("player_slow")
+    store.prune(now=job.created_monotonic + 29.0)
+    assert store.get(job.job_id).status == "running"
+    store.prune(now=job.created_monotonic + 31.0)
+    stale = store.get(job.job_id)
+    assert stale.status == "failed" and stale.error["status_code"] == 504
+    store.prune(now=stale.finished_monotonic + 11.0)
+    assert store.get(job.job_id) is None
+
+
+def test_both_time_limits_are_settings_with_defaults_above_the_measured_times(monkeypatch):
+    from scanmon_gateway.config import GatewaySettings
+
+    monkeypatch.delenv("SCANMON_GENESIS_ATTEMPT_TIMEOUT_S", raising=False)
+    monkeypatch.delenv("SCANMON_SCAN_JOB_TIMEOUT_S", raising=False)
+    plain = GatewaySettings.from_env()
+    # One design attempt was measured at 42 s, a whole new-species scan at about 45 s.
+    assert plain.genesis_attempt_timeout_s == 90.0
+    assert plain.scan_job_timeout_s == 180.0
+    monkeypatch.setenv("SCANMON_GENESIS_ATTEMPT_TIMEOUT_S", "60")
+    monkeypatch.setenv("SCANMON_SCAN_JOB_TIMEOUT_S", "120")
+    tuned = GatewaySettings.from_env()
+    assert (tuned.genesis_attempt_timeout_s, tuned.scan_job_timeout_s) == (60.0, 120.0)
