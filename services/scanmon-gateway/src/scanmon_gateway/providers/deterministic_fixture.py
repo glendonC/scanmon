@@ -3,12 +3,20 @@
 Computes real deterministic image features (256-bit perceptual hash, aspect ratio, dominant
 RGB->CIELAB palette, luma/contrast/specular/edge cues) from any supplied real image bytes
 via Pillow and compiles a strictly valid `scanmon.ir.v1` offline at $0 for automated CI & local dev.
+
+A delay switch (off by default) makes a read take as long as a real model call, so a load test
+has many scans in flight at once without spending anything. See `FixtureDelay`.
 """
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import math
+import os
 import time
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 
 from scanmon_gateway.domain.models import (
     AxisEstimate,
@@ -38,6 +46,62 @@ from scanmon_gateway.providers.base import (
 PROVIDER_LABEL = "EXPLICITLY_MOCKED_OFFLINE_FIXTURE"
 
 
+def photo_fraction(photo_hash_hex: str) -> float:
+    """A fixed number in [0, 1) for a photo, spread evenly whatever its hash looks like."""
+    digest = hashlib.sha256(photo_hash_hex.encode("ascii")).hexdigest()
+    return int(digest[:12], 16) / float(16**12)
+
+
+def _env_number(env: Mapping[str, str], name: str, default: float, low: float, high: float) -> float:
+    try:
+        value = float(env.get(name, "").strip() or default)
+    except ValueError:
+        return default
+    return max(low, min(high, value))
+
+
+@dataclass(frozen=True, slots=True)
+class FixtureDelay:
+    """How long a fixture read waits. All zero by default: the fixture answers at once.
+
+    Set by the environment, for load tests only:
+      SCANMON_FIXTURE_DELAY_MS       every read waits this long (a real vision call is about 4000)
+      SCANMON_FIXTURE_SLOW_SHARE     this share of photos (0 to 1) waits the slow time instead
+      SCANMON_FIXTURE_SLOW_DELAY_MS  the slow time (a real new species takes about 45000)
+      SCANMON_FIXTURE_DELAY_SPREAD   each wait varies by up to this share (0 to 1) either way
+    Which photos are slow, and by how much a wait varies, depends only on the photo's hash, so the
+    same photo always behaves the same and a load tool can tell beforehand.
+    """
+
+    delay_ms: int = 0
+    slow_delay_ms: int = 45_000
+    slow_share: float = 0.0
+    spread: float = 0.0
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> "FixtureDelay":
+        source = os.environ if env is None else env
+        return cls(
+            delay_ms=int(_env_number(source, "SCANMON_FIXTURE_DELAY_MS", 0, 0, 600_000)),
+            slow_delay_ms=int(
+                _env_number(source, "SCANMON_FIXTURE_SLOW_DELAY_MS", 45_000, 0, 600_000)
+            ),
+            slow_share=_env_number(source, "SCANMON_FIXTURE_SLOW_SHARE", 0.0, 0.0, 1.0),
+            spread=_env_number(source, "SCANMON_FIXTURE_DELAY_SPREAD", 0.0, 0.0, 1.0),
+        )
+
+    def takes_slow_path(self, photo_hash_hex: str) -> bool:
+        return self.slow_share > 0.0 and photo_fraction(photo_hash_hex) < self.slow_share
+
+    def delay_ms_for(self, photo_hash_hex: str) -> int:
+        base = self.slow_delay_ms if self.takes_slow_path(photo_hash_hex) else self.delay_ms
+        if base <= 0 or self.spread <= 0.0:
+            return max(0, base)
+        # A second, independent number for the same photo, mapped to -1..1.
+        swing = 2.0 * photo_fraction(photo_hash_hex + ":spread") - 1.0
+        return int(round(base * (1.0 + self.spread * swing)))
+
+
 def _mk_axis(value: float, confidence: float, basis: str, cues: list[str]) -> AxisEstimate:
     v = round(max(0.0, min(1.0, value)), 4)
     c = round(max(0.0, min(1.0, confidence)), 4)
@@ -63,6 +127,15 @@ class DeterministicFixtureVisionProvider:
     provider_name: str = PROVIDER_LABEL
     model_id: str = f"{PROVIDER_LABEL}:v1"
     is_mock: bool = True
+
+    def __init__(
+        self,
+        *,
+        delay: FixtureDelay | None = None,
+        sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        self._delay = delay if delay is not None else FixtureDelay.from_env()
+        self._sleep_fn = sleep_fn
 
     async def extract_ir(
         self,
@@ -362,6 +435,12 @@ class DeterministicFixtureVisionProvider:
             unknown_flags=["OFFLINE_FIXTURE_INFERENCE"],
         )
 
+        # Load test switch: wait as long as a real model call would (zero unless switched on).
+        took_slow_path = self._delay.takes_slow_path(precheck.pdq_hash_hex)
+        wait_ms = self._delay.delay_ms_for(precheck.pdq_hash_hex)
+        if wait_ms > 0:
+            await self._sleep_fn(wait_ms / 1000.0)
+
         latency_ms = int(round((time.perf_counter() - t0) * 1000))
         meta = ProviderMeta(
             provider_name=self.provider_name,
@@ -373,6 +452,6 @@ class DeterministicFixtureVisionProvider:
             cache_creation_tokens=0,
             cost_micro_usd=0,
             latency_ms=latency_ms,
-            request_id=f"fixture_{scan_id}",
+            request_id=f"fixture_slow_{scan_id}" if took_slow_path else f"fixture_{scan_id}",
         )
         return VisionToIRResult(ir=ir, meta=meta)
