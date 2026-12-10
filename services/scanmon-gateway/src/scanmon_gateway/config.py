@@ -1,0 +1,94 @@
+"""Configuration loading for Scanmon Gateway (strictly env-driven, zero bundled secrets)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+GATEWAY_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = GATEWAY_ROOT.parent.parent
+SCHEMAS_DIR = REPO_ROOT / "schemas"
+
+MAX_UPLOAD_BYTES = 262_144  # 256 KiB hard upload cap
+MAX_IMAGE_PIXELS = 1_000_000  # Decompression bomb ceiling
+EXPECTED_IMAGE_SIZE = (784, 784)  # 784x784 WebP = 784 Claude 28x28 visual tokens
+
+
+@dataclass(frozen=True, slots=True)
+class GatewaySettings:
+    """Runtime settings for the Scanmon Gateway."""
+
+    vision_provider: str = "fixture"
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-haiku-5-5"
+    daily_budget_usd: float = 2.50
+    db_backend: str = "sqlite"  # "sqlite" | "postgres"
+    database_url: str | None = None
+    db_path: Path = GATEWAY_ROOT / "data" / "scanmon.sqlite3"
+    blob_backend: str = "local"  # "local" | "s3"
+    blob_dir: Path = GATEWAY_ROOT / "data" / "blobs"
+    s3_bucket: str | None = None
+    s3_prefix: str = "scanmon"
+    s3_endpoint_url: str | None = None
+    s3_region: str = "auto"
+    shells_dir: Path = REPO_ROOT / "tools" / "creature-lab" / "outputs" / "shells"
+    async_shell_synthesis: bool = True
+    host: str = "127.0.0.1"
+    port: int = 8787
+    allow_lan: bool = False
+    lan_bearer_token: str | None = None
+    daily_novel_scan_cap: int = 12
+    require_exact_784: bool = True
+
+    @property
+    def daily_budget_micro_usd(self) -> int:
+        return int(round(self.daily_budget_usd * 1_000_000))
+
+    @classmethod
+    def from_env(cls) -> "GatewaySettings":
+        db_raw = os.getenv("SCANMON_DB_PATH", "data/scanmon.sqlite3")
+        blob_raw = os.getenv("SCANMON_BLOB_DIR", "data/blobs")
+        shells_raw = os.getenv("SCANMON_SHELLS_DIR", "")
+        db_path = Path(db_raw) if Path(db_raw).is_absolute() else (GATEWAY_ROOT / db_raw)
+        blob_dir = Path(blob_raw) if Path(blob_raw).is_absolute() else (GATEWAY_ROOT / blob_raw)
+        shells_dir = (
+            (Path(shells_raw) if Path(shells_raw).is_absolute() else (REPO_ROOT / shells_raw))
+            if shells_raw.strip()
+            else (REPO_ROOT / "tools" / "creature-lab" / "outputs" / "shells")
+        )
+
+        api_key = os.getenv("ANTHROPIC_API_KEY") or None
+        provider = os.getenv("SCANMON_VISION_PROVIDER")
+        if not provider:
+            provider = "anthropic" if api_key else "fixture"
+
+        db_backend = os.getenv("SCANMON_DB_BACKEND", "sqlite").strip().lower()
+        database_url = os.getenv("SCANMON_DATABASE_URL") or None
+        blob_backend = os.getenv("SCANMON_BLOB_BACKEND", "local").strip().lower()
+
+        return cls(
+            vision_provider=provider.strip().lower(),
+            anthropic_api_key=api_key,
+            anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5").strip(),
+            daily_budget_usd=float(os.getenv("SCANMON_DAILY_BUDGET_USD", "2.50")),
+            db_backend=db_backend,
+            database_url=database_url,
+            db_path=db_path,
+            blob_backend=blob_backend,
+            blob_dir=blob_dir,
+            s3_bucket=os.getenv("SCANMON_S3_BUCKET") or None,
+            s3_prefix=os.getenv("SCANMON_S3_PREFIX", "scanmon").strip(),
+            s3_endpoint_url=os.getenv("SCANMON_S3_ENDPOINT_URL") or None,
+            s3_region=os.getenv("SCANMON_S3_REGION", "auto").strip(),
+            shells_dir=shells_dir,
+            async_shell_synthesis=os.getenv("SCANMON_ASYNC_SHELL_SYNTHESIS", "1").strip()
+            not in {"0", "false", "no"},
+            host=os.getenv("SCANMON_HOST", "127.0.0.1").strip(),
+            port=int(os.getenv("SCANMON_PORT", "8787")),
+            allow_lan=os.getenv("SCANMON_ALLOW_LAN", "0").strip() in {"1", "true", "yes"},
+            lan_bearer_token=os.getenv("SCANMON_LAN_TOKEN") or None,
+            daily_novel_scan_cap=int(os.getenv("SCANMON_DAILY_NOVEL_SCAN_CAP", "12")),
+            require_exact_784=os.getenv("SCANMON_REQUIRE_EXACT_784", "1").strip()
+            not in {"0", "false", "no"},
+        )
