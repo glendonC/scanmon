@@ -347,7 +347,8 @@ func _measure_tick_cost() -> void:
 	var moving: Dictionary = await _time_ticks(300)
 	ScanCls.auto_capture = was_auto
 	print("[CAPTURE-STAGE] measured: one frame of the camera stage costs %.0f us of script on average (worst %d us) over 300 frames with the ring drawn; with the drawn test picture moving %.0f us (worst %d us); a probe comes back %.1f frames after it is asked for (%d probes)" % [float(rest["mean"]), int(rest["worst"]), float(moving["mean"]), int(moving["worst"]), float(rest["latency"]), int(rest["probes"])])
-	_check(float(rest["mean"]) < 300.0, "the stage costs under 0.3 ms of script per frame (%.0f us)" % float(rest["mean"]))
+	print("[CAPTURE-STAGE] measured: drawing the overlay (marks, runs, ring, brackets, plates) costs %.0f us of script per frame on average (worst %d us) with the ring filling" % [float(rest["draw_mean"]), int(rest["draw_worst"])])
+	_check(float(rest["mean"]) + float(rest["draw_mean"]) < 600.0, "the stage costs under 0.6 ms of script per frame, tick and draw together (%.0f us)" % (float(rest["mean"]) + float(rest["draw_mean"])))
 	_check(int(rest["probes"]) >= 20, "probes kept arriving from the GPU (%d in 300 frames)" % int(rest["probes"]))
 
 
@@ -356,6 +357,9 @@ func _time_ticks(n: int) -> Dictionary:
 	var cam: Node = _scan.call("get_camera")
 	var total: int = 0
 	var worst: int = 0
+	var draw_total: int = 0
+	var draw_worst: int = 0
+	var view: Control = _scan.call("get_capture_view")
 	var req_frame: int = -1
 	var lat_sum: int = 0
 	var lat_n: int = 0
@@ -376,8 +380,11 @@ func _time_ticks(n: int) -> Dictionary:
 		if req_frame < 0 and bool(cam.get("_probe_sink").get("pending")):
 			req_frame = i
 		await _wait(1)
+		var drawn: int = int(view.get("last_draw_usec"))
+		draw_total += drawn
+		draw_worst = maxi(draw_worst, drawn)
 	_scan.set_process(true)
-	return {"mean": float(total) / float(n), "worst": worst, "latency": float(lat_sum) / float(maxi(1, lat_n)), "probes": lat_n}
+	return {"mean": float(total) / float(n), "worst": worst, "draw_mean": float(draw_total) / float(n), "draw_worst": draw_worst, "latency": float(lat_sum) / float(maxi(1, lat_n)), "probes": lat_n}
 
 
 func _measure_manual_shutter() -> void:

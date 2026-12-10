@@ -48,6 +48,8 @@ var mirrored: bool = true
 var lock_progress: float = 0.0
 ## A problem prompt (too dark, moving) shows the amber pip instead of the signal one.
 var prompt_is_problem: bool = false
+## How long the last draw of this overlay took, in microseconds (for the cost measurement).
+var last_draw_usec: int = 0
 
 var _subject: Rect2 = Rect2(0.0, 0.0, 1.0, 1.0)
 var _box: Rect2 = Rect2()
@@ -265,6 +267,12 @@ func _target_box(live: Rect2) -> Rect2:
 # Drawing
 # =============================================================================
 func _draw() -> void:
+	var t0: int = Time.get_ticks_usec()
+	_paint()
+	last_draw_usec = Time.get_ticks_usec() - t0
+
+
+func _paint() -> void:
 	if size.x < 120.0 or size.y < 160.0:
 		return
 	var live := get_live_rect()
