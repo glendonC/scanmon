@@ -12,6 +12,7 @@ const MainCtrlCls = preload("res://scenes/main_controller.gd")
 const HUDCls = preload("res://ui/hud.gd")
 const CombatOverlayCls = preload("res://ui/combat_feedback_overlay.gd")
 const CoopBossCls = preload("res://combat/coop_boss_controller.gd")
+const DS = preload("res://ui/design_system.gd")
 
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
 const ZONE_KEYS: Array[String] = ["top_left", "top_center", "bottom_left", "bottom_center", "bottom_right", "world"]
@@ -139,6 +140,19 @@ func _assert_zone_law(zones: Dictionary, vp: Vector2, label: String, expect_comp
 	_assert(hits.is_empty(), "%s: zero rect intersections across zones (%s)" % [label, ", ".join(PackedStringArray(hits))])
 
 
+func _assert_zone_budget(zones: Dictionary, vp: Vector2, label: String) -> void:
+	## Every HUD widget stays inside the system's budget rect for its zone.
+	var budget: Dictionary = DS.hud_zone_rects(vp)
+	for k in ["top_left", "top_center", "bottom_left", "bottom_right"]:
+		for r_v in zones.get(k, []):
+			var r: Rect2 = r_v
+			_assert((budget[k] as Rect2).grow(0.5).encloses(r), "%s: %s rect %s stays inside the zone budget %s" % [label, k, r, budget[k]])
+	if not (zones.get("bottom_center", []) as Array).is_empty():
+		var dock_u: Rect2 = _zone_union(zones["bottom_center"])
+		var bc: Rect2 = budget["bottom_center"]
+		_assert(dock_u.position.x >= bc.position.x - 0.5 and dock_u.end.x <= bc.end.x + 0.5 and dock_u.end.y <= bc.end.y + 0.5, "%s: the dock %s stays inside the bottom-center budget %s" % [label, dock_u, bc])
+
+
 func _boss_state(active: bool, staggered: bool = false) -> Dictionary:
 	return {
 		"active": active,
@@ -190,12 +204,14 @@ func _test_standalone_hud_arbiter_and_dock() -> void:
 		hud.clear_companion_whisper()
 		_assert(hud.get_top_center_occupant() == "compass", "%s idle: top-center occupant is the compass (got '%s')" % [tag, hud.get_top_center_occupant()])
 		_assert_zone_law(hud.get_zone_rects(), vp, "%s idle" % tag)
+		_assert_zone_budget(hud.get_zone_rects(), vp, "%s idle" % tag)
 
 		# --- Worst case bottom row: creature mode (most tiles) plus a long prompt ---
 		hud.set_control_mode("synchro")
 		hud.show_companion_whisper(LONG_PROMPT, "TAB", "calm", 9.0, "open_director")
 		_assert(bool(hud.get_contextual_prompt().get("visible", false)), "%s: contextual prompt shows a Lumi line" % tag)
 		_assert_zone_law(hud.get_zone_rects(), vp, "%s synchro + long prompt" % tag)
+		_assert_zone_budget(hud.get_zone_rects(), vp, "%s synchro + long prompt" % tag)
 		hud.set_control_mode("trainer")
 
 		# --- Alert outranks the compass ---
@@ -215,12 +231,13 @@ func _test_standalone_hud_arbiter_and_dock() -> void:
 		_assert(hud.get_top_center_occupant() == "boss", "%s boss: top-center occupant is the boss header (got '%s')" % [tag, hud.get_top_center_occupant()])
 		var zones_boss: Dictionary = hud.get_zone_rects()
 		_assert_zone_law(zones_boss, vp, "%s boss" % tag)
+		_assert_zone_budget(zones_boss, vp, "%s boss" % tag)
 		if (zones_boss.get("top_center", []) as Array).size() == 1:
 			var hr: Rect2 = zones_boss["top_center"][0]
 			_assert(hr.size.y <= HUDCls.BOSS_HEADER_MAX_H + 0.01, "%s boss: header height %.1f <= cap %.1f" % [tag, hr.size.y, HUDCls.BOSS_HEADER_MAX_H])
-			_assert(HUDCls.BOSS_HEADER_MAX_H <= 84.0, "%s boss: header cap is at most 84 px" % tag)
-			_assert(hr.position.y <= 16.0, "%s boss: header hugs the top edge (y=%.1f)" % [tag, hr.position.y])
-			_assert(hr.end.y <= vp.y * 0.14, "%s boss: header ends above the boss's face band (end y=%.1f)" % [tag, hr.end.y])
+			_assert(is_equal_approx(HUDCls.BOSS_HEADER_MAX_H, DS.BOSS_HEADER.y), "%s boss: header cap is the system boss header height" % tag)
+			_assert(is_equal_approx(hr.position.y, float(DS.MARGIN)), "%s boss: header sits on the top margin (y=%.1f)" % [tag, hr.position.y])
+			_assert(hr.size.x <= DS.BOSS_HEADER.x + 0.01 and hr.end.y <= vp.y * 0.16, "%s boss: header stays inside the top-center budget (%s)" % [tag, hr])
 		_assert(not hud.get_active_priority_banner().is_empty(), "%s boss: a suppressed alert stays actionable by key" % tag)
 
 		# --- Staggered boss keeps the same slim band ---
@@ -265,15 +282,20 @@ func _test_standalone_hud_arbiter_and_dock() -> void:
 		_assert(tiles.size() == want, "Dock (%s) shows %d tiles (got %d)" % [mode, want, tiles.size()])
 		var switch_count: int = 0
 		var sizes_equal: bool = true
+		var wide_count: int = 0
 		var shapes_equal: bool = true
 		for t in tiles:
 			if String(t.tile_kind) == "mode_switch":
 				switch_count += 1
-			if tiles[0].size.distance_to(t.size) > 0.01:
-				sizes_equal = false
+			if t.size.distance_to(DS.DOCK_TILE) > 0.01:
+				if t.size.distance_to(DS.DOCK_SWAP_TILE) <= 0.01 and String(t.tile_kind) == "mode_switch":
+					wide_count += 1
+				else:
+					sizes_equal = false
 			if String(t.get_shape_id()) != String(tiles[0].get_shape_id()):
 				shapes_equal = false
-		_assert(sizes_equal, "Dock (%s): all tiles share one size" % mode)
+		_assert(sizes_equal, "Dock (%s): every tile is the system dock tile, the swap tile being the one wide member" % mode)
+		_assert(wide_count == (1 if mode == "trainer" else 0), "Dock (%s): only the trainer swap tile is wide (got %d)" % [mode, wide_count])
 		_assert(shapes_equal, "Dock (%s): all tiles share one shape" % mode)
 		_assert(switch_count == 1, "Dock (%s): the mode switch is one tile of the same family (got %d)" % [mode, switch_count])
 		var row_ok: bool = true
@@ -294,6 +316,18 @@ func _test_standalone_hud_arbiter_and_dock() -> void:
 		_assert(toggles[0] == 1, "Pressing the mode switch tile emits toggle_control_mode_pressed")
 	for legacy in ["SynchroReturnChip", "MedallionPrimary", "MedallionCore1", "MedallionSignature", "LumiTriggerPill", "InteractPromptBadge", "SkewedRivalPlate", "PriorityEventBanner"]:
 		_assert(hud.find_child(legacy, true, false) == null, "Legacy widget '%s' is gone from the HUD tree" % legacy)
+
+	# --- Text fitting and key hints: no bracket keys, no clipped words ---
+	var hint: Dictionary = HUDCls.split_key_hint("[F] TALK · MAYA")
+	_assert(String(hint.get("key", "")) == "F" and String(hint.get("text", "")) == "TALK · MAYA", "split_key_hint lifts the key out of a bracket hint (%s)" % str(hint))
+	_assert(HUDCls.strip_key_brackets("Press [TAB] for every command.") == "Press TAB for every command.", "strip_key_brackets leaves plain key names")
+	var fitted: String = HUDCls.fit_text("ARCH HARMONIC RESONATOR OF WASHINGTON SQUARE", DS.Type.LABEL, 120.0)
+	_assert(fitted.ends_with("…") and DS.text_size(fitted, DS.Type.LABEL).x <= 120.5, "fit_text ends an over-long label with an ellipsis inside its width ('%s')" % fitted)
+	_assert(HUDCls.fit_text("MAYA", DS.Type.LABEL, 120.0) == "MAYA", "fit_text leaves a label that fits untouched")
+	hud.show_toast("PRESS [Q] TO SEND OUT", 2.0)
+	var tick: Dictionary = hud.get_ticker_state()
+	_assert(bool(tick.get("is_event", false)) and not String(tick.get("line", "")).contains("["), "The ticker shows an event without bracket keys ('%s')" % String(tick.get("line", "")))
+	_assert((hud.get_zone_rects()["bottom_left"] as Array).size() == 1, "The bottom-left zone holds one ticker line")
 
 	# --- Idle widgets stay out of _process ---
 	var busy: Array[String] = []
@@ -338,18 +372,19 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 		ov.free()
 		return
 
-	_assert(CombatOverlayCls.get_world_marker_tier(6.0) == "near", "Marker LOD: under 10 m is 'near'")
-	_assert(CombatOverlayCls.get_world_marker_tier(15.0) == "mid", "Marker LOD: 10 to 22 m is 'mid'")
-	_assert(CombatOverlayCls.get_world_marker_tier(30.0) == "far", "Marker LOD: 22 to 52 m is 'far'")
-	_assert(CombatOverlayCls.get_world_marker_tier(60.0) == "hidden", "Marker LOD: beyond 52 m is hidden")
-	_assert(CombatOverlayCls.MARKER_CAP_NEAR <= 3 and CombatOverlayCls.MARKER_CAP_TEXT <= 6 and CombatOverlayCls.MARKER_CAP_TOTAL <= 14, "Marker caps are restrained (near <= 3, text <= 6, total <= 14)")
+	_assert(CombatOverlayCls.get_world_marker_tier(6.0) == "near", "Marker LOD: up to 12 m is 'near'")
+	_assert(CombatOverlayCls.get_world_marker_tier(15.0) == "mid", "Marker LOD: 12 to 30 m is 'mid'")
+	_assert(CombatOverlayCls.get_world_marker_tier(45.0) == "far", "Marker LOD: 30 to 60 m is 'far'")
+	_assert(CombatOverlayCls.get_world_marker_tier(70.0) == "hidden", "Marker LOD: beyond 60 m is hidden")
+	_assert(DS.TAG_CAP_NEAR == 3 and DS.TAG_CAP_MID == 5 and DS.TAG_CAP_FAR == 8, "Marker caps come from the system (near 3, mid 5, far 8)")
+	var cap_total: int = DS.TAG_CAP_NEAR + DS.TAG_CAP_MID + DS.TAG_CAP_FAR
 
 	var vp := Vector2(1280.0, 800.0)
 	# A small uncrowded set keeps its natural tiers.
 	var sparse: Array[Dictionary] = [
 		{"id": "maya", "title": "MAYA · SHUTTERHOP", "world_pos": Vector3.ZERO, "distance_m": 6.0, "screen_pos_override": Vector2(400.0, 380.0)},
 		{"id": "devon", "title": "DEVON · LACELOPE", "world_pos": Vector3.ZERO, "distance_m": 15.0, "screen_pos_override": Vector2(700.0, 360.0)},
-		{"id": "clara", "title": "CLARA · VERDELUME", "world_pos": Vector3.ZERO, "distance_m": 30.0, "screen_pos_override": Vector2(950.0, 340.0)},
+		{"id": "clara", "title": "CLARA · VERDELUME", "world_pos": Vector3.ZERO, "distance_m": 40.0, "screen_pos_override": Vector2(950.0, 340.0)},
 		{"id": "omar", "title": "OMAR · KILNMUG", "world_pos": Vector3.ZERO, "distance_m": 70.0, "screen_pos_override": Vector2(1000.0, 300.0)},
 	]
 	ov.set_combatant_markers([], Vector3.ZERO)
@@ -388,18 +423,19 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 	for res in RESOLUTIONS:
 		var lays: Array = ov.get_world_marker_layouts(res)
 		var near_n: int = 0
-		var text_n: int = 0
+		var mid_n: int = 0
 		var text_rects: Array[Rect2] = []
 		for lay in lays:
 			var tier: String = String(lay["tier"])
 			if tier == "near":
 				near_n += 1
+			if tier == "mid":
+				mid_n += 1
 			if tier == "near" or tier == "mid":
-				text_n += 1
 				text_rects.append(lay["rect"] as Rect2)
-		_assert(near_n <= CombatOverlayCls.MARKER_CAP_NEAR, "Crowd %s: near markers %d <= cap %d" % [res, near_n, CombatOverlayCls.MARKER_CAP_NEAR])
-		_assert(text_n <= CombatOverlayCls.MARKER_CAP_TEXT, "Crowd %s: text markers %d <= cap %d" % [res, text_n, CombatOverlayCls.MARKER_CAP_TEXT])
-		_assert(lays.size() <= CombatOverlayCls.MARKER_CAP_TOTAL, "Crowd %s: total markers %d <= cap %d" % [res, lays.size(), CombatOverlayCls.MARKER_CAP_TOTAL])
+		_assert(near_n <= DS.TAG_CAP_NEAR, "Crowd %s: near markers %d <= cap %d" % [res, near_n, DS.TAG_CAP_NEAR])
+		_assert(mid_n <= DS.TAG_CAP_MID, "Crowd %s: mid markers %d <= cap %d" % [res, mid_n, DS.TAG_CAP_MID])
+		_assert(lays.size() - near_n - mid_n <= DS.TAG_CAP_FAR and lays.size() <= cap_total, "Crowd %s: far markers and total %d stay inside the caps" % [res, lays.size()])
 		var overlaps: int = 0
 		for a in range(text_rects.size()):
 			for b in range(a + 1, text_rects.size()):
@@ -407,7 +443,7 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 					overlaps += 1
 		_assert(overlaps == 0, "Crowd %s: zero overlapping text markers (got %d)" % [res, overlaps])
 	var audit: Dictionary = ov.get_world_marker_audit(vp)
-	_assert(int(audit.get("total", 99)) <= CombatOverlayCls.MARKER_CAP_TOTAL and int(audit.get("candidates", 0)) >= 30, "Marker audit reports candidates and capped total (%s)" % str(audit))
+	_assert(int(audit.get("total", 99)) <= cap_total and int(audit.get("candidates", 0)) >= 30, "Marker audit reports candidates and capped total (%s)" % str(audit))
 	var has_enemy_text: bool = false
 	for lay in ov.get_world_marker_layouts(vp):
 		if String(lay["kind"]) == "enemy" and String(lay["tier"]) != "far":
@@ -487,6 +523,57 @@ func _test_world_marker_lod_caps_and_focus_dedupe() -> void:
 		bare_anchor.free()
 		root.remove_child(stag_target)
 		stag_target.free()
+
+	# World labels end in an ellipsis, never a cut word.
+	ov.set_combatant_markers([], Vector3.ZERO)
+	ov.set_world_label_targets([{"id": "long", "title": "Arch Harmonic Resonator Of Washington Square", "kind": "prop", "world_pos": Vector3.ZERO, "distance_m": 5.0, "screen_pos_override": Vector2(640.0, 400.0)}], Vector3.ZERO)
+	var long_lays: Array = ov.get_world_marker_layouts(vp)
+	_assert(long_lays.size() == 1 and String(long_lays[0]["label"]).ends_with("…") and (long_lays[0]["rect"] as Rect2).size.x <= 200.5, "An over-long world label is fitted with an ellipsis inside the 200 px plate")
+	ov.set_world_label_targets([], Vector3.ZERO)
+
+	# One feedback slot: callouts queue behind each other, a timed prompt outranks them.
+	ov.reset_combat_state()
+	for i in range(6):
+		ov.spawn_damage_popup(Vector3.ZERO, 10 + i, "reaction", "ARC CHAIN %d" % i)
+	_assert(ov.get_active_status_banner_count() == 1, "Six callouts at once still show one feedback slot")
+	_assert(int(ov.get_callout_state()["queued"]) <= CombatOverlayCls.CALLOUT_QUEUE_MAX, "The callout queue is bounded")
+	var slot_rects: Array = ov.get_zone_rects(vp)["bottom_center"]
+	_assert(slot_rects.size() == 1, "The feedback slot is one rect over the dock (got %d)" % slot_rects.size())
+	if slot_rects.size() == 1:
+		var sr: Rect2 = slot_rects[0]
+		var dock_budget: Rect2 = DS.hud_zone_rects(vp)["bottom_center"]
+		_assert(absf(sr.get_center().x - vp.x * 0.5) <= 1.0 and sr.size.x <= dock_budget.size.x and sr.end.y <= dock_budget.position.y - 8.0, "The feedback slot is centered above the dock, no wider than it (%s)" % sr)
+	ov.show_action_prompt("THERMAL SHOCKWAVE · DODGE", "SPACE", 1.2)
+	var slot_now: Array[Dictionary] = ov.get_popup_screen_rects(vp)
+	_assert(not slot_now.is_empty() and String(slot_now[0]["text"]) == "THERMAL SHOCKWAVE · DODGE" and String(ov.get_action_prompt().get("key", "")) == "SPACE", "A timed action prompt takes the feedback slot with its key")
+	_assert(ov.get_active_status_banner_count() == 1, "The action prompt replaces the callout instead of stacking")
+	ov.step_overlay(1.3)
+	_assert(not bool(ov.get_action_prompt().get("active", true)), "The action prompt clears when its window ends")
+	ov.reset_combat_state()
+	for i in range(8):
+		ov.spawn_damage_popup(Vector3.ZERO, 5 + i, "normal", "")
+	_assert(ov.get_active_popup_count() == CombatOverlayCls.NUMBER_CAP, "Damage numbers are capped at %d (got %d)" % [CombatOverlayCls.NUMBER_CAP, ov.get_active_popup_count()])
+	var num_overlaps: int = 0
+	var num_rects: Array[Dictionary] = ov.get_popup_screen_rects(vp)
+	for a in range(num_rects.size()):
+		for b in range(a + 1, num_rects.size()):
+			if (num_rects[a]["rect"] as Rect2).intersects(num_rects[b]["rect"] as Rect2):
+				num_overlaps += 1
+	_assert(num_overlaps == 0, "Damage numbers never overlap each other (got %d)" % num_overlaps)
+	ov.reset_combat_state()
+
+	# The interact cue is suppressed during a fight.
+	ov.set_world_label_targets(sparse, Vector3.ZERO)
+	ov.set_interact_focus_target({"id": "maya", "title": "TALK · MAYA", "action_key": "F", "world_pos": Vector3.ZERO, "height_m": 1.68})
+	ov.set_combat_engaged(true)
+	_assert(ov.get_interact_cue_count() == 0, "No interact cue while a fight is on")
+	var fight_ids: Array[String] = []
+	for lay in ov.get_world_marker_layouts(vp):
+		fight_ids.append(String(lay["id"]))
+	_assert(fight_ids.has("maya"), "With the cue suppressed, the target keeps its nametag")
+	ov.set_combat_engaged(false)
+	_assert(ov.get_interact_cue_count() == 1, "The interact cue returns when the fight ends")
+	ov.clear_interact_focus_target()
 
 	root.remove_child(ov)
 	ov.free()
@@ -585,7 +672,7 @@ func _test_main_integration() -> void:
 		var zones: Dictionary = main.get_play_hud_zone_rects(vp)
 		_assert_zone_law(zones, vp, "%s boss" % tag)
 		if (zones.get("top_center", []) as Array).size() == 1:
-			_assert((zones["top_center"][0] as Rect2).size.y <= 84.01, "%s boss: header height within the 84 px cap" % tag)
+			_assert((zones["top_center"][0] as Rect2).size.y <= DS.BOSS_HEADER.y + 0.01, "%s boss: header height within the system boss header" % tag)
 	var hstrs: Dictionary = main.hud.get_encounter_header().get_display_strings()
 	_assert(String(hstrs.get("name", "")) == "BOILER-HYDRANT LEVIATHAN", "Boss header is fed by the live boss (name '%s')" % String(hstrs.get("name", "")))
 	var wp_ids: Array = main.hud.get_encounter_header().get_weakpoint_ids()

@@ -782,7 +782,7 @@ func _test_design_system_v2_hud_non_overlap_and_allies_badge() -> void:
 		_assert((zones["top_center"] as Array).size() == 1, "Viewport %s: the raid header is the only top-center occupant" % [vp])
 		var boss_rect: Rect2 = zones["top_center"][0]
 		_assert(
-			boss_rect.position.y <= 16.0 and boss_rect.size.y <= HUDCls.BOSS_HEADER_MAX_H,
+			boss_rect.position.y <= 24.0 and boss_rect.size.y <= HUDCls.BOSS_HEADER_MAX_H,
 			"Viewport %s: raid header is a slim top band (y=%.1f, h=%.1f)" % [vp, boss_rect.position.y, boss_rect.size.y]
 		)
 		var center_x: float = boss_rect.position.x + boss_rect.size.x * 0.5
@@ -793,8 +793,8 @@ func _test_design_system_v2_hud_non_overlap_and_allies_badge() -> void:
 			if boss_rect.intersects(r_v as Rect2):
 				squad_hits += 1
 		_assert(squad_hits == 0, "Viewport %s: ZERO overlap with the top-left squad" % [vp])
-		# CombatFeedbackOverlay headline popup band starts at POPUP_HEADLINE_MIN_Y.
-		var popup_band_rect := Rect2(Vector2(vp.x * 0.5 - 220.0, CombatOverlayCls.POPUP_HEADLINE_MIN_Y), Vector2(440.0, 48.0))
+		# CombatFeedbackOverlay damage numbers never rise above NUMBER_MIN_Y.
+		var popup_band_rect := Rect2(Vector2(vp.x * 0.5 - 220.0, CombatOverlayCls.NUMBER_MIN_Y), Vector2(440.0, 48.0))
 		_assert(not boss_rect.intersects(popup_band_rect), "Viewport %s: ZERO overlap with CombatFeedbackOverlay Popups (y >= 204)" % [vp])
 
 	boss.despawn_boss()

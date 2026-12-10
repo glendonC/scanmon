@@ -183,7 +183,7 @@ func _test_lane1_hud_dock_portraits_and_combat_cap() -> void:
 	var overlay: CombatOverlayCls = CombatOverlayCls.new()
 	root.add_child(overlay)
 	overlay.size = Vector2(1280.0, 800.0)
-	_assert(not overlay.show_style_rank_box, "CombatFeedbackOverlay hides confusing right-side S+ Style box by default")
+	_assert((overlay.get_zone_rects(Vector2(1280.0, 800.0))["bottom_right"] as Array).is_empty() and not ("show_style_rank_box" in overlay), "CombatFeedbackOverlay has no right-side style box")
 	var p0 := Vector3(0.0, 1.0, -4.0)
 	overlay.spawn_damage_popup(p0, 0, "break", "COHERENCE BREAK!!")
 	overlay.spawn_damage_popup(p0, 18, "reaction", "ARC CHAIN X1!")

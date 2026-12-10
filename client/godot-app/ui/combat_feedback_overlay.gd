@@ -1,93 +1,112 @@
+# ui-system: unified
 class_name CombatFeedbackOverlay
 extends Control
-## AAA Real-Time Combat Feedback Overlay (Godot 4.7.2 Mobile).
+## World overlays and combat feedback for the Play HUD, drawn through ScanmonDS.
 ##
-## Zero-clutter, zero-allocation custom-drawn HUD overlay matching ScanmonUIKit Geist / Geist Mono:
-##   1. 3D-Projected Floating Damage & Elemental Reaction Popups with BACK_OUT scale pop
-##   2. Floating Right-Mid ZZZ / DMC Style Rank (D -> C -> B -> A -> S -> S+) & Combo Gauge
-##      (completely invisible during calm exploration; slides in on combat contact!)
-##   3. Perfect Dodge Optical Cyan Edge Vignette Flash (0.42s) + Centered `COUNTER [J]` Banner
-##   4. Rotating Geometric 3D Lock-On Target Reticle with live Telegraph / Stagger color cues!
+##  - World markers: one nametag component in three distance tiers with hard caps, one
+##    interact chip, one tracked-objective marker. Nothing draws under a HUD zone.
+##  - One feedback slot above the action dock. By priority it carries the duel result, the
+##    counter window, a timed action prompt (the dodge call), then queued combat callouts.
+##  - Damage numbers: small numeral plates at the hit, four at most.
+##  - Lock-on: square corner brackets on the target.
+##
+## Custom drawn, no child nodes. It redraws only while something on it is live.
 
-const UIKit = preload("res://ui/ui_theme_kit.gd")
-const LabelRepulsion = preload("res://ui/label_repulsion_solver.gd")
+const DS = preload("res://ui/design_system.gd")
 
 signal style_rank_changed(new_rank: String, combo_hits: int, style_score: float)
 signal side_event_pushed(title: String, value: String)
 signal combo_expired(final_hits: int, max_rank: String)
 
-const MAX_POPUPS: int = 28
 const COMBO_DECAY_DURATION_S: float = 4.6
-const PERFECT_DODGE_FLASH_S: float = 0.42
 const VICTORY_BANNER_DURATION_S: float = 3.2
 const TAG_IN_FLASH_DURATION_S: float = 0.45
-const POPUP_PILL_MIN_Y: float = 142.0
-const POPUP_HEADLINE_MIN_Y: float = 204.0
-const POPUP_NORMAL_MIN_Y: float = 188.0
-const POPUP_ARC_GRAVITY_PX: float = 215.0
-# World markers: three tiers by distance, then hard caps on what may show at once.
-const MARKER_NEAR_MAX_M: float = 10.0
-const MARKER_MID_MAX_M: float = 22.0
-const MARKER_FAR_MAX_M: float = 52.0
-const MARKER_CAP_NEAR: int = 3   # plates with a detail row
-const MARKER_CAP_TEXT: int = 6   # every marker that carries text (near plus mid)
-const MARKER_CAP_TOTAL: int = 14  # text markers plus far pips
+
+# Damage numbers
+const NUMBER_POOL: int = 8
+const NUMBER_CAP: int = 4
+const NUMBER_LIFE_S: float = 0.72
+const NUMBER_RISE_PX: float = 26.0
+const NUMBER_MIN_Y: float = 160.0
+
+# The one feedback slot
+const SLOT_NONE: int = 0
+const SLOT_RESULT: int = 1
+const SLOT_COUNTER: int = 2
+const SLOT_PROMPT: int = 3
+const SLOT_CALLOUT: int = 4
+const SLOT_H: float = 28.0
+const SLOT_MAX_W: float = 416.0
+const SLOT_DOCK_GAP: float = 28.0
+const RESULT_SIZE: Vector2 = Vector2(416.0, 48.0)
+const CALLOUT_LIFE_S: float = 1.4
+const CALLOUT_MIN_SHOW_S: float = 0.5
+const CALLOUT_QUEUE_MAX: int = 3
+
+# World markers
 const MARKER_PAD: float = 6.0
-const MARKER_KIND_RANK: Dictionary = {"enemy": 60, "ally": 50, "trainer": 40, "wild": 30, "portal": 20, "prop": 10}
+const KEEPOUT_PAD: float = 16.0
+const EDGE_PAD: float = 8.0
+const NAME_MAX_W_NEAR: float = 168.0
+const NAME_MAX_W_MID: float = 132.0
+const CUE_LABEL_MAX_W: float = 232.0
+const RETICLE_HALF: float = 22.0
+const RETICLE_ARM: float = 10.0
 
 const RANK_THRESHOLDS: Array[Dictionary] = [
-	{"rank": "D",  "min_score": 0.0,   "title": "DISRUPT",   "color": Color("#C2CFD9"), "accent": Color("#8A9BA8")},
-	{"rank": "C",  "min_score": 100.0, "title": "CHAIN",     "color": Color("#F59666"), "accent": Color("#DE6E3F")},
-	{"rank": "B",  "min_score": 220.0, "title": "BREAK",     "color": Color("#4CD4FF"), "accent": Color("#1E9CE6")},
-	{"rank": "A",  "min_score": 380.0, "title": "APEX",      "color": Color("#94A2FF"), "accent": Color("#5D6BF2")},
-	{"rank": "S",  "min_score": 580.0, "title": "SURGE",     "color": Color("#FFD44C"), "accent": Color("#F2A01D")},
-	{"rank": "S+", "min_score": 820.0, "title": "SUPERNOVA", "color": Color("#5CF6FF"), "accent": Color("#FFD857")},
+	{"rank": "D", "min_score": 0.0, "title": "DISRUPT"},
+	{"rank": "C", "min_score": 100.0, "title": "CHAIN"},
+	{"rank": "B", "min_score": 220.0, "title": "BREAK"},
+	{"rank": "A", "min_score": 380.0, "title": "APEX"},
+	{"rank": "S", "min_score": 580.0, "title": "SURGE"},
+	{"rank": "S+", "min_score": 820.0, "title": "SUPERNOVA"},
 ]
 
 var _camera_override: Camera3D = null
 var _lock_on_target: Node3D = null
 var _lock_on_acquire_t: float = 0.0
-var _reticle_angle: float = 0.0
 
-# Pre-allocated floating 3D popup pool (zero runtime heap churn!)
+# Damage number pool (no allocation per hit)
 var _popups: Array[Dictionary] = []
 var _popup_cursor: int = 0
-var _popup_stack_counter: int = 0
-var _last_popup_time: float = 0.0
+var _popup_spread: int = 0
 
-# Right-Mid Style Rank & Combo Gauge state (tracked internally for duel rank; hidden from HUD by default for calm clarity!)
-var show_style_rank_box: bool = false
+# Style rank. It feeds duel results; it is not drawn during play.
 var _combo_hits: int = 0
 var _style_score: float = 0.0
 var _style_rank_idx: int = 0
 var _max_rank_idx_this_combo: int = 0
 var _combo_decay_timer: float = 0.0
-var _style_vis_alpha: float = 0.0
-var _hit_pop_timer: float = 0.0
-var _rank_pop_timer: float = 0.0
 var _last_chain_callout: String = ""
-var _last_chain_color: Color = Color("#4CD4FF")
 
-# Perfect Dodge Optical Flash & Counter Banner state
-var _pd_flash_timer: float = 0.0
-var _counter_banner_timer: float = 0.0
-var _counter_banner_max: float = 2.2
-
-# Celebratory Duel Victory Ribbon Banner state (zero extra Control nodes!)
+# Feedback slot content
+var _callout_active: bool = false
+var _callout_text: String = ""
+var _callout_value: String = ""
+var _callout_tone: int = DS.Tone.NEUTRAL
+var _callout_age: float = 0.0
+var _callout_queue: Array[Dictionary] = []
+var _prompt_text: String = ""
+var _prompt_key: String = ""
+var _prompt_tone: int = DS.Tone.DANGER
+var _prompt_timer: float = 0.0
+var _prompt_max: float = 1.0
+var _counter_timer: float = 0.0
+var _counter_max: float = 2.2
 var _victory_timer: float = 0.0
 var _victory_duration: float = VICTORY_BANNER_DURATION_S
 var _victory_title: String = ""
 var _victory_subtitle: String = ""
 var _victory_rank: String = "S"
-
-# ZZZ-Style Quick-Assist Tag-In Corner Flash & Badge state
 var _tag_in_timer: float = 0.0
 var _tag_in_duration: float = TAG_IN_FLASH_DURATION_S
 var _tag_in_species: String = ""
-var _tag_in_color: Color = Color("#4CD4FF")
+var _tag_in_color: Color = DS.CLEAR
 
 var _elapsed: float = 0.0
 var _was_drawing_anything: bool = false
+var _show_keys: bool = true
+var _combat_engaged: bool = false
 
 # World markers: trainers, portals and props, then allies, enemies and wild Scanmon
 var _world_label_targets: Array[Dictionary] = []
@@ -96,18 +115,18 @@ var _combatant_markers: Array[Dictionary] = []
 var _combatant_observer_pos: Vector3 = Vector3.ZERO
 var _hud_keepout_rects: Array[Rect2] = []
 var _marker_candidate_count: int = 0
+var _marker_rects: Array[Rect2] = []
+var _fit_cache: Dictionary = {}
 
-# Tracked objective pin and the one world [F] cue
+# Tracked objective marker and the one world interact cue
 var _tracked_waypoint: Dictionary = {}
 var _waypoint_observer_pos: Vector3 = Vector3.ZERO
-var _interact_focus_target: Dictionary = {}  # {id, title, action_key, world_pos, height_m, color}
-var _interact_focus_lock_t: float = 0.0
+var _interact_focus_target: Dictionary = {}  # {id, title, action_key, world_pos, height_m}
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
-	UIKit.ensure_fonts()
 	_init_popup_pool()
 	if is_inside_tree():
 		var vp := get_viewport()
@@ -128,39 +147,52 @@ func _sync_viewport_size() -> void:
 func _init_popup_pool() -> void:
 	if not _popups.is_empty():
 		return
-	for _i in range(MAX_POPUPS):
+	for _i in range(NUMBER_POOL):
 		_popups.append({
 			"active": false,
 			"world_pos": Vector3.ZERO,
 			"kind": "normal",
 			"text": "",
-			"sub_badge": "",
-			"color": Color.WHITE,
-			"accent": Color("#4CD4FF"),
-			"font_size": 24,
 			"is_pill": false,
-			"has_streak": false,
+			"big": false,
+			"hurt": false,
 			"offset_xy": Vector2.ZERO,
-			"vel_xy": Vector2.ZERO,
 			"age": 0.0,
-			"duration": 0.92,
-			"peak_scale": 1.18,
+			"duration": NUMBER_LIFE_S,
 		})
 
 
 # =============================================================================
-# Public API (Wired cleanly by MainController or tested standalone)
+# Public API
 # =============================================================================
 
 func set_camera(cam: Camera3D) -> void:
 	_camera_override = cam
 
 
+func set_show_keys(show: bool) -> void:
+	## Touch play shows no keyboard keycaps on the interact cue or the feedback slot.
+	if _show_keys != show:
+		_show_keys = show
+		queue_redraw()
+
+
+func set_combat_engaged(engaged: bool) -> void:
+	## While a fight is on, the world interact cue is suppressed.
+	if _combat_engaged != engaged:
+		_combat_engaged = engaged
+		queue_redraw()
+
+
+func is_combat_engaged() -> bool:
+	return _combat_engaged
+
+
 func set_lock_on_target(node: Node3D) -> void:
 	var prev := _lock_on_target
 	_lock_on_target = node if (node != null and is_instance_valid(node)) else null
 	if _lock_on_target != null and _lock_on_target != prev:
-		_lock_on_acquire_t = 0.18
+		_lock_on_acquire_t = DS.T_BASE
 	queue_redraw()
 
 
@@ -190,138 +222,105 @@ func spawn_damage_popup(
 	kind: String = "normal",
 	label: String = ""
 ) -> void:
-	if _popups.is_empty():
-		_init_popup_pool()
-
+	## One combat event. A named event (reaction, break, chain, counter, finisher) goes through the
+	## single callout slot; the damage itself shows as a small number plate at the hit.
 	var amt_i: int = int(round(float(amount)))
 	var k: String = kind.strip_edges().to_lower()
 	var lbl: String = label.strip_edges().to_upper()
+	var is_status: bool = (k == "reaction" or k == "stagger" or k == "break")
 
-	# Strict concurrent status/reaction banner cap (at most 1 active banner at a time!)
-	# Older reaction events still log cleanly in the compact left side-feed so zero info is lost,
-	# while the 3D viewport NEVER stacks 4-5 overlapping cyan text pills!
-	if k == "reaction" or k == "stagger" or k == "break":
-		var react_key: String = lbl if not lbl.is_empty() else "REACTION!"
-		for pi in range(_popups.size()):
-			var ex: Dictionary = _popups[pi]
-			if bool(ex["active"]) and bool(ex["is_pill"]):
-				if String(ex["text"]) == react_key:
-					ex["age"] = 0.0
-					if amt_i > 0:
-						ex["sub_badge"] = "+%d" % amt_i
-					queue_redraw()
-					return
-				# Supersede previous status/reaction banner so at most 1 banner is ever on screen!
-				ex["active"] = false
-	else:
-		# Keep simultaneous floating damage numbers crisp (<= 4 active numbers at once)
-		var active_dmg_indices: Array[int] = []
-		for pi in range(_popups.size()):
-			var ex_d: Dictionary = _popups[pi]
-			if bool(ex_d["active"]) and not bool(ex_d["is_pill"]):
-				active_dmg_indices.append(pi)
-		if active_dmg_indices.size() >= 4:
-			var oldest_d: int = active_dmg_indices[0]
-			var oldest_da: float = float(_popups[oldest_d]["age"])
-			for pi in active_dmg_indices:
-				var da: float = float(_popups[pi]["age"])
-				if da > oldest_da:
-					oldest_da = da
-					oldest_d = pi
-			_popups[oldest_d]["active"] = false
+	if is_status or not lbl.is_empty():
+		var tone: int = DS.Tone.NEUTRAL
+		if k == "stagger" or k == "break" or lbl.contains("BREAK") or lbl.contains("STAGGER"):
+			tone = DS.Tone.BREAK
+		push_callout(lbl if not lbl.is_empty() else "REACTION", ("+%d" % amt_i) if amt_i > 0 else "", tone)
+	if is_status or (amt_i <= 0 and k != "player_hit"):
+		return
+
+	if _popups.is_empty():
+		_init_popup_pool()
+	# Four numbers at most: the oldest gives way.
+	var live: int = 0
+	var oldest: Dictionary = {}
+	for p in _popups:
+		if bool(p["active"]):
+			live += 1
+			if oldest.is_empty() or float(p["age"]) > float(oldest["age"]):
+				oldest = p
+	if live >= NUMBER_CAP and not oldest.is_empty():
+		oldest["active"] = false
 
 	var slot: Dictionary = _popups[_popup_cursor]
-	_popup_cursor = (_popup_cursor + 1) % MAX_POPUPS
-
-	# Anti-overlap staggering for rapid multi-hit & reaction chains
-	if _elapsed - _last_popup_time < 0.24:
-		_popup_stack_counter = (_popup_stack_counter + 1) % 6
-	else:
-		_popup_stack_counter = 0
-	_last_popup_time = _elapsed
-
-	var spread_x: float = ((float(_popup_stack_counter % 3) - 1.0) * 76.0) + randf_range(-10.0, 10.0)
-	var start_y: float = -20.0 - float(_popup_stack_counter) * 28.0
-
+	_popup_cursor = (_popup_cursor + 1) % NUMBER_POOL
+	_popup_spread = (_popup_spread + 1) % 3
 	slot["active"] = true
 	slot["world_pos"] = world_pos + Vector3(0.0, 0.95, 0.0)
 	slot["kind"] = k
 	slot["age"] = 0.0
-	slot["sub_badge"] = ""
-	slot["is_pill"] = false
-	slot["has_streak"] = false
-
-	match k:
-		"counter":
-			slot["text"] = ("COUNTER %d!" % amt_i) if lbl.is_empty() else (("%s %d!" % [lbl, amt_i]) if amt_i > 0 else lbl)
-			slot["color"] = Color("#5CF6FF")
-			slot["accent"] = Color("#FFD857")
-			slot["font_size"] = 31
-			slot["duration"] = 1.18
-			slot["peak_scale"] = 1.38
-			slot["has_streak"] = true
-			slot["offset_xy"] = Vector2(spread_x * 0.45, start_y - 12.0)
-			slot["vel_xy"] = Vector2(spread_x * 0.85, -158.0)
-		"crit", "finisher":
-			slot["text"] = ("CRIT %d!" % amt_i) if lbl.is_empty() else (("%s %d!" % [lbl, amt_i]) if amt_i > 0 else lbl)
-			slot["color"] = Color("#FFD454")
-			slot["accent"] = Color("#FF9436")
-			slot["font_size"] = 29
-			slot["duration"] = 1.08
-			slot["peak_scale"] = 1.32
-			slot["has_streak"] = true
-			slot["offset_xy"] = Vector2(spread_x * 0.65, start_y - 8.0)
-			slot["vel_xy"] = Vector2(spread_x * 0.92, -148.0)
-		"reaction", "stagger", "break":
-			var react_text: String = lbl if not lbl.is_empty() else "REACTION!"
-			var react_col: Color = _reaction_callout_color(react_text)
-			slot["text"] = react_text
-			slot["sub_badge"] = ("+%d" % amt_i) if amt_i > 0 else ""
-			slot["color"] = Color.WHITE
-			slot["accent"] = react_col
-			slot["font_size"] = 14
-			slot["is_pill"] = true
-			slot["duration"] = 1.32
-			slot["peak_scale"] = 1.24
-			slot["offset_xy"] = Vector2(spread_x * 0.50, start_y - 26.0)
-			slot["vel_xy"] = Vector2(spread_x * 0.20, -48.0)
-			push_side_event_feed(react_text, react_text, ("+%d" % amt_i) if amt_i > 0 else "PROC")
-		"player_hit":
-			slot["text"] = "-%d" % maxi(1, amt_i)
-			slot["color"] = Color("#FF785A")
-			slot["accent"] = Color("#B83227")
-			slot["font_size"] = 22
-			slot["duration"] = 0.88
-			slot["peak_scale"] = 1.12
-			slot["offset_xy"] = Vector2(spread_x * 0.8, 4.0)
-			slot["vel_xy"] = Vector2(spread_x * 1.15, -108.0)
-		_:
-			slot["text"] = "%d" % maxi(1, amt_i) if lbl.is_empty() else ("%s %d" % [lbl, amt_i])
-			slot["color"] = Color("#FFFFFF")
-			slot["accent"] = Color("#D8E6F2")
-			slot["font_size"] = 24
-			slot["duration"] = 0.88
-			slot["peak_scale"] = 1.18
-			slot["offset_xy"] = Vector2(spread_x, start_y)
-			slot["vel_xy"] = Vector2(spread_x * 1.05, -132.0)
-
+	slot["duration"] = NUMBER_LIFE_S
+	slot["big"] = (k == "counter" or k == "crit" or k == "finisher")
+	slot["hurt"] = (k == "player_hit")
+	slot["text"] = ("-%d" % maxi(1, amt_i)) if k == "player_hit" else ("%d" % maxi(1, amt_i))
+	slot["offset_xy"] = Vector2(float(_popup_spread - 1) * 30.0, -18.0)
 	queue_redraw()
+
+
+func push_callout(text: String, value: String = "", tone: int = DS.Tone.NEUTRAL) -> void:
+	## Queues a combat callout for the one feedback slot. A repeat of the live line refreshes it.
+	var clean: String = text.strip_edges().to_upper()
+	if clean.is_empty():
+		return
+	var val: String = value.strip_edges().to_upper()
+	if _callout_active and _callout_text == clean:
+		_callout_value = val
+		_callout_age = minf(_callout_age, CALLOUT_MIN_SHOW_S)
+	elif _callout_active and _callout_age < CALLOUT_MIN_SHOW_S:
+		for q in _callout_queue:
+			if String(q["text"]) == clean:
+				q["value"] = val
+				return
+		if _callout_queue.size() >= CALLOUT_QUEUE_MAX:
+			_callout_queue.remove_at(0)
+		_callout_queue.append({"text": clean, "value": val, "tone": tone})
+	else:
+		_callout_active = true
+		_callout_text = clean
+		_callout_value = val
+		_callout_tone = tone
+		_callout_age = 0.0
+	queue_redraw()
+
+
+func show_action_prompt(text: String, key: String = "", duration_s: float = 1.6, tone: int = DS.Tone.DANGER) -> void:
+	## A timed call to act (the dodge call on a telegraph). It takes the feedback slot for its
+	## window, with its key as a keycap and a sweep that drains with the time left.
+	_prompt_text = text.strip_edges().to_upper()
+	_prompt_key = key.strip_edges().to_upper()
+	_prompt_tone = tone
+	_prompt_max = maxf(0.3, duration_s)
+	_prompt_timer = _prompt_max if not _prompt_text.is_empty() else 0.0
+	queue_redraw()
+
+
+func clear_action_prompt() -> void:
+	if _prompt_timer > 0.0:
+		_prompt_timer = 0.0
+		queue_redraw()
+
+
+func get_action_prompt() -> Dictionary:
+	if _prompt_timer <= 0.0:
+		return {"active": false, "text": "", "key": ""}
+	return {"active": true, "text": _prompt_text, "key": _prompt_key, "remaining_s": _prompt_timer}
 
 
 func register_combo_hit(damage_pts: float = 12.0, reaction_bonus: float = 0.0, callout: String = "") -> void:
 	_combo_hits += 1
-	var hit_gain: float = maxf(18.0, damage_pts * 2.4) + maxf(0.0, reaction_bonus) + minf(float(_combo_hits) * 5.0, 45.0)
-	_style_score += hit_gain
+	_style_score += maxf(18.0, damage_pts * 2.4) + maxf(0.0, reaction_bonus) + minf(float(_combo_hits) * 5.0, 45.0)
 	_combo_decay_timer = COMBO_DECAY_DURATION_S
-	_style_vis_alpha = maxf(_style_vis_alpha, 0.90)
-	_hit_pop_timer = 0.22
-
 	if not callout.is_empty():
 		_last_chain_callout = callout.to_upper()
-		_last_chain_color = _reaction_callout_color(_last_chain_callout)
-
 	_recompute_style_rank()
-	queue_redraw()
 
 
 func register_style_bonus(points: float, callout: String = "") -> void:
@@ -329,41 +328,37 @@ func register_style_bonus(points: float, callout: String = "") -> void:
 		return
 	_style_score += points
 	_combo_decay_timer = COMBO_DECAY_DURATION_S
-	_style_vis_alpha = maxf(_style_vis_alpha, 0.90)
-	_hit_pop_timer = 0.20
 	if _combo_hits == 0:
 		_combo_hits = 1
 	if not callout.is_empty():
 		_last_chain_callout = callout.to_upper()
-		_last_chain_color = _reaction_callout_color(_last_chain_callout)
 	_recompute_style_rank()
-	queue_redraw()
 
 
 func trigger_perfect_dodge_flash(counter_window_s: float = 2.2) -> void:
-	_pd_flash_timer = PERFECT_DODGE_FLASH_S
-	_counter_banner_max = maxf(0.5, counter_window_s)
-	_counter_banner_timer = _counter_banner_max
-	register_style_bonus(140.0, "PERFECT DODGE!")
+	## A perfect dodge opens the counter window: the feedback slot shows it until it closes.
+	_counter_max = maxf(0.5, counter_window_s)
+	_counter_timer = _counter_max
+	register_style_bonus(140.0, "PERFECT DODGE")
 	queue_redraw()
 
 
 func set_counter_window_active(active: bool, time_remaining: float = 0.0) -> void:
 	if active:
-		_counter_banner_timer = maxf(0.1, time_remaining)
-		_counter_banner_max = maxf(_counter_banner_max, _counter_banner_timer)
+		_counter_timer = maxf(0.1, time_remaining)
+		_counter_max = maxf(_counter_max, _counter_timer)
 	else:
-		_counter_banner_timer = 0.0
+		_counter_timer = 0.0
 	queue_redraw()
 
 
 func clear_counter_banner() -> void:
-	_counter_banner_timer = 0.0
+	_counter_timer = 0.0
 	queue_redraw()
 
 
 func trigger_victory_banner(title: String, subtitle: String, rank: String = "S") -> void:
-	## Displays a sleek custom-drawn chamfered Duel Victory celebration ribbon for 3.2s.
+	## The duel result takes the feedback slot for 3.2 s.
 	_victory_title = title.strip_edges().to_upper() if not title.strip_edges().is_empty() else "DUEL VICTORY"
 	_victory_subtitle = subtitle.strip_edges().to_upper()
 	_victory_rank = rank.strip_edges().to_upper() if not rank.strip_edges().is_empty() else "S"
@@ -372,13 +367,13 @@ func trigger_victory_banner(title: String, subtitle: String, rank: String = "S")
 	queue_redraw()
 
 
-func trigger_tag_in_flash(species_name: String, accent_color: Color = Color("#4CD4FF")) -> void:
-	## Displays a crisp 0.45s ZZZ-style Quick-Assist corner accent flash & species badge!
+func trigger_tag_in_flash(species_name: String, accent_color: Color = DS.CLEAR) -> void:
+	## A quick-assist tag-in reads as one callout line.
 	_tag_in_species = species_name.strip_edges().to_upper() if not species_name.strip_edges().is_empty() else "SCANMON"
 	_tag_in_color = accent_color
 	_tag_in_duration = TAG_IN_FLASH_DURATION_S
 	_tag_in_timer = _tag_in_duration
-	queue_redraw()
+	push_callout("TAG IN", _tag_in_species, DS.Tone.ALLY)
 
 
 func is_victory_banner_active() -> bool:
@@ -411,21 +406,18 @@ func get_tag_in_flash_state() -> Dictionary:
 
 
 func get_popup_screen_rects(vp_sz_override: Vector2 = Vector2.ZERO) -> Array[Dictionary]:
-	## Returns deterministic clamped & de-overlapped screen rects for all active popups (great for QA!).
-	var vp_sz: Vector2 = vp_sz_override
-	if vp_sz.x < 32.0 or vp_sz.y < 32.0:
-		vp_sz = size if (size.x >= 32.0 and size.y >= 32.0) else Vector2(1280.0, 720.0)
-	var layouts := _compute_popup_layouts(vp_sz)
+	## Screen rects of everything combat feedback shows right now: the feedback slot (as the one
+	## "pill") and each damage number, after clamping and de-overlap.
+	var vp_sz: Vector2 = _resolve_vp(vp_sz_override)
 	var out: Array[Dictionary] = []
-	for lay in layouts:
+	var kind: int = _slot_kind()
+	if kind != SLOT_NONE:
+		var r_slot: Rect2 = _slot_rect(vp_sz, kind)
+		out.append({"kind": "callout", "text": _slot_text(kind), "is_pill": true, "screen_pos": r_slot.get_center(), "rect": r_slot})
+	for lay in _layout_numbers(vp_sz):
 		var p: Dictionary = lay["popup"]
-		out.append({
-			"kind": String(p["kind"]),
-			"text": String(p["text"]),
-			"is_pill": bool(p["is_pill"]),
-			"screen_pos": lay["screen_pos"] as Vector2,
-			"rect": lay["rect"] as Rect2,
-		})
+		var r: Rect2 = lay["rect"] as Rect2
+		out.append({"kind": String(p["kind"]), "text": String(p["text"]), "is_pill": false, "screen_pos": r.get_center(), "rect": r})
 	return out
 
 
@@ -445,6 +437,10 @@ func get_style_title() -> String:
 	return String(RANK_THRESHOLDS[clampi(_style_rank_idx, 0, RANK_THRESHOLDS.size() - 1)]["title"])
 
 
+func get_last_chain_callout() -> String:
+	return _last_chain_callout
+
+
 func get_active_popup_count() -> int:
 	var n: int = 0
 	for p in _popups:
@@ -454,19 +450,16 @@ func get_active_popup_count() -> int:
 
 
 func get_active_status_banner_count() -> int:
-	var n: int = 0
-	for p in _popups:
-		if bool(p["active"]) and bool(p["is_pill"]):
-			n += 1
-	return n
+	## Named combat events on screen: the feedback slot holds one at most.
+	return 1 if _slot_kind() != SLOT_NONE else 0
 
 
-func is_perfect_dodge_flash_active() -> bool:
-	return _pd_flash_timer > 0.0
+func get_callout_state() -> Dictionary:
+	return {"active": _callout_active, "text": _callout_text, "value": _callout_value, "queued": _callout_queue.size()}
 
 
 func is_counter_banner_active() -> bool:
-	return _counter_banner_timer > 0.0
+	return _counter_timer > 0.0
 
 
 func reset_combat_state() -> void:
@@ -475,40 +468,38 @@ func reset_combat_state() -> void:
 	_style_rank_idx = 0
 	_max_rank_idx_this_combo = 0
 	_combo_decay_timer = 0.0
-	_style_vis_alpha = 0.0
-	_hit_pop_timer = 0.0
-	_rank_pop_timer = 0.0
 	_last_chain_callout = ""
-	_pd_flash_timer = 0.0
-	_counter_banner_timer = 0.0
+	_counter_timer = 0.0
+	_prompt_timer = 0.0
 	_victory_timer = 0.0
 	_tag_in_timer = 0.0
+	_callout_active = false
+	_callout_queue.clear()
 	for p in _popups:
 		p["active"] = false
 	queue_redraw()
 
 
 func push_side_event_feed(title: String, _channel: String = "Kinetic", value_text: String = "") -> void:
-	## Combat events no longer draw here. The Play HUD owns the one event ticker; this forwards to it.
-	var clean_title: String = title.strip_edges().to_upper().left(30)
+	## World and quest events do not draw here. The Play HUD owns the one ticker; this forwards to it.
+	var clean_title: String = title.strip_edges().to_upper()
 	if clean_title.is_empty():
 		return
 	var clean_val: String = value_text.strip_edges().to_upper()
 	if clean_val.contains("SPLAT"):
 		clean_val = "READY"
-	side_event_pushed.emit(clean_title, clean_val.left(12))
+	side_event_pushed.emit(clean_title, clean_val)
 
 
 static func get_world_marker_tier(dist_m: float) -> String:
-	## Strict three tier LOD shared by every world marker:
-	##   under 10 m -> "near" (name plus one detail row), 10 to 22 m -> "mid" (name only),
-	##   22 to 52 m -> "far" (a pip), beyond that -> "hidden".
-	if dist_m < MARKER_NEAR_MAX_M:
-		return "near"
-	if dist_m <= MARKER_MID_MAX_M:
-		return "mid"
-	if dist_m <= MARKER_FAR_MAX_M:
-		return "far"
+	## The spec's three tiers by distance: "near", "mid", "far", then "hidden".
+	match DS.tag_tier_for(dist_m):
+		DS.TagTier.NEAR:
+			return "near"
+		DS.TagTier.MID:
+			return "mid"
+		DS.TagTier.FAR:
+			return "far"
 	return "hidden"
 
 
@@ -547,7 +538,7 @@ func set_hud_keepout_rects(rects: Array[Rect2]) -> void:
 
 
 func set_tracked_waypoint(wp: Dictionary, observer_pos: Vector3 = Vector3.ZERO) -> void:
-	## Pins the tracked objective in the world (`{id, title, mode_kind, world_pos, active}`).
+	## Marks the tracked objective in the world (`{id, title, mode_kind, world_pos, active}`).
 	_tracked_waypoint = wp.duplicate(true)
 	if observer_pos != Vector3.ZERO:
 		_waypoint_observer_pos = observer_pos
@@ -566,14 +557,11 @@ func get_tracked_waypoint() -> Dictionary:
 
 
 func set_interact_focus_target(target_dict: Dictionary) -> void:
-	## Sets the one world [F] cue on a nearby trainer, prop, peer or portal.
+	## Sets the one world interact cue on a nearby trainer, prop, peer or portal.
 	var new_id := String(target_dict.get("id", target_dict.get("title", "")))
-	var old_id := String(_interact_focus_target.get("id", _interact_focus_target.get("title", "")))
 	if new_id.is_empty():
 		clear_interact_focus_target()
 		return
-	if new_id != old_id:
-		_interact_focus_lock_t = 0.0
 	_interact_focus_target = target_dict.duplicate(true)
 	_interact_focus_target["id"] = new_id
 	queue_redraw()
@@ -583,7 +571,6 @@ func clear_interact_focus_target() -> void:
 	if _interact_focus_target.is_empty():
 		return
 	_interact_focus_target.clear()
-	_interact_focus_lock_t = 0.0
 	queue_redraw()
 
 
@@ -592,7 +579,8 @@ func get_interact_focus_target() -> Dictionary:
 
 
 func get_interact_cue_count(vp_sz_override: Vector2 = Vector2.ZERO) -> int:
-	## How many world [F] cues are on screen right now: one at most, zero when the target is off screen.
+	## How many world interact cues are on screen right now: one at most, zero when the target
+	## is off screen or a fight is on.
 	if _interact_focus_target.is_empty():
 		return 0
 	return 1 if bool(_compute_interact_cue(_resolve_vp(vp_sz_override))["visible"]) else 0
@@ -618,14 +606,14 @@ func get_world_marker_audit(vp_sz_override: Vector2 = Vector2.ZERO) -> Dictionar
 		"near": near_n,
 		"mid": mid_n,
 		"far": lays.size() - near_n - mid_n,
-		"cap_near": MARKER_CAP_NEAR,
-		"cap_text": MARKER_CAP_TEXT,
-		"cap_total": MARKER_CAP_TOTAL,
+		"cap_near": DS.TAG_CAP_NEAR,
+		"cap_mid": DS.TAG_CAP_MID,
+		"cap_far": DS.TAG_CAP_FAR,
 	}
 
 
 func get_zone_rects(vp_sz_override: Vector2 = Vector2.ZERO) -> Dictionary:
-	## Everything this overlay draws lives in the world field. It never draws in a HUD corner.
+	## The feedback slot sits over the dock (bottom-center). Everything else is in the world field.
 	var vp_sz: Vector2 = _resolve_vp(vp_sz_override)
 	var world: Array = []
 	for lay in _layout_world_markers(vp_sz):
@@ -634,7 +622,17 @@ func get_zone_rects(vp_sz_override: Vector2 = Vector2.ZERO) -> Dictionary:
 		var cue: Dictionary = _compute_interact_cue(vp_sz)
 		if bool(cue["visible"]):
 			world.append(cue["rect"] as Rect2)
-	return {"top_left": [], "top_center": [], "bottom_left": [], "bottom_center": [], "bottom_right": [], "world": world}
+	if bool(_tracked_waypoint.get("active", false)):
+		var obj: Dictionary = _compute_objective_marker(vp_sz)
+		if bool(obj["visible"]):
+			world.append(obj["rect"] as Rect2)
+	for lay in _layout_numbers(vp_sz):
+		world.append(lay["rect"] as Rect2)
+	var bottom_center: Array = []
+	var kind: int = _slot_kind()
+	if kind != SLOT_NONE:
+		bottom_center.append(_slot_rect(vp_sz, kind))
+	return {"top_left": [], "top_center": [], "bottom_left": [], "bottom_center": bottom_center, "bottom_right": [], "world": world}
 
 
 func _resolve_vp(vp_sz_override: Vector2) -> Vector2:
@@ -644,7 +642,7 @@ func _resolve_vp(vp_sz_override: Vector2) -> Vector2:
 
 
 # =============================================================================
-# Frame Update & Simulation Step (Headless-Friendly!)
+# Step
 # =============================================================================
 
 func _process(delta: float) -> void:
@@ -654,10 +652,8 @@ func _process(delta: float) -> void:
 
 
 func step_overlay(delta: float) -> void:
-	## Deterministic visual update step (callable directly from headless verification tests!).
+	## One visual update step (also called directly by headless tests).
 	_elapsed += delta
-
-	# Keep full-viewport synced cleanly when mounted inside a CanvasLayer or Control
 	if is_inside_tree():
 		var vp_sz := get_viewport_rect().size
 		if vp_sz.x > 10.0 and vp_sz.y > 10.0 and size.distance_squared_to(vp_sz) > 1.0:
@@ -666,35 +662,20 @@ func step_overlay(delta: float) -> void:
 
 	var any_active: bool = false
 
-	# 1. Step 3D floating damage & reaction popups (ballistic parabolic arc on damage numbers!)
 	for p in _popups:
 		if not bool(p["active"]):
 			continue
 		p["age"] = float(p["age"]) + delta
-		var dur: float = maxf(float(p["duration"]), 0.1)
-		if float(p["age"]) >= dur:
+		if float(p["age"]) >= maxf(float(p["duration"]), 0.1):
 			p["active"] = false
 			continue
-		var vel: Vector2 = p["vel_xy"]
-		if bool(p["is_pill"]):
-			vel.x *= pow(0.22, delta)
-			vel.y = lerpf(vel.y, -10.0, clampf(delta * 3.8, 0.0, 1.0))
-		else:
-			# Ballistic arcing pooled damage numbers (crisp parabolic fan-out!)
-			vel.x *= pow(0.42, delta)
-			vel.y += POPUP_ARC_GRAVITY_PX * delta
-		p["vel_xy"] = vel
-		p["offset_xy"] = (p["offset_xy"] as Vector2) + vel * delta
 		any_active = true
 
 	if not _world_label_targets.is_empty() or not _combatant_markers.is_empty() or bool(_tracked_waypoint.get("active", false)):
 		any_active = true
 
-	# 2. Step Style Rank & Combo Gauge fade / decay
 	if _combo_decay_timer > 0.0:
 		_combo_decay_timer = maxf(0.0, _combo_decay_timer - delta)
-		_style_vis_alpha = minf(1.0, _style_vis_alpha + delta * 6.5)
-		any_active = true
 		if _combo_decay_timer <= 0.0:
 			var prev_hits: int = _combo_hits
 			var max_rank_str: String = String(RANK_THRESHOLDS[clampi(_max_rank_idx_this_combo, 0, RANK_THRESHOLDS.size() - 1)]["rank"])
@@ -704,24 +685,25 @@ func step_overlay(delta: float) -> void:
 			_max_rank_idx_this_combo = 0
 			if prev_hits > 0:
 				combo_expired.emit(prev_hits, max_rank_str)
-	else:
-		if _style_vis_alpha > 0.0:
-			_style_vis_alpha = maxf(0.0, _style_vis_alpha - delta * 2.4)
-			any_active = true
 
-	if _hit_pop_timer > 0.0:
-		_hit_pop_timer = maxf(0.0, _hit_pop_timer - delta)
+	if _callout_active:
+		_callout_age += delta
+		var done: bool = _callout_age >= CALLOUT_LIFE_S or (_callout_age >= CALLOUT_MIN_SHOW_S and not _callout_queue.is_empty())
+		if done:
+			if _callout_queue.is_empty():
+				_callout_active = false
+			else:
+				var nxt: Dictionary = _callout_queue.pop_front()
+				_callout_text = String(nxt["text"])
+				_callout_value = String(nxt["value"])
+				_callout_tone = int(nxt["tone"])
+				_callout_age = 0.0
 		any_active = true
-	if _rank_pop_timer > 0.0:
-		_rank_pop_timer = maxf(0.0, _rank_pop_timer - delta)
+	if _prompt_timer > 0.0:
+		_prompt_timer = maxf(0.0, _prompt_timer - delta)
 		any_active = true
-
-	# 3. Step Perfect Dodge optical flash, Counter Banner, Victory Ribbon & Tag-In Flash
-	if _pd_flash_timer > 0.0:
-		_pd_flash_timer = maxf(0.0, _pd_flash_timer - delta)
-		any_active = true
-	if _counter_banner_timer > 0.0:
-		_counter_banner_timer = maxf(0.0, _counter_banner_timer - delta)
+	if _counter_timer > 0.0:
+		_counter_timer = maxf(0.0, _counter_timer - delta)
 		any_active = true
 	if _victory_timer > 0.0:
 		_victory_timer = maxf(0.0, _victory_timer - delta)
@@ -730,20 +712,15 @@ func step_overlay(delta: float) -> void:
 		_tag_in_timer = maxf(0.0, _tag_in_timer - delta)
 		any_active = true
 
-	# 4. Step rotating Lock-On Target Reticle
 	if _lock_on_target != null:
 		if not is_instance_valid(_lock_on_target):
 			_lock_on_target = null
 		else:
-			_reticle_angle += delta * 1.35
 			if _lock_on_acquire_t > 0.0:
 				_lock_on_acquire_t = maxf(0.0, _lock_on_acquire_t - delta)
 			any_active = true
 
-	if bool(_tracked_waypoint.get("active", false)):
-		any_active = true
 	if not _interact_focus_target.is_empty():
-		_interact_focus_lock_t = minf(1.0, _interact_focus_lock_t + delta * 5.2)
 		any_active = true
 
 	if any_active or _was_drawing_anything:
@@ -752,276 +729,230 @@ func step_overlay(delta: float) -> void:
 
 
 # =============================================================================
-# Custom Vector Rendering (Zero Child Churn, Sunlit-Readable Dark-Slate Chrome)
+# Drawing
 # =============================================================================
 
 func _draw() -> void:
 	var vp_sz: Vector2 = size
 	if vp_sz.x < 32.0 or vp_sz.y < 32.0:
 		return
-
+	_marker_rects.clear()
 	if not _world_label_targets.is_empty() or not _combatant_markers.is_empty():
 		_draw_world_markers(vp_sz)
-
 	if bool(_tracked_waypoint.get("active", false)):
-		_draw_tracked_waypoint(vp_sz)
-
-	if not _interact_focus_target.is_empty():
-		_draw_interact_cue(vp_sz)
-
-	if _pd_flash_timer > 0.0:
-		_draw_perfect_dodge_vignette(vp_sz)
-
-	if _tag_in_timer > 0.0:
-		_draw_tag_in_flash(vp_sz)
-
+		_draw_objective_marker(vp_sz)
 	if _lock_on_target != null and is_instance_valid(_lock_on_target):
 		_draw_lock_on_reticle(vp_sz)
+	if not _interact_focus_target.is_empty():
+		_draw_interact_cue(vp_sz)
+	_draw_numbers(vp_sz)
+	_draw_feedback_slot(vp_sz)
 
-	_draw_floating_popups(vp_sz)
 
-	if show_style_rank_box and _style_vis_alpha > 0.005:
-		_draw_style_combo_gauge(vp_sz)
+# --- The one feedback slot ---------------------------------------------------
 
-	if _counter_banner_timer > 0.0:
-		_draw_counter_banner(vp_sz)
-
+func _slot_kind() -> int:
 	if _victory_timer > 0.0:
-		_draw_victory_banner(vp_sz)
+		return SLOT_RESULT
+	if _counter_timer > 0.0:
+		return SLOT_COUNTER
+	if _prompt_timer > 0.0:
+		return SLOT_PROMPT
+	if _callout_active:
+		return SLOT_CALLOUT
+	return SLOT_NONE
 
 
-func _draw_perfect_dodge_vignette(vp_sz: Vector2) -> void:
-	var ratio: float = clampf(_pd_flash_timer / PERFECT_DODGE_FLASH_S, 0.0, 1.0)
-	var ease_a: float = pow(ratio, 1.45)
-	var edge_w: float = lerpf(14.0, 36.0, ease_a)
-	var flash_col := Color(0.35, 0.90, 1.0, 0.36 * ease_a)
-
-	# Clean peripheral edge flash strips (no sci-fi corner brackets or full-screen box frame!)
-	draw_rect(Rect2(0.0, 0.0, vp_sz.x, edge_w * 0.60), flash_col, true)
-	draw_rect(Rect2(0.0, vp_sz.y - edge_w * 0.60, vp_sz.x, edge_w * 0.60), flash_col, true)
-	draw_rect(Rect2(0.0, 0.0, edge_w, vp_sz.y), flash_col, true)
-	draw_rect(Rect2(vp_sz.x - edge_w, 0.0, edge_w, vp_sz.y), flash_col, true)
-
-
-func _draw_counter_banner(vp_sz: Vector2) -> void:
-	var rem_ratio: float = clampf(_counter_banner_timer / maxf(_counter_banner_max, 0.1), 0.0, 1.0)
-	var fade_a: float = clampf(_counter_banner_timer / 0.25, 0.0, 1.0)
-	var pulse: float = 0.5 + 0.5 * sin(_elapsed * 14.0)
-
-	var text_str: String = "PERFECT DODGE  ·  COUNTER [J]"
-	var font: Font = UIKit.font_mono_med()
-	var fsz: int = 13
-	var t_sz: Vector2 = font.get_string_size(text_str, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz)
-
-	var pill_w: float = t_sz.x + 56.0
-	var pill_h: float = 34.0
-	var cx: float = vp_sz.x * 0.5
-	var cy: float = vp_sz.y * 0.23
-	var x0: float = cx - pill_w * 0.5
-	var y0: float = cy - pill_h * 0.5
-
-	var bg_col := UIKit.V4_BG_DEEP
-	bg_col.a = 0.92 * fade_a
-	var rim_col := Color(UIKit.V4_INK_PRIMARY.r, UIKit.V4_INK_PRIMARY.g, UIKit.V4_INK_PRIMARY.b, (0.45 + 0.25 * pulse) * fade_a)
-	var gold_col := Color(UIKit.V4_ACCENT.r, UIKit.V4_ACCENT.g, UIKit.V4_ACCENT.b, fade_a)
-
-	UIKit.draw_v4_plate(self, Rect2(x0, y0, pill_w, pill_h), UIKit.V4_RADIUS_MD, bg_col, rim_col, 1.0)
-
-	# Clean accent dot on left
-	draw_circle(Vector2(x0 + 20.0, cy), 4.0, gold_col)
-
-	# Crisp Geist Mono label
-	var tx: float = x0 + 34.0
-	var ty: float = cy + font.get_ascent(fsz) * 0.36
-	draw_string(font, Vector2(tx, ty), text_str, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(0.96, 0.95, 0.93, fade_a))
-
-	# Clean straight bottom countdown bar
-	var bar_x: float = x0 + 10.0
-	var bar_full_w: float = pill_w - 20.0
-	var bar_w: float = bar_full_w * rem_ratio
-	var bar_y: float = y0 + pill_h - 4.5
-	draw_rect(Rect2(bar_x, bar_y, bar_full_w, 2.5), Color(1.0, 1.0, 1.0, 0.14 * fade_a))
-	if bar_w > 2.0:
-		draw_rect(Rect2(bar_x, bar_y, bar_w, 2.5), gold_col)
+func _slot_text(kind: int) -> String:
+	match kind:
+		SLOT_RESULT:
+			return _victory_title
+		SLOT_COUNTER:
+			return "PERFECT DODGE · COUNTER"
+		SLOT_PROMPT:
+			return _prompt_text
+		SLOT_CALLOUT:
+			return _callout_text
+	return ""
 
 
-func _draw_lock_on_reticle(vp_sz: Vector2) -> void:
-	var target_world: Vector3 = _lock_on_target.global_position + Vector3(0.0, 0.78, 0.0)
-	if _lock_on_target.has_method("get_lock_on_world_pos"):
-		target_world = _lock_on_target.call("get_lock_on_world_pos")
+func _slot_key(kind: int) -> String:
+	if not _show_keys:
+		return ""
+	if kind == SLOT_COUNTER:
+		return "J"
+	return _prompt_key if kind == SLOT_PROMPT else ""
 
-	var proj := _project_world_to_screen(target_world, vp_sz)
-	if not bool(proj["visible"]):
+
+func _slot_rect(vp_sz: Vector2, kind: int) -> Rect2:
+	## Centered over the dock, clear of the stamina gauge that sits between them.
+	var bottom: float = vp_sz.y - float(DS.MARGIN) - DS.DOCK_TILE.y - SLOT_DOCK_GAP
+	if kind == SLOT_RESULT:
+		return Rect2(roundf((vp_sz.x - RESULT_SIZE.x) * 0.5), bottom - RESULT_SIZE.y, RESULT_SIZE.x, RESULT_SIZE.y)
+	var w: float = 24.0 + DS.text_size(_slot_text(kind), DS.Type.LABEL).x
+	var key: String = _slot_key(kind)
+	if not key.is_empty():
+		w += DS.keycap_size(key).x + 8.0
+	elif kind == SLOT_CALLOUT:
+		w += 14.0
+	if kind == SLOT_CALLOUT and not _callout_value.is_empty():
+		w += DS.text_size(_callout_value, DS.Type.NUM).x + 12.0
+	w = minf(SLOT_MAX_W, ScanmonHUD.snap4(w))
+	return Rect2(roundf((vp_sz.x - w) * 0.5), bottom - SLOT_H, w, SLOT_H)
+
+
+func _draw_feedback_slot(vp_sz: Vector2) -> void:
+	var kind: int = _slot_kind()
+	if kind == SLOT_NONE:
 		return
-	var pos: Vector2 = proj["pos"]
+	var r: Rect2 = _slot_rect(vp_sz, kind)
+	DS.draw_plate(self, r)
+	if kind == SLOT_RESULT:
+		var tile := Rect2(r.position.x + 8.0, r.position.y + 8.0, 32.0, 32.0)
+		DS.draw_plate(self, tile, DS.SEM_ALLY, DS.CLEAR)
+		DS.draw_glyph(self, "check", tile, DS.INK_ON_SIGNAL, 2.0)
+		var rank_w: float = DS.text_size(_victory_rank, DS.Type.NUM_LG).x
+		var x0: float = tile.end.x + 12.0
+		var text_w: float = r.end.x - 12.0 - rank_w - 12.0 - x0
+		DS.draw_text(self, Rect2(r.end.x - 12.0 - rank_w, r.position.y, rank_w + 2.0, r.size.y), _victory_rank, DS.Type.NUM_LG, DS.INK)
+		if _victory_subtitle.is_empty():
+			DS.draw_text(self, Rect2(x0, r.position.y, text_w, r.size.y), _fit(_victory_title, DS.Type.LABEL, text_w), DS.Type.LABEL, DS.INK)
+		else:
+			DS.draw_text(self, Rect2(x0, r.position.y + 6.0, text_w, 18.0), _fit(_victory_title, DS.Type.LABEL, text_w), DS.Type.LABEL, DS.INK)
+			DS.draw_text(self, Rect2(x0, r.position.y + 24.0, text_w, 18.0), _fit(_victory_subtitle, DS.Type.CAPTION, text_w), DS.Type.CAPTION, DS.INK_2)
+		return
 
-	# Clean single-ring target reticle (no busy spinning sci-fi double-diamonds)
-	var lock_state: Dictionary = get_lock_on_state()
-	var is_tele: bool = lock_state["telegraphing"]
-	var is_stag: bool = lock_state["staggered"]
-	var main_col: Color = UIKit.V4_INK_PRIMARY
-	var tag_str: String = ""
-	if is_tele:
-		main_col = UIKit.V4_ACCENT
-		tag_str = "EVADE [SHIFT]"
-	elif is_stag:
-		main_col = UIKit.V4_SEM_WARN
-		tag_str = "STAGGERED"
-
-	var acq_p: float = 1.0 - clampf(_lock_on_acquire_t / 0.18, 0.0, 1.0)
-	var snap_s: float = lerpf(1.65, 1.0, 1.0 - pow(1.0 - acq_p, 3.0))
-	var r: float = 22.0 * snap_s
-
-	draw_arc(pos, r, 0.0, TAU, 36, Color(0.02, 0.03, 0.05, 0.55), 3.0, true)
-	draw_arc(pos, r, 0.0, TAU, 36, main_col, 1.5, true)
-	draw_circle(pos, 2.2, main_col)
-
-	if not tag_str.is_empty():
-		var font: Font = UIKit.font_mono_med()
-		var fsz: int = 9
-		var t_sz: Vector2 = font.get_string_size(tag_str, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz)
-		var bw: float = t_sz.x + 14.0
-		var bh: float = 18.0
-		var rx: float = pos.x - bw * 0.5
-		var ry: float = pos.y + r + 8.0
-		UIKit.draw_v4_plate(self, Rect2(rx, ry, bw, bh), UIKit.V4_RADIUS_SM, UIKit.V4_BG_DEEP, UIKit.V4_HAIRLINE, 1.0)
-		draw_string(font, Vector2(rx + 7.0, ry + 12.5), tag_str, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, main_col)
+	var x: float = r.position.x + 12.0
+	var key: String = _slot_key(kind)
+	if not key.is_empty():
+		var key_sz: Vector2 = DS.keycap_size(key)
+		DS.draw_keycap(self, Rect2(x, r.position.y + (r.size.y - key_sz.y) * 0.5, key_sz.x, key_sz.y), key, DS.Tone.SIGNAL)
+		x += key_sz.x + 8.0
+	elif kind == SLOT_CALLOUT:
+		DS.draw_pip(self, Vector2(x + 3.0, r.get_center().y), 6.0, DS.tone_color(_callout_tone))
+		x += 14.0
+	var right: float = r.end.x - 12.0
+	if kind == SLOT_CALLOUT and not _callout_value.is_empty():
+		var vw: float = DS.text_size(_callout_value, DS.Type.NUM).x
+		DS.draw_text(self, Rect2(right - vw, r.position.y, vw + 2.0, r.size.y), _callout_value, DS.Type.NUM, DS.INK_2, HORIZONTAL_ALIGNMENT_RIGHT)
+		right -= vw + 12.0
+	var line: String = _slot_text(kind)
+	DS.draw_text(self, Rect2(x, r.position.y, right - x + 2.0, r.size.y), _fit(line, DS.Type.LABEL, right - x), DS.Type.LABEL, DS.INK)
+	# A timed slot drains a 3 px sweep along its bottom edge.
+	var sweep := Rect2(r.position.x + 1.0, r.end.y - 4.0, r.size.x - 2.0, 3.0)
+	if kind == SLOT_COUNTER:
+		DS.draw_bar(self, sweep, _counter_timer / maxf(_counter_max, 0.1), DS.SIGNAL)
+	elif kind == SLOT_PROMPT:
+		DS.draw_bar(self, sweep, _prompt_timer / maxf(_prompt_max, 0.1), DS.tone_color(_prompt_tone))
 
 
-func _compute_popup_layouts(vp_sz: Vector2) -> Array[Dictionary]:
-	var font_num: Font = UIKit.font_mono_med()
-	var layouts: Array[Dictionary] = []
+# --- Damage numbers ----------------------------------------------------------
 
+func _layout_numbers(vp_sz: Vector2) -> Array[Dictionary]:
+	## Each live number as a plate rect: above its hit, rising, clear of the HUD, of the markers
+	## drawn this frame and of each other.
+	var out: Array[Dictionary] = []
+	var max_bottom: float = vp_sz.y - float(DS.MARGIN) - DS.DOCK_TILE.y - SLOT_DOCK_GAP - RESULT_SIZE.y - EDGE_PAD
 	for p in _popups:
 		if not bool(p["active"]):
 			continue
 		var proj := _project_world_to_screen(p["world_pos"] as Vector3, vp_sz)
 		if not bool(proj["visible"]):
 			continue
-
-		var kind_s: String = String(p["kind"])
-		var is_pill: bool = bool(p["is_pill"])
-		var is_headline: bool = (kind_s == "counter" or kind_s == "crit" or kind_s == "finisher")
-
-		# Tiered vertical clamping so reaction/break pills (y >= 104) NEVER collide with
-		# counter/crit/finisher headline numbers (y >= 152)!
-		var min_y: float = POPUP_PILL_MIN_Y if is_pill else (POPUP_HEADLINE_MIN_Y if is_headline else POPUP_NORMAL_MIN_Y)
-		var max_y: float = vp_sz.y - (142.0 if is_pill else 112.0)
-
-		var screen_pos: Vector2 = (proj["pos"] as Vector2) + (p["offset_xy"] as Vector2)
-		screen_pos.y = clampf(screen_pos.y, min_y, maxf(min_y, max_y))
-
-		var text_s: String = String(p["text"])
-		var fsz: int = int(p["font_size"])
-		var box_w: float = 0.0
-		var box_h: float = 0.0
-		if is_pill:
-			var sub_s: String = String(p["sub_badge"])
-			var full_w: float = font_num.get_string_size(text_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
-			var sub_w: float = font_num.get_string_size(sub_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz - 1).x + 12.0 if not sub_s.is_empty() else 0.0
-			box_w = full_w + sub_w + 26.0
-			box_h = 26.0
-		else:
-			var t_sz: Vector2 = font_num.get_string_size(text_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz)
-			box_w = t_sz.x + 16.0
-			box_h = float(fsz) + 6.0
-
-		# Keep ALL popups (accounting for full box_w * 0.5!) well clear of Top-Left Squad Rail (x <= 310, y < 216),
-		# Top-Right Optical Icons + Rival Bar (x >= w - 310, y < 168), AND active Right-Mid Style Gauge (x >= w - 270)!
-		var left_guard: float = (314.0 + box_w * 0.5) if screen_pos.y < 216.0 else (112.0 + box_w * 0.5)
-		var style_right_edge: float = 278.0 if _combo_hits > 0 else 188.0
-		var right_guard: float = (318.0 + box_w * 0.5) if screen_pos.y < 168.0 else (style_right_edge + box_w * 0.5)
-		screen_pos.x = clampf(screen_pos.x, left_guard, maxf(left_guard, vp_sz.x - right_guard))
-
-		var rect := Rect2(screen_pos.x - box_w * 0.5, screen_pos.y - box_h * 0.5, box_w, box_h)
-		layouts.append({
-			"popup": p,
-			"screen_pos": screen_pos,
-			"box_w": box_w,
-			"box_h": box_h,
-			"is_pill": is_pill,
-			"is_headline": is_headline,
-			"min_y": min_y,
-			"max_y": maxf(min_y, max_y),
-			"rect": rect,
-		})
-
-	# Deterministic de-overlap pass: keep EVERY pill & headline strictly separated against ALL earlier items!
-	for i in range(layouts.size()):
-		var cur: Dictionary = layouts[i]
-		var r_cur: Rect2 = cur["rect"]
-		var sp_cur: Vector2 = cur["screen_pos"]
-		var is_pill_cur: bool = bool(cur["is_pill"])
-		var bw: float = float(cur["box_w"])
-		var bh: float = float(cur["box_h"])
-		var min_y_c: float = float(cur["min_y"])
-		var max_y_c: float = float(cur["max_y"])
-
-		for _pass in range(6):
-			var moved: bool = false
-			for j in range(i):
-				var other: Dictionary = layouts[j]
-				var r_oth: Rect2 = other["rect"]
-				if r_cur.grow(4.0).intersects(r_oth):
-					if is_pill_cur and bool(other["is_pill"]):
-						var shift_dir: float = 1.0 if (i % 2 == 0) else -1.0
-						var min_x_pill: float = (314.0 + bw * 0.5) if sp_cur.y < 216.0 else (112.0 + bw * 0.5)
-						var right_pad_p: float = 318.0 if sp_cur.y < 168.0 else (278.0 if _combo_hits > 0 else 188.0)
-						var max_x_pill: float = maxf(min_x_pill, vp_sz.x - (right_pad_p + bw * 0.5))
-						var nx_a: float = clampf(r_oth.position.x + r_oth.size.x + bw * 0.5 + 10.0, min_x_pill, max_x_pill) if shift_dir > 0.0 else clampf(r_oth.position.x - bw * 0.5 - 10.0, min_x_pill, max_x_pill)
-						var nx_b: float = clampf(r_oth.position.x - bw * 0.5 - 10.0, min_x_pill, max_x_pill) if shift_dir > 0.0 else clampf(r_oth.position.x + r_oth.size.x + bw * 0.5 + 10.0, min_x_pill, max_x_pill)
-						var r_try_a := Rect2(nx_a - bw * 0.5, sp_cur.y - bh * 0.5, bw, bh)
-						var r_try_b := Rect2(nx_b - bw * 0.5, sp_cur.y - bh * 0.5, bw, bh)
-						var a_clear: bool = true
-						var b_clear: bool = true
-						for k in range(i):
-							var rk: Rect2 = layouts[k]["rect"]
-							if r_try_a.grow(4.0).intersects(rk):
-								a_clear = false
-							if r_try_b.grow(4.0).intersects(rk):
-								b_clear = false
-						if a_clear:
-							sp_cur.x = nx_a
-						elif b_clear:
-							sp_cur.x = nx_b
-						else:
-							sp_cur.y = clampf(r_oth.position.y + r_oth.size.y + bh * 0.5 + 6.0, min_y_c, minf(224.0, max_y_c))
-							var min_x_reclamp: float = (314.0 + bw * 0.5) if sp_cur.y < 216.0 else (112.0 + bw * 0.5)
-							var right_reclamp: float = 318.0 if sp_cur.y < 168.0 else (278.0 if _combo_hits > 0 else 188.0)
-							var max_x_reclamp: float = maxf(min_x_reclamp, vp_sz.x - (right_reclamp + bw * 0.5))
-							sp_cur.x = clampf(sp_cur.x, min_x_reclamp, max_x_reclamp)
-					else:
-						# Push non-pill headlines cleanly downward below any colliding pill or earlier headline!
-						var target_y: float = maxf(min_y_c, r_oth.position.y + r_oth.size.y + bh * 0.5 + 6.0)
-						sp_cur.y = clampf(target_y, min_y_c, max_y_c)
-						var min_x_h: float = (314.0 + bw * 0.5) if sp_cur.y < 216.0 else (112.0 + bw * 0.5)
-						var right_h: float = 318.0 if sp_cur.y < 168.0 else (278.0 if _combo_hits > 0 else 188.0)
-						var max_x_h: float = maxf(min_x_h, vp_sz.x - (right_h + bw * 0.5))
-						sp_cur.x = clampf(sp_cur.x, min_x_h, max_x_h)
-					r_cur = Rect2(sp_cur.x - bw * 0.5, sp_cur.y - bh * 0.5, bw, bh)
-					moved = true
-			if not moved:
+		var big: bool = bool(p["big"])
+		var role: int = DS.Type.NUM_LG if big else DS.Type.NUM
+		var h: float = 28.0 if big else 20.0
+		var w: float = ScanmonHUD.snap4(DS.text_size(String(p["text"]), role).x + 14.0)
+		var t: float = clampf(float(p["age"]) / maxf(float(p["duration"]), 0.1), 0.0, 1.0)
+		var rise: float = NUMBER_RISE_PX * (1.0 - (1.0 - t) * (1.0 - t))
+		var c: Vector2 = (proj["pos"] as Vector2) + (p["offset_xy"] as Vector2) - Vector2(0.0, rise)
+		var r := Rect2(roundf(c.x - w * 0.5), roundf(c.y - h * 0.5), w, h)
+		r.position.x = clampf(r.position.x, EDGE_PAD, maxf(EDGE_PAD, vp_sz.x - w - EDGE_PAD))
+		r.position.y = clampf(r.position.y, NUMBER_MIN_Y, maxf(NUMBER_MIN_Y, max_bottom - h))
+		r = _push_out_of_keepouts(r, vp_sz)
+		if r.size.x <= 0.0:
+			continue
+		for _pass in range(4):
+			var hit: bool = false
+			for other in out:
+				if r.intersects((other["rect"] as Rect2).grow(2.0)):
+					r.position.y = (other["rect"] as Rect2).end.y + 4.0
+					hit = true
+			for mr in _marker_rects:
+				if r.intersects(mr.grow(2.0)):
+					r.position.y = mr.end.y + 4.0
+					hit = true
+			if not hit:
 				break
-		cur["screen_pos"] = sp_cur
-		cur["rect"] = r_cur
+		if r.end.y > max_bottom + h:
+			continue
+		out.append({"popup": p, "rect": r, "fade": 1.0 if t < 0.7 else clampf(1.0 - (t - 0.7) / 0.3, 0.0, 1.0)})
+	return out
 
-	# Final guaranteed zero-overlap pass via LabelRepulsionSolver
-	if layouts.size() > 1:
-		var solver_items: Array[Dictionary] = []
-		for lay in layouts:
-			solver_items.append({
-				"rect": lay["rect"] as Rect2,
-				"priority": 1 if bool(lay["is_pill"]) else 0,
-			})
-		var bounds := Rect2(88.0, POPUP_PILL_MIN_Y - 16.0, maxf(160.0, vp_sz.x - 270.0), maxf(160.0, vp_sz.y - POPUP_PILL_MIN_Y - 96.0))
-		var solved := LabelRepulsion.solve_non_overlapping_rects(solver_items, bounds, 5.0, 28)
-		for idx in range(layouts.size()):
-			var sr: Rect2 = solved[idx]["rect"] as Rect2
-			layouts[idx]["rect"] = sr
-			layouts[idx]["screen_pos"] = sr.position + sr.size * 0.5
 
-	return layouts
+func _draw_numbers(vp_sz: Vector2) -> void:
+	for lay in _layout_numbers(vp_sz):
+		var p: Dictionary = lay["popup"]
+		var r: Rect2 = lay["rect"] as Rect2
+		var a: float = float(lay["fade"])
+		var ink: Color = DS.SEM_DANGER_TEXT if bool(p["hurt"]) else DS.INK
+		DS.draw_plate(self, r, DS.alpha(DS.PLATE, DS.PLATE.a * a), DS.alpha(DS.HAIRLINE, DS.HAIRLINE.a * a))
+		DS.draw_text(self, r, String(p["text"]), DS.Type.NUM_LG if bool(p["big"]) else DS.Type.NUM, DS.alpha(ink, a), HORIZONTAL_ALIGNMENT_CENTER)
 
+
+# --- Lock-on ------------------------------------------------------------------
+
+func _draw_lock_on_reticle(vp_sz: Vector2) -> void:
+	var target_world: Vector3 = _lock_on_target.global_position + Vector3(0.0, 0.78, 0.0)
+	if _lock_on_target.has_method("get_lock_on_world_pos"):
+		target_world = _lock_on_target.call("get_lock_on_world_pos")
+	var proj := _project_world_to_screen(target_world, vp_sz)
+	if not bool(proj["visible"]):
+		return
+	var pos: Vector2 = (proj["pos"] as Vector2).round()
+
+	var lock_state: Dictionary = get_lock_on_state()
+	var col: Color = DS.INK
+	var tag: String = ""
+	var key: String = ""
+	if lock_state["telegraphing"]:
+		col = DS.SEM_DANGER
+		tag = "EVADE"
+		key = "SHIFT" if _show_keys else ""
+	elif lock_state["staggered"]:
+		col = DS.SEM_BREAK
+		tag = "BREAK"
+
+	# Four square corner brackets that close in as the lock lands.
+	var snap: float = clampf(_lock_on_acquire_t / DS.T_BASE, 0.0, 1.0)
+	var half: float = roundf(RETICLE_HALF * (1.0 + 0.6 * snap))
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			var corner := Vector2(pos.x + sx * half, pos.y + sy * half)
+			var hx: float = corner.x if sx < 0.0 else corner.x - RETICLE_ARM
+			var vy: float = corner.y if sy < 0.0 else corner.y - RETICLE_ARM
+			draw_rect(Rect2(hx, corner.y - 1.0, RETICLE_ARM, 2.0), col, true)
+			draw_rect(Rect2(corner.x - 1.0, vy, 2.0, RETICLE_ARM), col, true)
+	DS.draw_pip(self, pos, 4.0, col)
+
+	if tag.is_empty():
+		return
+	var key_sz: Vector2 = DS.keycap_size(key) if not key.is_empty() else Vector2.ZERO
+	var tw: float = DS.text_size(tag, DS.Type.CAPTION).x
+	var w: float = ScanmonHUD.snap4(16.0 + tw + (key_sz.x + 6.0 if key_sz.x > 0.0 else 0.0))
+	var plate := Rect2(roundf(pos.x - w * 0.5), pos.y + half + 8.0, w, 24.0)
+	plate = _push_out_of_keepouts(plate, vp_sz)
+	if plate.size.x <= 0.0:
+		return
+	DS.draw_plate(self, plate)
+	var x: float = plate.position.x + 8.0
+	if key_sz.x > 0.0:
+		DS.draw_keycap(self, Rect2(x, plate.position.y + 2.0, key_sz.x, key_sz.y), key)
+		x += key_sz.x + 6.0
+	DS.draw_text(self, Rect2(x, plate.position.y, tw + 2.0, plate.size.y), tag, DS.Type.CAPTION, col if col != DS.SEM_DANGER else DS.SEM_DANGER_TEXT)
+
+
+# --- Keep-outs ----------------------------------------------------------------
 
 func _push_out_of_keepouts(r: Rect2, vp_sz: Vector2) -> Rect2:
 	## Slides a rect out of every HUD keep-out by the shortest move that stays on screen.
@@ -1032,20 +963,24 @@ func _push_out_of_keepouts(r: Rect2, vp_sz: Vector2) -> Rect2:
 	for _pass in range(3):
 		var moved: bool = false
 		for ko_raw in _hud_keepout_rects:
-			var ko: Rect2 = ko_raw.grow(MARKER_PAD)
+			var ko: Rect2 = ko_raw.grow(KEEPOUT_PAD)
 			if not out.intersects(ko):
 				continue
 			var best: Vector2 = Vector2.ZERO
 			var best_len: float = INF
-			var pushes: Array[Vector2] = [
-				Vector2(ko.end.x - out.position.x, 0.0),
-				Vector2(ko.position.x - out.end.x, 0.0),
-				Vector2(0.0, ko.end.y - out.position.y),
-				Vector2(0.0, ko.position.y - out.end.y),
-			]
-			for push in pushes:
+			for side in range(4):
+				var push := Vector2.ZERO
+				match side:
+					0:
+						push.x = ko.end.x - out.position.x
+					1:
+						push.x = ko.position.x - out.end.x
+					2:
+						push.y = ko.end.y - out.position.y
+					3:
+						push.y = ko.position.y - out.end.y
 				var np: Vector2 = out.position + push
-				if np.x < 8.0 or np.y < 8.0 or np.x + out.size.x > vp_sz.x - 8.0 or np.y + out.size.y > vp_sz.y - 8.0:
+				if np.x < EDGE_PAD or np.y < EDGE_PAD or np.x + out.size.x > vp_sz.x - EDGE_PAD or np.y + out.size.y > vp_sz.y - EDGE_PAD:
 					continue
 				if push.length() < best_len:
 					best_len = push.length()
@@ -1057,76 +992,90 @@ func _push_out_of_keepouts(r: Rect2, vp_sz: Vector2) -> Rect2:
 		if not moved:
 			return out
 	for ko_raw in _hud_keepout_rects:
-		if out.intersects(ko_raw.grow(MARKER_PAD - 0.5)):
+		if out.intersects(ko_raw.grow(KEEPOUT_PAD - 0.5)):
 			return Rect2()
 	return out
 
 
-func _draw_tracked_waypoint(vp_sz: Vector2) -> void:
-	## Tracked objective pin: on the target while it is on screen, else on the screen edge with a chevron.
-	## The compass already names the objective, so the pin carries the distance only.
+# --- Tracked objective ---------------------------------------------------------
+
+func _compute_objective_marker(vp_sz: Vector2) -> Dictionary:
+	## The one tracked-objective marker: on the target while it is on screen, else clamped to
+	## the screen edge. The compass names the objective, so the marker carries the distance only.
 	var wpos: Vector3 = _tracked_waypoint.get("world_pos", Vector3.ZERO) as Vector3
 	var anchor_3d: Vector3 = wpos + Vector3(0.0, 2.25, 0.0)
-
 	var cam := _resolve_active_camera()
 	var obs: Vector3 = _waypoint_observer_pos
 	if obs == Vector3.ZERO and cam != null:
 		obs = cam.global_position
 	var dist_m: float = Vector2(wpos.x - obs.x, wpos.z - obs.z).length()
-	var dist_txt: String = ("%dm" % int(round(dist_m))) if dist_m >= 1.0 else "HERE"
+	var dist_txt: String = ("%d m" % int(round(dist_m))) if dist_m >= 1.0 else "HERE"
 
-	var margin_x: float = 54.0
-	var margin_t: float = 118.0
-	var margin_b: float = 124.0
-	var screen_pt: Vector2 = vp_sz * 0.5
-	var is_clamped: bool = false
+	var margin_x: float = 56.0
+	var margin_t: float = float(DS.MARGIN) + DS.BOSS_HEADER.y + 24.0
+	var margin_b: float = float(DS.MARGIN) + DS.DOCK_TILE.y + 56.0
+	var pt: Vector2 = vp_sz * 0.5
 	var edge_dir: Vector2 = Vector2.ZERO
-
 	if cam != null:
-		var behind: bool = cam.is_position_behind(anchor_3d)
-		var unp: Vector2 = cam.unproject_position(anchor_3d)
-		if behind:
-			# Behind the camera: mirror the direction so the edge pin still points the right way.
+		if cam.is_position_behind(anchor_3d):
+			# Behind the camera: mirror the direction so the edge marker still points the right way.
 			var local_p: Vector3 = cam.global_transform.affine_inverse() * anchor_3d
 			var dir2 := Vector2(local_p.x, -local_p.y)
 			dir2 = Vector2(0.0, 1.0) if dir2.length_squared() < 0.001 else dir2.normalized()
 			var half_box := Vector2((vp_sz.x - margin_x * 2.0) * 0.5, (vp_sz.y - margin_t - margin_b) * 0.5)
-			var center_box := Vector2(margin_x + half_box.x, margin_t + half_box.y)
 			var scale_t: float = minf(half_box.x / maxf(0.001, absf(dir2.x)), half_box.y / maxf(0.001, absf(dir2.y)))
-			screen_pt = center_box + dir2 * scale_t
-			is_clamped = true
+			pt = Vector2(margin_x + half_box.x, margin_t + half_box.y) + dir2 * scale_t
 			edge_dir = dir2
 		else:
-			var clamped_pt := Vector2(clampf(unp.x, margin_x, vp_sz.x - margin_x), clampf(unp.y, margin_t, vp_sz.y - margin_b))
-			if clamped_pt.distance_squared_to(unp) > 4.0:
-				is_clamped = true
-				edge_dir = (unp - clamped_pt).normalized()
-				screen_pt = clamped_pt
-			else:
-				screen_pt = unp
+			var unp: Vector2 = cam.unproject_position(anchor_3d)
+			pt = Vector2(clampf(unp.x, margin_x, vp_sz.x - margin_x), clampf(unp.y, margin_t, vp_sz.y - margin_b))
+			if pt.distance_squared_to(unp) > 4.0:
+				edge_dir = (unp - pt).normalized()
 
-	var tw: float = ScanmonHUD.ph_text_w(dist_txt, ScanmonHUD.PH_FS_SMALL, true)
-	var block := Rect2(screen_pt.x - maxf(tw + 12.0, 16.0) * 0.5, screen_pt.y - 32.0, maxf(tw + 12.0, 16.0), 40.0)
+	var plate_w: float = ScanmonHUD.snap4(DS.text_size(dist_txt, DS.Type.NUM).x + 12.0)
+	var block_w: float = maxf(20.0, plate_w)
+	var block := Rect2(roundf(pt.x - block_w * 0.5), roundf(pt.y) - 10.0, block_w, 44.0)
 	var clear: Rect2 = _push_out_of_keepouts(block, vp_sz)
 	if clear.size.x <= 0.0:
+		return {"visible": false}
+	return {"visible": true, "rect": clear, "center": Vector2(clear.get_center().x, clear.position.y + 10.0), "distance": dist_txt, "edge_dir": edge_dir}
+
+
+func _draw_objective_marker(vp_sz: Vector2) -> void:
+	var obj: Dictionary = _compute_objective_marker(vp_sz)
+	if not bool(obj["visible"]):
 		return
-	screen_pt += clear.position - block.position
+	var center: Vector2 = obj["center"] as Vector2
+	DS.draw_objective_marker(self, center, String(obj["distance"]))
+	var dir: Vector2 = obj["edge_dir"] as Vector2
+	if dir.length_squared() < 0.1:
+		return
+	# Off screen: one chevron on the side the objective lies.
+	var glyph: String = "chevron_right"
+	var off := Vector2(20.0, 0.0)
+	if absf(dir.x) >= absf(dir.y):
+		if dir.x < 0.0:
+			glyph = "chevron_left"
+			off = Vector2(-20.0, 0.0)
+	elif dir.y < 0.0:
+		glyph = "chevron_up"
+		off = Vector2(0.0, -20.0)
+	else:
+		# The distance plate sits below the tile, so a downward chevron goes beside it.
+		glyph = "chevron_down"
+		off = Vector2(20.0, 0.0)
+	var g := Rect2(center + off - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
+	DS.draw_plate(self, g, DS.PLATE, DS.CLEAR)
+	DS.draw_glyph(self, glyph, g, DS.SIGNAL, 2.0)
 
-	var pin := Rect2(screen_pt - Vector2(5.0, 5.0), Vector2(10.0, 10.0))
-	ScanmonHUD.ph_plate(self, pin.grow(2.0))
-	draw_rect(pin, ScanmonHUD.PH_INK, true)
-	if is_clamped and edge_dir.length_squared() > 0.1:
-		var tip := screen_pt + edge_dir * 17.0
-		var perp := Vector2(-edge_dir.y, edge_dir.x)
-		draw_colored_polygon(PackedVector2Array([tip, tip - edge_dir * 6.0 + perp * 4.5, tip - edge_dir * 6.0 - perp * 4.5]), ScanmonHUD.PH_INK)
-	var cap := Rect2(screen_pt.x - (tw + 12.0) * 0.5, screen_pt.y - 30.0, tw + 12.0, 18.0)
-	ScanmonHUD.ph_plate(self, cap)
-	ScanmonHUD.ph_text(self, Vector2(cap.position.x + 6.0, cap.get_center().y), dist_txt, ScanmonHUD.PH_FS_SMALL, false, -1.0, 1.0, true)
 
+# --- The one interact cue ------------------------------------------------------
 
 func _compute_interact_cue(vp_sz: Vector2) -> Dictionary:
-	## Geometry of the one world [F] cue. Not visible while its target is behind the camera,
-	## far off screen, or boxed in by HUD zones.
+	## Geometry of the one world interact cue. Not visible during a fight, or while its target is
+	## behind the camera, far off screen or boxed in by HUD zones.
+	if _combat_engaged:
+		return {"visible": false}
 	var wpos: Vector3 = _interact_focus_target.get("world_pos", Vector3.ZERO) as Vector3
 	var h_m: float = float(_interact_focus_target.get("height_m", 1.55))
 	var proj := _project_world_to_screen(wpos + Vector3(0.0, h_m + 0.34, 0.0), vp_sz)
@@ -1135,49 +1084,64 @@ func _compute_interact_cue(vp_sz: Vector2) -> Dictionary:
 	var anchor: Vector2 = proj["pos"] as Vector2
 	if anchor.x < -80.0 or anchor.x > vp_sz.x + 80.0 or anchor.y < -80.0 or anchor.y > vp_sz.y + 80.0:
 		return {"visible": false}
-	var key_s: String = String(_interact_focus_target.get("action_key", "F")).to_upper()
-	var title_s: String = String(_interact_focus_target.get("title", "INTERACT")).to_upper().left(30)
-	var kw: float = ScanmonHUD.ph_keycap_w(key_s)
-	var w: float = ceilf(kw + ScanmonHUD.ph_text_w(title_s, ScanmonHUD.PH_FS_BODY) + 26.0)
-	var h: float = 28.0
-	var r := Rect2(anchor.x - w * 0.5, anchor.y - h - 10.0, w, h)
-	r.position.x = clampf(r.position.x, 8.0, maxf(8.0, vp_sz.x - w - 8.0))
-	r.position.y = clampf(r.position.y, 8.0, maxf(8.0, vp_sz.y - h - 8.0))
+	var key_s: String = String(_interact_focus_target.get("action_key", "F")).to_upper() if _show_keys else ""
+	var raw_title: String = String(_interact_focus_target.get("title", "Interact")).strip_edges()
+	if raw_title == raw_title.to_upper():
+		# Labels are sentence case in the system; callers still hand over capitals.
+		raw_title = raw_title.capitalize()
+	var title_s: String = _fit(raw_title, DS.Type.LABEL, CUE_LABEL_MAX_W)
+	var sz: Vector2 = DS.interact_chip_size(key_s, title_s) if not key_s.is_empty() else Vector2(ScanmonHUD.snap4(DS.text_size(title_s, DS.Type.LABEL).x + 20.0), float(DS.INTERACT_H))
+	var r := Rect2(roundf(anchor.x - sz.x * 0.5), roundf(anchor.y - sz.y - 10.0), sz.x, sz.y)
+	r.position.x = clampf(r.position.x, EDGE_PAD, maxf(EDGE_PAD, vp_sz.x - sz.x - EDGE_PAD))
+	r.position.y = clampf(r.position.y, EDGE_PAD, maxf(EDGE_PAD, vp_sz.y - sz.y - EDGE_PAD))
 	r = _push_out_of_keepouts(r, vp_sz)
 	if r.size.x <= 0.0:
 		return {"visible": false}
-	return {"visible": true, "rect": r, "anchor": anchor, "key": key_s, "title": title_s, "key_w": kw}
+	return {"visible": true, "rect": r, "anchor": anchor, "key": key_s, "title": title_s}
 
 
 func _draw_interact_cue(vp_sz: Vector2) -> void:
-	## The single [F] cue: a keycap and the action, floating on its target.
 	var cue: Dictionary = _compute_interact_cue(vp_sz)
 	if not bool(cue["visible"]):
 		return
-	var a: float = clampf(1.0 - pow(1.0 - clampf(_interact_focus_lock_t, 0.0, 1.0), 3.0), 0.25, 1.0)
 	var r: Rect2 = cue["rect"] as Rect2
-	var anchor: Vector2 = cue["anchor"] as Vector2
-	var kw: float = float(cue["key_w"])
-	ScanmonHUD.ph_plate(self, r, true, a)
-	var cx: float = clampf(anchor.x, r.position.x + 10.0, r.end.x - 10.0)
-	var caret_col: Color = ScanmonHUD.PH_PLATE_LIT
-	caret_col.a *= a
-	draw_colored_polygon(PackedVector2Array([Vector2(cx - 5.0, r.end.y), Vector2(cx + 5.0, r.end.y), Vector2(cx, r.end.y + 6.0)]), caret_col)
-	ScanmonHUD.ph_keycap(self, Rect2(r.position.x + 6.0, r.position.y + 5.0, kw, r.size.y - 10.0), String(cue["key"]), a)
-	ScanmonHUD.ph_text(self, Vector2(r.position.x + kw + 14.0, r.get_center().y), String(cue["title"]), ScanmonHUD.PH_FS_BODY, false, -1.0, a)
+	if String(cue["key"]).is_empty():
+		DS.draw_plate(self, r, DS.PLATE, DS.HAIRLINE_HI)
+		DS.draw_text(self, r.grow_individual(-10.0, 0.0, -8.0, 0.0), String(cue["title"]), DS.Type.LABEL, DS.INK)
+	else:
+		DS.draw_interact_chip(self, r, String(cue["key"]), String(cue["title"]))
+	_marker_rects.append(r)
 
 
 # =============================================================================
-# World markers: one language for allies, enemies, wild Scanmon, trainers, portals and props.
-# Three tiers by distance, hard caps, and nothing under a HUD zone.
+# World markers: one nametag component for allies, enemies, wild Scanmon, trainers, portals and
+# props. Three tiers by distance, hard caps per tier, nearest first, nothing under a HUD zone.
 # =============================================================================
+
+func _fit(text: String, role: int, max_w: float) -> String:
+	## Ellipsis fitting with a small cache, so marker names are measured once, not every frame.
+	var key: String = "%d|%d|%s" % [role, int(max_w), text]
+	if _fit_cache.has(key):
+		return String(_fit_cache[key])
+	if _fit_cache.size() > 160:
+		_fit_cache.clear()
+	var fitted: String = ScanmonHUD.fit_text(text, role, max_w)
+	_fit_cache[key] = fitted
+	return fitted
+
 
 static func _marker_before(a: Dictionary, b: Dictionary) -> bool:
-	return float(a["score"]) > float(b["score"])
+	## The locked target first, then hostiles, then nearest wins.
+	if bool(a["locked"]) != bool(b["locked"]):
+		return bool(a["locked"])
+	var a_enemy: bool = String(a["kind"]) == "enemy"
+	if a_enemy != (String(b["kind"]) == "enemy"):
+		return a_enemy
+	return float(a["dist"]) < float(b["dist"])
 
 
 func _is_focus_match(rid: String, title_l: String, wpos: Vector3, focus_id: String, focus_name: String, focus_wpos: Vector3) -> bool:
-	## True when a marker belongs to the target that already carries the [F] cue.
+	## True when a marker belongs to the target that already carries the interact cue.
 	if not focus_id.is_empty() and not rid.is_empty() and (rid == focus_id or rid.ends_with("_" + focus_id)):
 		return true
 	if wpos != Vector3.ZERO and focus_wpos != Vector3.ZERO and Vector2(wpos.x - focus_wpos.x, wpos.z - focus_wpos.z).length() < 1.5:
@@ -1206,10 +1170,14 @@ func _marker_anchor(raw: Dictionary, wpos: Vector3, vp_sz: Vector2) -> Vector2:
 func _collect_marker_candidates(vp_sz: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var cam := _resolve_active_camera()
-	var has_focus: bool = not _interact_focus_target.is_empty()
+	var has_focus: bool = not _interact_focus_target.is_empty() and not _combat_engaged
 	var focus_id: String = String(_interact_focus_target.get("id", "")).to_lower()
 	var focus_name: String = String(_interact_focus_target.get("title", "")).to_lower().split("·")[-1].strip_edges()
 	var focus_wpos: Vector3 = _interact_focus_target.get("world_pos", Vector3.ZERO) as Vector3
+	var lock_pos: Vector3 = Vector3.ZERO
+	var has_lock: bool = _lock_on_target != null and is_instance_valid(_lock_on_target)
+	if has_lock:
+		lock_pos = _lock_on_target.global_position
 
 	# Trainers, portals and curiosity props.
 	var obs: Vector3 = _world_label_observer_pos
@@ -1218,42 +1186,38 @@ func _collect_marker_candidates(vp_sz: Vector2) -> Array[Dictionary]:
 	for raw in _world_label_targets:
 		var wpos: Vector3 = raw.get("world_pos", Vector3.ZERO) as Vector3
 		var rid: String = String(raw.get("id", ""))
-		var title_s: String = String(raw.get("title", "")).strip_edges().to_upper()
+		var title_s: String = String(raw.get("title", "")).strip_edges()
 		if has_focus and _is_focus_match(rid.to_lower(), title_s.to_lower(), wpos, focus_id, focus_name, focus_wpos):
 			continue
 		var dist: float = float(raw["distance_m"]) if raw.has("distance_m") else obs.distance_to(wpos)
-		if dist > float(raw.get("max_dist_m", MARKER_FAR_MAX_M)):
+		if dist > float(raw.get("max_dist_m", DS.TAG_RANGE_FAR)):
 			continue
-		var tier: String = get_world_marker_tier(dist)
-		if tier == "hidden":
+		var tier: int = DS.tag_tier_for(dist)
+		if tier < 0:
 			continue
 		var anchor: Vector2 = _marker_anchor(raw, wpos, vp_sz)
 		if anchor == Vector2.INF:
 			continue
 		var kind: String = String(raw.get("kind", ""))
-		var name_s: String = title_s
-		var detail_s: String = ""
 		if kind.is_empty():
-			if rid == "city_splat_portal" or title_s.begins_with("3D PORTAL"):
+			if rid == "city_splat_portal" or title_s.to_upper().begins_with("3D PORTAL"):
 				kind = "portal"
 			elif rid.begins_with("curiosity"):
 				kind = "prop"
 			else:
 				kind = "trainer"
+		var name_s: String = title_s
+		var short_s: String = title_s
 		if kind == "portal":
-			name_s = title_s.trim_prefix("3D PORTAL -> ").split(" · ")[0].strip_edges()
-			detail_s = "PORTAL"
-		elif kind == "prop":
-			detail_s = "CURIOSITY"
-		else:
-			var parts: PackedStringArray = title_s.split(" · ")
-			name_s = parts[0].strip_edges()
-			detail_s = parts[1].strip_edges() if parts.size() > 1 else String(raw.get("badge", "")).to_upper()
+			var place: String = title_s.to_upper().trim_prefix("3D PORTAL -> ").split(" · ")[0].strip_edges()
+			name_s = "Portal · %s" % place.capitalize()
+			short_s = name_s
+		elif kind == "trainer":
+			short_s = title_s.split(" · ")[0].strip_edges()
 		out.append({
 			"id": rid, "kind": kind, "tier": tier, "dist": dist, "anchor": anchor,
-			"name": name_s.left(18), "detail": detail_s.left(22), "tag": "",
-			"fighter": false, "hp_ratio": 1.0, "poise_ratio": 1.0, "staggered": false,
-			"score": float(MARKER_KIND_RANK.get(kind, 0)) * 1000.0 - dist,
+			"name": name_s, "short": short_s, "faction": DS.Faction.NEUTRAL,
+			"fighter": false, "hp_ratio": -1.0, "staggered": false, "locked": false,
 		})
 
 	# Allies, enemies and wild Scanmon.
@@ -1263,7 +1227,7 @@ func _collect_marker_candidates(vp_sz: Vector2) -> Array[Dictionary]:
 	for raw in _combatant_markers:
 		var wpos: Vector3 = raw.get("world_pos", Vector3.ZERO) as Vector3
 		var rid: String = String(raw.get("id", ""))
-		var name_s: String = String(raw.get("name", "Scanmon")).strip_edges().to_upper()
+		var name_s: String = String(raw.get("name", "Scanmon")).strip_edges()
 		if has_focus and _is_focus_match(rid.to_lower(), name_s.to_lower(), Vector3.ZERO, focus_id, focus_name, Vector3.ZERO):
 			continue
 		var dist: float = 8.0
@@ -1271,49 +1235,45 @@ func _collect_marker_candidates(vp_sz: Vector2) -> Array[Dictionary]:
 			dist = float(raw["distance_m"])
 		elif c_obs != Vector3.ZERO:
 			dist = c_obs.distance_to(wpos)
-		var tier: String = get_world_marker_tier(dist)
-		if tier == "hidden":
+		var locked: bool = has_lock and Vector2(wpos.x - lock_pos.x, wpos.z - lock_pos.z).length() < 1.5
+		var tier: int = DS.tag_tier_for(dist, locked)
+		if tier < 0:
 			continue
 		var anchor: Vector2 = _marker_anchor(raw, wpos, vp_sz)
 		if anchor == Vector2.INF:
 			continue
-		var faction: String = String(raw.get("faction", "ally")).to_lower()
+		var faction_s: String = String(raw.get("faction", "ally")).to_lower()
 		var kind: String = "ally"
-		if faction == "enemy" or (faction == "wild" and bool(raw.get("hostile", false))):
+		var faction: int = DS.Faction.ALLY
+		if faction_s == "enemy" or (faction_s == "wild" and bool(raw.get("hostile", false))):
 			kind = "enemy"
-		elif faction == "wild":
+			faction = DS.Faction.ENEMY
+		elif faction_s == "wild":
 			kind = "wild"
+			faction = DS.Faction.NEUTRAL
 		out.append({
 			"id": rid, "kind": kind, "tier": tier, "dist": dist, "anchor": anchor,
-			"name": name_s.left(16), "detail": "WILD" if faction == "wild" else "",
-			"tag": ("%d" % clampi(int(raw.get("slot_num", 1)), 1, 9)) if kind == "ally" else "",
-			"fighter": true,
-			"hp_ratio": clampf(float(raw.get("hp_ratio", 1.0)), 0.0, 1.0),
-			"poise_ratio": clampf(float(raw.get("poise_ratio", 1.0)), 0.0, 1.0),
-			"staggered": bool(raw.get("staggered", false)),
-			"score": float(MARKER_KIND_RANK.get(kind, 0)) * 1000.0 - dist,
+			"name": name_s, "short": name_s, "faction": faction,
+			"fighter": true, "hp_ratio": clampf(float(raw.get("hp_ratio", 1.0)), 0.0, 1.0),
+			"staggered": bool(raw.get("staggered", false)), "locked": locked,
 		})
 	return out
 
 
-func _fit_text_marker(c: Dictionary, tier: String, vp_sz: Vector2, placed_text: Array[Rect2]) -> Rect2:
+func _place_text_marker(c: Dictionary, tier: int, vp_sz: Vector2, placed: Array[Rect2]) -> Rect2:
 	## Finds a clear spot for a text marker above its anchor. Empty rect when there is none.
+	## Sets c["label"] to the text that fits the tier's plate.
 	var anchor: Vector2 = c["anchor"] as Vector2
-	var tag_w: float = (ScanmonHUD.ph_text_w(String(c["tag"]), ScanmonHUD.PH_FS_SMALL, true) + 8.0) if not String(c["tag"]).is_empty() else 0.0
-	var w: float
-	var h: float
-	if tier == "near":
-		var detail_w: float = 0.0 if bool(c["fighter"]) else ScanmonHUD.ph_text_w(String(c["detail"]), ScanmonHUD.PH_FS_SMALL)
-		w = clampf(maxf(ScanmonHUD.ph_text_w(String(c["name"]), ScanmonHUD.PH_FS_BODY) + tag_w, detail_w) + 20.0, 96.0, 190.0)
-		h = 36.0
+	var label: String
+	if tier == DS.TagTier.NEAR:
+		label = _fit(String(c["name"]), DS.Type.LABEL, NAME_MAX_W_NEAR)
 	else:
-		w = clampf(ScanmonHUD.ph_text_w(String(c["name"]), ScanmonHUD.PH_FS_SMALL) + tag_w + 16.0, 56.0, 160.0)
-		h = 22.0 if bool(c["fighter"]) else 20.0
-	w = ceilf(w)
+		label = _fit(String(c["short"]).to_upper(), DS.Type.CAPTION, NAME_MAX_W_MID)
+	var sz: Vector2 = DS.nametag_size(tier, label, bool(c["fighter"]))
 	for step in range(3):
-		var r := Rect2(anchor.x - w * 0.5, anchor.y - h - 8.0 - float(step) * (h + MARKER_PAD), w, h)
-		r.position.x = clampf(r.position.x, 8.0, maxf(8.0, vp_sz.x - w - 8.0))
-		if r.position.y < 8.0:
+		var r := Rect2(roundf(anchor.x - sz.x * 0.5), roundf(anchor.y - sz.y - 8.0 - float(step) * (sz.y + MARKER_PAD)), sz.x, sz.y)
+		r.position.x = clampf(r.position.x, EDGE_PAD, maxf(EDGE_PAD, vp_sz.x - sz.x - EDGE_PAD))
+		if r.position.y < EDGE_PAD:
 			break
 		r = _push_out_of_keepouts(r, vp_sz)
 		if r.size.x <= 0.0:
@@ -1322,59 +1282,73 @@ func _fit_text_marker(c: Dictionary, tier: String, vp_sz: Vector2, placed_text: 
 		if anchor.x < r.position.x - 4.0 or anchor.x > r.end.x + 4.0:
 			continue
 		var clear: bool = true
-		for other in placed_text:
+		for other in placed:
 			if r.intersects(other.grow(MARKER_PAD)):
 				clear = false
 				break
 		if clear:
+			c["label"] = label
 			return r
 	return Rect2()
 
 
 func _layout_world_markers(vp_sz: Vector2) -> Array[Dictionary]:
-	## LOD, then caps, then placement. Highest ranked markers claim the text slots; the rest
-	## fall back one tier at a time and finally drop.
+	## LOD, then caps, then placement. Nearest first; a marker that finds its tier full or its
+	## spot taken drops one tier at a time and finally is not drawn.
 	var cands: Array[Dictionary] = _collect_marker_candidates(vp_sz)
 	_marker_candidate_count = cands.size()
 	if cands.size() > 1:
 		cands.sort_custom(_marker_before)
 	var placed: Array[Dictionary] = []
-	var text_rects: Array[Rect2] = []
+	var rects: Array[Rect2] = []
+	# The slot and the cue are obstacles too.
+	var slot_kind: int = _slot_kind()
+	if slot_kind != SLOT_NONE:
+		rects.append(_slot_rect(vp_sz, slot_kind))
+	if not _interact_focus_target.is_empty():
+		var cue: Dictionary = _compute_interact_cue(vp_sz)
+		if bool(cue["visible"]):
+			rects.append(cue["rect"] as Rect2)
 	var near_n: int = 0
+	var mid_n: int = 0
+	var far_n: int = 0
 	for c in cands:
-		if placed.size() >= MARKER_CAP_TOTAL:
-			break
-		var want: String = String(c["tier"])
+		var want: int = int(c["tier"])
 		var r := Rect2()
-		if want == "near" and near_n < MARKER_CAP_NEAR and text_rects.size() < MARKER_CAP_TEXT:
-			r = _fit_text_marker(c, "near", vp_sz, text_rects)
+		var got: int = -1
+		if want == DS.TagTier.NEAR and near_n < DS.TAG_CAP_NEAR:
+			r = _place_text_marker(c, DS.TagTier.NEAR, vp_sz, rects)
 			if r.size.x > 0.0:
+				got = DS.TagTier.NEAR
 				near_n += 1
-				c["tier"] = "near"
-		if r.size.x <= 0.0 and want != "far" and text_rects.size() < MARKER_CAP_TEXT:
-			r = _fit_text_marker(c, "mid", vp_sz, text_rects)
+		if got < 0 and want <= DS.TagTier.MID and mid_n < DS.TAG_CAP_MID:
+			r = _place_text_marker(c, DS.TagTier.MID, vp_sz, rects)
 			if r.size.x > 0.0:
-				c["tier"] = "mid"
-		if r.size.x > 0.0:
-			text_rects.append(r)
-		else:
+				got = DS.TagTier.MID
+				mid_n += 1
+		if got < 0 and far_n < DS.TAG_CAP_FAR:
 			var anchor: Vector2 = c["anchor"] as Vector2
-			r = Rect2(anchor.x - 4.0, anchor.y - 14.0, 8.0, 8.0)
-			var blocked: bool = r.position.y < 8.0
-			for other in text_rects:
+			var pip: float = float(DS.TAG_PIP)
+			r = Rect2(roundf(anchor.x - pip * 0.5), roundf(anchor.y - pip - 6.0), pip, pip)
+			var blocked: bool = r.position.y < EDGE_PAD
+			for other in rects:
 				if r.intersects(other.grow(2.0)):
 					blocked = true
 					break
 			for ko in _hud_keepout_rects:
-				if r.intersects(ko.grow(2.0)):
+				if r.intersects(ko.grow(KEEPOUT_PAD)):
 					blocked = true
 					break
-			if blocked:
-				continue
-			c["tier"] = "far"
+			if not blocked:
+				got = DS.TagTier.FAR
+				far_n += 1
+				c["label"] = ""
+		if got < 0:
+			continue
+		rects.append(r)
+		c["tier_id"] = got
+		c["tier"] = "near" if got == DS.TagTier.NEAR else ("mid" if got == DS.TagTier.MID else "far")
 		c["rect"] = r
-		var dist: float = float(c["dist"])
-		c["alpha"] = clampf(1.0 - (dist - 40.0) / (MARKER_FAR_MAX_M - 40.0) * 0.65, 0.35, 1.0) if dist > 40.0 else 1.0
 		placed.append(c)
 	return placed
 
@@ -1382,270 +1356,21 @@ func _layout_world_markers(vp_sz: Vector2) -> Array[Dictionary]:
 func _draw_world_markers(vp_sz: Vector2) -> void:
 	for m in _layout_world_markers(vp_sz):
 		var r: Rect2 = m["rect"] as Rect2
-		var a: float = float(m["alpha"])
-		var tier: String = String(m["tier"])
-		var kind: String = String(m["kind"])
-		var is_fighter: bool = bool(m["fighter"])
-		if tier == "far":
-			ScanmonHUD.ph_plate(self, r, false, a)
-			var pip: Color = ScanmonHUD.PH_INK if is_fighter else ScanmonHUD.PH_INK_DIM
-			pip.a *= a
-			draw_rect(r.grow(-2.0), pip, true)
-			continue
-
-		ScanmonHUD.ph_plate(self, r, kind == "enemy", a)
-		var anchor: Vector2 = m["anchor"] as Vector2
-		var cx: float = clampf(anchor.x, r.position.x + 8.0, r.end.x - 8.0)
-		var caret_col: Color = ScanmonHUD.PH_PLATE_LIT if kind == "enemy" else ScanmonHUD.PH_PLATE
-		caret_col.a *= a
-		draw_colored_polygon(PackedVector2Array([Vector2(cx - 4.0, r.end.y), Vector2(cx + 4.0, r.end.y), Vector2(cx, r.end.y + 5.0)]), caret_col)
-
-		var x0: float = r.position.x + (10.0 if tier == "near" else 8.0)
-		var x1: float = r.end.x - (10.0 if tier == "near" else 8.0)
-		var row_y: float = r.position.y + (12.0 if tier == "near" else (9.0 if is_fighter else r.size.y * 0.5))
-		var right_s: String = "BREAK" if bool(m["staggered"]) else String(m["tag"])
-		var right_w: float = 0.0
-		if not right_s.is_empty():
-			right_w = ScanmonHUD.ph_text_right(self, Vector2(x1, row_y), right_s, ScanmonHUD.PH_FS_SMALL, true, a, true) + 6.0
-		ScanmonHUD.ph_text(self, Vector2(x0, row_y), String(m["name"]), ScanmonHUD.PH_FS_BODY if tier == "near" else ScanmonHUD.PH_FS_SMALL, false, x1 - x0 - right_w, a)
-
-		if is_fighter:
-			if tier == "near":
-				ScanmonHUD.ph_bar(self, Rect2(x0, r.position.y + 22.0, x1 - x0, 5.0), float(m["hp_ratio"]), a)
-				ScanmonHUD.ph_bar(self, Rect2(x0, r.position.y + 29.0, x1 - x0, 2.0), float(m["poise_ratio"]), a * 0.8)
-			else:
-				ScanmonHUD.ph_bar(self, Rect2(x0, r.end.y - 5.0, x1 - x0, 2.0), float(m["hp_ratio"]), a)
-		elif tier == "near" and not String(m["detail"]).is_empty():
-			ScanmonHUD.ph_text(self, Vector2(x0, r.position.y + 26.0), String(m["detail"]), ScanmonHUD.PH_FS_SMALL, true, x1 - x0, a)
-
-
-func _draw_floating_popups(vp_sz: Vector2) -> void:
-	var font_num: Font = UIKit.font_mono_med()
-	var layouts := _compute_popup_layouts(vp_sz)
-	for lay in layouts:
-		var p: Dictionary = lay["popup"]
-		var age: float = float(p["age"])
-		var dur: float = maxf(float(p["duration"]), 0.1)
-		var norm_t: float = clampf(age / dur, 0.0, 1.0)
-
-		# Punchy BACK_OUT spring scale pop in first 0.20s, smooth alpha fade in final 30%
-		var scale_val: float = 1.0
-		if age < 0.20:
-			var pop_t: float = clampf(age / 0.20, 0.0, 1.0)
-			scale_val = lerpf(0.28, 1.0, _ease_back_out(pop_t, (float(p["peak_scale"]) - 1.0) * 6.5))
-		var alpha: float = 1.0 if norm_t < 0.68 else clampf(1.0 - ((norm_t - 0.68) / 0.32), 0.0, 1.0)
-
-		var screen_pos: Vector2 = lay["screen_pos"] as Vector2
-		var text_s: String = String(p["text"])
-		var fsz: int = int(p["font_size"])
-		var col: Color = p["color"]
-		var acc: Color = p["accent"]
-		col.a = alpha
-		acc.a = alpha
-
-		draw_set_transform(screen_pos, 0.0, Vector2(scale_val, scale_val))
-
-		if bool(p["is_pill"]):
-			# Clean borderless floating combat callout (zero stacked heavy dark boxes over center action!)
-			var sub_s: String = String(p["sub_badge"])
-			var combined: String = ("%s %s" % [text_s, sub_s]).strip_edges() if not sub_s.is_empty() else text_s
-			var call_fsz: int = maxi(12, fsz)
-			var c_sz: Vector2 = font_num.get_string_size(combined, HORIZONTAL_ALIGNMENT_LEFT, -1, call_fsz)
-			var cx_t: float = -c_sz.x * 0.5
-			var cy_t: float = font_num.get_ascent(call_fsz) * 0.36
-			var sh_c := Color(0.03, 0.04, 0.07, 0.88 * alpha)
-			for off in [Vector2(-1.3, 0.0), Vector2(1.3, 0.0), Vector2(0.0, -1.3), Vector2(0.0, 1.6)]:
-				draw_string(font_num, Vector2(cx_t + off.x, cy_t + off.y), combined, HORIZONTAL_ALIGNMENT_LEFT, -1, call_fsz, sh_c)
-			var call_col: Color = acc.lightened(0.22)
-			call_col.a = alpha
-			draw_string(font_num, Vector2(cx_t, cy_t), combined, HORIZONTAL_ALIGNMENT_LEFT, -1, call_fsz, call_col)
-		else:
-			var t_sz: Vector2 = font_num.get_string_size(text_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz)
-			var tx: float = -t_sz.x * 0.5
-			var ty: float = font_num.get_ascent(fsz) * 0.34
-
-			# Dramatic horizontal light streak flare behind CRIT / COUNTER numbers
-			if bool(p["has_streak"]) and age < 0.42:
-				var st_a: float = clampf(1.0 - (age / 0.42), 0.0, 1.0) * alpha
-				var half_w: float = t_sz.x * 0.72 + 22.0
-				var streak_poly := PackedVector2Array([
-					Vector2(-half_w, 0.0),
-					Vector2(0.0, -5.5),
-					Vector2(half_w, 0.0),
-					Vector2(0.0, 5.5),
-				])
-				draw_colored_polygon(streak_poly, Color(acc.r, acc.g, acc.b, 0.34 * st_a))
-
-			# Crisp dark shadow/outline for instant readability on bright sunlit Manhattan plazas
-			var shadow_col := Color(0.04, 0.06, 0.10, 0.86 * alpha)
-			for off in [Vector2(-1.6, 0.0), Vector2(1.6, 0.0), Vector2(0.0, -1.6), Vector2(0.0, 2.0), Vector2(1.8, 2.2)]:
-				draw_string(font_num, Vector2(tx + off.x, ty + off.y), text_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, shadow_col)
-			draw_string(font_num, Vector2(tx, ty), text_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, col)
-
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_victory_banner(vp_sz: Vector2) -> void:
-	## Sleek chamfered celebratory Duel Victory ribbon with golden optical ticks (zero extra nodes!).
-	var dur: float = maxf(_victory_duration, 0.2)
-	var elapsed_b: float = clampf(dur - _victory_timer, 0.0, dur)
-	var in_t: float = clampf(elapsed_b / 0.28, 0.0, 1.0)
-	var out_t: float = clampf(_victory_timer / 0.44, 0.0, 1.0)
-	var slide_e: float = _ease_back_out(in_t, 1.35)
-	var alpha: float = clampf(in_t * 1.6, 0.0, 1.0) * out_t
-
-	var font_title: Font = UIKit.font_medium()
-	var font_mono: Font = UIKit.font_mono_med()
-	var title_fsz: int = 24
-	var sub_fsz: int = 12
-	var title_w: float = font_title.get_string_size(_victory_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_fsz).x
-	var sub_w: float = font_mono.get_string_size(_victory_subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_fsz).x
-
-	var ribbon_w: float = clampf(maxf(title_w, sub_w) + 156.0, 390.0, minf(680.0, vp_sz.x - 48.0))
-	var ribbon_h: float = 78.0
-	var cx: float = vp_sz.x * 0.5
-	var slide_y: float = lerpf(-28.0, 0.0, slide_e) + lerpf(-16.0, 0.0, out_t)
-	var cy: float = clampf(vp_sz.y * 0.26, 134.0, vp_sz.y * 0.34) + slide_y
-	var x0: float = cx - ribbon_w * 0.5
-	var y0: float = cy - ribbon_h * 0.5
-	var cut: float = 16.0
-
-	var gold := Color(1.0, 0.85, 0.36, alpha)
-	var gold_soft := Color(1.0, 0.92, 0.62, 0.56 * alpha)
-	var cyan_acc := Color(0.36, 0.94, 1.0, 0.68 * alpha)
-	var bg_col := Color(0.052, 0.072, 0.112, 0.92 * alpha)
-
-	# Clean v4 celebration banner (zero harsh 16px sci-fi chamfers or animated flares!)
-	UIKit.draw_v4_plate(self, Rect2(x0, y0, ribbon_w, ribbon_h), UIKit.V4_RADIUS_LG, bg_col, gold, 1.4, 0.34 * alpha)
-
-	# Left clean Rank badge
-	var rank_col: Color = _rank_color_for_label(_victory_rank)
-	rank_col.a = alpha
-	var crest_c := Vector2(x0 + 46.0, cy)
-	draw_circle(crest_c, 22.0, Color(0.05, 0.07, 0.11, 0.92 * alpha))
-	draw_arc(crest_c, 22.0, 0.0, TAU, 36, gold, 1.5, true)
-	var r_fsz: int = 21 if _victory_rank.length() == 1 else 17
-	var r_sz: Vector2 = font_title.get_string_size(_victory_rank, HORIZONTAL_ALIGNMENT_LEFT, -1, r_fsz)
-	draw_string(font_title, Vector2(crest_c.x - r_sz.x * 0.5, crest_c.y + font_title.get_ascent(r_fsz) * 0.36), _victory_rank, HORIZONTAL_ALIGNMENT_LEFT, -1, r_fsz, rank_col)
-
-	# Crisp title & subtitle typography
-	var text_x: float = x0 + 84.0
-	var title_y: float = y0 + 35.0
-	draw_string(font_title, Vector2(text_x, title_y), _victory_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_fsz, Color(0.96, 0.95, 0.93, alpha))
-	if not _victory_subtitle.is_empty():
-		draw_string(font_mono, Vector2(text_x, y0 + 57.0), _victory_subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_fsz, gold_soft)
-
-
-func _draw_tag_in_flash(vp_sz: Vector2) -> void:
-	## Clean subtle mid-left partner swap toast (no diagonal corner wedges or skewed plates).
-	var dur: float = maxf(_tag_in_duration, 0.1)
-	var elapsed_t: float = clampf(dur - _tag_in_timer, 0.0, dur)
-	var norm: float = clampf(elapsed_t / dur, 0.0, 1.0)
-	var badge_in: float = _ease_back_out(clampf(elapsed_t / 0.11, 0.0, 1.0), 1.2)
-	var badge_a: float = 1.0 if norm < 0.68 else clampf(1.0 - (norm - 0.68) / 0.32, 0.0, 1.0)
-
-	var font_med: Font = UIKit.font_medium()
-	var font_mono: Font = UIKit.font_mono_med()
-	var sp_fsz: int = 14
-	var sp_w: float = font_med.get_string_size(_tag_in_species, HORIZONTAL_ALIGNMENT_LEFT, -1, sp_fsz).x
-	var bw: float = clampf(sp_w + 48.0, 156.0, 260.0)
-	var bh: float = 44.0
-	var x0: float = lerpf(-bw * 0.35, 18.0, badge_in)
-	var y0: float = clampf(vp_sz.y * 0.36, 188.0, vp_sz.y - 160.0)
-
-	var bg_tag := UIKit.V4_BG_DEEP
-	bg_tag.a = 0.90 * badge_a
-	var rim := Color(UIKit.V4_HAIRLINE_HI.r, UIKit.V4_HAIRLINE_HI.g, UIKit.V4_HAIRLINE_HI.b, UIKit.V4_HAIRLINE_HI.a * badge_a)
-	UIKit.draw_v4_plate(self, Rect2(x0, y0, bw, bh), UIKit.V4_RADIUS_MD, bg_tag, rim, 1.0)
-	draw_string(font_mono, Vector2(x0 + 14.0, y0 + 16.0), "TAG IN", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(UIKit.V4_INK_MUTED.r, UIKit.V4_INK_MUTED.g, UIKit.V4_INK_MUTED.b, badge_a))
-	draw_string(font_med, Vector2(x0 + 14.0, y0 + 34.0), _tag_in_species, HORIZONTAL_ALIGNMENT_LEFT, -1, sp_fsz, Color(UIKit.V4_INK_PRIMARY.r, UIKit.V4_INK_PRIMARY.g, UIKit.V4_INK_PRIMARY.b, badge_a))
-
-
-static func _rank_color_for_label(rank_str: String) -> Color:
-	for r in RANK_THRESHOLDS:
-		if String(r["rank"]) == rank_str:
-			return r["color"] as Color
-	return Color("#FFD44C")
-
-
-func _draw_style_combo_gauge(vp_sz: Vector2) -> void:
-	var a: float = clampf(_style_vis_alpha, 0.0, 1.0)
-	var slide_x: float = (1.0 - a) * 20.0
-	var rank_info: Dictionary = RANK_THRESHOLDS[clampi(_style_rank_idx, 0, RANK_THRESHOLDS.size() - 1)]
-	var rank_str: String = String(rank_info["rank"])
-	var rank_title: String = String(rank_info["title"])
-	var r_col: Color = rank_info["color"]
-
-	var anchor_x: float = vp_sz.x - 18.0 + slide_x
-	var anchor_y: float = vp_sz.y * 0.40
-	var panel_w: float = 204.0
-	var panel_h: float = 88.0
-	var x0: float = anchor_x - panel_w
-	var y0: float = anchor_y - panel_h * 0.5
-
-	# Clean v4 rounded glass combo card (zero -12 deg skewed parallelograms!)
-	var bg_col := UIKit.V4_GLASS
-	bg_col.a = 0.86 * a
-	var rim_col := Color(UIKit.V4_HAIRLINE.r, UIKit.V4_HAIRLINE.g, UIKit.V4_HAIRLINE.b, UIKit.V4_HAIRLINE.a * a)
-	UIKit.draw_v4_plate(self, Rect2(x0, y0, panel_w, panel_h), UIKit.V4_RADIUS_LG, bg_col, rim_col, 1.0)
-
-	# 1. Clean circular Rank Emblem
-	var badge_c := Vector2(x0 + 36.0, y0 + 36.0)
-	var rank_pop: float = 1.0
-	if _rank_pop_timer > 0.0:
-		var rp_t: float = 1.0 - clampf(_rank_pop_timer / 0.36, 0.0, 1.0)
-		rank_pop = lerpf(1.30, 1.0, rp_t)
-
-	draw_set_transform(badge_c, 0.0, Vector2(rank_pop, rank_pop))
-	draw_circle(Vector2.ZERO, 21.0, Color(0.05, 0.065, 0.095, 0.90 * a))
-	draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 32, Color(r_col.r, r_col.g, r_col.b, 0.85 * a), 1.5, true)
-
-	var font_rank: Font = UIKit.font_medium()
-	var r_fsz: int = 20 if rank_str.length() == 1 else 16
-	var r_sz: Vector2 = font_rank.get_string_size(rank_str, HORIZONTAL_ALIGNMENT_LEFT, -1, r_fsz)
-	draw_string(font_rank, Vector2(-r_sz.x * 0.5, font_rank.get_ascent(r_fsz) * 0.36), rank_str, HORIZONTAL_ALIGNMENT_LEFT, -1, r_fsz, Color(r_col.r, r_col.g, r_col.b, a))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	# 2. Tabular Hit Counter + Rank Title
-	var font_mono: Font = UIKit.font_mono_med()
-	var hit_pop: float = 1.0 + 0.16 * clampf(_hit_pop_timer / 0.22, 0.0, 1.0)
-	var hits_str: String = "%02d" % maxi(1, _combo_hits)
-	var hit_pos := Vector2(x0 + 68.0, y0 + 33.0)
-
-	draw_set_transform(hit_pos, 0.0, Vector2(hit_pop, hit_pop))
-	draw_string(font_mono, Vector2.ZERO, hits_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(UIKit.V4_INK_PRIMARY.r, UIKit.V4_INK_PRIMARY.g, UIKit.V4_INK_PRIMARY.b, a))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	draw_string(font_mono, Vector2(x0 + 114.0, y0 + 31.0), "HITS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(UIKit.V4_INK_MUTED.r, UIKit.V4_INK_MUTED.g, UIKit.V4_INK_MUTED.b, a))
-	draw_string(font_mono, Vector2(x0 + 68.0, y0 + 48.0), rank_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(r_col.r, r_col.g, r_col.b, 0.92 * a))
-
-	# 3. Clean Straight Decaying Bar
-	var bar_x: float = x0 + 14.0
-	var bar_y: float = y0 + 62.0
-	var bar_w: float = panel_w - 28.0
-	var bar_h: float = 4.0
-	var decay_ratio: float = clampf(_combo_decay_timer / COMBO_DECAY_DURATION_S, 0.0, 1.0)
-	UIKit.draw_v4_plate(self, Rect2(bar_x, bar_y, bar_w, bar_h), 2, Color(0.03, 0.04, 0.07, 0.80 * a))
-	if decay_ratio > 0.005:
-		UIKit.draw_v4_plate(self, Rect2(bar_x, bar_y, maxf(3.0, bar_w * decay_ratio), bar_h), 2, Color(r_col.r, r_col.g, r_col.b, 0.92 * a))
-
-	# 4. Quiet Last Chain Caption
-	if not _last_chain_callout.is_empty():
-		draw_string(font_mono, Vector2(bar_x, y0 + 80.0), _last_chain_callout.left(22), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(UIKit.V4_INK_SECONDARY.r, UIKit.V4_INK_SECONDARY.g, UIKit.V4_INK_SECONDARY.b, 0.86 * a))
+		DS.draw_nametag(self, r, int(m["tier_id"]), String(m["label"]), int(m["faction"]), float(m["hp_ratio"]))
+		_marker_rects.append(r)
 
 
 # =============================================================================
-# Internal Helpers
+# Internal helpers
 # =============================================================================
 
 func _recompute_style_rank() -> void:
 	var new_idx: int = 0
 	for i in range(RANK_THRESHOLDS.size()):
-		if _style_score >= float(RANK_THRESHOLDS[i]["min_score"]):
+		var row: Dictionary = RANK_THRESHOLDS[i]
+		if _style_score >= float(row["min_score"]):
 			new_idx = i
 	if new_idx != _style_rank_idx:
-		if new_idx > _style_rank_idx:
-			_rank_pop_timer = 0.36
 		_style_rank_idx = new_idx
 		_max_rank_idx_this_combo = maxi(_max_rank_idx_this_combo, _style_rank_idx)
 		style_rank_changed.emit(get_style_rank(), _combo_hits, _style_score)
@@ -1669,32 +1394,4 @@ func _project_world_to_screen(world_pos: Vector3, vp_sz: Vector2) -> Dictionary:
 		return {"visible": true, "pos": vp_sz * 0.5}
 	if cam.is_position_behind(world_pos):
 		return {"visible": false, "pos": Vector2.ZERO}
-	var p2: Vector2 = cam.unproject_position(world_pos)
-	return {"visible": true, "pos": p2}
-
-
-static func _ease_back_out(t: float, overshoot: float = 1.9) -> float:
-	var c1: float = maxf(0.5, overshoot)
-	var c3: float = c1 + 1.0
-	var u: float = clampf(t, 0.0, 1.0) - 1.0
-	return 1.0 + c3 * u * u * u + c1 * u * u
-
-
-static func _reaction_callout_color(text_upper: String) -> Color:
-	if text_upper.contains("COHERENCE") or text_upper.contains("STAGGER") or text_upper.contains("BREAK"):
-		return Color("#FFD447")
-	if text_upper.contains("PERFECT") or text_upper.contains("COUNTER"):
-		return Color("#5CF6FF")
-	if text_upper.contains("ARC") or text_upper.contains("ELECTRIC") or text_upper.contains("VOLT"):
-		return Color("#3CE8FF")
-	if text_upper.contains("HYDRANT") or text_upper.contains("WET") or text_upper.contains("FLUID") or text_upper.contains("SOAK"):
-		return Color("#38C4FF")
-	if text_upper.contains("STEAM") or text_upper.contains("THERMAL") or text_upper.contains("IGNITE") or text_upper.contains("SCALD"):
-		return Color("#FF6B35")
-	if text_upper.contains("SHATTER") or text_upper.contains("BRITTLE"):
-		return Color("#FFB347")
-	if text_upper.contains("RESONAN") or text_upper.contains("ACOUSTIC") or text_upper.contains("BRONZE"):
-		return Color("#F5CA54")
-	if text_upper.contains("OPTICAL") or text_upper.contains("REFRACT") or text_upper.contains("SHUTTER"):
-		return Color("#98A8FF")
-	return Color("#E2ECF4")
+	return {"visible": true, "pos": cam.unproject_position(world_pos)}

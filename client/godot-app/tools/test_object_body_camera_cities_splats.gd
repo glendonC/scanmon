@@ -347,7 +347,8 @@ func _test_lane3_bdo_clarity_and_zero_overlap_labels() -> void:
 	ov.spawn_damage_popup(Vector3.ZERO, 120, "reaction", "ARC CHAIN!")
 	ov.push_side_event_feed("HYDRANT RUPTURE", "Fluid", "+80")
 	ov.step_overlay(0.15)
-	_assert(ticker_events.size() >= 2 and ticker_events.has("HYDRANT RUPTURE"), "combat reactions forward cleanly to the single HUD event ticker")
+	_assert(ticker_events.size() == 1 and ticker_events[0] == "HYDRANT RUPTURE", "world events forward to the single HUD event ticker; combat callouts do not repeat there (%s)" % str(ticker_events))
+	_assert(ov.get_active_status_banner_count() == 1 and bool(ov.get_callout_state()["active"]), "combat callouts share the one feedback slot")
 
 	root.remove_child(ov)
 	ov.free()

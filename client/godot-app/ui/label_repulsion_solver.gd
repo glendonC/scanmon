@@ -1,11 +1,10 @@
+# ui-system: unified
 class_name LabelRepulsionSolver
 extends RefCounted
-## Iterative 2D Screen-Space Label Repulsion Solver ().
+## Screen-space label repulsion solver.
 ##
-## Guarantees ZERO overlapping bounding boxes across Tactical Map callouts,
-## live Trainer/Peer beacons, in-world 3-Tier Proximity LOD NPC/Habitat tags,
-## and arcing combat damage popups - even when anchors cluster on the exact
-## same pixel!
+## Pushes overlapping label rects apart (map callouts, trainer and peer beacons, world tags)
+## until none overlap, even when their anchors share one pixel.
 
 const DEFAULT_PAD_PX: float = 6.0
 const DEFAULT_MAX_ITERS: int = 24
@@ -26,7 +25,8 @@ static func solve_non_overlapping_rects(
 	var n: int = items.size()
 	if n <= 1:
 		if n == 1:
-			items[0]["rect"] = _clamp_rect_to_bounds(items[0]["rect"] as Rect2, bounds)
+			var only: Dictionary = items[0]
+			only["rect"] = _clamp_rect_to_bounds(only["rect"] as Rect2, bounds)
 		return items
 
 	var rects: Array[Rect2] = []
