@@ -1,19 +1,15 @@
 class_name InspectionScreen
 extends Control
-## Screen 3 - Flagship Airy AAA Studio Showcase & Pokémon-Style Live 3D Move Preview (Godot 4.7.2).
-##
-## Radical Game-Native Simplification:
-##  - Left 68%: Full-bleed luminous sunlit Material-Family 3D Studio Stage with subtle
-##    architectural astrolabe watermark, living CreatureRigDriver (autonomous Pokémon idle quirks,
-##    fast-spin dizzy wobble, cry/pet/strike/special/ultimate choreographies), pre-allocated 3D
-##    StudioVFXRig, floating top-left identity + carousel pager (`< 01 / 05 >`), and a sleek
-##    floating bottom-center dark-glass Action Dock (`PET | STRIKE | SPECIAL | ULTIMATE | ENTER NYC | SCAN | ROOM`).
-##  - Right 32%: Borderless, airy harmonious tonal editorial column with generous whitespace and
-##    4 clean underline tabs: `SUMMARY · MOVES · ORIGIN · DEX` (full legacy alias compatibility!).
+# ui-system: unified
+## Screen 3: the 3D Studio. The creature stands on a full-bleed studio stage (its own SubViewport
+## World3D) and is the star of the frame. Chrome frames the stage from the edges, drawn only from
+## ScanmonDS: a header plate (pager, overline, name), the anatomy toggle, an action dock of
+## DSButtons, and one docked panel (400 px, 480 px on ultrawide) with one DSTabBar over four tabs:
+## SUMMARY, MOVES, ANATOMY (id ORIGIN) and DEX. Every tab uses the same list row (DSListRow) and the
+## same card family (PLATE_HI plus hairline). Creature and channel colors are content only.
 
 const UIKit = preload("res://ui/ui_theme_kit.gd")
 const DS = preload("res://ui/design_system.gd")
-const PillBtnCls = preload("res://ui/scanmon_pill_button.gd")
 const ConstellationCls = preload("res://ui/ability_constellation.gd")
 const ProgressionStoreCls = preload("res://sim_core/progression_store.gd")
 const Assembler = preload("res://creatures/pipeline3b_assembler.gd")
@@ -22,6 +18,8 @@ const MaterializerCls = preload("res://creatures/creature_materializer.gd")
 const PortraitRendererCls = preload("res://creatures/creature_portrait_renderer.gd")
 const StudioVFXRig = preload("res://ui/studio_vfx_rig.gd")
 const EvoStagePanelCls = preload("res://ui/evolution_stage_panel.gd")
+const StatRadarCls = preload("res://ui/stat_radar_widget.gd")
+const AffinityMatrixCls = preload("res://ui/affinity_matrix_widget.gd")
 
 signal step_into_nyc_pressed
 signal scan_object_pressed
@@ -38,411 +36,84 @@ const TAB_SUMMARY: String = "SUMMARY"
 const TAB_MOVES: String = "MOVES"
 const TAB_ORIGIN: String = "ORIGIN"
 const TAB_DEX: String = "DEX"
+const TAB_ORDER: Array[String] = [TAB_SUMMARY, TAB_MOVES, TAB_ORIGIN, TAB_DEX]
+const TAB_LABELS: Dictionary = {TAB_SUMMARY: "Summary", TAB_MOVES: "Moves", TAB_ORIGIN: "Anatomy", TAB_DEX: "Dex"}
+
+const PANEL_W: float = 400.0
+const PANEL_W_WIDE: float = 480.0
+const WIDE_MIN_W: float = 1600.0
+const DOCK_BTN_H: float = 40.0
+const ORBIT_HOME_YAW: float = 0.78
+const ORBIT_SWAY: float = 0.42
 
 
 # =============================================================================
-# Inner 3D Rig: Lightweight Pre-Allocated Sculpted Studio VFX Rig
-# (Zero runtime allocations! Fires Electric arcs, Thermal rings/embers, Fluid
-# droplets, Optical crystal rays, Acoustic harmonic rings, Kinetic shards & Joy sparkles)
+# Pager arrow: a 32 px square of the family with a chevron glyph
 # =============================================================================
+class PagerArrow extends Control:
+	signal pressed
 
+	var glyph: String = "chevron_left"
+	var _hovered: bool = false
 
-# =============================================================================
-# Inner Control: Subtle Architectural Material-Order Watermark Crest
-# =============================================================================
-class MaterialWatermarkCrest extends Control:
-	var crest_kind: String = "vessel"
-	var rot_t: float = 0.0
+	func _init(p_glyph: String = "chevron_left") -> void:
+		glyph = p_glyph
+		custom_minimum_size = Vector2(DS.BTN_H_SM, DS.BTN_H_SM)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	func _ready() -> void:
+		mouse_entered.connect(_set_hovered.bind(true))
+		mouse_exited.connect(_set_hovered.bind(false))
+
+	func _set_hovered(h: bool) -> void:
+		_hovered = h
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+				pressed.emit()
+				accept_event()
 
 	func _draw() -> void:
-		if size.x < 60.0 or size.y < 60.0:
-			return
-		var c := Vector2(size.x * 0.50, size.y * 0.47)
-		var r_base: float = minf(size.x, size.y) * 0.34
-		# Quiet single backdrop halo - zero spacey astrolabe ticks or spinning rings!
-		draw_arc(c, r_base, 0.0, TAU, 72, Color(1.0, 1.0, 1.0, 0.065), 1.0, true)
+		var r := Rect2(Vector2.ZERO, size)
+		DS.draw_plate(self, r, DS.PLATE_HI, DS.HAIRLINE_HI if _hovered else DS.HAIRLINE)
+		DS.draw_glyph(self, glyph, r.grow(-8.0), DS.INK if _hovered else DS.INK_2)
 
 
 # =============================================================================
-# Inner Control: Real Skeleton3D Bone-Projected Anatomical Callout Overlay
+# Anatomy callouts: projected from the live 3D rig, laid out so plates never collide
 # =============================================================================
 class AnatomyOverlay extends Control:
 	var callouts: Array[Dictionary] = []
-	var accent_col: Color = Color("#D85A34")
 	var show_pins: bool = false
 
 	func _draw() -> void:
 		if not show_pins or callouts.is_empty():
 			return
-		var mono_med := UIKit.font_mono_med()
-		var body_reg := UIKit.font_regular()
 		for item in callouts:
 			var anchor: Vector2 = item["anchor"]
+			var box: Rect2 = item["rect"]
 			var knee: Vector2 = item["knee"]
-			var shelf_end: Vector2 = item["shelf_end"]
-			var tag_title: String = String(item["title"])
-			var tag_sub: String = String(item["sub"])
-			var on_right: bool = bool(item["on_right"])
-
-			# Minimalist Halide / TotK architectural hairline leader
-			var shadow_col := Color(0.04, 0.06, 0.10, 0.34)
-			var line_col := Color(0.961, 0.953, 0.933, 0.88)
-			draw_line(anchor + Vector2(0, 1), knee + Vector2(0, 1), shadow_col, 2.0, true)
-			draw_line(knee + Vector2(0, 1), shelf_end + Vector2(0, 1), shadow_col, 2.0, true)
-			draw_line(anchor, knee, line_col, 1.15, true)
-			draw_line(knee, shelf_end, line_col, 1.15, true)
-
-			# Precision optical anchor reticle (outer subtle halo + ivory pin center)
-			draw_arc(anchor, 6.5, 0.0, TAU, 20, Color(0.961, 0.953, 0.933, 0.36), 1.0, true)
-			draw_circle(anchor, 3.2, UIKit.V4_BG_DEEP)
-			draw_arc(anchor, 3.2, 0.0, TAU, 16, UIKit.V4_INK_PRIMARY, 1.4, true)
-			draw_circle(anchor, 1.2, UIKit.V4_INK_PRIMARY)
-
-			var tw1 := mono_med.get_string_size(tag_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 12.0
-			var tw2 := body_reg.get_string_size(tag_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-			var box_w: float = clampf(maxf(tw1, tw2) + 28.0, 140.0, 256.0)
-			var box_h: float = 40.0
-			var box_x: float = shelf_end.x if on_right else (shelf_end.x - box_w)
-			box_x = clampf(box_x, 16.0, maxf(16.0, size.x - box_w - 16.0))
-			var box_y: float = shelf_end.y - box_h * 0.5
-			var box_rect := Rect2(Vector2(box_x, box_y), Vector2(box_w, box_h))
-
-			UIKit.draw_v4_plate(self, box_rect, UIKit.V4_RADIUS_SM, UIKit.V4_GLASS, UIKit.V4_HAIRLINE_HI, 1.0)
-
-			var text_x: float = box_x + 11.0
-			# Subtle Nothing-OS single-dot signal marker + uppercase mono slot label
-			draw_circle(Vector2(text_x + 2.5, box_y + 12.0), 2.3, accent_col)
-			draw_string(mono_med, Vector2(text_x + 9.0, box_y + 15.5), tag_title, HORIZONTAL_ALIGNMENT_LEFT, box_w - 26.0, 9, UIKit.V4_INK_MUTED)
-			draw_string(body_reg, Vector2(text_x, box_y + 31.5), tag_sub, HORIZONTAL_ALIGNMENT_LEFT, box_w - 20.0, 11, UIKit.V4_INK_PRIMARY)
+			var edge := Vector2(box.position.x if bool(item["on_right"]) else box.end.x, box.get_center().y)
+			draw_line(anchor, knee, DS.INK_2, 1.0, true)
+			draw_line(knee, edge, DS.INK_2, 1.0, true)
+			DS.draw_pip(self, anchor, 8.0, DS.PLATE)
+			DS.draw_pip(self, anchor, 4.0, DS.INK)
+			DS.draw_plate(self, box, DS.PLATE, DS.HAIRLINE)
+			var tx: float = box.position.x + float(DS.SPACE_MD)
+			var tw: float = box.size.x - float(DS.SPACE_MD) * 2.0
+			DS.draw_text(self, Rect2(tx, box.position.y + 6.0, tw, 16.0), String(item["title"]).to_upper(), DS.Type.CAPTION, DS.INK_3)
+			DS.draw_text(self, Rect2(tx, box.position.y + 22.0, tw, 20.0), String(item["sub"]), DS.Type.LABEL, DS.INK)
 
 
 # =============================================================================
-# Inner Control: Borderless Hero 5-Axis Stat Radar + Inline Vertex Numbers + Subtle OVR Diamond
-# (ZERO outer rectangle, ZERO 6 redundant stat boxes!)
+# Move row: the one list row (DSListRow), two lines, channel glyph inside a tile
 # =============================================================================
-class CleanStatRadar extends Control:
-	const STAT_KEYS: Array[Dictionary] = [
-		{"key": "coherence_max", "code": "HEART"},
-		{"key": "poise_max", "code": "POISE"},
-		{"key": "speed_rating", "code": "SPEED"},
-		{"key": "recovery_rating", "code": "RECOV"},
-		{"key": "capacity_rating", "code": "CHARGE"},
-	]
-
-	var _stats: Dictionary = {"coherence_max": 75, "poise_max": 74, "speed_rating": 65, "recovery_rating": 71, "capacity_rating": 65}
-	var _palette: Dictionary = {}
-	var _ovr_pts: int = 988
-
-	func _ready() -> void:
-		custom_minimum_size = Vector2(240, 224)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func set_data(stats: Dictionary, pal: Dictionary, ovr_pts: int = 988) -> void:
-		_stats = stats.duplicate()
-		_palette = pal.duplicate()
-		_ovr_pts = ovr_pts
-		queue_redraw()
-
-	func _draw() -> void:
-		if size.x < 120.0 or size.y < 140.0:
-			return
-		var pal: Dictionary = _palette if not _palette.is_empty() else UIKit.get_material_palette("ceramic_mineral")
-		var raw_accent: Color = pal.get("accent", Color("#C85631"))
-		var field_col: Color = pal.get("field", Color("#DE7A56"))
-		var accent: Color = raw_accent.lightened(0.24)
-		var bg_elev: Color = UIKit.V3_SURFACE_HI
-		var hairline: Color = UIKit.V3_HAIRLINE_HI
-		var ink_prim: Color = UIKit.V3_IVORY
-		var ink_mute: Color = UIKit.V3_MUTED
-		var mono := UIKit.font_mono()
-		var mono_med := UIKit.font_mono_med()
-
-		# Clean v4 rounded total badge in top-right corner
-		var ovr_s := "%d" % _ovr_pts
-		var badge_rect := Rect2(Vector2(size.x - 56.0, 6.0), Vector2(54.0, 30.0))
-		UIKit.draw_v4_plate(self, badge_rect, UIKit.V4_RADIUS_SM, UIKit.V4_SURFACE, UIKit.V4_HAIRLINE, 1.0)
-		var ovr_w: float = mono_med.get_string_size(ovr_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		draw_string(mono_med, Vector2(badge_rect.get_center().x - ovr_w * 0.5, badge_rect.position.y + 14.0), ovr_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ink_prim)
-		var sub_w: float = mono.get_string_size("POWER", HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
-		draw_string(mono, Vector2(badge_rect.get_center().x - sub_w * 0.5, badge_rect.position.y + 24.5), "POWER", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, ink_mute)
-
-		# Centered generous pentagon radar directly on open Obsidian chassis
-		var center := Vector2(size.x * 0.50, size.y * 0.54)
-		var max_r: float = minf(size.x * 0.27, size.y * 0.32)
-
-		var angles: Array[float] = []
-		for i in range(5):
-			angles.append(-PI * 0.5 + float(i) * (TAU / 5.0))
-
-		# Soft radial tint glow behind pentagon
-		draw_circle(center, max_r * 1.04, Color(field_col.r, field_col.g, field_col.b, 0.075))
-
-		# 3 concentric pentagon webs
-		for ring_frac in [0.34, 0.67, 1.0]:
-			var web := PackedVector2Array()
-			for i in range(5):
-				var a: float = angles[i]
-				web.append(center + Vector2(cos(a), sin(a)) * (max_r * ring_frac))
-			web.append(web[0])
-			var rcol: Color = hairline if ring_frac >= 0.99 else Color(hairline.r, hairline.g, hairline.b, 0.45)
-			draw_polyline(web, rcol, 1.15 if ring_frac >= 0.99 else 0.9, true)
-
-		# 5 radial spokes + vertex data labels
-		var stat_pts := PackedVector2Array()
-		for i in range(5):
-			var a: float = angles[i]
-			var dir := Vector2(cos(a), sin(a))
-			draw_line(center, center + dir * max_r, Color(hairline.r, hairline.g, hairline.b, 0.48), 1.0, true)
-
-			var skey: String = String(STAT_KEYS[i]["key"])
-			var code: String = String(STAT_KEYS[i]["code"])
-			var raw_val: int = int(_stats.get(skey, 65))
-			var norm: float = clampf((float(raw_val) - 22.0) / 76.0, 0.24, 1.0)
-			stat_pts.append(center + dir * (max_r * norm))
-
-			# Place crisp inline stat numeral + code cleanly outside each vertex!
-			var num_str := "%d" % raw_val
-			var lbl_dist: float = max_r + (28.0 if i == 0 else (34.0 if (i == 1 or i == 4) else 28.0))
-			var lp := center + dir * lbl_dist
-			var nw: float = mono_med.get_string_size(num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			var cw: float = mono_med.get_string_size(code, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-			var total_w: float = nw + 4.0 + cw
-			var tx: float = lp.x - total_w * 0.5
-			if i == 1:
-				tx = center.x + dir.x * (max_r + 10.0)
-			elif i == 4:
-				tx = center.x + dir.x * (max_r + 10.0) - total_w
-			tx = clampf(tx, 2.0, maxf(2.0, size.x - total_w - 2.0))
-			var ty: float = lp.y + 4.0
-			if i == 0:
-				ty = center.y - max_r - 12.0
-			elif i == 2 or i == 3:
-				ty = center.y + dir.y * (max_r + 22.0)
-
-			var is_peak: bool = raw_val >= 76
-			draw_string(mono_med, Vector2(tx, ty), num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, accent if is_peak else ink_prim)
-			draw_string(mono_med, Vector2(tx + nw + 4.0, ty - 1.5), code, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink_mute)
-
-		# Translucent stat polygon + bold luminous stroke + vertices
-		draw_colored_polygon(stat_pts, Color(field_col.r, field_col.g, field_col.b, 0.26))
-		var closed := stat_pts.duplicate()
-		closed.append(stat_pts[0])
-		draw_polyline(closed, accent, 2.2, true)
-
-		for pt in stat_pts:
-			draw_circle(pt, 4.2, accent)
-			draw_circle(pt, 1.8, UIKit.V3_IVORY)
-
-
-# =============================================================================
-# Inner Control: Clean Horizontal Strong Affinities Strip (Top 2–3 Channels ONLY!)
-# =============================================================================
-class StrongAffinitiesStrip extends Control:
-	var _top_channels: Array[Dictionary] = []
-	var _palette: Dictionary = {}
-
-	func _ready() -> void:
-		custom_minimum_size = Vector2(240, 34)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func set_affinities(all_affs: Array[Dictionary], pal: Dictionary) -> void:
-		_palette = pal.duplicate()
-		var sorted_a: Array[Dictionary] = all_affs.duplicate(true)
-		sorted_a.sort_custom(func(a, b): return int(a.get("stars", 1)) > int(b.get("stars", 1)))
-		_top_channels.clear()
-		for item in sorted_a:
-			if int(item.get("stars", 1)) >= 2 and _top_channels.size() < 3:
-				_top_channels.append(item)
-		if _top_channels.is_empty() and not sorted_a.is_empty():
-			_top_channels.append(sorted_a[0])
-		queue_redraw()
-
-	func _draw() -> void:
-		if _top_channels.is_empty() or size.x < 80.0:
-			return
-		var ink_prim: Color = UIKit.V3_IVORY
-		var mono_med := UIKit.font_mono_med()
-		var mono := UIKit.font_mono()
-
-		var gap: float = 8.0
-		var n: int = _top_channels.size()
-		var chip_w: float = (size.x - gap * float(n - 1)) / float(n)
-		var chip_h: float = 32.0
-		var cy: float = chip_h * 0.5
-
-		for i in range(n):
-			var ch_d: Dictionary = _top_channels[i]
-			var ch: String = String(ch_d.get("channel", "Kinetic"))
-			var short_lbl: String = String(ch_d.get("short", ch.to_upper()))
-			var cue_lbl: String = String(ch_d.get("cue", "")).replace(" ZONE", "")
-			var ch_col: Color = UIKit.get_channel_color(ch).lightened(0.22)
-
-			var rx: float = float(i) * (chip_w + gap)
-			var crect := Rect2(Vector2(rx, 0.0), Vector2(chip_w, chip_h))
-			UIKit.draw_v4_plate(self, crect, UIKit.V4_RADIUS_MD, UIKit.V4_SURFACE, UIKit.V4_HAIRLINE, 1.0)
-
-			var icon_c := Vector2(rx + 14.0, cy)
-			UIKit.draw_channel_icon(self, ch, icon_c, 5.2, ch_col, 1.35)
-
-			draw_string(mono_med, Vector2(rx + 24.0, 14.0), short_lbl, HORIZONTAL_ALIGNMENT_LEFT, chip_w - 28.0, 9, ink_prim)
-			draw_string(mono, Vector2(rx + 24.0, 25.5), cue_lbl, HORIZONTAL_ALIGNMENT_LEFT, chip_w - 28.0, 8, UIKit.V4_INK_MUTED)
-
-
-# =============================================================================
-# Inner Control: Clean 4-Circle Origin Pigment Dots (NO hex-code spreadsheet!)
-# =============================================================================
-class OriginPigmentDots extends Control:
-	var hexes: Array[String] = ["#CA6D49", "#E4CEB7", "#704D38", "#DFB59D"]
-	var ring_col: Color = Color(1.0, 1.0, 1.0, 0.72)
-	var dot_radius: float = 9.0
-	var dot_gap: float = 7.0
-
-	func _ready() -> void:
-		custom_minimum_size = Vector2(98, 22)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func set_swatches(sw: Array[String], rcol: Color = Color(1.0, 1.0, 1.0, 0.72), radius: float = 9.0) -> void:
-		hexes = sw.duplicate()
-		ring_col = rcol
-		dot_radius = radius
-		custom_minimum_size = Vector2(float(maxi(hexes.size(), 1)) * (dot_radius * 2.0 + dot_gap), dot_radius * 2.0 + 4.0)
-		queue_redraw()
-
-	func _draw() -> void:
-		var cy: float = size.y * 0.5
-		var x: float = dot_radius + 2.0
-		for hx in hexes:
-			var col := Color(hx)
-			draw_circle(Vector2(x, cy), dot_radius, col)
-			draw_arc(Vector2(x, cy), dot_radius, 0.0, TAU, 24, ring_col, 1.25, true)
-			x += dot_radius * 2.0 + dot_gap
-
-
-# =============================================================================
-# Inner Control: Sleek Dark-Glass Floating Studio Dock Action Button
-# =============================================================================
-class StudioDockButton extends Control:
-	signal pressed
-
-	var caption: String = "PET"
-	var icon_kind: String = "circle"     # specimen glyph OR channel icon when use_channel_icon=true
-	var use_channel_icon: bool = false
-	var accent_col: Color = Color("#FF995A")
-	var is_primary_cta: bool = false
-	var is_active_pulse: bool = false
-
-	var _hovered: bool = false
-	var _pressed_down: bool = false
-	var _flash_t: float = 0.0
-
-	func configure_btn(
-		p_caption: String,
-		p_icon: String,
-		p_accent: Color,
-		p_primary: bool = false,
-		p_use_channel_icon: bool = false
-	) -> void:
-		caption = p_caption
-		icon_kind = p_icon
-		accent_col = p_accent
-		is_primary_cta = p_primary
-		use_channel_icon = p_use_channel_icon
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var f := UIKit.font_mono_med()
-		var tw: float = f.get_string_size(caption.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-		var w: float = tw + (38.0 if is_primary_cta else 34.0)
-		custom_minimum_size = Vector2(ceilf(maxf(w, 60.0)), 32.0)
-		queue_redraw()
-
-	func trigger_flash() -> void:
-		_flash_t = 1.0
-		set_process(true)
-		queue_redraw()
-
-	func _ready() -> void:
-		set_process(false)
-		mouse_entered.connect(func():
-			_hovered = true
-			queue_redraw()
-		)
-		mouse_exited.connect(func():
-			_hovered = false
-			_pressed_down = false
-			queue_redraw()
-		)
-
-	func _process(delta: float) -> void:
-		if _flash_t > 0.0:
-			_flash_t = maxf(0.0, _flash_t - delta * 2.6)
-			queue_redraw()
-		else:
-			set_process(false)
-
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if mb.button_index == MOUSE_BUTTON_LEFT:
-				if mb.pressed:
-					_pressed_down = true
-					queue_redraw()
-					accept_event()
-				else:
-					var fire := _pressed_down and Rect2(Vector2.ZERO, size).has_point(mb.position)
-					_pressed_down = false
-					queue_redraw()
-					if fire:
-						trigger_flash()
-						pressed.emit()
-					accept_event()
-
-	func _draw() -> void:
-		if size.x < 24.0 or size.y < 16.0:
-			return
-		var inset: float = 1.0 if _pressed_down else 0.0
-		var r := Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0))
-
-		var bg: Color
-		var border: Color
-		var fg: Color = UIKit.V4_INK_PRIMARY
-		var icon_col: Color = accent_col.lightened(0.22) if use_channel_icon else UIKit.V4_INK_SECONDARY
-
-		if is_primary_cta:
-			# Clean v4 Warm Ivory Hero CTA
-			bg = Color.WHITE if _hovered else UIKit.V4_INK_PRIMARY
-			border = bg
-			fg = UIKit.V4_BG_DEEP
-			icon_col = UIKit.V4_BG_DEEP
-		else:
-			bg = UIKit.V4_SURFACE_HI if (_hovered or _flash_t > 0.05) else UIKit.V4_SURFACE
-			border = UIKit.V4_HAIRLINE_HI if (_hovered or _flash_t > 0.05) else UIKit.V4_HAIRLINE
-			if _flash_t > 0.2:
-				icon_col = UIKit.V4_INK_PRIMARY
-
-		UIKit.draw_v4_plate(self, r, DS.RADIUS_SHARP, bg, border, 1.0)
-
-		var cy: float = r.position.y + r.size.y * 0.5
-		var f := UIKit.font_mono_med()
-		var txt := caption.to_upper()
-		var base_y: float = cy + (f.get_ascent(10) - f.get_descent(10)) * 0.5 - 0.5
-		if is_primary_cta:
-			var tw: float = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			draw_string(f, Vector2(r.position.x + (r.size.x - tw) * 0.5, base_y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, fg)
-		else:
-			var ic_pos := Vector2(r.position.x + 14.0, cy)
-			if use_channel_icon:
-				UIKit.draw_channel_icon(self, icon_kind, ic_pos, 4.5, icon_col, 1.3)
-			else:
-				UIKit.draw_specimen_glyph(self, icon_kind, ic_pos, 3.8, icon_col, 1.3, 0.0, _hovered or _flash_t > 0.2)
-			draw_string(f, Vector2(r.position.x + 24.0, base_y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, fg)
-
-
-# =============================================================================
-# Inner Control: Borderless Interactive Move Row (Click -> Live 3D Studio Preview!)
-# =============================================================================
-class MoveListRow extends Control:
+class MoveListRow extends ScanmonDS.DSListRow:
 	signal move_clicked(slot_index: int)
 
 	var slot_index: int = 0
@@ -451,130 +122,81 @@ class MoveListRow extends Control:
 	var channel: String = "Kinetic"
 	var is_selected: bool = false
 	var is_evolved: bool = false
-	var palette: Dictionary = {}
 
-	var _hovered: bool = false
+	func _init() -> void:
+		configure_row(DS.SIGNAL, DS.ROW_H_TALL)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pressed.connect(func(): move_clicked.emit(slot_index))
 
-	func configure_move(p_idx: int, p_slot: String, p_name: String, p_channel: String, p_pal: Dictionary, p_sel: bool, p_evolved: bool = false) -> void:
+	func configure_move(p_idx: int, p_slot: String, p_name: String, p_channel: String, _p_pal: Dictionary, p_sel: bool, p_evolved: bool = false) -> void:
 		slot_index = p_idx
 		slot_tag = p_slot
 		move_name = p_name
 		channel = p_channel
-		palette = p_pal.duplicate()
-		is_selected = p_sel
 		is_evolved = p_evolved
-		custom_minimum_size = Vector2(240, 56)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		set_selected(p_sel)
 		queue_redraw()
 
 	func set_selected(sel: bool) -> void:
 		is_selected = sel
-		queue_redraw()
-
-	func _ready() -> void:
-		mouse_entered.connect(func():
-			_hovered = true
-			queue_redraw()
-		)
-		mouse_exited.connect(func():
-			_hovered = false
-			queue_redraw()
-		)
-
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-				move_clicked.emit(slot_index)
-				accept_event()
+		super.set_selected(sel)
 
 	func _draw() -> void:
-		if size.x < 80.0 or size.y < 28.0:
+		super._draw()
+		if size.x < 120.0:
 			return
-		var pal: Dictionary = palette if not palette.is_empty() else UIKit.get_material_palette("ceramic_mineral")
-		var accent: Color = (pal.get("accent", Color("#C85631")) as Color).lightened(0.24)
-		var hairline: Color = UIKit.V3_HAIRLINE
-		var ink_prim: Color = UIKit.V3_IVORY
-		var ink_mute: Color = UIKit.V3_MUTED
-		var ch_col: Color = UIKit.get_channel_color(channel).lightened(0.22)
-
-		if is_selected or _hovered:
-			var row_bg: Color = UIKit.V4_SURFACE_HI if is_selected else UIKit.V4_SURFACE
-			var row_border: Color = UIKit.V4_HAIRLINE_HI if is_selected else UIKit.V4_HAIRLINE
-			UIKit.draw_v4_plate(self, Rect2(Vector2.ZERO, Vector2(size.x, size.y - 2.0)), UIKit.V4_RADIUS_MD, row_bg, row_border, 1.0)
-		else:
-			draw_line(Vector2(4.0, size.y - 1.0), Vector2(size.x - 4.0, size.y - 1.0), hairline, 1.0)
-
-		var cy: float = (size.y - 2.0) * 0.5
-		var ic_c := Vector2(22.0, cy)
-		draw_circle(ic_c, 12.0, Color(ch_col.r, ch_col.g, ch_col.b, 0.18 if is_selected else 0.10))
-		if is_evolved:
-			draw_arc(ic_c, 12.2, 0.0, TAU, 24, UIKit.V3_GOLD, 1.25, true)
-		UIKit.draw_channel_icon(self, channel, ic_c, 5.4, ch_col, 1.4)
-
-		var mono_med := UIKit.font_mono_med()
-		var med := UIKit.font_medium()
-
-		var tag_display: String = (slot_tag + "  ✦ EVOLVED") if is_evolved else slot_tag
-		var tag_col: Color = UIKit.V3_GOLD if is_evolved else (ch_col if is_selected else ink_mute)
-		draw_string(mono_med, Vector2(44.0, 20.0), tag_display, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, tag_col)
-		draw_string(med, Vector2(44.0, 39.0), move_name, HORIZONTAL_ALIGNMENT_LEFT, size.x - 132.0, 14, ink_prim)
-
-		# Right side: concise channel tag + play preview triangle
-		var ch_txt := channel.to_upper()
-		var chw: float = mono_med.get_string_size(ch_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-		var right_x: float = size.x - 24.0
-		draw_string(mono_med, Vector2(right_x - chw - 10.0, cy + 3.5), ch_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, ch_col)
-
-		# Play preview chevron triangle
-		var tri_c := Vector2(size.x - 12.0, cy)
-		var tri := PackedVector2Array([
-			tri_c + Vector2(-3.0, -4.0),
-			tri_c + Vector2(4.0, 0.0),
-			tri_c + Vector2(-3.0, 4.0),
-		])
-		draw_colored_polygon(tri, accent if (is_selected or _hovered) else Color(ink_mute.r, ink_mute.g, ink_mute.b, 0.65))
+		var cy: float = size.y * 0.5
+		var tile := Rect2(float(DS.SPACE_MD), cy - 16.0, 32.0, 32.0)
+		DS.draw_icon_tile(self, tile, DS.PLATE, DS.HAIRLINE)
+		UIKit.draw_channel_icon(self, channel, tile.get_center(), 6.0, UIKit.get_channel_color(channel).lightened(0.28), 1.5)
+		var tx: float = tile.end.x + float(DS.SPACE_MD)
+		var right_w: float = DS.text_size(channel.to_upper(), DS.Type.CAPTION).x + 40.0
+		var tw: float = maxf(40.0, size.x - tx - right_w)
+		var tag: String = (slot_tag + " · Evolved") if is_evolved else slot_tag
+		DS.draw_text(self, Rect2(tx, cy - 18.0, tw, 16.0), tag.to_upper(), DS.Type.CAPTION, DS.INK_2 if is_evolved else DS.INK_3)
+		DS.draw_text(self, Rect2(tx, cy - 1.0, tw, 20.0), move_name, DS.Type.LABEL, DS.INK)
+		DS.draw_text(self, Rect2(size.x - right_w, 0.0, right_w - 32.0, size.y), channel.to_upper(), DS.Type.CAPTION, DS.INK_3, HORIZONTAL_ALIGNMENT_RIGHT)
+		DS.draw_glyph(self, "chevron_right", Rect2(size.x - 28.0, cy - 8.0, 16.0, 16.0), DS.INK if is_selected else DS.INK_3)
 
 
 # =============================================================================
-# Inner Control: Clean Reaction Flow Line (Borderless Text-Arrow Flow)
+# Reaction chain: neutral step chips joined by chevrons (no colored dots)
 # =============================================================================
 class ReactionFlowStrip extends Control:
 	var steps: Array[Dictionary] = []
-	var palette: Dictionary = {}
 
 	func _ready() -> void:
-		custom_minimum_size = Vector2(220, 22)
+		custom_minimum_size = Vector2(220.0, float(DS.CHIP_H))
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func set_chain(p_steps: Array[Dictionary], pal: Dictionary) -> void:
+	func set_chain(p_steps: Array[Dictionary], _pal: Dictionary = {}) -> void:
 		steps = p_steps.duplicate(true)
-		palette = pal.duplicate()
 		queue_redraw()
+
+	func get_step_labels() -> Array[String]:
+		var out: Array[String] = []
+		for st in steps:
+			out.append(String(st.get("label", "")))
+		return out
 
 	func _draw() -> void:
 		if steps.is_empty() or size.x < 60.0:
 			return
-		var ink_mute: Color = UIKit.V3_MUTED
-		var mono_med := UIKit.font_mono_med()
 		var x: float = 0.0
-		var y: float = 15.0
-		var max_steps: int = mini(steps.size(), 3)
-		for i in range(max_steps):
-			var st: Dictionary = steps[i]
-			var lbl: String = String(st.get("label", "STEP")).to_upper()
-			var ch: String = String(st.get("channel", "Kinetic"))
-			var ch_col: Color = UIKit.get_channel_color(ch).lightened(0.24)
-			draw_circle(Vector2(x + 3.5, y - 3.5), 2.8, ch_col)
-			x += 10.0
-			draw_string(mono_med, Vector2(x, y), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ch_col)
-			x += mono_med.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 6.0
-			if i < max_steps - 1 and x < size.x - 24.0:
-				draw_string(mono_med, Vector2(x, y), "→", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, ink_mute)
-				x += 14.0
+		var h: float = float(DS.CHIP_H)
+		for i in range(mini(steps.size(), 3)):
+			var lbl: String = String(steps[i].get("label", "STEP")).to_upper()
+			var w: float = ceilf(DS.text_size(lbl, DS.Type.CAPTION).x) + 16.0
+			if x + w > size.x:
+				break
+			var r := Rect2(x, 0.0, w, h)
+			DS.draw_plate(self, r, DS.PLATE_HI, DS.HAIRLINE)
+			DS.draw_text(self, r, lbl, DS.Type.CAPTION, DS.INK_2, HORIZONTAL_ALIGNMENT_CENTER)
+			x += w
+			if i < mini(steps.size(), 3) - 1:
+				DS.draw_glyph(self, "chevron_right", Rect2(x + 2.0, 4.0, 16.0, 16.0), DS.INK_3)
+				x += 20.0
 
 
 # --- State ---
@@ -593,13 +215,13 @@ var _metamorphosis_rim_timer: float = 0.0
 var _metamorphosis_rim_duration: float = 1.65
 var _metamorphosis_base_rim: float = 0.28
 
-# Left 68% Stage & 3D Studio Turntable
-var _stage_field: ColorRect = null
+# Stage and 3D studio turntable
+var _stage_backdrop: ColorRect = null
 var _stage_mat: ShaderMaterial = null
-var _stage_top_col: Color = Color("#DE7A56")
-var _stage_bot_col: Color = Color("#C25E3C")
+var _stage_top_col: Color = DS.PANEL
+var _stage_bot_col: Color = DS.PANEL
 var _stage_color_tween: Tween = null
-var _watermark_crest: MaterialWatermarkCrest = null
+var _left_stage: Control = null
 var _sub_container: SubViewportContainer = null
 var _sub_viewport: SubViewport = null
 var _studio_root: Node3D = null
@@ -610,90 +232,86 @@ var _studio_skeleton: Skeleton3D = null
 var _studio_materializer: MaterializerCls = null
 var _studio_vfx: StudioVFXRig = null
 var _anatomy_overlay: AnatomyOverlay = null
-var _stage_divider: ColorRect = null
 var _cached_handle_node: Node3D = null
 var _cached_handle_local_pos: Vector3 = Vector3.ZERO
 var _cached_handle_valid: bool = false
 
-var _orbit_yaw: float = 0.78
+var _orbit_yaw: float = ORBIT_HOME_YAW
 var _orbit_pitch: float = -0.12
 var _orbit_dragging: bool = false
 var _drag_moved: float = 0.0
 var _orbit_auto_drift: bool = true
+var _orbit_sway_t: float = 0.0
 var _orbit_base_dist: float = 2.85
 var _cam_trauma: float = 0.0
 var _cam_zoom_punch: float = 0.0
 var _spin_velocity_accum: float = 0.0
 var _dizzy_cooldown: float = 0.0
 
-# Floating Top-Left Identity Header & Carousel Pager
+# Stage chrome
+var _header_plate: PanelContainer = null
 var _pager_count_lbl: Label = null
 var _stage_mat_meta_lbl: Label = null
-var _stage_title_rtl: RichTextLabel = null
+var _stage_title_lbl: Label = null
+var _stage_subtitle_lbl: Label = null
 var _stage_discovery_row: HBoxContainer = null
-var _btn_anatomy_toggle: PillBtnCls = null
-
-# Floating Bottom-Center Pokémon Studio Action Dock + Action Toast
+var _btn_anatomy_toggle: DS.DSButton = null
 var _action_toast_panel: PanelContainer = null
 var _action_toast_lbl: Label = null
 var _action_toast_timer: float = 0.0
-var _btn_dock_pet: StudioDockButton = null
-var _btn_dock_strike: StudioDockButton = null
-var _btn_dock_special: StudioDockButton = null
-var _btn_dock_ult: StudioDockButton = null
-var _btn_dock_nyc: StudioDockButton = null
-var _btn_dock_scan: StudioDockButton = null
-var _btn_dock_room: StudioDockButton = null
+var _dock_plate: PanelContainer = null
+var _btn_dock_pet: DS.DSButton = null
+var _btn_dock_strike: DS.DSButton = null
+var _btn_dock_special: DS.DSButton = null
+var _btn_dock_ult: DS.DSButton = null
+var _btn_dock_nyc: DS.DSButton = null
+var _btn_dock_scan: DS.DSButton = null
+var _btn_dock_room: DS.DSButton = null
 
-# Right 32% Unified Optical Obsidian Editorial Column
+# Docked panel
 var _right_drawer_panel: PanelContainer = null
-var _drawer_bg_color: Color = UIKit.V3_OBSIDIAN
-var _tab_hairline: ColorRect = null
-var _tab_buttons: Dictionary = {}
-var _tab_underlines: Dictionary = {}
+var _tab_bar: DS.DSTabBar = null
+var _tab_scroll: DS.FadedScroll = null
 var _tab_pages: Dictionary = {}
 
-# Tab 1: SUMMARY (clean borderless stat radar + 3-Stage Evolution rail + affinities!)
-var _stat_radar: CleanStatRadar = null
+# SUMMARY
+var _power_chip: DS.DSStatChip = null
+var _stat_radar: StatRadarCls = null
 var _evo_stage_panel: EvoStagePanelCls = null
-var _summary_rule_1: ColorRect = null
-var _summary_aff_hdr: Label = null
-var _affinities_strip: StrongAffinitiesStrip = null
-var _summary_rule_2: ColorRect = null
+var _affinities: AffinityMatrixCls = null
 var _field_note_lbl: Label = null
 var _voice_footer_lbl: Label = null
 
-# Tab 2: MOVES (Clean interactive move list + toggleable Astrolabe graph!)
+# MOVES
 var _moves_hdr_lbl: Label = null
-var _btn_moves_toggle: Button = null
+var _btn_moves_toggle: DS.DSButton = null
 var _moves_list_box: VBoxContainer = null
 var _move_rows: Array[MoveListRow] = []
 var _constellation: ConstellationCls = null
-var _move_detail_rule: ColorRect = null
 var _move_detail_title: Label = null
+var _move_detail_pts: DS.DSStatChip = null
 var _move_detail_flow: ReactionFlowStrip = null
 var _move_detail_flavor: Label = null
 
-# Tab 3: ORIGIN (Borderless Object-DNA list + 4-circle pigment dots!)
-var _origin_hdr_lbl: Label = null
-var _dna_rows_box: VBoxContainer = null
-var _origin_rule: ColorRect = null
-var _origin_pigment_dots: OriginPigmentDots = null
-var _origin_object_lbl: Label = null
-var _origin_specs_lbl: Label = null
+# ANATOMY (id ORIGIN)
 var _origin_pioneer_row: HBoxContainer = null
+var _origin_object_lbl: Label = null
+var _origin_swatch_row: HBoxContainer = null
+var _origin_spec_flow: HFlowContainer = null
+var _origin_note_lbl: Label = null
 
-# Tab 4: DEX (Spacious 2-column species grid!)
-var _index_hdr_lbl: Label = null
+# DEX
 var _index_count_lbl: Label = null
-var _index_grid: GridContainer = null
+var _index_list: VBoxContainer = null
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_layout()
+	resized.connect(_apply_layout)
 	visibility_changed.connect(_sync_studio_active_state)
+	_apply_layout()
 	_sync_studio_active_state()
 
 
@@ -720,14 +338,21 @@ func set_progression_store(store: ProgressionStoreCls) -> void:
 		_constellation.set_progression_store(store)
 	if not _active_bp.is_empty():
 		_refresh_moves_from_blueprint(_active_bp, _constellation.get_selected_node().get("index", _selected_move_slot) if _constellation != null else _selected_move_slot)
+		if _evo_stage_panel != null:
+			_evo_stage_panel.bind_specimen(_active_bp, _progression_store)
 
 
 func get_progression_store() -> ProgressionStoreCls:
 	return _progression_store
 
 
+static func _joy_tint() -> Color:
+	## Warm glow for pet, cry and celebration showcases on the 3D creature (content, not chrome).
+	return DS.SEM_BREAK.lerp(DS.INK, 0.4)
+
+
 func play_studio_metamorphosis_celebration(ability_name: String, channel: String = "Thermal", slot_label: String = "EVOLUTION") -> void:
-	var gold_col := Color("#FFD55E")
+	var gold_col := _joy_tint()
 	if _studio_driver != null and is_instance_valid(_studio_driver):
 		_studio_driver.clear_studio_showcase_freeze()
 		_studio_driver.trigger_studio_showcase("ultimate", gold_col)
@@ -742,11 +367,11 @@ func play_studio_metamorphosis_celebration(ability_name: String, channel: String
 	if _constellation != null:
 		_constellation.trigger_attunement_flash()
 	_cam_trauma = 0.36
-	# Gently pull back during metamorphosis burst so jumping ears & ascending halo rings never clip top header!
+	# Pull back during the burst so the halo never clips the header plate.
 	_cam_zoom_punch = -0.22
 	_sync_studio_camera()
-	var c_name: String = String(_active_bp.get("display_name", "Scanmon")).to_upper()
-	_show_action_toast("✦ %s EVOLVED  ·  %s  [%s]" % [c_name, ability_name.to_upper(), slot_label.to_upper()], gold_col, 3.0)
+	var c_name: String = String(_active_bp.get("display_name", "Scanmon"))
+	_show_action_toast("%s evolved · %s · %s" % [c_name, ability_name.capitalize(), slot_label.capitalize()], 3.0)
 
 
 func show_specimen(idx: int, animate_color: bool = true) -> void:
@@ -778,39 +403,51 @@ func _cycle_specimen(delta_idx: int) -> void:
 	specimen_selected.emit(next_idx)
 
 
+static func canonical_tab(tab_name: String) -> String:
+	match tab_name.strip_edges().to_upper():
+		"OVERVIEW", "SUMMARY":
+			return TAB_SUMMARY
+		"ABILITIES", "MOVES":
+			return TAB_MOVES
+		"ANATOMY", "ORIGIN":
+			return TAB_ORIGIN
+		"INDEX", "DEX", "FIELD GUIDE", "CODEX":
+			return TAB_DEX
+		_:
+			return ""
+
+
 func set_tab(tab_name: String) -> void:
 	var raw := tab_name.strip_edges().to_upper()
-	var canonical := raw
-	match raw:
-		"OVERVIEW", "SUMMARY":
-			canonical = TAB_SUMMARY
-		"ABILITIES", "MOVES":
-			canonical = TAB_MOVES
-		"ANATOMY", "ORIGIN":
-			canonical = TAB_ORIGIN
-		"INDEX", "DEX", "FIELD GUIDE", "CODEX":
-			canonical = TAB_DEX
-		_:
-			canonical = TAB_SUMMARY
-			raw = TAB_SUMMARY
-
+	var canonical := canonical_tab(raw)
+	if canonical.is_empty():
+		canonical = TAB_SUMMARY
+		raw = TAB_SUMMARY
 	_current_tab = canonical
 	_reported_tab = raw
-	var ink_prim: Color = UIKit.V3_IVORY
-	var ink_mute: Color = UIKit.V3_MUTED
-	var accent: Color = (_mat_palette.get("accent", Color("#C85631")) as Color).lightened(0.24)
 	for key in _tab_pages.keys():
 		(_tab_pages[key] as Control).visible = (key == canonical)
-		var is_act: bool = (key == canonical)
-		var btn: Button = _tab_buttons[key]
-		btn.add_theme_color_override("font_color", ink_prim if is_act else ink_mute)
-		btn.add_theme_color_override("font_hover_color", ink_prim)
-		(_tab_underlines[key] as ColorRect).color = accent if is_act else Color(0, 0, 0, 0)
+	if _tab_bar != null:
+		_tab_bar.set_active_tab(canonical)
+	if _tab_scroll != null:
+		_tab_scroll.scroll_vertical = 0
 	set_anatomy_overlay_enabled(canonical == TAB_ORIGIN)
 
 
 func get_current_tab() -> String:
 	return _reported_tab
+
+
+func get_canonical_tab() -> String:
+	return _current_tab
+
+
+func get_tab_bar() -> DS.DSTabBar:
+	return _tab_bar
+
+
+func get_tab_page(tab_id: String) -> Control:
+	return _tab_pages.get(canonical_tab(tab_id), null)
 
 
 func set_moves_view_mode(show_graph: bool) -> void:
@@ -820,18 +457,24 @@ func set_moves_view_mode(show_graph: bool) -> void:
 	if _constellation != null:
 		_constellation.visible = show_graph
 	if _moves_hdr_lbl != null:
-		_moves_hdr_lbl.text = "EVOLUTION" if show_graph else "MOVES"
+		_moves_hdr_lbl.text = "Evolution" if show_graph else "Moves"
 	if _btn_moves_toggle != null:
-		_btn_moves_toggle.text = "LIST" if show_graph else "EVOLVE"
+		_btn_moves_toggle.set_caption("List" if show_graph else "Evolve")
 
 
 func set_anatomy_overlay_enabled(enabled: bool) -> void:
 	_anatomy_enabled = enabled
 	if _anatomy_overlay != null:
 		_anatomy_overlay.show_pins = enabled
+		if enabled:
+			_refresh_anatomy_projections()
 		_anatomy_overlay.queue_redraw()
 	if _btn_anatomy_toggle != null:
-		_btn_anatomy_toggle.set_caption("ANATOMY ON" if enabled else "ANATOMY")
+		_btn_anatomy_toggle.set_active(enabled)
+
+
+func is_anatomy_overlay_enabled() -> bool:
+	return _anatomy_enabled
 
 
 func get_constellation() -> ConstellationCls:
@@ -853,17 +496,15 @@ func set_studio_orbit(yaw: float, pitch: float = -0.12) -> void:
 func play_studio_materialization(duration_s: float = 2.1) -> void:
 	if _studio_materializer == null or _studio_driver == null or not is_instance_valid(_studio_driver):
 		return
-	var accent: Color = _mat_palette.get("accent", Color("#DE7A56"))
-	var secondary: Color = Color("#5CD8FF")
-	_studio_materializer.play_materialization(_studio_driver, accent, secondary, duration_s)
+	var accent: Color = _mat_palette.get("accent", DS.INK_2)
+	_studio_materializer.play_materialization(_studio_driver, accent, DS.SIGNAL, duration_s)
 
 
 func set_materialization_preview(progress_01: float) -> void:
 	if _studio_materializer == null or _studio_driver == null or not is_instance_valid(_studio_driver):
 		return
-	var accent: Color = _mat_palette.get("accent", Color("#DE7A56"))
-	var secondary: Color = Color("#5CD8FF")
-	_studio_materializer.set_preview_progress(_studio_driver, progress_01, accent, secondary)
+	var accent: Color = _mat_palette.get("accent", DS.INK_2)
+	_studio_materializer.set_preview_progress(_studio_driver, progress_01, accent, DS.SIGNAL)
 
 
 func stop_studio_materialization() -> void:
@@ -932,24 +573,12 @@ func trigger_studio_move_preview(slot_index: int) -> void:
 	_cam_trauma = 0.52 if action_kind == "ultimate" else (0.34 if action_kind == "special" else 0.22)
 	_cam_zoom_punch = 0.28 if action_kind == "ultimate" else (0.18 if action_kind == "special" else 0.11)
 
-	var c_name: String = String(_active_bp.get("display_name", "Scanmon")).to_upper()
-	_show_action_toast("%s  ·  %s  [%s]" % [c_name, move_name.to_upper(), channel.to_upper()], ch_col, 2.2)
-
-	match action_kind:
-		"strike":
-			if _btn_dock_strike != null:
-				_btn_dock_strike.trigger_flash()
-		"special":
-			if _btn_dock_special != null:
-				_btn_dock_special.trigger_flash()
-		"ultimate":
-			if _btn_dock_ult != null:
-				_btn_dock_ult.trigger_flash()
-
+	var c_name: String = String(_active_bp.get("display_name", "Scanmon"))
+	_show_action_toast("%s · %s · %s" % [c_name, move_name, channel], 2.2)
 	studio_preview_action_triggered.emit(action_kind, channel, _active_bp)
 
 
-## Deterministic mid-action studio showcase preview state (for crisp Metal 4.0 captures!).
+## Deterministic mid-action studio showcase preview state (for crisp Metal captures).
 func set_studio_showcase_preview_state(kind: String, slot_index: int = -1) -> void:
 	var norm := kind.strip_edges().to_lower()
 	if norm.is_empty() or norm == "idle" or norm == "none":
@@ -974,7 +603,7 @@ func set_studio_showcase_preview_state(kind: String, slot_index: int = -1) -> vo
 				resolved_slot = 1
 
 	var channel: String = "Kinetic" if norm == "pet" else _primary_channel_for_slot(resolved_slot)
-	var ch_col: Color = Color("#FFD87A") if norm == "pet" else UIKit.get_channel_color(channel)
+	var ch_col: Color = _joy_tint() if norm == "pet" else UIKit.get_channel_color(channel)
 	var snap_t: float = 0.44 if norm == "strike" else (0.48 if norm == "special" else (0.52 if norm == "ultimate" else 0.38))
 
 	if _studio_driver != null and is_instance_valid(_studio_driver):
@@ -982,83 +611,89 @@ func set_studio_showcase_preview_state(kind: String, slot_index: int = -1) -> vo
 	if _studio_vfx != null:
 		_studio_vfx.set_preview_snapshot(channel, norm, _creature_height_m(), snap_t)
 
-	var c_name: String = String(_active_bp.get("display_name", "Scanmon")).to_upper()
+	var c_name: String = String(_active_bp.get("display_name", "Scanmon"))
 	if norm == "pet" or norm == "cry":
-		_show_action_toast("%s  ·  DELIGHTED CRY" % c_name, Color("#FFD87A"), 4.0)
+		_show_action_toast("%s · Delighted cry" % c_name, 4.0)
 	else:
-		var m_name: String = _ability_name_for_slot(resolved_slot, norm.to_upper())
-		_show_action_toast("%s  ·  %s  [%s]" % [c_name, m_name.to_upper(), channel.to_upper()], ch_col, 4.0)
+		var m_name: String = _ability_name_for_slot(resolved_slot, norm.capitalize())
+		_show_action_toast("%s · %s · %s" % [c_name, m_name, channel], 4.0)
 		if resolved_slot >= 0 and resolved_slot < _move_rows.size():
 			_selected_move_slot = resolved_slot
 			for i in range(_move_rows.size()):
 				_move_rows[i].set_selected(i == resolved_slot)
 
 
-func _show_action_toast(msg: String, _edge_col: Color, duration: float = 2.4) -> void:
+func _show_action_toast(msg: String, duration: float = 2.4) -> void:
 	if _action_toast_panel == null or _action_toast_lbl == null:
 		return
 	_action_toast_lbl.text = msg
-	_action_toast_panel.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_box(UIKit.V4_GLASS, UIKit.V4_HAIRLINE_HI, 1, UIKit.V4_RADIUS_MD, 14, 5)
-	)
 	_action_toast_panel.visible = true
+	_action_toast_panel.reset_size()
 	_action_toast_timer = duration
 
 
+func get_action_toast_text() -> String:
+	return _action_toast_lbl.text if _action_toast_lbl != null and _action_toast_panel.visible else ""
+
+
+# =============================================================================
+# Layout
+# =============================================================================
+func _panel_width() -> float:
+	return PANEL_W_WIDE if size.x >= WIDE_MIN_W else PANEL_W
+
+
+func _apply_layout() -> void:
+	if _right_drawer_panel == null or _left_stage == null:
+		return
+	var m: float = float(DS.MARGIN)
+	var pw: float = _panel_width()
+	_right_drawer_panel.offset_left = -(m + pw)
+	_right_drawer_panel.offset_right = -m
+	_left_stage.offset_right = -(m + pw)
+	if _stage_mat != null and size.x > 1.0:
+		var stage_w: float = maxf(1.0, size.x - m - pw)
+		_stage_mat.set_shader_parameter("light_uv", Vector2(stage_w * 0.5 / size.x, 0.48))
+		_stage_mat.set_shader_parameter("aspect", size.x / maxf(1.0, size.y))
+	if _anatomy_enabled:
+		_refresh_anatomy_projections()
+
+
 func _build_layout() -> void:
-	var hbox := HBoxContainer.new()
-	hbox.name = "SplitRoot"
-	hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hbox.add_theme_constant_override("separation", 0)
-	add_child(hbox)
+	var m: float = float(DS.MARGIN)
 
-	# =========================================================================
-	# LEFT 68% - FULL-BLEED LUMINOUS 3D STUDIO STAGE + FLOATING POKÉMON ACTION DOCK
-	# =========================================================================
-	var left_stage := Control.new()
-	left_stage.name = "LeftCreatureStage"
-	left_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_stage.size_flags_stretch_ratio = 0.68
-	left_stage.clip_contents = true
-	hbox.add_child(left_stage)
-
-	# Continuous sunlit Material-Family gradient + soft spotlight vignette
-	_stage_field = ColorRect.new()
-	_stage_field.name = "MaterialColorField"
-	_stage_field.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_stage_field.color = Color.WHITE
-	_stage_field.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Studio backdrop: one quiet gradient tinted by the creature's material (content), lit where the
+	# creature stands. Runs under the docked panel too, so the stage reads as the whole frame.
+	_stage_backdrop = ColorRect.new()
+	_stage_backdrop.name = "StudioBackdrop"
+	_stage_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_stage_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var grad_sh := Shader.new()
 	grad_sh.code = """shader_type canvas_item;
-uniform vec3 col_top : source_color = vec3(0.871, 0.478, 0.337);
-uniform vec3 col_bot : source_color = vec3(0.761, 0.369, 0.235);
-uniform vec3 col_drawer : source_color = vec3(0.047, 0.055, 0.075);
+uniform vec3 col_top : source_color = vec3(0.10, 0.08, 0.08);
+uniform vec3 col_bot : source_color = vec3(0.05, 0.05, 0.06);
+uniform vec2 light_uv = vec2(0.33, 0.48);
+uniform float aspect = 1.6;
 void fragment() {
 	vec3 grad = mix(col_top, col_bot, smoothstep(0.0, 1.0, UV.y));
-	vec2 d = UV - vec2(0.50, 0.44);
-	float r = length(d * vec2(1.0, 1.12));
-	float key_glow = exp(-r * r * 3.0) * 0.14;
-	float edge_vig = smoothstep(0.48, 1.08, r) * 0.11;
-	vec3 lit = grad + vec3(key_glow) - vec3(edge_vig * 0.62);
-	float bridge = smoothstep(0.92, 1.0, UV.x) * 0.22;
-	COLOR = vec4(mix(lit, col_drawer, bridge), 1.0);
+	vec2 d = (UV - light_uv) * vec2(aspect, 1.0);
+	float key = exp(-dot(d, d) * 2.4) * 0.11;
+	float floor_glow = exp(-pow((UV.y - 0.80) * 7.0, 2.0)) * exp(-pow((UV.x - light_uv.x) * aspect * 1.6, 2.0)) * 0.05;
+	COLOR = vec4(grad + vec3(key + floor_glow), 1.0);
 }
 """
 	_stage_mat = ShaderMaterial.new()
 	_stage_mat.shader = grad_sh
-	_stage_field.material = _stage_mat
-	left_stage.add_child(_stage_field)
+	_stage_backdrop.material = _stage_mat
+	add_child(_stage_backdrop)
 
-	# Subtle geometric architectural astrolabe watermark
-	_watermark_crest = MaterialWatermarkCrest.new()
-	_watermark_crest.name = "MaterialOrderWatermark"
-	_watermark_crest.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_watermark_crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left_stage.add_child(_watermark_crest)
+	_left_stage = Control.new()
+	_left_stage.name = "LeftCreatureStage"
+	_left_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_left_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_left_stage.clip_contents = true
+	add_child(_left_stage)
 
-	# Dedicated 3D Studio SubViewport (isolated World3D, transparent_bg, MSAA 4x)
 	_sub_container = SubViewportContainer.new()
 	_sub_container.name = "StudioViewportContainer"
 	_sub_container.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1066,7 +701,7 @@ void fragment() {
 	_sub_container.mouse_filter = Control.MOUSE_FILTER_STOP
 	_sub_container.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	_sub_container.gui_input.connect(_on_stage_gui_input)
-	left_stage.add_child(_sub_container)
+	_left_stage.add_child(_sub_container)
 
 	_sub_viewport = SubViewport.new()
 	_sub_viewport.name = "StudioSubViewport"
@@ -1080,245 +715,148 @@ void fragment() {
 
 	_setup_studio_world()
 
-	# Live Skeleton3D bone-projected anatomical callout overlay
 	_anatomy_overlay = AnatomyOverlay.new()
 	_anatomy_overlay.name = "AnatomyCalloutOverlay"
 	_anatomy_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_anatomy_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left_stage.add_child(_anatomy_overlay)
+	_left_stage.add_child(_anatomy_overlay)
 
-	# --- TOP-LEFT FLOATING MINIMAL IDENTITY HEADER (ZERO BOXES!) ---
-	var stage_top_left := VBoxContainer.new()
-	stage_top_left.name = "FloatingIdentityHeader"
-	stage_top_left.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	stage_top_left.offset_left = 30
-	stage_top_left.offset_top = 24
-	stage_top_left.offset_right = 540
-	stage_top_left.offset_bottom = 148
-	stage_top_left.add_theme_constant_override("separation", 5)
-	stage_top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left_stage.add_child(stage_top_left)
+	# --- Header plate (top left): pager, overline, name ---
+	_header_plate = DS.make_plate(DS.PLATE, DS.SPACE_LG, DS.SPACE_MD)
+	_header_plate.name = "StudioHeaderPlate"
+	_header_plate.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_header_plate.position = Vector2(m, m)
+	_header_plate.mouse_filter = Control.MOUSE_FILTER_PASS
+	_left_stage.add_child(_header_plate)
 
-	# Sleek inline carousel pager: <  01 / 05  >  ·  CERAMIC MINERAL · ICONIC
-	var pager_row := HBoxContainer.new()
-	pager_row.add_theme_constant_override("separation", 8)
-	stage_top_left.add_child(pager_row)
+	var head_col := DS.make_col(DS.SPACE_SM)
+	_header_plate.add_child(head_col)
 
-	var btn_prev := _make_pager_arrow_btn("<")
+	var pager_row := DS.make_row(DS.SPACE_SM)
+	head_col.add_child(pager_row)
+	var btn_prev := PagerArrow.new("chevron_left")
+	btn_prev.name = "PagerPrev"
 	btn_prev.pressed.connect(func(): _cycle_specimen(-1))
 	pager_row.add_child(btn_prev)
-
-	_pager_count_lbl = UIKit.make_mono_label("01 / 05", 11, Color.WHITE, true)
+	_pager_count_lbl = DS.make_label("01 / 01", DS.Type.NUM, DS.INK_2)
 	_pager_count_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pager_row.add_child(_pager_count_lbl)
-
-	var btn_next := _make_pager_arrow_btn(">")
+	var btn_next := PagerArrow.new("chevron_right")
+	btn_next.name = "PagerNext"
 	btn_next.pressed.connect(func(): _cycle_specimen(1))
 	pager_row.add_child(btn_next)
-
-	var sep_dot := UIKit.make_mono_label("·", 11, Color(1, 1, 1, 0.45), true)
-	sep_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pager_row.add_child(sep_dot)
-
-	_stage_mat_meta_lbl = UIKit.make_mono_label("CERAMIC MINERAL  ·  ICONIC", 10, Color(1.0, 1.0, 1.0, 0.80), true)
+	var pager_gap := Control.new()
+	pager_gap.custom_minimum_size = Vector2(DS.SPACE_XS, 0.0)
+	pager_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pager_row.add_child(pager_gap)
+	_stage_mat_meta_lbl = DS.make_label("Material · Common · Stage I", DS.Type.CAPTION, DS.INK_3)
 	_stage_mat_meta_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pager_row.add_child(_stage_mat_meta_lbl)
 
-	# Hero QOVES two-tone display title floating directly on open studio canvas
-	_stage_title_rtl = UIKit.make_two_tone_title("Kilnmug", "ceramic mug", 34, true)
-	stage_top_left.add_child(_stage_title_rtl)
+	var title_row := DS.make_row(DS.SPACE_SM)
+	head_col.add_child(title_row)
+	_stage_title_lbl = DS.make_label("Scanmon", DS.Type.TITLE, DS.INK)
+	title_row.add_child(_stage_title_lbl)
+	_stage_subtitle_lbl = DS.make_label("", DS.Type.BODY, DS.INK_3)
+	_stage_subtitle_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
+	title_row.add_child(_stage_subtitle_lbl)
 
-	# Optional floating Pioneer / Form Variant prestige ribbon (hidden for canonical)
-	_stage_discovery_row = HBoxContainer.new()
-	_stage_discovery_row.add_theme_constant_override("separation", 6)
+	_stage_discovery_row = DS.make_row(DS.SPACE_XS)
 	_stage_discovery_row.visible = false
-	stage_top_left.add_child(_stage_discovery_row)
+	head_col.add_child(_stage_discovery_row)
 
-	var white_rule := UIKit.make_hairline(true, Color(1.0, 1.0, 1.0, 0.24))
-	white_rule.custom_minimum_size = Vector2(148, 1)
-	white_rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	stage_top_left.add_child(white_rule)
+	# --- Anatomy toggle (top right of the stage). Fixed caption, so it never changes width ---
+	_btn_anatomy_toggle = DS.make_button("Anatomy", DS.DSButton.Kind.SECONDARY)
+	_btn_anatomy_toggle.name = "AnatomyToggle"
+	_btn_anatomy_toggle.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_btn_anatomy_toggle.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_btn_anatomy_toggle.offset_right = -m
+	_btn_anatomy_toggle.offset_left = -m
+	_btn_anatomy_toggle.offset_top = m
+	_btn_anatomy_toggle.offset_bottom = m + DS.BTN_H
+	_btn_anatomy_toggle.pressed.connect(func(): set_anatomy_overlay_enabled(not _anatomy_enabled))
+	_left_stage.add_child(_btn_anatomy_toggle)
 
-	# --- TOP-RIGHT MINIMAL SINGLE PIN TOGGLE ---
-	var stage_tools := HBoxContainer.new()
-	stage_tools.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	stage_tools.offset_left = -168
-	stage_tools.offset_right = -24
-	stage_tools.offset_top = 24
-	stage_tools.offset_bottom = 60
-	stage_tools.alignment = BoxContainer.ALIGNMENT_END
-	left_stage.add_child(stage_tools)
+	# --- Action dock (bottom center of the stage) and the toast above it ---
+	_dock_plate = DS.make_plate(DS.PLATE, DS.SPACE_SM, DS.SPACE_SM)
+	_dock_plate.name = "StudioActionDock"
+	_dock_plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_dock_plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_dock_plate.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_dock_plate.offset_left = 0.0
+	_dock_plate.offset_right = 0.0
+	_dock_plate.offset_top = -m
+	_dock_plate.offset_bottom = -m
+	_dock_plate.mouse_filter = Control.MOUSE_FILTER_PASS
+	_left_stage.add_child(_dock_plate)
 
-	_btn_anatomy_toggle = PillBtnCls.new()
-	_btn_anatomy_toggle.configure("ANATOMY", "triangle", PillBtnCls.VariantStyle.FROSTED_ON_COLOR, Color.WHITE, false)
-	_btn_anatomy_toggle.pressed.connect(func():
-		set_anatomy_overlay_enabled(not _anatomy_enabled)
-	)
-	stage_tools.add_child(_btn_anatomy_toggle)
+	var dock_row := DS.make_row(DS.SPACE_SM)
+	_dock_plate.add_child(dock_row)
+	_btn_dock_pet = _make_dock_button(dock_row, "Pet", func(): trigger_studio_action("pet"))
+	_btn_dock_strike = _make_dock_button(dock_row, "Strike", func(): trigger_studio_action("strike"))
+	_btn_dock_special = _make_dock_button(dock_row, "Special", func(): trigger_studio_action("special"))
+	_btn_dock_ult = _make_dock_button(dock_row, "Ultimate", func(): trigger_studio_action("ultimate"))
+	dock_row.add_child(DS.make_hairline(false))
+	_btn_dock_scan = _make_dock_button(dock_row, "Scan", func(): scan_object_pressed.emit())
+	_btn_dock_room = _make_dock_button(dock_row, "Room", func(): open_room_lobby_pressed.emit())
+	_btn_dock_nyc = _make_dock_button(dock_row, "Enter world", func(): step_into_nyc_pressed.emit(), DS.DSButton.Kind.PRIMARY)
 
-	# --- BOTTOM-CENTER FLOATING POKÉMON PREVIEW ACTION DOCK + SUBTLE TOAST ---
-	var bot_center_wrap := VBoxContainer.new()
-	bot_center_wrap.name = "BottomCenterDockWrap"
-	bot_center_wrap.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bot_center_wrap.offset_left = 18
-	bot_center_wrap.offset_right = -18
-	bot_center_wrap.offset_top = -102
-	bot_center_wrap.offset_bottom = -20
-	bot_center_wrap.alignment = BoxContainer.ALIGNMENT_END
-	bot_center_wrap.add_theme_constant_override("separation", 8)
-	bot_center_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left_stage.add_child(bot_center_wrap)
-
-	var toast_center := CenterContainer.new()
-	toast_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bot_center_wrap.add_child(toast_center)
-
-	_action_toast_panel = PanelContainer.new()
+	_action_toast_panel = DS.make_plate(DS.PLATE, DS.SPACE_MD, DS.SPACE_SM)
 	_action_toast_panel.name = "StudioActionToast"
 	_action_toast_panel.visible = false
 	_action_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_action_toast_panel.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_box(UIKit.V4_GLASS, UIKit.V4_HAIRLINE_HI, 1, UIKit.V4_RADIUS_MD, 14, 5)
-	)
-	_action_toast_lbl = UIKit.make_mono_label("", 10, Color.WHITE, true)
+	_action_toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_action_toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_action_toast_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_action_toast_panel.offset_left = 0.0
+	_action_toast_panel.offset_right = 0.0
+	var toast_bottom: float = -(m + DOCK_BTN_H + float(DS.SPACE_SM) * 2.0 + float(DS.SPACE_SM))
+	_action_toast_panel.offset_top = toast_bottom
+	_action_toast_panel.offset_bottom = toast_bottom
+	_action_toast_lbl = DS.make_label("", DS.Type.LABEL, DS.INK)
 	_action_toast_panel.add_child(_action_toast_lbl)
-	toast_center.add_child(_action_toast_panel)
+	_left_stage.add_child(_action_toast_panel)
 
-	var dock_center := CenterContainer.new()
-	dock_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bot_center_wrap.add_child(dock_center)
-
-	var dock_capsule := PanelContainer.new()
-	dock_capsule.name = "PokemonPreviewActionDock"
-	dock_capsule.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_box(UIKit.V4_GLASS, UIKit.V4_HAIRLINE_HI, 1, UIKit.V4_RADIUS_MD, 8, 6, 12, Color(0.0, 0.0, 0.0, 0.36))
-	)
-	dock_center.add_child(dock_capsule)
-
-	var dock_row := HBoxContainer.new()
-	dock_row.add_theme_constant_override("separation", 5)
-	dock_capsule.add_child(dock_row)
-
-	_btn_dock_pet = StudioDockButton.new()
-	_btn_dock_pet.configure_btn("PET", "circle", Color("#FFD166"), false, false)
-	_btn_dock_pet.pressed.connect(func(): trigger_studio_action("pet"))
-	dock_row.add_child(_btn_dock_pet)
-
-	_btn_dock_strike = StudioDockButton.new()
-	_btn_dock_strike.configure_btn("STRIKE", "Kinetic", Color("#FF995A"), false, true)
-	_btn_dock_strike.pressed.connect(func(): trigger_studio_action("strike"))
-	dock_row.add_child(_btn_dock_strike)
-
-	_btn_dock_special = StudioDockButton.new()
-	_btn_dock_special.configure_btn("SPECIAL", "Fluid", Color("#46C8FF"), false, true)
-	_btn_dock_special.pressed.connect(func(): trigger_studio_action("special"))
-	dock_row.add_child(_btn_dock_special)
-
-	_btn_dock_ult = StudioDockButton.new()
-	_btn_dock_ult.configure_btn("ULTIMATE", "Thermal", Color("#FF7340"), false, true)
-	_btn_dock_ult.pressed.connect(func(): trigger_studio_action("ultimate"))
-	dock_row.add_child(_btn_dock_ult)
-
-	# Crisp vertical glass divider inside dock
-	var div_wrap := CenterContainer.new()
-	div_wrap.custom_minimum_size = Vector2(10, 24)
-	var vdiv := ColorRect.new()
-	vdiv.custom_minimum_size = Vector2(1, 20)
-	vdiv.color = Color(1.0, 1.0, 1.0, 0.22)
-	div_wrap.add_child(vdiv)
-	dock_row.add_child(div_wrap)
-
-	_btn_dock_nyc = StudioDockButton.new()
-	_btn_dock_nyc.configure_btn("ENTER WORLD", "diamond", UIKit.V4_ACCENT, true, false)
-	_btn_dock_nyc.pressed.connect(func(): step_into_nyc_pressed.emit())
-	dock_row.add_child(_btn_dock_nyc)
-
-	_btn_dock_scan = StudioDockButton.new()
-	_btn_dock_scan.configure_btn("SCAN", "circle", UIKit.V4_INK_SECONDARY, false, false)
-	_btn_dock_scan.pressed.connect(func(): scan_object_pressed.emit())
-	dock_row.add_child(_btn_dock_scan)
-
-	_btn_dock_room = StudioDockButton.new()
-	_btn_dock_room.configure_btn("ROOM", "hex", UIKit.V4_INK_SECONDARY, false, false)
-	_btn_dock_room.pressed.connect(func(): open_room_lobby_pressed.emit())
-	dock_row.add_child(_btn_dock_room)
-
-	# Whisper thin obsidian seam between 68% Sunlit Stage and 32% Optical Obsidian Drawer
-	_stage_divider = UIKit.make_hairline(false, UIKit.V3_HAIRLINE_HI)
-	hbox.add_child(_stage_divider)
-
-	# =========================================================================
-	# RIGHT 32% - UNIFIED OPTICAL OBSIDIAN EDITORIAL COLUMN (#0C0E13)
-	# =========================================================================
-	_right_drawer_panel = PanelContainer.new()
+	# --- Docked panel (right): one tab bar over one faded scroll ---
+	_right_drawer_panel = DS.make_panel(DS.SPACE_XL)
 	_right_drawer_panel.name = "RightEditorialDrawer"
-	_right_drawer_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_right_drawer_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_right_drawer_panel.size_flags_stretch_ratio = 0.32
+	_right_drawer_panel.anchor_left = 1.0
+	_right_drawer_panel.anchor_right = 1.0
+	_right_drawer_panel.anchor_top = 0.0
+	_right_drawer_panel.anchor_bottom = 1.0
+	_right_drawer_panel.offset_top = m
+	_right_drawer_panel.offset_bottom = -m
+	_right_drawer_panel.offset_left = -(m + PANEL_W)
+	_right_drawer_panel.offset_right = -m
 	_right_drawer_panel.clip_contents = true
-	_right_drawer_panel.add_theme_stylebox_override("panel", UIKit.make_box(UIKit.V3_OBSIDIAN, Color(0, 0, 0, 0), 0, 0, 24, 18))
-	hbox.add_child(_right_drawer_panel)
+	add_child(_right_drawer_panel)
 
-	var rv := VBoxContainer.new()
-	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rv := DS.make_col(DS.SPACE_LG)
 	rv.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rv.add_theme_constant_override("separation", 12)
 	_right_drawer_panel.add_child(rv)
 
-	# --- 1. Sleek Top Tab Underline Rail: SUMMARY · MOVES · ORIGIN · DEX ---
-	var tab_wrap := VBoxContainer.new()
-	tab_wrap.add_theme_constant_override("separation", 0)
-	rv.add_child(tab_wrap)
+	var tabs: Array[Dictionary] = []
+	for t_id in TAB_ORDER:
+		tabs.append({"id": t_id, "label": String(TAB_LABELS[t_id])})
+	_tab_bar = DS.DSTabBar.new()
+	_tab_bar.name = "StudioTabBar"
+	_tab_bar.configure_tabs(tabs, TAB_SUMMARY)
+	_tab_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_bar.tab_selected.connect(func(tid: String): set_tab(tid))
+	rv.add_child(_tab_bar)
 
-	var tab_row := HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", 18)
-	tab_wrap.add_child(tab_row)
-
-	for t_name in [TAB_SUMMARY, TAB_MOVES, TAB_ORIGIN, TAB_DEX]:
-		var tv := VBoxContainer.new()
-		tv.add_theme_constant_override("separation", 6)
-		tab_row.add_child(tv)
-
-		var tb := Button.new()
-		tb.text = t_name
-		tb.flat = true
-		tb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		tb.add_theme_font_override("font", UIKit.font_mono_med())
-		tb.add_theme_font_size_override("font_size", 11)
-		tb.add_theme_color_override("font_color", Color("#83523E"))
-		tb.add_theme_color_override("font_hover_color", Color("#2A150D"))
-		tb.add_theme_color_override("font_focus_color", Color("#2A150D"))
-		tb.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		var captured_tab: String = t_name
-		tb.pressed.connect(func(): set_tab(captured_tab))
-		tv.add_child(tb)
-
-		var ul := ColorRect.new()
-		ul.custom_minimum_size = Vector2(0, 2)
-		ul.color = Color(0, 0, 0, 0)
-		tv.add_child(ul)
-
-		_tab_buttons[t_name] = tb
-		_tab_underlines[t_name] = ul
-
-	_tab_hairline = UIKit.make_hairline(true, Color("#D8B09B"))
-	tab_wrap.add_child(_tab_hairline)
-
-	# --- 2. Smooth Alpha-Faded Scrollable Tab Stack (v5 FadedScrollContainer!) ---
-	var tab_scroll := UIKit.make_faded_scroll(UIKit.V4_BG_SOLID, UIKit.V5_SCROLL_FADE_PX)
-	tab_scroll.name = "DrawerTabScroll"
-	tab_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tab_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rv.add_child(tab_scroll)
+	_tab_scroll = DS.make_faded_scroll(DS.PANEL, float(DS.SPACE_XL))
+	_tab_scroll.name = "DrawerTabScroll"
+	_tab_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rv.add_child(_tab_scroll)
 
 	var tab_stack := MarginContainer.new()
+	tab_stack.name = "TabStack"
 	tab_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tab_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tab_stack.add_theme_constant_override("margin_top", 2)
-	tab_stack.add_theme_constant_override("margin_bottom", 12)
-	tab_scroll.add_content(tab_stack)
+	tab_stack.add_theme_constant_override("margin_right", DS.SPACE_SM)
+	tab_stack.add_theme_constant_override("margin_bottom", DS.SPACE_LG)
+	_tab_scroll.add_content(tab_stack)
 
 	_build_summary_tab(tab_stack)
 	_build_moves_tab(tab_stack)
@@ -1328,39 +866,53 @@ void fragment() {
 	set_tab(TAB_SUMMARY)
 
 
-func _make_pager_arrow_btn(sym: String) -> Button:
-	var btn := Button.new()
-	btn.text = sym
-	btn.custom_minimum_size = Vector2(26, 24)
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn.add_theme_font_override("font", UIKit.font_mono_med())
-	btn.add_theme_font_size_override("font_size", 11)
-	btn.add_theme_color_override("font_color", Color.WHITE)
-	btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	btn.add_theme_stylebox_override("normal", UIKit.make_box(Color(0.05, 0.065, 0.09, 0.45), UIKit.V4_HAIRLINE_HI, 1, UIKit.V4_RADIUS_SM, 0, 0))
-	btn.add_theme_stylebox_override("hover", UIKit.make_box(Color(0.08, 0.10, 0.14, 0.72), UIKit.V4_INK_PRIMARY, 1, UIKit.V4_RADIUS_SM, 0, 0))
-	btn.add_theme_stylebox_override("pressed", UIKit.make_box(UIKit.V4_INK_PRIMARY, UIKit.V4_INK_PRIMARY, 1, UIKit.V4_RADIUS_SM, 0, 0))
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	return btn
+func _make_dock_button(row: HBoxContainer, caption: String, cb: Callable, kind: int = DS.DSButton.Kind.SECONDARY) -> DS.DSButton:
+	var b := DS.make_button(caption, kind, DS.SIGNAL, "", DOCK_BTN_H)
+	b.pressed.connect(cb)
+	row.add_child(b)
+	return b
+
+
+func _make_page(page_name: String, tab_id: String) -> VBoxContainer:
+	var page := DS.make_col(DS.SPACE_LG)
+	page.name = page_name
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.visible = false
+	_tab_pages[tab_id] = page
+	return page
+
+
+func _make_section_row(title: String) -> HBoxContainer:
+	var row := DS.make_row(DS.SPACE_SM)
+	var lbl := DS.make_label(title, DS.Type.CAPTION, DS.INK_3)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(lbl)
+	return row
+
+
+func _make_body_label(text: String, color: Color = DS.INK_2) -> Label:
+	var lbl := DS.make_label(text, DS.Type.BODY, color)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return lbl
 
 
 func _build_summary_tab(parent: Control) -> void:
-	# MAX 3 CLEAN, BORDERLESS ELEMENTS + GENEROUS AIRY WHITESPACE!
-	var page := VBoxContainer.new()
-	page.name = "TabSummary"
-	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_theme_constant_override("separation", 14)
+	var page := _make_page("TabSummary", TAB_SUMMARY)
 	parent.add_child(page)
-	_tab_pages[TAB_SUMMARY] = page
 
-	# Element 1: Hero Borderless 5-Axis Stat Radar with inline numbers + quiet OVR diamond
-	_stat_radar = CleanStatRadar.new()
+	var stats_head := _make_section_row("Stats")
+	_power_chip = DS.make_stat_chip("Power", "0")
+	stats_head.add_child(_power_chip)
+	page.add_child(stats_head)
+
+	_stat_radar = StatRadarCls.new()
+	_stat_radar.name = "StatRadar"
 	page.add_child(_stat_radar)
 
-	# Element 1B: Interactive 3-Stage Physical Evolution Rail (Stage I -> II -> III + live EVOLVE!)
 	_evo_stage_panel = EvoStagePanelCls.new()
-	_evo_stage_panel.set_compact_mode(true)
+	_evo_stage_panel.name = "EvolutionStagePanel"
 	_evo_stage_panel.evolve_requested.connect(_on_studio_stage_evolve_requested)
 	_evo_stage_panel.stage_preview_selected.connect(func(stage_num: int):
 		if _studio_driver != null and is_instance_valid(_studio_driver) and _active_index < _blueprints.size():
@@ -1368,85 +920,46 @@ func _build_summary_tab(parent: Control) -> void:
 	)
 	page.add_child(_evo_stage_panel)
 
-	_summary_rule_1 = UIKit.make_hairline(true, Color("#D8B09B"))
-	page.add_child(_summary_rule_1)
+	page.add_child(_make_section_row("Strengths"))
+	_affinities = AffinityMatrixCls.new()
+	_affinities.name = "AffinityTiles"
+	page.add_child(_affinities)
 
-	# Element 2: Clean Horizontal Strong Affinities (top 2–3 signature channels ONLY!)
-	var aff_block := VBoxContainer.new()
-	aff_block.add_theme_constant_override("separation", 10)
-	page.add_child(aff_block)
-
-	_summary_aff_hdr = UIKit.make_mono_label("STRENGTHS", 9, UIKit.V4_INK_MUTED, true)
-	aff_block.add_child(_summary_aff_hdr)
-
-	_affinities_strip = StrongAffinitiesStrip.new()
-	aff_block.add_child(_affinities_strip)
-
-	_summary_rule_2 = UIKit.make_hairline(true, Color("#D8B09B"))
-	page.add_child(_summary_rule_2)
-
-	# Element 3: Concise 2-Line Pokédex-Style Field Note (ZERO hex code clutter!)
-	var note_block := VBoxContainer.new()
-	note_block.add_theme_constant_override("separation", 12)
-	page.add_child(note_block)
-
-	_field_note_lbl = UIKit.make_body_label(
-		"Retains kiln heat inside its glazed hull, venting scalds across cobblestone plazas.",
-		13,
-		Color("#5C3424"),
-		"regular"
-	)
-	_field_note_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note_block.add_child(_field_note_lbl)
-
-	_voice_footer_lbl = UIKit.make_mono_label("CURIOUS  ·  CERAMIC CHIME", 9, Color("#83523E"), false)
-	note_block.add_child(_voice_footer_lbl)
+	page.add_child(DS.make_hairline(true))
+	_field_note_lbl = _make_body_label("")
+	page.add_child(_field_note_lbl)
+	_voice_footer_lbl = DS.make_label("", DS.Type.CAPTION, DS.INK_3)
+	page.add_child(_voice_footer_lbl)
 
 
 func _build_moves_tab(parent: Control) -> void:
-	var page := VBoxContainer.new()
-	page.name = "TabMoves"
-	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_theme_constant_override("separation", 12)
-	page.visible = false
+	var page := _make_page("TabMoves", TAB_MOVES)
 	parent.add_child(page)
-	_tab_pages[TAB_MOVES] = page
 
-	var hdr_row := HBoxContainer.new()
-	hdr_row.add_theme_constant_override("separation", 8)
-	page.add_child(hdr_row)
-
-	_moves_hdr_lbl = UIKit.make_mono_label("MOVES", 9, UIKit.V4_INK_MUTED, true)
+	var hdr_row := DS.make_row(DS.SPACE_SM)
+	_moves_hdr_lbl = DS.make_label("Moves", DS.Type.CAPTION, DS.INK_3)
 	_moves_hdr_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_moves_hdr_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hdr_row.add_child(_moves_hdr_lbl)
-
-	_btn_moves_toggle = Button.new()
-	_btn_moves_toggle.text = "EVOLVE"
-	_btn_moves_toggle.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_btn_moves_toggle.add_theme_font_override("font", UIKit.font_mono_med())
-	_btn_moves_toggle.add_theme_font_size_override("font_size", 9)
-	_btn_moves_toggle.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_btn_moves_toggle = DS.make_button("Evolve", DS.DSButton.Kind.GHOST, DS.SIGNAL, "", DS.BTN_H_SM)
+	_btn_moves_toggle.name = "MovesViewToggle"
 	_btn_moves_toggle.pressed.connect(func(): set_moves_view_mode(not _moves_show_graph))
 	hdr_row.add_child(_btn_moves_toggle)
+	page.add_child(hdr_row)
 
-	# Mode A (Default): Clean borderless 4-Move interactive list
-	_moves_list_box = VBoxContainer.new()
-	_moves_list_box.add_theme_constant_override("separation", 4)
+	_moves_list_box = DS.make_col(0)
+	_moves_list_box.name = "MoveList"
 	page.add_child(_moves_list_box)
-
 	_move_rows.clear()
 	for i in range(4):
 		var mr := MoveListRow.new()
+		mr.name = "MoveRow%d" % i
 		mr.move_clicked.connect(_on_move_row_clicked)
 		_moves_list_box.add_child(mr)
 		_move_rows.append(mr)
 
-	# Mode B (Toggleable): Full 6-Node Astrolabe Evolution Constellation
 	_constellation = ConstellationCls.new()
 	_constellation.custom_minimum_size = Vector2(280, 272)
-	_constellation.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_constellation.visible = false
 	_constellation.node_selected.connect(_on_constellation_node_selected)
 	_constellation.sidegrade_attune_requested.connect(_on_constellation_sidegrade_attune_requested)
@@ -1455,118 +968,78 @@ func _build_moves_tab(parent: Control) -> void:
 		_constellation.set_progression_store(_progression_store)
 	page.add_child(_constellation)
 
-	# Clean borderless move detail footer
-	_move_detail_rule = UIKit.make_hairline(true, Color("#D8B09B"))
-	page.add_child(_move_detail_rule)
-
-	var detail_v := VBoxContainer.new()
-	detail_v.add_theme_constant_override("separation", 7)
-	page.add_child(detail_v)
-
-	_move_detail_title = UIKit.make_mono_label("ARC LANCE  ·  118 PTS", 10, Color("#2A150D"), true)
-	detail_v.add_child(_move_detail_title)
+	page.add_child(DS.make_hairline(true))
+	var detail_head := DS.make_row(DS.SPACE_SM)
+	_move_detail_title = DS.make_label("", DS.Type.HEADING, DS.INK)
+	_move_detail_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_move_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_head.add_child(_move_detail_title)
+	_move_detail_pts = DS.make_stat_chip("Cost", "0")
+	_move_detail_pts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	detail_head.add_child(_move_detail_pts)
+	page.add_child(detail_head)
 
 	_move_detail_flow = ReactionFlowStrip.new()
-	detail_v.add_child(_move_detail_flow)
+	_move_detail_flow.name = "ReactionChain"
+	page.add_child(_move_detail_flow)
 
-	_move_detail_flavor = UIKit.make_body_label("", 12, Color("#5C3424"), "regular")
-	_move_detail_flavor.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail_v.add_child(_move_detail_flavor)
+	_move_detail_flavor = _make_body_label("")
+	page.add_child(_move_detail_flavor)
 
 
 func _build_origin_tab(parent: Control) -> void:
-	var page := VBoxContainer.new()
-	page.name = "TabOrigin"
-	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_theme_constant_override("separation", 14)
-	page.visible = false
+	var page := _make_page("TabOrigin", TAB_ORIGIN)
 	parent.add_child(page)
-	_tab_pages[TAB_ORIGIN] = page
 
-	_origin_pioneer_row = HBoxContainer.new()
-	_origin_pioneer_row.add_theme_constant_override("separation", 6)
+	page.add_child(_make_section_row("Origin object"))
+	_origin_object_lbl = DS.make_label("", DS.Type.HEADING, DS.INK)
+	_origin_object_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	page.add_child(_origin_object_lbl)
+
+	_origin_pioneer_row = DS.make_row(DS.SPACE_XS)
 	_origin_pioneer_row.visible = false
 	page.add_child(_origin_pioneer_row)
 
-	_origin_hdr_lbl = UIKit.make_mono_label("ORIGIN & MATERIALS", 9, UIKit.V4_INK_MUTED, true)
-	page.add_child(_origin_hdr_lbl)
+	_origin_swatch_row = DS.make_row(DS.SPACE_XS)
+	_origin_swatch_row.name = "PigmentSwatches"
+	page.add_child(_origin_swatch_row)
 
-	# Hairline-separated minimalist anatomy mapping list (NO heavy cards!)
-	_dna_rows_box = VBoxContainer.new()
-	_dna_rows_box.add_theme_constant_override("separation", 10)
-	page.add_child(_dna_rows_box)
+	_origin_spec_flow = HFlowContainer.new()
+	_origin_spec_flow.name = "OriginSpecs"
+	_origin_spec_flow.add_theme_constant_override("h_separation", DS.SPACE_XS)
+	_origin_spec_flow.add_theme_constant_override("v_separation", DS.SPACE_XS)
+	page.add_child(_origin_spec_flow)
 
-	_origin_rule = UIKit.make_hairline(true, Color("#D8B09B"))
-	page.add_child(_origin_rule)
-
-	# Sleek 4-circle pigment dots beside generic object origin label
-	var pig_v := VBoxContainer.new()
-	pig_v.add_theme_constant_override("separation", 8)
-	page.add_child(pig_v)
-
-	var pig_row := HBoxContainer.new()
-	pig_row.add_theme_constant_override("separation", 12)
-	pig_v.add_child(pig_row)
-
-	_origin_pigment_dots = OriginPigmentDots.new()
-	_origin_pigment_dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pig_row.add_child(_origin_pigment_dots)
-
-	_origin_object_lbl = UIKit.make_body_label("Glazed Terracotta Ceramic Mug", 13, Color("#2A150D"), "medium")
-	_origin_object_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_origin_object_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	pig_row.add_child(_origin_object_lbl)
-
-	_origin_specs_lbl = UIKit.make_mono_label("CERAMIC MINERAL  ·  SPECKLED  ·  0.90 M", 9, Color("#83523E"), false)
-	pig_v.add_child(_origin_specs_lbl)
+	page.add_child(DS.make_hairline(true))
+	page.add_child(_make_section_row("How it became a creature"))
+	_origin_note_lbl = _make_body_label("")
+	page.add_child(_origin_note_lbl)
 
 
 func _build_dex_tab(parent: Control) -> void:
-	var page := VBoxContainer.new()
-	page.name = "TabDex"
-	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_theme_constant_override("separation", 12)
-	page.visible = false
+	var page := _make_page("TabDex", TAB_DEX)
 	parent.add_child(page)
-	_tab_pages[TAB_DEX] = page
 
-	var idx_head := HBoxContainer.new()
-	page.add_child(idx_head)
-	_index_hdr_lbl = UIKit.make_mono_label("SPECIES TREE / DEX", 9, UIKit.V4_INK_MUTED, true)
-	_index_hdr_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	idx_head.add_child(_index_hdr_lbl)
-	_index_count_lbl = UIKit.make_mono_label("08 SPECIES", 9, Color("#2A150D"), true)
-	idx_head.add_child(_index_count_lbl)
+	var head := _make_section_row("Species")
+	_index_count_lbl = DS.make_label("0", DS.Type.NUM, DS.INK_2)
+	_index_count_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(_index_count_lbl)
+	page.add_child(head)
 
-	var open_tree_btn := Button.new()
-	open_tree_btn.text = "OPEN SPECIES ATLAS  [K]"
-	open_tree_btn.custom_minimum_size = Vector2(0.0, 34.0)
-	open_tree_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	open_tree_btn.add_theme_font_override("font", UIKit.font_mono_med())
-	open_tree_btn.add_theme_font_size_override("font_size", 9)
-	open_tree_btn.add_theme_color_override("font_color", DS.INK_PRIMARY)
-	open_tree_btn.add_theme_stylebox_override("normal", DS.make_panel_style(DS.SURFACE, DS.HAIRLINE_HI, DS.RADIUS_SHARP, 10, 6))
-	open_tree_btn.add_theme_stylebox_override("hover", DS.make_panel_style(DS.SIGNAL, DS.INK_PRIMARY, DS.RADIUS_SHARP, 10, 6))
+	var open_tree_btn := DS.make_button("Open species atlas", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "K")
+	open_tree_btn.name = "OpenSpeciesAtlas"
+	open_tree_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open_tree_btn.pressed.connect(func(): open_species_tree_requested.emit())
 	page.add_child(open_tree_btn)
 
-	var scroll := UIKit.make_faded_scroll(DS.BG_CANVAS, 28.0)
-	scroll.name = "DexGridFadedScroll"
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_child(scroll)
-
-	# Single-column Swiss architectural roster stack so EVERY species name reads 100% untruncated!
-	_index_grid = GridContainer.new()
-	_index_grid.columns = 1
-	_index_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_index_grid.add_theme_constant_override("h_separation", 6)
-	_index_grid.add_theme_constant_override("v_separation", 6)
-	scroll.add_content(_index_grid)
+	_index_list = DS.make_col(0)
+	_index_list.name = "DexRoster"
+	page.add_child(_index_list)
 
 
+# =============================================================================
+# 3D studio world
+# =============================================================================
 func _setup_studio_world() -> void:
 	_studio_root = Node3D.new()
 	_studio_root.name = "StudioWorldRoot"
@@ -1574,9 +1047,9 @@ func _setup_studio_world() -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.0, 0.0, 0.0, 0.0)
+	env.background_color = DS.CLEAR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#F2F4F8")
+	env.ambient_light_color = DS.INK
 	env.ambient_light_energy = 0.74
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	var we := WorldEnvironment.new()
@@ -1585,7 +1058,7 @@ func _setup_studio_world() -> void:
 
 	var key_light := DirectionalLight3D.new()
 	key_light.name = "StudioKeyLight"
-	key_light.light_color = Color("#FFF9F0")
+	key_light.light_color = DS.INK
 	key_light.light_energy = 1.62
 	key_light.shadow_enabled = true
 	key_light.rotation_degrees = Vector3(-36.0, 38.0, 0.0)
@@ -1593,19 +1066,19 @@ func _setup_studio_world() -> void:
 
 	var fill_light := DirectionalLight3D.new()
 	fill_light.name = "StudioFillLight"
-	fill_light.light_color = Color("#D8EBFF")
+	fill_light.light_color = DS.INK.lerp(DS.SIGNAL, 0.22)
 	fill_light.light_energy = 0.58
 	fill_light.rotation_degrees = Vector3(-16.0, -112.0, 0.0)
 	_studio_root.add_child(fill_light)
 
 	var rim_light := DirectionalLight3D.new()
 	rim_light.name = "StudioRimLight"
-	rim_light.light_color = Color("#FFFFFF")
-	rim_light.light_energy = 1.12
+	rim_light.light_color = DS.INK
+	rim_light.light_energy = 1.24
 	rim_light.rotation_degrees = Vector3(-18.0, 156.0, 0.0)
 	_studio_root.add_child(rim_light)
 
-	# Soft translucent feathered contact shadow disc
+	# Soft feathered contact shadow under the creature
 	var shadow_disc := MeshInstance3D.new()
 	shadow_disc.name = "StudioContactShadow"
 	var quad := QuadMesh.new()
@@ -1619,8 +1092,8 @@ render_mode blend_mix, depth_draw_never, unshaded, cull_disabled;
 void fragment() {
 	float r = length(UV - vec2(0.5)) * 2.0;
 	float edge_fade = 1.0 - smoothstep(0.24, 0.96, r);
-	float soft = exp(-r * r * 5.2) * edge_fade * 0.28;
-	ALBEDO = vec3(0.05, 0.04, 0.06);
+	float soft = exp(-r * r * 5.2) * edge_fade * 0.42;
+	ALBEDO = vec3(0.01, 0.01, 0.015);
 	ALPHA = soft;
 }
 """
@@ -1629,7 +1102,6 @@ void fragment() {
 	shadow_disc.material_override = smat
 	_studio_root.add_child(shadow_disc)
 
-	# Live pre-allocated 3D Studio VFX Rig!
 	_studio_vfx = StudioVFXRig.new()
 	_studio_vfx.name = "StudioVFXRig"
 	_studio_root.add_child(_studio_vfx)
@@ -1662,7 +1134,7 @@ func _mount_studio_creature(bp: Dictionary) -> void:
 		_studio_driver = null
 	_studio_skeleton = null
 
-	var drv := Assembler.assemble_creature(bp, Color("#E4F1FF"))
+	var drv := Assembler.assemble_creature(bp, DS.SIGNAL_HI.lerp(DS.INK, 0.6))
 	if drv == null:
 		return
 	drv.studio_alive_mode = true
@@ -1680,51 +1152,37 @@ func _mount_studio_creature(bp: Dictionary) -> void:
 	var h_m: float = float(cap_spec.get("height_m", 0.90))
 	var is_quad: bool = (drv.rig_archetype == "quadruped")
 	var is_float: bool = (drv.rig_archetype == "floating_construct")
-	# Generous Studio framing distance & raised target Y so tall species (Kilnmug, Lumenfacet, Tockwind)
-	# always keep clean breathing room below the top-left title header and above the bottom action dock!
-	_orbit_base_dist = clampf(h_m * (3.55 if is_quad else (3.62 if is_float else 3.55)), 3.25, 4.25)
+	# Frame the creature large in the clear band between the header plate and the dock.
+	_orbit_base_dist = clampf(h_m * (3.20 if is_quad else (3.30 if is_float else 3.20)), 2.9, 3.9)
 	if _turntable_pivot != null:
-		_turntable_pivot.position = Vector3(0.0, h_m * (0.50 if is_quad else (0.62 if is_float else 0.60)), 0.0)
+		_turntable_pivot.position = Vector3(0.0, h_m * (0.50 if is_quad else (0.60 if is_float else 0.56)), 0.0)
 	if _studio_camera != null:
 		_studio_camera.position = Vector3(0.0, 0.0, _orbit_base_dist)
+	_orbit_yaw = ORBIT_HOME_YAW
+	_orbit_sway_t = 0.0
 	_sync_studio_camera()
 	_refresh_anatomy_projections()
 
 
 func _apply_tonal_world(animate: bool) -> void:
-	var target_top: Color = _mat_palette.get("stage_top", Color("#DE7A56"))
-	var target_bot: Color = _mat_palette.get("stage_bot", Color("#C25E3C"))
-	var target_drawer: Color = UIKit.V3_OBSIDIAN
-	var accent: Color = (_mat_palette.get("accent", Color("#C85631")) as Color).lightened(0.24)
-
-	if _watermark_crest != null:
-		_watermark_crest.crest_kind = String(_mat_palette.get("crest_kind", "vessel"))
-		_watermark_crest.queue_redraw()
-
+	# The stage keeps a trace of the creature's material (content), sunk deep toward ink so the
+	# creature's own pigment is the brightest color in the frame.
+	var ink := DS.PANEL
+	ink.a = 1.0
+	var target_top: Color = (_mat_palette.get("stage_top", DS.INK_3) as Color).lerp(ink, 0.80)
+	var target_bot: Color = (_mat_palette.get("stage_bot", DS.INK_3) as Color).lerp(ink, 0.90)
 	if animate and is_inside_tree():
 		if _stage_color_tween != null and _stage_color_tween.is_valid():
 			_stage_color_tween.kill()
 		_stage_color_tween = create_tween()
 		_stage_color_tween.set_parallel(true)
-		_stage_color_tween.set_trans(Tween.TRANS_EXPO)
+		_stage_color_tween.set_trans(Tween.TRANS_CUBIC)
 		_stage_color_tween.set_ease(Tween.EASE_OUT)
-		_stage_color_tween.tween_method(_set_stage_top, _stage_top_col, target_top, 0.36)
-		_stage_color_tween.tween_method(_set_stage_bot, _stage_bot_col, target_bot, 0.36)
-		_stage_color_tween.tween_method(_set_drawer_bg, _drawer_bg_color, target_drawer, 0.36)
+		_stage_color_tween.tween_method(_set_stage_top, _stage_top_col, target_top, DS.T_SLOW)
+		_stage_color_tween.tween_method(_set_stage_bot, _stage_bot_col, target_bot, DS.T_SLOW)
 	else:
 		_set_stage_top(target_top)
 		_set_stage_bot(target_bot)
-		_set_drawer_bg(target_drawer)
-
-	for hr in [_stage_divider, _tab_hairline, _summary_rule_1, _summary_rule_2, _move_detail_rule, _origin_rule]:
-		if hr != null:
-			hr.color = UIKit.V3_HAIRLINE_HI if hr == _stage_divider else UIKit.V3_HAIRLINE
-	if _anatomy_overlay != null:
-		_anatomy_overlay.accent_col = accent
-
-	if _btn_dock_nyc != null:
-		_btn_dock_nyc.accent_col = UIKit.V3_EMBER
-		_btn_dock_nyc.queue_redraw()
 
 
 func _set_stage_top(col: Color) -> void:
@@ -1739,36 +1197,63 @@ func _set_stage_bot(col: Color) -> void:
 		_stage_mat.set_shader_parameter("col_bot", Vector3(col.r, col.g, col.b))
 
 
-func _set_drawer_bg(col: Color) -> void:
-	_drawer_bg_color = col
-	if _stage_mat != null:
-		_stage_mat.set_shader_parameter("col_drawer", Vector3(col.r, col.g, col.b))
-	if _right_drawer_panel != null:
-		_right_drawer_panel.add_theme_stylebox_override("panel", UIKit.make_box(col, Color(0, 0, 0, 0), 0, 0, 26, 24))
-
-
 func _condense_to_pokedex_note(raw: String, fallback: String, max_len: int = 215) -> String:
 	var txt := raw.strip_edges()
 	if txt.is_empty():
 		txt = fallback.strip_edges()
 	if txt.length() <= max_len:
 		return txt
-	# 1. Prefer the complete first sentence whenever it fits comfortably!
+	# 1. Prefer the complete first sentence whenever it fits.
 	var dot_i: int = txt.find(".")
 	if dot_i >= 24 and dot_i <= max_len:
 		return txt.left(dot_i + 1)
-	# 2. Otherwise cut cleanly at a natural clause boundary ("; " or ", ") without broken dangling prepositions!
+	# 2. Otherwise cut at a natural clause boundary without a dangling preposition.
 	var sub := txt.left(max_len)
 	for delim in ["; ", ", and ", ", then ", ", leaving ", ", so ", ", "]:
 		var di: int = sub.rfind(delim)
 		if di >= 68:
 			return sub.left(di).strip_edges().trim_suffix(",").trim_suffix(";") + "."
-	# 3. Last resort: clean word boundary stripping dangling articles/prepositions
+	# 3. Last resort: a clean word boundary without trailing articles or prepositions.
 	var words := sub.split(" ", false)
 	var stop_tail := ["a", "an", "the", "to", "of", "in", "on", "at", "by", "as", "for", "with", "from", "into", "across", "up", "and", "or", "whose", "that", "before"]
 	while words.size() > 6 and stop_tail.has(words[words.size() - 1].to_lower().trim_suffix(",")):
 		words.remove_at(words.size() - 1)
 	return " ".join(words).trim_suffix(",").trim_suffix(";") + "."
+
+
+static func _origin_noun(bp: Dictionary) -> String:
+	## Short origin noun for the header and dex rows: the last two words of the full origin label
+	## ("Glazed Terracotta Ceramic Mug" gives "ceramic mug"), since archetype slugs can be clipped.
+	var label: String = String(bp.get("origin_swatch_card", {}).get("generic_origin_label", "")).strip_edges()
+	# Stored labels are clipped at 48 characters, usually inside a trailing "with ..." clause.
+	label = label.get_slice(" with ", 0).strip_edges()
+	var words := label.split(" ", false)
+	while words.size() > 2 and ["and", "of", "with", "the", "a", "an"].has(words[words.size() - 1].to_lower()):
+		words.remove_at(words.size() - 1)
+	if words.size() >= 2:
+		var noun: String = (words[words.size() - 2] + " " + words[words.size() - 1]).to_lower()
+		if String(bp.get("encounter_mode", "")) == "MATERIAL_FORM_VARIANT" and not noun.begins_with("steel"):
+			var short: String = UIKit.short_origin_descriptor(bp)
+			if short.begins_with("steel "):
+				return short
+		return noun
+	return UIKit.short_origin_descriptor(bp)
+
+
+func _discovery_chips(bp: Dictionary) -> Array[String]:
+	var disc_info: Dictionary = UIKit.detect_discovery_badge(bp)
+	var disc_kind: String = String(disc_info.get("kind", "canonical"))
+	var out: Array[String] = []
+	if disc_kind == "pioneer":
+		out.append("First discovery")
+		var p_id: String = String(disc_info.get("pioneer", "")).strip_edges()
+		if p_id.to_lower().begins_with("pioneer_"):
+			p_id = p_id.substr(8)
+		if not p_id.is_empty():
+			out.append("Pioneer: %s" % p_id)
+	elif disc_kind == "variant":
+		out.append("Material form variant")
+	return out
 
 
 func _populate_editorial_column(bp: Dictionary) -> void:
@@ -1782,143 +1267,68 @@ func _populate_editorial_column(bp: Dictionary) -> void:
 	var species_id: String = String(bp.get("species_id", ""))
 	var enrichment: Dictionary = UIKit.get_species_enrichment(species_id, bp)
 
-	var accent: Color = (_mat_palette.get("accent", Color("#C85631")) as Color).lightened(0.24)
-	var bg_elev: Color = UIKit.V3_SURFACE
-	var bg_inset: Color = UIKit.V3_SURFACE_HI
-	var hairline: Color = UIKit.V3_HAIRLINE
-	var ink_prim: Color = UIKit.V3_IVORY
-	var ink_sec: Color = UIKit.V3_IVORY_SOFT
-	var ink_mute: Color = UIKit.V3_MUTED
-
-	# --- Floating Stage Header (Vision-Driven Rarity + Stage + Material) ---
+	# --- Header plate ---
 	var rarity_tier: String = ProgressionStoreCls.get_blueprint_rarity_tier(bp)
 	var rarity_lbl: String = String(ProgressionStoreCls.get_rarity_meta(rarity_tier).get("label", "COMMON"))
 	var evo_st: int = clampi(int(tax.get("evolution_stage", budget.get("evolution_stage", 1))), 1, 3)
 	var evo_roman: String = String(ProgressionStoreCls.get_evolution_stage_meta(evo_st).get("roman", "I"))
 	_pager_count_lbl.text = "%02d / %02d" % [_active_index + 1, maxi(_blueprints.size(), 1)]
-	_stage_mat_meta_lbl.text = "%s  ·  %s  ·  STAGE %s" % [String(_mat_palette.get("label", "MATERIAL")), rarity_lbl, evo_roman]
-	UIKit.set_two_tone_text(
-		_stage_title_rtl,
-		String(bp.get("display_name", "Scanmon")),
-		UIKit.short_origin_descriptor(bp),
-		true
-	)
+	_stage_mat_meta_lbl.text = "%s · %s · Stage %s" % [String(_mat_palette.get("label", "MATERIAL")), rarity_lbl, evo_roman]
+	_stage_title_lbl.text = String(bp.get("display_name", "Scanmon"))
+	_stage_subtitle_lbl.text = _origin_noun(bp)
 
-	# Sync dock action button channel icons to active specimen's real compiled channels!
-	var ch0: String = _primary_channel_for_slot(0)
-	var ch1: String = _primary_channel_for_slot(1)
-	var ch3: String = _primary_channel_for_slot(3)
-	if _btn_dock_strike != null:
-		_btn_dock_strike.configure_btn("STRIKE", ch0, UIKit.get_channel_color(ch0), false, true)
-	if _btn_dock_special != null:
-		_btn_dock_special.configure_btn("SPECIAL", ch1, UIKit.get_channel_color(ch1), false, true)
-	if _btn_dock_ult != null:
-		_btn_dock_ult.configure_btn("ULTIMATE", ch3, UIKit.get_channel_color(ch3), false, true)
-
-	# Discovery / Pioneer Prestige Ribbon (on floating stage + ORIGIN tab)
-	var disc_info: Dictionary = UIKit.detect_discovery_badge(bp)
-	var disc_kind: String = String(disc_info.get("kind", "canonical"))
+	var chips := _discovery_chips(bp)
 	for row_box in [_stage_discovery_row, _origin_pioneer_row]:
 		if row_box == null:
 			continue
 		for c in row_box.get_children():
-			c.queue_free()
-		if disc_kind == "pioneer":
-			row_box.visible = true
-			row_box.add_child(UIKit.make_pill_tag("★ FIRST DISCOVERY", Color("#3B2809"), Color("#FDE6A8"), Color("#D8A236"), 9))
-			var p_id: String = String(disc_info.get("pioneer", "")).strip_edges()
-			if p_id.to_lower().begins_with("pioneer_"):
-				p_id = p_id.substr(8)
-			if not p_id.is_empty():
-				row_box.add_child(UIKit.make_pill_tag("PIONEER: %s" % p_id.to_upper(), Color(0.06, 0.08, 0.12, 0.62), Color.WHITE, Color(1, 1, 1, 0.28), 9))
-		elif disc_kind == "variant":
-			row_box.visible = true
-			row_box.add_child(UIKit.make_pill_tag("◆ MATERIAL FORM VARIANT", Color("#1B2848"), Color("#C9E2FF"), Color("#578BF2"), 9))
-		else:
-			row_box.visible = false
+			_retire(c)
+		for chip_text in chips:
+			row_box.add_child(DS.make_stat_chip(chip_text))
+		row_box.visible = not chips.is_empty()
+	if _header_plate != null:
+		_header_plate.reset_size()
 
-	# Refresh Tab Colors
-	for key in _tab_buttons.keys():
-		var is_act: bool = (key == _current_tab)
-		var btn: Button = _tab_buttons[key]
-		btn.add_theme_color_override("font_color", ink_prim if is_act else ink_mute)
-		btn.add_theme_color_override("font_hover_color", ink_prim)
-		(_tab_underlines[key] as ColorRect).color = accent if is_act else Color(0, 0, 0, 0)
-
-	# --- TAB 1: SUMMARY (Stat Radar + 3-Stage Evolution Rail + Affinities) ---
-	_stat_radar.set_data(stats, _mat_palette, int(budget.get("total_pts", 988)))
+	# --- SUMMARY ---
+	_power_chip.set_value("%d" % int(budget.get("total_pts", 0)))
+	_stat_radar.set_data(stats, _mat_palette, int(budget.get("total_pts", 0)))
 	if _evo_stage_panel != null:
 		_evo_stage_panel.bind_specimen(bp, _progression_store)
-	_summary_aff_hdr.add_theme_color_override("font_color", ink_mute)
-	_affinities_strip.set_affinities(UIKit.compute_channel_affinities(bp), _mat_palette)
-
+	_affinities.set_data(UIKit.compute_channel_affinities(bp), _mat_palette, 3)
 	var raw_note: String = String(enrichment.get("tagline", ""))
 	var full_note: String = String(enrichment.get("field_notes", ""))
 	if full_note.length() > raw_note.length():
 		raw_note = full_note
 	_field_note_lbl.text = _condense_to_pokedex_note(raw_note, String(ident.get("origin_quirk", "")))
-	_field_note_lbl.add_theme_color_override("font_color", ink_sec)
-
-	_voice_footer_lbl.text = "%s  ·  %s" % [
-		String(ident.get("temperament", "curious")).to_upper(),
-		UIKit.humanize_slug(String(ident.get("voice_timbre", "ceramic_chime"))).to_upper(),
+	_voice_footer_lbl.text = "%s · %s voice" % [
+		String(ident.get("temperament", "curious")),
+		UIKit.humanize_slug(String(ident.get("voice_timbre", "ceramic_chime"))),
 	]
-	_voice_footer_lbl.add_theme_color_override("font_color", ink_mute)
 
-	# --- TAB 2: MOVES ---
-	_moves_hdr_lbl.add_theme_color_override("font_color", ink_mute)
-	_btn_moves_toggle.add_theme_color_override("font_color", ink_prim)
-	_btn_moves_toggle.add_theme_color_override("font_hover_color", UIKit.V3_GOLD)
-	_btn_moves_toggle.add_theme_stylebox_override("normal", UIKit.make_box(bg_elev, UIKit.V3_HAIRLINE_HI, 1, 4, 10, 3))
-	_btn_moves_toggle.add_theme_stylebox_override("hover", UIKit.make_box(bg_inset, UIKit.V3_GOLD, 1, 4, 10, 3))
-	_btn_moves_toggle.add_theme_stylebox_override("pressed", UIKit.make_box(bg_inset, UIKit.V3_GOLD, 1, 4, 10, 3))
-
+	# --- MOVES ---
 	_refresh_moves_from_blueprint(bp, clampi(_selected_move_slot, 0, 3))
 
-	# --- TAB 3: ORIGIN ---
-	_origin_hdr_lbl.add_theme_color_override("font_color", ink_mute)
-	for c in _dna_rows_box.get_children():
-		c.queue_free()
+	# --- ANATOMY (origin object, pigments, specs, the transformation note) ---
+	_origin_object_lbl.text = String(card.get("generic_origin_label", "Everyday scanned object")).capitalize()
+	for c in _origin_swatch_row.get_children():
+		_retire(c)
+	var hexes: Array[String] = UIKit.extract_four_swatches(bp)
+	for i in range(hexes.size()):
+		_origin_swatch_row.add_child(DS.make_stat_chip("", "", Color.from_string(hexes[i], DS.INK_3)))
+	for c in _origin_spec_flow.get_children():
+		_retire(c)
+	_origin_spec_flow.add_child(DS.make_stat_chip("Finish", String(u.get("shader_variant", "ceramic")).replace("_", " ").capitalize()))
+	_origin_spec_flow.add_child(DS.make_stat_chip("Pattern", String(u.get("pattern_kind", "solid")).capitalize()))
+	_origin_spec_flow.add_child(DS.make_stat_chip("Height", "%.2f m" % float(morph.get("height_m", 0.90))))
+	_origin_spec_flow.add_child(DS.make_stat_chip("Build", String(tax.get("rig_archetype", "biped")).replace("_", " ").capitalize()))
 	var dna: Dictionary = enrichment.get("object_to_anatomy_mapping", {})
 	var mod_parts: Dictionary = morph.get("modular_parts", {})
-	var dna_items := [
-		["SHELL", _condense_to_pokedex_note(String(dna.get("torso_shell", "")), UIKit.humanize_slug(String(mod_parts.get("back_shell", "vessel"))))],
-		["CREST", _condense_to_pokedex_note(String(dna.get("head_crest", "")), UIKit.humanize_slug(String(mod_parts.get("head_crest", "crest"))))],
-		["LIMBS", _condense_to_pokedex_note(String(dna.get("limbs_locomotion", "")), String(tax.get("rig_archetype", "")).replace("_", " ").capitalize())],
-		["TAIL", _condense_to_pokedex_note(String(dna.get("tail_appendage", "")), UIKit.humanize_slug(String(mod_parts.get("tail_tip", "tail"))))],
-	]
-	for idx_d in range(dna_items.size()):
-		var item: Array = dna_items[idx_d]
-		var row_v := VBoxContainer.new()
-		row_v.add_theme_constant_override("separation", 3)
-		var tag_l := UIKit.make_mono_label(item[0], 9, accent, true)
-		row_v.add_child(tag_l)
-		var val_l := UIKit.make_body_label(item[1], 12, ink_prim, "regular")
-		val_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row_v.add_child(val_l)
-		_dna_rows_box.add_child(row_v)
-		if idx_d < dna_items.size() - 1:
-			_dna_rows_box.add_child(UIKit.make_hairline(true, Color(hairline.r, hairline.g, hairline.b, 0.55)))
-
-	_origin_pigment_dots.set_swatches(UIKit.extract_four_swatches(bp), Color(hairline.r, hairline.g, hairline.b, 0.85), 9.0)
-	_origin_object_lbl.text = String(card.get("generic_origin_label", "Everyday Scanned Object")).capitalize()
-	_origin_object_lbl.add_theme_color_override("font_color", ink_prim)
-	_origin_specs_lbl.text = "%s  ·  %s  ·  %.2f M  ·  %s" % [
-		String(u.get("shader_variant", "ceramic")).replace("_", " ").to_upper(),
-		String(u.get("pattern_kind", "solid")).to_upper(),
-		float(morph.get("height_m", 0.90)),
-		String(tax.get("rig_archetype", "biped")).replace("_", " ").to_upper(),
-	]
-	_origin_specs_lbl.add_theme_color_override("font_color", ink_mute)
-
-	# --- TAB 4: DEX Header Colors ---
-	if _index_hdr_lbl != null:
-		_index_hdr_lbl.add_theme_color_override("font_color", ink_mute)
+	_origin_note_lbl.text = _condense_to_pokedex_note(String(dna.get("torso_shell", "")), UIKit.humanize_slug(String(mod_parts.get("back_shell", "vessel"))), 260)
 
 
 func _refresh_moves_from_blueprint(bp: Dictionary, select_constellation_idx: int = -1) -> void:
 	var abls: Array = bp.get("abilities", [])
-	var slot_tags := ["BASIC", "SKILL 1", "SKILL 2", "SIGNATURE"]
+	var slot_tags := ["Basic", "Skill 1", "Skill 2", "Signature"]
 	for i in range(4):
 		if i >= _move_rows.size():
 			break
@@ -1929,22 +1339,11 @@ func _refresh_moves_from_blueprint(bp: Dictionary, select_constellation_idx: int
 		var pch: String = String(tags[0]) if not tags.is_empty() else "Kinetic"
 		_move_rows[i].configure_move(i, slot_tags[i], ab_name, pch, _mat_palette, i == _selected_move_slot, ab_id.begins_with("abl_evo_"))
 
-	# Keep floating Studio Action Dock channel icons synchronized with evolved moves!
-	var ch0: String = _primary_channel_for_slot(0)
-	var ch1: String = _primary_channel_for_slot(1)
-	var ch3: String = _primary_channel_for_slot(3)
-	if _btn_dock_strike != null:
-		_btn_dock_strike.configure_btn("STRIKE", ch0, UIKit.get_channel_color(ch0), false, true)
-	if _btn_dock_special != null:
-		_btn_dock_special.configure_btn("SPECIAL", ch1, UIKit.get_channel_color(ch1), false, true)
-	if _btn_dock_ult != null:
-		_btn_dock_ult.configure_btn("ULTIMATE", ch3, UIKit.get_channel_color(ch3), false, true)
-
 	if _stat_radar != null:
 		var budget: Dictionary = bp.get("combat_budget", {})
-		_stat_radar.set_data(budget.get("stats", {}), _mat_palette, int(budget.get("total_pts", 988)))
-	if _affinities_strip != null:
-		_affinities_strip.set_affinities(UIKit.compute_channel_affinities(bp), _mat_palette)
+		_stat_radar.set_data(budget.get("stats", {}), _mat_palette, int(budget.get("total_pts", 0)))
+	if _affinities != null:
+		_affinities.set_data(UIKit.compute_channel_affinities(bp), _mat_palette, 3)
 
 	if _constellation != null:
 		var target_idx: int = select_constellation_idx if select_constellation_idx >= 0 else clampi(_selected_move_slot, 0, 3)
@@ -1973,7 +1372,7 @@ func _on_constellation_node_selected(node_info: Dictionary) -> void:
 
 func _on_constellation_sidegrade_attune_requested(_species_id: String, sidegrade_id: String, cost_xp: int) -> void:
 	if _progression_store == null or _active_bp.is_empty():
-		_show_action_toast("EVOLUTION STANDBY", UIKit.V4_ACCENT, 2.4)
+		_show_action_toast("Evolution unavailable", 2.4)
 		return
 	var keep_node_idx: int = int(_constellation.get_selected_node().get("index", 4)) if _constellation != null else 4
 	var res: Dictionary = _progression_store.attune_sidegrade(_active_bp, sidegrade_id, cost_xp)
@@ -1981,15 +1380,14 @@ func _on_constellation_sidegrade_attune_requested(_species_id: String, sidegrade
 		var reason: String = String(res.get("reason", "ATTUNE_FAILED"))
 		if reason == "INSUFFICIENT_XP":
 			_show_action_toast(
-				"NEED %d XP TO ATTUNE (HAVE %d)  ·  WIN DUELS OR LAND S-RANK COMBOS!" % [
+				"Need %d XP to attune, have %d. Win duels or land S-rank combos." % [
 					int(res.get("xp_needed", cost_xp)),
 					int(res.get("xp_remaining", 0)),
 				],
-				Color("#E5A930"),
 				3.2
 			)
 		else:
-			_show_action_toast("ATTUNEMENT UNAVAILABLE (%s)" % reason, Color("#D86442"), 2.4)
+			_show_action_toast("Attunement unavailable: %s" % reason.to_lower().replace("_", " "), 2.4)
 		return
 
 	var updated_bp: Dictionary = res["blueprint"]
@@ -2026,28 +1424,21 @@ func _on_constellation_sidegrade_revert_requested(_species_id: String, slot: Str
 	_refresh_moves_from_blueprint(_active_bp, keep_node_idx)
 	if _studio_driver != null and is_instance_valid(_studio_driver):
 		_studio_driver.clear_studio_showcase_freeze()
-		_studio_driver.trigger_studio_showcase("pet", Color("#6CECC0"))
-	_show_action_toast("RESTORED BASE MOVE  ·  %s  (FREE SWAP)" % ab_name.to_upper(), Color("#6CECC0"), 2.4)
+		_studio_driver.trigger_studio_showcase("pet", DS.SEM_ALLY.lerp(DS.INK, 0.3))
+	_show_action_toast("Restored base move · %s · free swap" % ab_name, 2.4)
 	specimen_evolved.emit(_active_index, updated_bp, ab_name)
 
 
 func _update_move_detail_footer(node_info: Dictionary) -> void:
-	var ink_prim: Color = UIKit.V3_IVORY
-	var ink_sec: Color = UIKit.V3_IVORY_SOFT
-	_move_detail_title.add_theme_color_override("font_color", ink_prim)
-	_move_detail_flavor.add_theme_color_override("font_color", ink_sec)
-
 	if String(node_info.get("kind", "")) == "evolution" or bool(node_info.get("locked", false)):
-		var evo_name: String = String(node_info.get("name", "Evolution")).to_upper()
+		var evo_name: String = String(node_info.get("name", "Evolution"))
 		var pts: int = int(node_info.get("cost_pts", 0))
 		var is_attuned: bool = bool(node_info.get("equipped", false))
 		var is_unlocked: bool = bool(node_info.get("unlocked", false))
 		var xp_cost: int = int(node_info.get("xp_cost", 100))
-		var status_lbl: String = "✦ ATTUNED" if is_attuned else ("FREE SWAP" if is_unlocked else ("%d XP" % xp_cost))
-		if pts > 0:
-			_move_detail_title.text = "%s  ·  %d PTS  ·  %s" % [evo_name, pts, status_lbl]
-		else:
-			_move_detail_title.text = "%s  ·  %s" % [evo_name, status_lbl]
+		var status_lbl: String = "Attuned" if is_attuned else ("Free swap" if is_unlocked else ("%d XP" % xp_cost))
+		_move_detail_title.text = "%s · %s" % [evo_name, status_lbl]
+		_move_detail_pts.set_value("%d pts" % pts if pts > 0 else "-")
 
 		var raw_chain: Variant = node_info.get("reaction_chain", [])
 		var chain_steps: Array[Dictionary] = []
@@ -2059,11 +1450,11 @@ func _update_move_detail_footer(node_info: Dictionary) -> void:
 			chain_steps = UIKit.describe_ability_reaction_chain(node_info["ability"])
 		else:
 			chain_steps = [
-				{"label": "NYC PROCESS", "channel": "Kinetic"},
-				{"label": "EVOLVE", "channel": "Optical"},
+				{"label": "City process", "channel": "Kinetic"},
+				{"label": "Evolve", "channel": "Optical"},
 				{"label": evo_name.left(12), "channel": "Thermal"},
 			]
-		_move_detail_flow.set_chain(chain_steps, _mat_palette)
+		_move_detail_flow.set_chain(chain_steps)
 
 		var eff_txt: String = String(node_info.get("effect", ""))
 		var req_txt: String = String(node_info.get("requirement", ""))
@@ -2074,9 +1465,10 @@ func _update_move_detail_footer(node_info: Dictionary) -> void:
 	var ab: Dictionary = node_info.get("ability", {})
 	var ab_id: String = String(ab.get("ability_id", ""))
 	var pts: int = int(ab.get("budget_audit", {}).get("computed_cost_pts", 110))
-	var evo_suffix: String = "  ·  ✦ EVOLVED" if ab_id.begins_with("abl_evo_") else ""
-	_move_detail_title.text = "%s  ·  %d PTS%s" % [String(ab.get("display_name", "Ability")).to_upper(), pts, evo_suffix]
-	_move_detail_flow.set_chain(UIKit.describe_ability_reaction_chain(ab), _mat_palette)
+	var evo_suffix: String = " · Evolved" if ab_id.begins_with("abl_evo_") else ""
+	_move_detail_title.text = "%s%s" % [String(ab.get("display_name", "Ability")), evo_suffix]
+	_move_detail_pts.set_value("%d pts" % pts)
+	_move_detail_flow.set_chain(UIKit.describe_ability_reaction_chain(ab))
 
 	var species_id: String = String(_active_bp.get("species_id", ""))
 	var enr: Dictionary = UIKit.get_species_enrichment(species_id, _active_bp)
@@ -2088,10 +1480,10 @@ func _update_move_detail_footer(node_info: Dictionary) -> void:
 
 
 func _rebuild_discovery_index() -> void:
-	if _index_grid == null:
+	if _index_list == null:
 		return
-	for c in _index_grid.get_children():
-		c.queue_free()
+	for c in _index_list.get_children():
+		_retire(c)
 
 	var entries: Array[Dictionary] = []
 	var seen_keys: Dictionary = {}
@@ -2109,48 +1501,20 @@ func _rebuild_discovery_index() -> void:
 		seen_keys[key] = -1
 		entries.append({"bp": dbp, "bp_index": -1})
 
-	var ink_prim: Color = UIKit.V3_IVORY
-	var ink_mute: Color = UIKit.V3_MUTED
-	var bg_elev: Color = UIKit.V3_SURFACE
-	var hairline: Color = UIKit.V3_HAIRLINE
-
 	if _index_count_lbl != null:
-		_index_count_lbl.text = "%02d SPECIES" % entries.size()
-		_index_count_lbl.add_theme_color_override("font_color", ink_prim)
+		_index_count_lbl.text = "%d" % entries.size()
 
+	var is_hl: bool = OS.has_feature("headless") or DisplayServer.get_name().to_lower() == "headless"
 	for entry in entries:
 		var bp: Dictionary = entry["bp"]
 		var bp_idx: int = int(entry["bp_index"])
-		var is_current: bool = (bp_idx == _active_index and bp_idx >= 0)
-		var tax: Dictionary = bp.get("taxonomy", {})
-		var mat_id: String = String(tax.get("dominant_material", "ceramic_mineral"))
-		var epal := UIKit.get_material_palette(mat_id)
-		var e_accent: Color = (epal.get("accent", Color("#C85631")) as Color).lightened(0.24)
-		var disc: Dictionary = UIKit.detect_discovery_badge(bp)
-		var disc_kind: String = String(disc.get("kind", "canonical"))
-
-		var card_btn := Button.new()
-		card_btn.flat = false
-		card_btn.custom_minimum_size = Vector2(0, 60)
-		card_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var norm_sb := DS.make_panel_style(
-			DS.SURFACE_HI if is_current else DS.BG_ELEVATED,
-			DS.INK_PRIMARY if is_current else DS.HAIRLINE,
-			DS.RADIUS_SHARP,
-			10,
-			6,
-			DS.SIGNAL if is_current else Color(0, 0, 0, 0),
-			3
-		)
-		card_btn.add_theme_stylebox_override("normal", norm_sb)
-		card_btn.add_theme_stylebox_override("hover", DS.make_panel_style(DS.SURFACE_HI, DS.HAIRLINE_HI, DS.RADIUS_SHARP, 10, 6))
-		card_btn.add_theme_stylebox_override("pressed", DS.make_panel_style(DS.SURFACE_HI, DS.INK_PRIMARY, DS.RADIUS_SHARP, 10, 6))
-		card_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-
+		var row := DS.DSListRow.new()
+		row.configure_row(DS.SIGNAL, DS.ROW_H_TALL)
+		row.name = "DexRow_%s" % String(bp.get("display_name", "Species")).validate_node_name()
+		row.set_selected(bp_idx == _active_index and bp_idx >= 0)
 		var captured_bp := bp
 		var captured_idx := bp_idx
-		card_btn.pressed.connect(func():
+		row.pressed.connect(func():
 			if captured_idx >= 0:
 				show_specimen(captured_idx, true)
 				specimen_selected.emit(captured_idx)
@@ -2162,75 +1526,56 @@ func _rebuild_discovery_index() -> void:
 				specimen_selected.emit(new_i)
 		)
 
-		var row_h := HBoxContainer.new()
-		row_h.set_anchors_preset(Control.PRESET_FULL_RECT)
-		row_h.offset_left = 10
-		row_h.offset_right = -10
-		row_h.offset_top = 6
-		row_h.offset_bottom = -6
-		row_h.add_theme_constant_override("separation", 10)
-		row_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_btn.add_child(row_h)
+		var thumb := TextureRect.new()
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumb.custom_minimum_size = Vector2(36.0, 36.0)
+		thumb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		thumb.texture = null if is_hl else PortraitRendererCls.get_portrait_texture(bp, 96)
+		row.hbox.add_child(thumb)
 
-		# Live 3D Creature Portrait Thumbnail inside Studio Roster Row
-		var is_hl: bool = OS.has_feature("headless") or DisplayServer.get_name().to_lower() == "headless"
-		var p_tex: Texture2D = null if is_hl else PortraitRendererCls.get_portrait_texture(bp, 96)
-		if p_tex != null:
-			var tr_thumb := TextureRect.new()
-			tr_thumb.texture = p_tex
-			tr_thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr_thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr_thumb.custom_minimum_size = Vector2(38.0, 38.0)
-			tr_thumb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			tr_thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			row_h.add_child(tr_thumb)
-
-		var text_v := VBoxContainer.new()
+		var text_v := DS.make_col(0)
 		text_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		text_v.add_theme_constant_override("separation", 2)
 		text_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row_h.add_child(text_v)
-
-		var name_l := UIKit.make_body_label(String(bp.get("display_name", "Species")), 14, DS.INK_PRIMARY, "medium")
-		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_l.clip_text = true
-		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		text_v.add_child(name_l)
-
-		var sub_l := UIKit.make_mono_label(UIKit.short_origin_descriptor(bp).to_upper(), 8, DS.INK_MUTED, false)
-		sub_l.clip_text = true
-		sub_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.hbox.add_child(text_v)
+		text_v.add_child(DS.make_label(String(bp.get("display_name", "Species")), DS.Type.LABEL, DS.INK))
+		var sub_l := DS.make_label(_origin_noun(bp), DS.Type.CAPTION, DS.INK_3)
+		sub_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text_v.add_child(sub_l)
 
-		var right_v := VBoxContainer.new()
+		var right_v := DS.make_col(0)
 		right_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		right_v.alignment = BoxContainer.ALIGNMENT_CENTER
-		right_v.add_theme_constant_override("separation", 4)
 		right_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row_h.add_child(right_v)
+		row.hbox.add_child(right_v)
+		var rar_meta: Dictionary = ProgressionStoreCls.get_rarity_meta(ProgressionStoreCls.get_blueprint_rarity_tier(bp))
+		var rar_l := DS.make_label(String(rar_meta.get("label", "COMMON")), DS.Type.CAPTION, DS.INK_3)
+		rar_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		right_v.add_child(rar_l)
+		var disc_kind: String = String(UIKit.detect_discovery_badge(bp).get("kind", "canonical"))
+		if disc_kind == "pioneer" or disc_kind == "variant":
+			var disc_l := DS.make_label("Pioneer" if disc_kind == "pioneer" else "Variant", DS.Type.CAPTION, DS.INK_2)
+			disc_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			right_v.add_child(disc_l)
 
-		var tag_h := HBoxContainer.new()
-		tag_h.alignment = BoxContainer.ALIGNMENT_END
-		tag_h.add_theme_constant_override("separation", 4)
-		tag_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		right_v.add_child(tag_h)
+		_index_list.add_child(row)
 
-		var card_rar: String = ProgressionStoreCls.get_blueprint_rarity_tier(bp)
-		var card_rmeta: Dictionary = ProgressionStoreCls.get_rarity_meta(card_rar)
-		var card_rcol := Color(String(card_rmeta.get("color", "#94A3B8")))
-		tag_h.add_child(UIKit.make_pill_tag(String(card_rmeta.get("label", "COMMON")), Color(card_rcol.r * 0.20, card_rcol.g * 0.20, card_rcol.b * 0.20, 0.92), card_rcol.lightened(0.25), card_rcol, 7))
-		if disc_kind == "pioneer":
-			tag_h.add_child(UIKit.make_pill_tag("★", Color("#3B2809"), Color("#FDE6A8"), Color(0, 0, 0, 0), 8))
-		elif disc_kind == "variant":
-			tag_h.add_child(UIKit.make_pill_tag("◆", Color("#1B2848"), Color("#C9E2FF"), Color(0, 0, 0, 0), 8))
 
-		var dots := OriginPigmentDots.new()
-		dots.size_flags_horizontal = Control.SIZE_SHRINK_END
-		dots.set_swatches(UIKit.extract_four_swatches(bp), Color(hairline.r, hairline.g, hairline.b, 0.55), 3.8)
-		right_v.add_child(dots)
+static func _retire(c: Node) -> void:
+	## Hide and free at frame end without detaching, so a teardown in the same frame frees it too.
+	if c is CanvasItem:
+		(c as CanvasItem).visible = false
+	c.queue_free()
 
-		_index_grid.add_child(card_btn)
+
+func get_dex_rows() -> Array[Control]:
+	var out: Array[Control] = []
+	if _index_list != null:
+		for c in _index_list.get_children():
+			if not c.is_queued_for_deletion():
+				out.append(c as Control)
+	return out
 
 
 func _on_studio_stage_evolve_requested(bp: Dictionary) -> void:
@@ -2238,7 +1583,7 @@ func _on_studio_stage_evolve_requested(bp: Dictionary) -> void:
 		return
 	var res: Dictionary = _progression_store.evolve_species_stage(bp)
 	if not bool(res.get("ok", false)):
-		_show_action_toast("NEED %d MORE XP TO EVOLVE" % maxi(0, int(res.get("xp_needed", 0)) - int(res.get("available_xp", 0))), UIKit.V4_ACCENT, 2.2)
+		_show_action_toast("Need %d more XP to evolve" % maxi(0, int(res.get("xp_needed", 0)) - int(res.get("available_xp", 0))), 2.2)
 		return
 	var updated_bp: Dictionary = res["blueprint"] as Dictionary
 	var new_stage: int = int(res["new_stage"])
@@ -2250,10 +1595,13 @@ func _on_studio_stage_evolve_requested(bp: Dictionary) -> void:
 	if _studio_driver != null and is_instance_valid(_studio_driver):
 		_studio_driver.apply_evolution_stage_visuals(new_stage, updated_bp)
 	_populate_editorial_column(updated_bp)
-	play_studio_metamorphosis_celebration("STAGE %s · %s" % [String(res["stage_roman"]), stage_title.to_upper()], _primary_channel_for_slot(3), "EVOLVED")
+	play_studio_metamorphosis_celebration("Stage %s · %s" % [String(res["stage_roman"]), stage_title.capitalize()], _primary_channel_for_slot(3), "Evolved")
 	specimen_stage_evolved.emit(_active_index, updated_bp, new_stage, stage_title)
 
 
+# =============================================================================
+# Stage input and per-frame turntable
+# =============================================================================
 func _on_stage_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -2280,9 +1628,9 @@ func _on_stage_gui_input(event: InputEvent) -> void:
 			_spin_velocity_accum = 0.0
 			_dizzy_cooldown = 2.0
 			if _studio_driver != null and is_instance_valid(_studio_driver):
-				_studio_driver.trigger_studio_showcase("spin_dizzy", Color("#FFD87A"))
-			var c_name: String = String(_active_bp.get("display_name", "Scanmon")).to_upper()
-			_show_action_toast("%s  ·  WHOA! DIZZY SPIN!" % c_name, Color("#FFD87A"), 1.6)
+				_studio_driver.trigger_studio_showcase("spin_dizzy", _joy_tint())
+			var c_name: String = String(_active_bp.get("display_name", "Scanmon"))
+			_show_action_toast("%s · Whoa, dizzy spin" % c_name, 1.6)
 		_sync_studio_camera()
 		accept_event()
 
@@ -2290,14 +1638,12 @@ func _on_stage_gui_input(event: InputEvent) -> void:
 func _trigger_stage_pet() -> void:
 	if _studio_driver != null and is_instance_valid(_studio_driver):
 		_studio_driver.clear_studio_showcase_freeze()
-		_studio_driver.trigger_studio_showcase("pet", Color("#FFD87A"))
+		_studio_driver.trigger_studio_showcase("pet", _joy_tint())
 	if _studio_vfx != null:
 		_studio_vfx.play_fx("Kinetic", "pet", _creature_height_m())
-	if _btn_dock_pet != null:
-		_btn_dock_pet.trigger_flash()
 	var c_name: String = String(_active_bp.get("display_name", "Scanmon"))
 	var quirk: String = String(_active_bp.get("personal_identity", {}).get("origin_quirk", "Happy bounce!"))
-	_show_action_toast("%s  ·  %s" % [c_name.to_upper(), quirk], Color("#FFD87A"), 2.4)
+	_show_action_toast("%s · %s" % [c_name, quirk], 2.4)
 	specimen_petted.emit(c_name, quirk)
 	studio_preview_action_triggered.emit("pet", "Kinetic", _active_bp)
 
@@ -2316,7 +1662,9 @@ func _process(delta: float) -> void:
 		return
 	var cam_dirty := false
 	if _orbit_auto_drift and not _orbit_dragging:
-		_orbit_yaw += delta * 0.20
+		# Gentle sway around the front three-quarter view: the face never turns away.
+		_orbit_sway_t += delta
+		_orbit_yaw = ORBIT_HOME_YAW + sin(_orbit_sway_t * 0.32) * ORBIT_SWAY
 		cam_dirty = true
 	if _cam_trauma > 0.001:
 		_cam_trauma = maxf(0.0, _cam_trauma - delta * 1.8)
@@ -2346,6 +1694,67 @@ func _process(delta: float) -> void:
 		_refresh_anatomy_projections()
 
 
+# =============================================================================
+# Geometry queries (used by the layout, the anatomy callouts and the tests)
+# =============================================================================
+func get_chrome_rects() -> Dictionary:
+	## Global rects of the visible stage chrome and the docked panel.
+	var out: Dictionary = {}
+	for pair in [["header", _header_plate], ["anatomy_toggle", _btn_anatomy_toggle], ["dock", _dock_plate], ["toast", _action_toast_panel], ["panel", _right_drawer_panel]]:
+		var c: Control = pair[1]
+		if c != null and c.is_visible_in_tree():
+			out[String(pair[0])] = c.get_global_rect()
+	return out
+
+
+func get_creature_screen_rect() -> Rect2:
+	## Projected global bounding box of the creature on the stage (empty when none is mounted).
+	if _studio_driver == null or not is_instance_valid(_studio_driver) or _studio_camera == null or _sub_container == null:
+		return Rect2()
+	var stage_sz: Vector2 = _sub_container.size
+	var vp_sz: Vector2 = Vector2(_sub_viewport.size)
+	if vp_sz.x < 1.0 or vp_sz.y < 1.0:
+		return Rect2()
+	var k := Vector2(stage_sz.x / vp_sz.x, stage_sz.y / vp_sz.y)
+	var out := Rect2()
+	var first := true
+	# Each visible mesh's own oriented box (tighter than one world AABB around the whole rig).
+	var stack: Array[Node] = [_studio_driver]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Node3D and not (cur as Node3D).visible:
+			continue
+		if cur is MeshInstance3D:
+			var mi := cur as MeshInstance3D
+			if mi.mesh != null and not mi.name.to_lower().contains("shadow"):
+				var lb: AABB = mi.mesh.get_aabb()
+				if lb.size.length_squared() > 0.00001:
+					for i in range(8):
+						var corner: Vector3 = mi.global_transform * lb.get_endpoint(i)
+						if _studio_camera.is_position_behind(corner):
+							continue
+						var sp: Vector2 = _studio_camera.unproject_position(corner) * k + _sub_container.global_position
+						if first:
+							out = Rect2(sp, Vector2.ZERO)
+							first = false
+						else:
+							out = out.expand(sp)
+		for ch in cur.get_children():
+			stack.append(ch)
+	return out
+
+
+func get_anatomy_callout_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if _anatomy_overlay == null:
+		return out
+	var origin: Vector2 = _anatomy_overlay.global_position
+	for item in _anatomy_overlay.callouts:
+		var r: Rect2 = item["rect"]
+		out.append(Rect2(r.position + origin, r.size))
+	return out
+
+
 func _get_bone_world_pos(bone_names: Array[String], fallback: Vector3) -> Vector3:
 	if _studio_skeleton != null and is_instance_valid(_studio_skeleton):
 		for bn in bone_names:
@@ -2356,7 +1765,7 @@ func _get_bone_world_pos(bone_names: Array[String], fallback: Vector3) -> Vector
 
 
 static func _compute_subtree_world_aabb(node: Node) -> Dictionary:
-	## Computes exact live world-space AABB of all visible non-shadow MeshInstance3D nodes under `node`.
+	## Live world-space AABB of all visible non-shadow MeshInstance3D nodes under `node`.
 	var has_box: bool = false
 	var combined := AABB()
 	if node == null or not is_instance_valid(node):
@@ -2383,9 +1792,8 @@ static func _compute_subtree_world_aabb(node: Node) -> Dictionary:
 
 
 func _precompute_handle_anchor(drv: RigDriver) -> void:
-	## Inspects `HeroObjectBodyMesh` geometry once on mount to find any protruding side handle/spout
-	## (e.g., Kilnmug's curved ceramic mug handle!) in the body node's local space so callouts land
-	## DEAD-ON the actual 3D handle and rotate accurately with turntable orbit (0 per-frame cost!).
+	## Inspects `HeroObjectBodyMesh` once on mount to find a protruding side handle or spout in the
+	## body node's local space, so the callout lands on the real handle as the turntable sways.
 	if drv == null or not is_instance_valid(drv) or drv.body_mode != "object_chassis":
 		return
 	var chassis := drv.object_chassis_node
@@ -2408,16 +1816,15 @@ func _precompute_handle_anchor(drv: RigDriver) -> void:
 	if meshes.is_empty():
 		return
 
-	# Collect vertices in `body_node` local space
 	var body_inv := body_node.global_transform.affine_inverse()
 	var pts: Array[Vector3] = []
 	var min_v := Vector3(1e9, 1e9, 1e9)
 	var max_v := Vector3(-1e9, -1e9, -1e9)
 	for mi in meshes:
 		var rel_xf := body_inv * mi.global_transform
-		var m := mi.mesh
-		for si in range(m.get_surface_count()):
-			var arrs := m.surface_get_arrays(si)
+		var mesh := mi.mesh
+		for si in range(mesh.get_surface_count()):
+			var arrs := mesh.surface_get_arrays(si)
 			if arrs.is_empty():
 				continue
 			var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
@@ -2451,7 +1858,7 @@ func _precompute_handle_anchor(drv: RigDriver) -> void:
 		return
 	mid_radii.sort()
 	var median_r: float = mid_radii[int(mid_radii.size() * 0.5)]
-	# Require clear lateral protrusion (e.g. mug handle / kettle spout > 16% beyond median hull!)
+	# Require a clear lateral protrusion (mug handle, kettle spout) beyond the median hull.
 	if max_r <= median_r * 1.16:
 		return
 	var dir_xz := Vector2(max_pt.x - center.x, max_pt.z - center.z).normalized()
@@ -2502,15 +1909,8 @@ func _collect_visible_limb_anchors(drv: RigDriver, cam_pos: Vector3) -> Dictiona
 	return {"valid": found, "pos": best_pos}
 
 
-func _refresh_anatomy_projections() -> void:
-	if _anatomy_overlay == null or _studio_camera == null or _studio_driver == null or _sub_container == null:
-		return
-	var stage_sz: Vector2 = _sub_container.size
-	var vp_sz: Vector2 = Vector2(_sub_viewport.size)
-	if stage_sz.x < 40.0 or vp_sz.x < 10.0:
-		return
-	var scale_to_stage := Vector2(stage_sz.x / vp_sz.x, stage_sz.y / vp_sz.y)
-
+func _collect_anatomy_world_defs() -> Array[Dictionary]:
+	var raw_defs: Array[Dictionary] = []
 	var species_id: String = String(_active_bp.get("species_id", _active_bp.get("display_name", ""))).strip_edges().to_lower()
 	var tax: Dictionary = _active_bp.get("taxonomy", {})
 	var arch: String = Assembler.resolve_m1_rig(String(tax.get("rig_archetype", "biped_hopper")))
@@ -2518,14 +1918,9 @@ func _refresh_anatomy_projections() -> void:
 	var cam_pos: Vector3 = _studio_camera.global_position
 	var cam_right: Vector3 = _studio_camera.global_basis.x
 	var is_quad: bool = (arch == "quadruped")
-	var raw_defs: Array[Dictionary] = []
 
 	if _studio_driver.body_mode == "object_chassis":
-		# ---------------------------------------------------------------------
-		# TRUE 3D MESH-SOCKET / PART-AABB ANCHORS FOR OBJECT_CHASSIS CREATURES!
-		# Every leader line lands DEAD-ON the actual sculpted crest, eyes, body,
-		# ceramic handle / orbit ring, and feet - NEVER empty air!
-		# ---------------------------------------------------------------------
+		# Object-chassis creatures: anchor on the real crest, face, body, handle or orbit, and feet.
 		var chassis := _studio_driver.object_chassis_node
 		var body_node: Node3D = chassis.get_node_or_null("HeroObjectBodyMesh") as Node3D if chassis != null else null
 		var crest_node: Node = _studio_driver.find_child("ObjectChassisCrest", true, false)
@@ -2559,7 +1954,6 @@ func _refresh_anatomy_projections() -> void:
 		if bool(body_box["valid"]):
 			var ba := body_box["aabb"] as AABB
 			var bc := ba.get_center()
-			# Anchor body callout cleanly on the glazed shell flank opposite the handle (or facing flank)
 			var side_shift := Vector3.ZERO
 			if has_handle:
 				var away := Vector3(bc.x - handle_world.x, 0.0, bc.z - handle_world.z)
@@ -2586,7 +1980,7 @@ func _refresh_anatomy_projections() -> void:
 			var l_copy := UIKit.get_clean_anatomy_callout(species_id, _active_bp, "feet")
 			raw_defs.append({"world": limb_res["pos"] as Vector3, "title": l_copy["title"], "sub": l_copy["sub"]})
 	else:
-		# Legacy `host_rig` path - still anchored to real visible attachment AABBs & clean human copy!
+		# Host-rig creatures: anchored to visible attachment AABBs, then bones as a fallback.
 		var crest_node_h := _studio_driver.find_child("Attach_HeadCrest", true, false)
 		var crest_box_h := _compute_subtree_world_aabb(crest_node_h)
 		var crest_pt: Vector3 = (crest_box_h["aabb"] as AABB).get_center() if bool(crest_box_h["valid"]) else (_get_bone_world_pos(["Socket_Head_Crest", "Head"], Vector3(0.0, 0.88, 0.0) * sc) + Vector3(0.0, (0.08 if is_quad else 0.05) * sc, 0.0))
@@ -2620,18 +2014,36 @@ func _refresh_anatomy_projections() -> void:
 
 		for pair_k in [["crest", crest_pt], ["eyes", eyes_pt], ["body", shell_pt], ["tail", tail_pt], ["feet", limb_pt]]:
 			var copy_d := UIKit.get_clean_anatomy_callout(species_id, _active_bp, String(pair_k[0]))
-			raw_defs.append({"world": pair_k[1] as Vector3, "title": copy_d["title"], "sub": copy_d["sub"]})
+			var anchor_w: Vector3 = pair_k[1]
+			raw_defs.append({"world": anchor_w, "title": copy_d.get("title", ""), "sub": copy_d.get("sub", "")})
+	return raw_defs
+
+
+func _refresh_anatomy_projections() -> void:
+	if _anatomy_overlay == null or _studio_camera == null or _studio_driver == null or _sub_container == null:
+		return
+	if not is_instance_valid(_studio_driver):
+		return
+	var stage_sz: Vector2 = _sub_container.size
+	var vp_sz: Vector2 = Vector2(_sub_viewport.size)
+	if stage_sz.x < 40.0 or vp_sz.x < 10.0:
+		return
+	var scale_to_stage := Vector2(stage_sz.x / vp_sz.x, stage_sz.y / vp_sz.y)
 
 	var projected: Array[Dictionary] = []
-	var sum_x: float = 0.0
-	for d in raw_defs:
+	for d in _collect_anatomy_world_defs():
 		var wp: Vector3 = d["world"]
 		if _studio_camera.is_position_behind(wp):
 			continue
-		var sp := _studio_camera.unproject_position(wp) * scale_to_stage
-		sum_x += sp.x
-		projected.append({"anchor": sp, "title": d["title"], "sub": d["sub"]})
+		projected.append({"anchor": _studio_camera.unproject_position(wp) * scale_to_stage, "title": d["title"], "sub": d["sub"]})
+	_anatomy_overlay.callouts = _layout_callouts(projected, stage_sz)
+	_anatomy_overlay.queue_redraw()
 
+
+func _layout_callouts(projected: Array[Dictionary], stage_sz: Vector2) -> Array[Dictionary]:
+	var sum_x: float = 0.0
+	for rec in projected:
+		sum_x += (rec["anchor"] as Vector2).x
 	var pivot_x: float = (sum_x / float(projected.size())) if not projected.is_empty() else (stage_sz.x * 0.50)
 	var left_items: Array[Dictionary] = []
 	var right_items: Array[Dictionary] = []
@@ -2640,17 +2052,16 @@ func _refresh_anatomy_projections() -> void:
 			left_items.append(rec)
 		else:
 			right_items.append(rec)
-
 	while left_items.size() > 3:
 		left_items.sort_custom(func(a, b): return a["anchor"].x < b["anchor"].x)
 		right_items.append(left_items.pop_back())
 	while right_items.size() > 3:
 		right_items.sort_custom(func(a, b): return a["anchor"].x > b["anchor"].x)
 		left_items.append(right_items.pop_back())
-
 	left_items.sort_custom(func(a, b): return a["anchor"].y < b["anchor"].y)
 	right_items.sort_custom(func(a, b): return a["anchor"].y < b["anchor"].y)
 
+	var box_h: float = 48.0
 	var out: Array[Dictionary] = []
 	for side_pair in [[left_items, false], [right_items, true]]:
 		var arr: Array = side_pair[0]
@@ -2658,11 +2069,10 @@ func _refresh_anatomy_projections() -> void:
 		var count: int = arr.size()
 		var y_min: float = stage_sz.y * 0.24
 		var y_max: float = stage_sz.y * 0.74
-		var min_gap: float = 78.0
+		var min_gap: float = box_h + float(DS.SPACE_LG)
 		var ys: Array[float] = []
 		for idx_s in range(count):
-			var rec: Dictionary = arr[idx_s]
-			var target_y: float = clampf((rec["anchor"] as Vector2).y, y_min, y_max)
+			var target_y: float = clampf((arr[idx_s]["anchor"] as Vector2).y, y_min, y_max)
 			if idx_s > 0:
 				target_y = maxf(target_y, ys[idx_s - 1] + min_gap)
 			ys.append(target_y)
@@ -2677,16 +2087,14 @@ func _refresh_anatomy_projections() -> void:
 		for idx_s in range(count):
 			var rec: Dictionary = arr[idx_s]
 			var sy: float = ys[idx_s]
-			var knee_x: float = (stage_sz.x - 248.0) if on_right else 248.0
-			var shelf_x: float = (stage_sz.x - 228.0) if on_right else 228.0
+			var w: float = clampf(maxf(DS.text_size(String(rec["title"]).to_upper(), DS.Type.CAPTION).x, DS.text_size(String(rec["sub"]), DS.Type.LABEL).x) + float(DS.SPACE_MD) * 2.0, 140.0, 256.0)
+			var bx: float = (stage_sz.x - float(DS.MARGIN) - w) if on_right else float(DS.MARGIN)
 			out.append({
 				"anchor": rec["anchor"],
-				"knee": Vector2(knee_x, sy),
-				"shelf_end": Vector2(shelf_x, sy),
+				"knee": Vector2(bx - float(DS.SPACE_LG) if on_right else bx + w + float(DS.SPACE_LG), sy),
+				"rect": Rect2(bx, sy - box_h * 0.5, w, box_h),
 				"title": rec["title"],
 				"sub": rec["sub"],
 				"on_right": on_right,
 			})
-
-	_anatomy_overlay.callouts = out
-	_anatomy_overlay.queue_redraw()
+	return out
