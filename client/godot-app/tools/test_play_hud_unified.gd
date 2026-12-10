@@ -860,6 +860,8 @@ func _test_main_integration() -> void:
 	for bubble in main.find_children("StreetSpeechBubble", "", true, false):
 		bark_shown = bark_shown or (bubble as Node3D).visible
 	_assert(not bark_shown, "World: no street bark draws bare text over the city")
+	var key_hint_main := RegEx.new()
+	key_hint_main.compile("\"[^\"]*\\[[A-Z0-9]{1,6}\\][^\"]*\"")
 	# Tag anchor follows the creature's measured height (round 1 P1-3).
 	var squad_cls: GDScript = load("res://combat/squad_ai_controller.gd")
 	var probe := Node3D.new()
@@ -889,6 +891,18 @@ func _test_main_integration() -> void:
 	_assert(ally_fields, "Every squad marker carries height_m (%d of %d measured)" % [ally_measured, ally_markers.size()])
 	probe.queue_free()
 	_assert(not FileAccess.get_file_as_string("res://scenes/world_city_coordinator.gd").contains("push_side_event_feed(\"Portal"), "Portal status is not a ticker line: the ticker keeps the location at rest")
+	# World signs and PvP calls carry no bracket key and no long dash at the source.
+	for rel in ["world/battle_court_controller.gd", "combat/pvp_match_controller.gd"]:
+		var sign_bad: Array[String] = []
+		var sign_no: int = 0
+		for line in FileAccess.get_file_as_string("res://" + rel).split("\n"):
+			sign_no += 1
+			var sign_code: String = line.strip_edges()
+			if sign_code.begins_with("#"):
+				continue
+			if key_hint_main.search(sign_code) != null or (sign_code.contains("\"") and sign_code.contains(char(0x2014))):
+				sign_bad.append("L%d" % sign_no)
+		_assert(sign_bad.is_empty(), "%s: no bracket key or long dash in a string (%s)" % [rel, ", ".join(PackedStringArray(sign_bad))])
 
 	# --- C4: one call hides and shows the entire Play HUD ---
 	main.hud.apply_layout_for_viewport(RESOLUTIONS[0])
@@ -933,6 +947,17 @@ func _test_main_integration() -> void:
 	main.set_play_hud_visible(true, &"test")
 	_assert(main.hud.visible and main.combat_overlay.is_processing(), "Photo: the HUD returns once that reason is released")
 	# Photo mode keeps HUD-like 3D markers out of the frame and puts them back on exit.
+	# A marker family with no node in the scene right now is staged, so each family is checked.
+	var staged_families: Array[Node] = []
+	for marker_name in main.PHOTO_HIDDEN_MARKER_NODES:
+		if main.find_children(String(marker_name), "", true, false).is_empty():
+			var fam_holder := Node3D.new()
+			main.add_child(fam_holder)
+			var fam_node := Node3D.new()
+			fam_node.name = String(marker_name)
+			fam_node.add_child(MeshInstance3D.new())
+			fam_holder.add_child(fam_node)
+			staged_families.append(fam_holder)
 	var marker_nodes: Array[VisualInstance3D] = []
 	for marker_name in main.PHOTO_HIDDEN_MARKER_NODES:
 		for found in main.find_children(String(marker_name), "", true, false):
@@ -963,7 +988,7 @@ func _test_main_integration() -> void:
 		families_seen += 1
 		for vis in fam:
 			families_ok = families_ok and int(vis.layers) == 0
-	_assert(families_seen >= 1 and families_ok, "Photo: every marker family in the scene is parked (%d of %d families present)" % [families_seen, main.PHOTO_HIDDEN_MARKER_NODES.size()])
+	_assert(families_seen == main.PHOTO_HIDDEN_MARKER_NODES.size() and families_ok, "Photo: every marker family has at least one node and all of them are parked (%d of %d families, %d staged)" % [families_seen, main.PHOTO_HIDDEN_MARKER_NODES.size(), staged_families.size()])
 	# A marker that spawns while photo mode is open is parked as it enters the tree.
 	var late_holder := Node3D.new()
 	main.add_child(late_holder)
@@ -980,6 +1005,8 @@ func _test_main_integration() -> void:
 	for i in range(marker_nodes.size()):
 		restored_all = restored_all and int(marker_nodes[i].layers) == layers_before[i] and layers_before[i] != 0
 	_assert(restored_all, "Photo: every world marker returns with its own render layers on exit")
+	for fam_holder in staged_families:
+		fam_holder.queue_free()
 
 	# --- Raid victory alert: its primary action reaches the boss controller's group photo ---
 	var photo_reqs: Array = []

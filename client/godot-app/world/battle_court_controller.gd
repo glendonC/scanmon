@@ -227,7 +227,7 @@ func _build_scoreboard_pillar() -> void:
 
 	_scoreboard_b_lbl = Label3D.new()
 	_scoreboard_b_lbl.name = "ScoreboardFighterBLabel"
-	_scoreboard_b_lbl.text = "APPROACH CHALLENGER [F]"
+	_scoreboard_b_lbl.text = "APPROACH CHALLENGER"
 	_scoreboard_b_lbl.font_size = 30
 	_scoreboard_b_lbl.pixel_size = 0.0046
 	_scoreboard_b_lbl.modulate = Color("#FCE8DA")
@@ -379,7 +379,7 @@ func _reset_scoreboard_standby() -> void:
 	if _scoreboard_a_lbl != null:
 		_scoreboard_a_lbl.text = "OPEN ARENA · LIVE SPECTATORS"
 	if _scoreboard_b_lbl != null:
-		_scoreboard_b_lbl.text = "CHALLENGE TRAINER OR PEER [F]"
+		_scoreboard_b_lbl.text = "CHALLENGE TRAINER OR PEER"
 	if _scoreboard_bar_a != null:
 		_scoreboard_bar_a.scale.x = 1.0
 	if _scoreboard_bar_b != null:

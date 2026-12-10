@@ -141,7 +141,7 @@ func challenge_peer(
 	var sent := room_client.send_pvp_challenge(target_player_id, city_id, court_center, court_radius_m)
 	if sent:
 		pending_outgoing_target_id = target_player_id
-		pvp_callout.emit("DUEL CHALLENGE SENT — WAITING FOR ACCEPT", Color(0.96, 0.78, 0.34))
+		pvp_callout.emit("DUEL CHALLENGE SENT · WAITING FOR ACCEPT", Color(0.96, 0.78, 0.34))
 	return sent
 
 
@@ -216,7 +216,7 @@ func _on_pvp_challenge_received(ev: Dictionary) -> void:
 		pending_incoming_challenge = ev.duplicate(true)
 		pvp_challenge_prompt_changed.emit(pending_incoming_challenge.duplicate(true))
 		pvp_callout.emit(
-			"%s (%s) CHALLENGES YOU!  [Y] ACCEPT  ·  [X] DECLINE" % [challenger_name.to_upper(), challenger_sp],
+			"%s (%s) CHALLENGES YOU" % [challenger_name.to_upper(), challenger_sp],
 			Color(1.0, 0.80, 0.34)
 		)
 	elif challenger_id != local_id and target_id != local_id:
@@ -279,7 +279,7 @@ func _on_pvp_match_started(payload: Dictionary) -> void:
 	var a_name := String(fa.get("player_name", "FIGHTER A")).to_upper()
 	var b_name := String(fb.get("player_name", "FIGHTER B")).to_upper()
 	if is_local_fighting:
-		pvp_callout.emit("BATTLE COURT LIVE — %s VS %s!" % [a_name, b_name], Color(1.0, 0.44, 0.28))
+		pvp_callout.emit("BATTLE COURT LIVE · %s VS %s" % [a_name, b_name], Color(1.0, 0.44, 0.28))
 	else:
 		pvp_callout.emit("SPECTATING LIVE DUEL: %s VS %s" % [a_name, b_name], Color(0.55, 0.90, 1.0))
 
