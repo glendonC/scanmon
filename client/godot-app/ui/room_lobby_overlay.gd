@@ -1,22 +1,18 @@
 class_name RoomLobbyOverlay
 extends Control
-## Player-First Social / Fireteam Screen (UI Design System v6 - Destiny 2 + Mirror's Edge Catalyst).
+# ui-system: unified
+## Fireteam (social multiplayer) on the unified UI system.
 ##
-## Front surface shows ONLY effortless player-facing multiplayer controls:
-##   - Giant 4-letter Party Code (`NYC1`) + 1-click Copy / New Code / Create & Join Party
-##   - Instant Scannable QR Invite / Phone Companion card (shared `ScanmonDS.QRCodeView`)
-##   - Live Fireteam Member Cards with 3D Scanmon Portraits (`CreaturePortraitRenderer`)
-##     and direct `CHALLENGE PvP`, `SUMMON TO RAID`, and `WARP TO FRIEND` actions
-##   - Clean inline connection status & instant reconnect (ZERO raw `ws://127.0.0.1` clutter!)
-##   - Collapsed `Advanced Network ⚙` drawer holding Gateway URL & optional LAN Bearer Token
-##     with smart auto-discovery of `SCANMON_GATEWAY_URL` vs local LAN IPv4.
-##
-## Works both as a standalone modal (`[L]`) AND embedded seamlessly inside `DirectorOverlay` Tab 4!
+## One panel, the same chrome everywhere: standalone (`[L]`) it sits over the world on `DS.SCRIM`
+## with a screen header; embedded in the `[TAB]` overlay (`DirectorOverlay.get_fireteam_panel`) it is
+## the same panel without the scrim or a second header.
+## Front surface, player first: the 4-letter party code, the QR invite (`ScanmonDS.QRCodeView`), the
+## live roster with portraits and per-peer actions. Gateway URL and LAN token live in the Advanced
+## Network drawer, collapsed by default, so no raw socket address shows up front.
 
 const UIKit = preload("res://ui/ui_theme_kit.gd")
 const DS = preload("res://ui/design_system.gd")
 const PortraitRendererCls = preload("res://creatures/creature_portrait_renderer.gd")
-const ProgressionStoreCls = preload("res://sim_core/progression_store.gd")
 
 signal join_room_requested(server_url: String, room_code: String, player_name: String)
 signal leave_room_requested
@@ -26,29 +22,57 @@ signal summon_raid_requested(peer_id: String, peer_name: String)
 signal warp_to_peer_requested(peer_id: String, peer_name: String)
 
 const DEFAULT_PORT: int = 8787
+const PANEL_W: float = 960.0
+const LEFT_COL_W: float = 360.0
+const PORTRAIT_PX: float = 48.0
+const QR_PX: float = 116.0
+const COPY_FEEDBACK_S: float = 1.8
+const AUTH_DEFAULT: String = "Auth Failed: Check LAN Token"
+const HUD_REASON: StringName = &"room_lobby"
+
+
+## Status mark beside the inline connection line: a square pip or a stroke glyph, never a colored dot.
+class StatusMark extends Control:
+	var kind: String = "pip"
+	var tint: Color = DS.INK_3
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(16.0, 16.0)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_mark(p_kind: String, p_tint: Color) -> void:
+		kind = p_kind
+		tint = p_tint
+		queue_redraw()
+
+	func _draw() -> void:
+		if kind == "pip":
+			DS.draw_pip(self, size * 0.5, 6.0, tint)
+		else:
+			DS.draw_glyph(self, kind, Rect2(Vector2.ZERO, size), tint)
+
 
 var _embedded_mode: bool = false
 var _is_connected: bool = false
 var _is_connecting: bool = false
 var _status_text: String = "READY"
-var _status_detail: String = "Local gateway ready · Share your 4-letter party code or QR invite."
 var _detected_host: String = "127.0.0.1"
 var _using_cloud_env: bool = false
 var _peers: Array = []
 var _advanced_open: bool = false
+var _hud_hidden: bool = false
 
-# UI Nodes
+# Chrome
 var _backdrop: ColorRect = null
-var _modal_center: Control = null
-var _outer_shell: PanelContainer = null
-var _header_row: HBoxContainer = null
-var _header_divider: ColorRect = null
-var _status_pill: PanelContainer = null
-var _status_lbl: Label = null
-var _btn_close: Button = null
+var _panel: PanelContainer = null
+var _header: DS.DSScreenHeader = null
+var _btn_close: DS.DSButton = null
+var _left_v: VBoxContainer = null
 
+# Party card
 var _hero_code_lbl: Label = null
-var _inline_status_dot: ColorRect = null
+var _status_mark: StatusMark = null
 var _inline_status_lbl: Label = null
 var _player_input: LineEdit = null
 var _room_input: LineEdit = null
@@ -57,10 +81,12 @@ var _btn_copy: DS.DSButton = null
 var _btn_new_code: DS.DSButton = null
 var _btn_leave: DS.DSButton = null
 
+# QR invite
 var _qr_view: DS.QRCodeView = null
 var _qr_sub_lbl: Label = null
 var _btn_copy_link: DS.DSButton = null
 
+# Advanced network drawer
 var _btn_adv_toggle: DS.DSButton = null
 var _adv_drawer: VBoxContainer = null
 var _server_input: LineEdit = null
@@ -68,57 +94,87 @@ var _token_input: LineEdit = null
 var _auth_error_panel: PanelContainer = null
 var _auth_error_lbl: Label = null
 
+# Roster
 var _roster_count_lbl: Label = null
 var _roster_list: VBoxContainer = null
-var _copy_feedback_timer: float = 0.0
-var _copy_link_feedback_timer: float = 0.0
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if _embedded_mode else Control.MOUSE_FILTER_STOP
 	_detect_smart_gateway_defaults()
 	_build_ui()
 	_apply_embedded_chrome()
 	_refresh_party_visuals()
 	_rebuild_peer_roster()
-	set_process(false)
+	resized.connect(_layout_panel)
+	_layout_panel.call_deferred()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		_sync_play_hud()
+		if visible:
+			_layout_panel.call_deferred()
+	elif what == NOTIFICATION_EXIT_TREE:
+		if _hud_hidden:
+			_set_play_hud_hidden(false)
 
 
 func set_embedded_mode(embedded: bool) -> void:
 	_embedded_mode = embedded
-	if is_inside_tree() or _outer_shell != null:
+	if embedded:
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if _panel != null:
 		_apply_embedded_chrome()
 
 
 func _apply_embedded_chrome() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if _embedded_mode else Control.MOUSE_FILTER_STOP
 	if _backdrop != null:
 		_backdrop.visible = not _embedded_mode
-	if _header_row != null:
-		_header_row.visible = not _embedded_mode
-	if _header_divider != null:
-		_header_divider.visible = not _embedded_mode
-	if _outer_shell != null:
-		if _embedded_mode:
-			_outer_shell.custom_minimum_size = Vector2.ZERO
-			_outer_shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_outer_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			_outer_shell.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-		else:
-			_outer_shell.custom_minimum_size = Vector2(960.0, 590.0)
-			_outer_shell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			_outer_shell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			_outer_shell.add_theme_stylebox_override(
-				"panel",
-				UIKit.make_box(DS.BG_CANVAS, DS.HAIRLINE_HI, 1, DS.RADIUS_CARD, 24, 20)
-			)
-	if _modal_center != null and _modal_center is MarginContainer:
-		var mc := _modal_center as MarginContainer
-		var pad: int = 0 if _embedded_mode else 24
-		mc.add_theme_constant_override("margin_left", pad)
-		mc.add_theme_constant_override("margin_right", pad)
-		mc.add_theme_constant_override("margin_top", pad)
-		mc.add_theme_constant_override("margin_bottom", pad)
+	if _header != null:
+		_header.visible = not _embedded_mode
+	_layout_panel()
+
+
+func _layout_panel() -> void:
+	## One panel: centered over the scrim when standalone, filling the [TAB] page when embedded.
+	if _panel == null or size.x < 64.0 or size.y < 64.0:
+		return
+	## The panel is as tall as its content (measured after wrap), capped by the space it has.
+	var w: float = minf(PANEL_W, size.x - (0.0 if _embedded_mode else float(DS.MARGIN) * 2.0))
+	var content_h: float = 0.0
+	if _left_v != null:
+		content_h = _left_v.get_combined_minimum_size().y
+	if _roster_list != null:
+		content_h = maxf(content_h, _roster_list.get_combined_minimum_size().y + float(DS.HEADER_H))
+	var want: float = float(DS.SPACE_XL) * 2.0 + maxf(content_h, 360.0)
+	if not _embedded_mode:
+		want += float(DS.HEADER_H) + float(DS.SPACE_LG)
+	var cap: float = size.y if _embedded_mode else size.y - float(DS.SPACE_XXXL) * 2.0
+	var h: float = minf(ceilf(want), cap)
+	_panel.size = Vector2(w, h)
+	_panel.position = Vector2(floorf((size.x - w) * 0.5), 0.0 if _embedded_mode else floorf((size.y - h) * 0.5))
+
+
+# =============================================================================
+# Play HUD: the standalone lobby hides the HUD while it is up
+# =============================================================================
+func _sync_play_hud() -> void:
+	var want_hidden: bool = visible and not _embedded_mode and is_inside_tree()
+	if want_hidden != _hud_hidden:
+		_set_play_hud_hidden(want_hidden)
+
+
+func _set_play_hud_hidden(hidden: bool) -> void:
+	_hud_hidden = hidden
+	var owner_node: Node = get_parent()
+	while owner_node != null and not owner_node.has_method("set_play_hud_visible"):
+		owner_node = owner_node.get_parent()
+	if owner_node != null:
+		owner_node.call("set_play_hud_visible", not hidden, HUD_REASON)
 
 
 func _detect_smart_gateway_defaults() -> void:
@@ -141,294 +197,249 @@ func _detect_lan_ipv4() -> String:
 	return "127.0.0.1"
 
 
+# =============================================================================
+# Build
+# =============================================================================
 func _build_ui() -> void:
-	UIKit.ensure_fonts()
+	DS.ensure_fonts()
 
-	# 1. Dimmed click-outside backdrop (hidden when embedded in Director Tab 4)
-	_backdrop = ColorRect.new()
+	_backdrop = DS.make_scrim()
 	_backdrop.name = "ModalBackdrop"
-	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_backdrop.color = Color(0.02, 0.03, 0.05, 0.72)
-	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
-	_backdrop.gui_input.connect(func(ev: InputEvent):
-		if not _embedded_mode and ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			close_requested.emit()
-	)
+	_backdrop.gui_input.connect(_on_backdrop_input)
 	add_child(_backdrop)
 
-	var margin_wrap := MarginContainer.new()
-	margin_wrap.name = "FireteamCenterWrap"
-	margin_wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(margin_wrap)
-	_modal_center = margin_wrap
+	_panel = DS.make_panel(DS.SPACE_XL)
+	_panel.name = "FireteamPanel"
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_panel)
 
-	_outer_shell = PanelContainer.new()
-	_outer_shell.name = "RoomLobbyCard"
-	_outer_shell.custom_minimum_size = Vector2(960.0, 590.0)
-	_outer_shell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_outer_shell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_outer_shell.mouse_filter = Control.MOUSE_FILTER_STOP
-	_outer_shell.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_box(DS.BG_CANVAS, DS.HAIRLINE_HI, 1, DS.RADIUS_CARD, 24, 20)
-	)
-	margin_wrap.add_child(_outer_shell)
-
-	var root_v := VBoxContainer.new()
+	var root_v := DS.make_col(DS.SPACE_LG)
 	root_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_v.add_theme_constant_override("separation", 16)
-	_outer_shell.add_child(root_v)
+	_panel.add_child(root_v)
 
-	# --- Standalone Header Bar (Hidden when embedded in Director) ---
-	_header_row = HBoxContainer.new()
-	_header_row.add_theme_constant_override("separation", 12)
-	root_v.add_child(_header_row)
+	_header = DS.make_screen_header("Fireteam", "Social", "ESC")
+	_header.name = "FireteamHeader"
+	_header.close_requested.connect(func(): close_requested.emit())
+	_btn_close = _header.close_button
+	if _btn_close != null:
+		_btn_close.name = "CloseLobbyButton"
+		_btn_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	root_v.add_child(_header)
 
-	var accent_bar := ColorRect.new()
-	accent_bar.custom_minimum_size = Vector2(3.0, 26.0)
-	accent_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	accent_bar.color = DS.MODE_QUEST
-	_header_row.add_child(accent_bar)
-
-	var title_rtl := UIKit.make_two_tone_title("Social", "Fireteam", 24, true)
-	title_rtl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_rtl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_header_row.add_child(title_rtl)
-
-	_status_pill = PanelContainer.new()
-	_status_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_status_pill.add_theme_stylebox_override("panel", UIKit.make_box(DS.SURFACE, DS.HAIRLINE, 1, DS.RADIUS_BADGE, 10, 4))
-	_status_lbl = UIKit.make_mono_label("READY · SOLO", 9, DS.INK_SECONDARY, true)
-	_status_pill.add_child(_status_lbl)
-	_header_row.add_child(_status_pill)
-
-	_btn_close = DS.make_close_button("CloseLobbyButton")
-	_btn_close.pressed.connect(func(): close_requested.emit())
-	_header_row.add_child(_btn_close)
-
-	_header_divider = UIKit.make_hairline(true, DS.HAIRLINE)
-	root_v.add_child(_header_divider)
-
-	# --- Main 2-Column Architectural Split ---
-	var body_h := HBoxContainer.new()
+	var body_h := DS.make_row(DS.SPACE_XL)
 	body_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_h.add_theme_constant_override("separation", 20)
 	root_v.add_child(body_h)
 
-	# =========================================================================
-	# LEFT COLUMN (384px): Party Code Hero + QR Invite + Collapsed Advanced Network
-	# =========================================================================
-	var left_scroll := DS.make_faded_scroll(DS.BG_CANVAS, 20.0)
+	var left_scroll := DS.make_faded_scroll(DS.PANEL, float(DS.SPACE_XL))
 	left_scroll.name = "FireteamLeftScroll"
-	left_scroll.custom_minimum_size = Vector2(384.0, 0.0)
+	left_scroll.custom_minimum_size = Vector2(LEFT_COL_W, 0.0)
 	left_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_h.add_child(left_scroll)
 
-	var left_v := VBoxContainer.new()
-	left_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_v.add_theme_constant_override("separation", 12)
-	left_scroll.add_content(left_v)
+	_left_v = DS.make_col(DS.SPACE_MD)
+	_left_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_scroll.add_content(_left_v)
 
-	# 1. Hero 4-Letter Party Code Card (ZERO raw ws:// clutter!)
-	var party_card := DS.DSCard.new().configure_card(DS.MODE_QUEST, false, 16, 14)
-	party_card.name = "PartyCodeHeroCard"
-	left_v.add_child(party_card)
+	_build_party_card(_left_v)
+	_build_qr_card(_left_v)
+	_build_advanced_card(_left_v)
+	_build_roster_column(body_h)
+	_left_v.minimum_size_changed.connect(_queue_layout)
+	_roster_list.minimum_size_changed.connect(_queue_layout)
 
-	var pc_top := HBoxContainer.new()
-	pc_top.add_theme_constant_override("separation", 8)
-	party_card.body.add_child(pc_top)
 
-	var pc_title_col := VBoxContainer.new()
-	pc_title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pc_title_col.add_theme_constant_override("separation", 2)
-	pc_top.add_child(pc_title_col)
+func _queue_layout() -> void:
+	_layout_panel.call_deferred()
 
-	pc_title_col.add_child(UIKit.make_mono_label("PARTY CODE", 9, DS.INK_MUTED, true))
-	_hero_code_lbl = UIKit.make_mono_label("NYC1", 32, DS.INK_PRIMARY, true)
-	pc_title_col.add_child(_hero_code_lbl)
 
-	var pc_btn_col := VBoxContainer.new()
-	pc_btn_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pc_btn_col.add_theme_constant_override("separation", 6)
-	pc_top.add_child(pc_btn_col)
+func _caption(text: String) -> Label:
+	return DS.make_label(text, DS.Type.CAPTION, DS.INK_3)
 
-	_btn_copy = DS.make_button("COPY CODE", DS.DSButton.Kind.SECONDARY, DS.MODE_QUEST, "", 30.0)
+
+func _build_party_card(parent: Control) -> void:
+	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_LG, DS.SPACE_LG)
+	card.name = "PartyCodeHeroCard"
+	card.body.add_theme_constant_override("separation", DS.SPACE_MD)
+	parent.add_child(card)
+
+	var top := DS.make_row(DS.SPACE_MD)
+	card.body.add_child(top)
+	var code_col := DS.make_col(0)
+	code_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(code_col)
+	code_col.add_child(_caption("Party code"))
+	_hero_code_lbl = DS.make_label("NYC1", DS.Type.DISPLAY, DS.INK)
+	_hero_code_lbl.name = "PartyCodeLabel"
+	code_col.add_child(_hero_code_lbl)
+
+	var code_btns := DS.make_col(DS.SPACE_XS)
+	code_btns.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(code_btns)
+	_btn_copy = DS.make_button("Copy code", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "", float(DS.BTN_H_SM))
+	_btn_copy.name = "CopyCodeButton"
 	_btn_copy.pressed.connect(_on_copy_code_pressed)
-	pc_btn_col.add_child(_btn_copy)
-
-	_btn_new_code = DS.make_button("NEW CODE", DS.DSButton.Kind.GHOST, DS.INK_PRIMARY, "", 28.0)
+	code_btns.add_child(_btn_copy)
+	_btn_new_code = DS.make_button("New code", DS.DSButton.Kind.GHOST, DS.SIGNAL, "", float(DS.BTN_H_SM))
+	_btn_new_code.name = "NewCodeButton"
+	_btn_new_code.size_flags_horizontal = Control.SIZE_FILL
 	_btn_new_code.pressed.connect(_generate_new_room_code)
-	pc_btn_col.add_child(_btn_new_code)
+	code_btns.add_child(_btn_new_code)
 
-	# Clean Player Callsign + Join-By-Code Row
-	var inputs_h := HBoxContainer.new()
-	inputs_h.add_theme_constant_override("separation", 10)
-	party_card.body.add_child(inputs_h)
-
-	var call_col := VBoxContainer.new()
+	var inputs := DS.make_row(DS.SPACE_SM)
+	card.body.add_child(inputs)
+	var call_col := DS.make_col(DS.SPACE_XS)
 	call_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	call_col.add_theme_constant_override("separation", 4)
-	inputs_h.add_child(call_col)
-	call_col.add_child(UIKit.make_mono_label("CALLSIGN", 8, DS.INK_MUTED, true))
-	_player_input = DS.make_input("Glendon", "Trainer name", 18, false, 34.0)
+	inputs.add_child(call_col)
+	call_col.add_child(_caption("Callsign"))
+	_player_input = DS.make_input("Glendon", "Trainer name", 18)
+	_player_input.name = "CallsignInput"
 	call_col.add_child(_player_input)
-
-	var code_col := VBoxContainer.new()
-	code_col.custom_minimum_size = Vector2(118.0, 0.0)
-	code_col.add_theme_constant_override("separation", 4)
-	inputs_h.add_child(code_col)
-	code_col.add_child(UIKit.make_mono_label("JOIN CODE", 8, DS.INK_MUTED, true))
-	_room_input = DS.make_input("NYC1", "NYC1", 4, false, 34.0)
+	var join_col := DS.make_col(DS.SPACE_XS)
+	join_col.custom_minimum_size = Vector2(112.0, 0.0)
+	inputs.add_child(join_col)
+	join_col.add_child(_caption("Join code"))
+	_room_input = DS.make_input("NYC1", "NYC1", 4)
+	_room_input.name = "JoinCodeInput"
 	_room_input.text_changed.connect(_on_room_code_changed)
-	code_col.add_child(_room_input)
+	join_col.add_child(_room_input)
 
-	# 1-Click Create / Join Party CTA Row
-	var act_h := HBoxContainer.new()
-	act_h.add_theme_constant_override("separation", 8)
-	party_card.body.add_child(act_h)
-
-	_btn_join = DS.make_button("CREATE / JOIN PARTY", DS.DSButton.Kind.PRIMARY, DS.SIGNAL, "", 40.0, true, true)
+	var acts := DS.make_row(DS.SPACE_SM)
+	card.body.add_child(acts)
+	_btn_join = DS.make_button("Create / join party", DS.DSButton.Kind.PRIMARY)
+	_btn_join.name = "JoinPartyButton"
 	_btn_join.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_join.pressed.connect(_on_join_pressed)
-	act_h.add_child(_btn_join)
-
-	_btn_leave = DS.make_button("LEAVE", DS.DSButton.Kind.DANGER, DS.SEM_DANGER, "", 40.0)
+	acts.add_child(_btn_join)
+	_btn_leave = DS.make_button("Leave", DS.DSButton.Kind.DANGER)
+	_btn_leave.name = "LeavePartyButton"
 	_btn_leave.visible = false
 	_btn_leave.pressed.connect(func(): leave_room_requested.emit())
-	act_h.add_child(_btn_leave)
+	acts.add_child(_btn_leave)
 
-	# Helpful Inline Connection Status Row
-	var st_row := HBoxContainer.new()
-	st_row.add_theme_constant_override("separation", 8)
-	party_card.body.add_child(st_row)
-
-	_inline_status_dot = ColorRect.new()
-	_inline_status_dot.custom_minimum_size = Vector2(7.0, 7.0)
-	_inline_status_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_inline_status_dot.color = DS.MODE_CITY
-	st_row.add_child(_inline_status_dot)
-
-	_inline_status_lbl = UIKit.make_body_label(_status_detail, 11, DS.INK_SECONDARY, "regular")
+	var st_row := DS.make_row(DS.SPACE_SM)
+	card.body.add_child(st_row)
+	_status_mark = StatusMark.new()
+	st_row.add_child(_status_mark)
+	_inline_status_lbl = DS.make_label("", DS.Type.BODY, DS.INK_2)
 	_inline_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_inline_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	st_row.add_child(_inline_status_lbl)
 
-	# 2. Scannable QR Invite & Phone Companion Card
-	var qr_card := DS.DSCard.new().configure_card(DS.MODE_CITY, false, 16, 14)
-	qr_card.name = "QRInviteCompanionCard"
-	left_v.add_child(qr_card)
 
-	var qr_h := HBoxContainer.new()
-	qr_h.add_theme_constant_override("separation", 14)
-	qr_card.body.add_child(qr_h)
+func _build_qr_card(parent: Control) -> void:
+	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_LG, DS.SPACE_LG)
+	card.name = "QRInviteCompanionCard"
+	parent.add_child(card)
 
+	var row := DS.make_row(DS.SPACE_LG)
+	card.body.add_child(row)
 	_qr_view = DS.QRCodeView.new()
 	_qr_view.name = "FireteamQRCode"
-	_qr_view.custom_minimum_size = Vector2(108.0, 108.0)
-	_qr_view.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	qr_h.add_child(_qr_view)
+	_qr_view.custom_minimum_size = Vector2(QR_PX, QR_PX)
+	_qr_view.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(_qr_view)
 
-	var qr_info := VBoxContainer.new()
-	qr_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	qr_info.add_theme_constant_override("separation", 6)
-	qr_h.add_child(qr_info)
-
-	qr_info.add_child(UIKit.make_mono_label("QR INVITE · PHONE COMPANION", 9, DS.MODE_CITY, true))
-	var qr_head := UIKit.make_body_label("Scan with iPhone camera", 14, DS.INK_PRIMARY, "medium")
-	qr_info.add_child(qr_head)
-	_qr_sub_lbl = UIKit.make_body_label(
-		"Friends can join Party NYC1 instantly on their phone and snap real objects straight into your city.",
-		11,
-		DS.INK_SECONDARY,
-		"regular"
-	)
+	var info := DS.make_col(DS.SPACE_XS)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(info)
+	info.add_child(_caption("Phone invite"))
+	info.add_child(DS.make_label("Scan to join", DS.Type.HEADING, DS.INK))
+	_qr_sub_lbl = DS.make_label("", DS.Type.BODY, DS.INK_2)
 	_qr_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	qr_info.add_child(_qr_sub_lbl)
-
-	_btn_copy_link = DS.make_button("COPY INVITE LINK", DS.DSButton.Kind.SECONDARY, DS.MODE_CITY, "", 30.0)
+	_qr_sub_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.add_child(_qr_sub_lbl)
+	_btn_copy_link = DS.make_button("Copy link", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "", float(DS.BTN_H_SM))
+	_btn_copy_link.name = "CopyInviteLinkButton"
+	_btn_copy_link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_btn_copy_link.pressed.connect(_on_copy_invite_link_pressed)
-	qr_info.add_child(_btn_copy_link)
+	info.add_child(_btn_copy_link)
 
-	# 3. Collapsed Advanced Network ⚙ Drawer (Hidden by Default - Zero Dev Clutter!)
-	var adv_card := DS.DSCard.new().configure_card(Color(0, 0, 0, 0), false, 12, 10)
-	adv_card.name = "AdvancedNetworkDrawerCard"
-	left_v.add_child(adv_card)
 
-	_btn_adv_toggle = DS.make_button("ADVANCED NETWORK ⚙  ▸", DS.DSButton.Kind.GHOST, DS.INK_SECONDARY, "", 30.0)
+func _build_advanced_card(parent: Control) -> void:
+	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_SM, DS.SPACE_SM)
+	card.name = "AdvancedNetworkDrawerCard"
+	parent.add_child(card)
+
+	_btn_adv_toggle = DS.make_button("Advanced network", DS.DSButton.Kind.GHOST, DS.SIGNAL, "", float(DS.BTN_H_SM), true)
+	_btn_adv_toggle.name = "AdvancedNetworkToggle"
 	_btn_adv_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_adv_toggle.pressed.connect(_toggle_advanced_drawer)
-	adv_card.body.add_child(_btn_adv_toggle)
+	card.body.add_child(_btn_adv_toggle)
 
-	_adv_drawer = VBoxContainer.new()
+	_adv_drawer = DS.make_col(DS.SPACE_SM)
 	_adv_drawer.name = "AdvancedNetworkContent"
 	_adv_drawer.visible = false
-	_adv_drawer.add_theme_constant_override("separation", 8)
-	adv_card.body.add_child(_adv_drawer)
+	card.body.add_child(_adv_drawer)
 
-	var srv_lbl := UIKit.make_mono_label("GATEWAY SERVER URL (AUTO-DISCOVERED)", 8, DS.INK_MUTED, true)
-	_adv_drawer.add_child(srv_lbl)
-	_server_input = DS.make_input(_detected_host, "ws://192.168.1.x:8787 or wss://...", 128, false, 34.0)
+	_adv_drawer.add_child(_caption("Gateway server"))
+	_server_input = DS.make_input(_detected_host, "ws://192.168.1.x:8787 or wss://...", 128)
+	_server_input.name = "GatewayServerInput"
 	_server_input.text_changed.connect(func(_t: String): _refresh_party_visuals())
 	_adv_drawer.add_child(_server_input)
 
-	var tok_lbl := UIKit.make_mono_label("LAN ACCESS TOKEN (OPTIONAL)", 8, DS.INK_MUTED, true)
-	_adv_drawer.add_child(tok_lbl)
-	_token_input = DS.make_input("", "Blank on localhost / open LAN", 128, true, 34.0)
+	_adv_drawer.add_child(_caption("LAN access token (optional)"))
+	_token_input = DS.make_input("", "Blank on localhost or an open LAN", 128, true)
+	_token_input.name = "LanTokenInput"
 	_token_input.text_changed.connect(func(_t: String): clear_auth_error())
 	_adv_drawer.add_child(_token_input)
 
-	# Dedicated Auth Rejection Error Strip (Auto-expands drawer if auth fails!)
-	_auth_error_panel = PanelContainer.new()
+	_auth_error_panel = DS.make_plate(DS.PLATE, DS.SPACE_MD, DS.SPACE_SM)
 	_auth_error_panel.name = "AuthErrorBanner"
 	_auth_error_panel.visible = false
-	_auth_error_panel.add_theme_stylebox_override(
-		"panel",
-		UIKit.make_box(Color(0.32, 0.08, 0.10, 0.90), DS.SEM_DANGER, 1, DS.RADIUS_SHARP, 10, 7)
-	)
-	_auth_error_lbl = UIKit.make_mono_label("Auth Failed — Check LAN Token", 10, Color("#FECACA"), true)
-	_auth_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_auth_error_panel.add_child(_auth_error_lbl)
 	_adv_drawer.add_child(_auth_error_panel)
+	var err_row := DS.make_row(DS.SPACE_SM)
+	_auth_error_panel.add_child(err_row)
+	var err_mark := StatusMark.new()
+	err_mark.set_mark("alert", DS.SEM_DANGER_TEXT)
+	err_row.add_child(err_mark)
+	_auth_error_lbl = DS.make_label(AUTH_DEFAULT, DS.Type.BODY, DS.SEM_DANGER_TEXT)
+	_auth_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_auth_error_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	err_row.add_child(_auth_error_lbl)
 
-	# =========================================================================
-	# RIGHT COLUMN (Expanding): Live Fireteam Member Cards (Destiny Emblem Plates)
-	# =========================================================================
-	var right_v := VBoxContainer.new()
+
+func _build_roster_column(parent: Control) -> void:
+	var right_v := DS.make_col(DS.SPACE_MD)
+	right_v.name = "FireteamRosterColumn"
 	right_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_v.add_theme_constant_override("separation", 12)
-	body_h.add_child(right_v)
+	parent.add_child(right_v)
 
-	var r_head_h := HBoxContainer.new()
-	r_head_h.add_theme_constant_override("separation", 10)
-	right_v.add_child(r_head_h)
-
-	var r_title := UIKit.make_mono_label("FIRETEAM ROSTER", 11, DS.INK_PRIMARY, true)
-	r_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r_head_h.add_child(r_title)
-
-	_roster_count_lbl = UIKit.make_mono_label("1 / 4 IN PARTY", 9, DS.MODE_QUEST, true)
+	var head := DS.make_row(DS.SPACE_MD)
+	right_v.add_child(head)
+	var title := DS.make_label("Roster", DS.Type.HEADING, DS.INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	_roster_count_lbl = DS.make_label("1 / 4 local", DS.Type.CAPTION, DS.INK_3)
 	_roster_count_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r_head_h.add_child(_roster_count_lbl)
+	head.add_child(_roster_count_lbl)
+	right_v.add_child(DS.make_hairline(true))
 
-	right_v.add_child(UIKit.make_hairline(true, DS.HAIRLINE))
-
-	var roster_scroll := DS.make_faded_scroll(DS.BG_CANVAS, 24.0)
+	var roster_scroll := DS.make_faded_scroll(DS.PANEL, float(DS.SPACE_XL))
 	roster_scroll.name = "LobbyRosterFadedScroll"
 	roster_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roster_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_v.add_child(roster_scroll)
 
-	_roster_list = VBoxContainer.new()
+	_roster_list = DS.make_col(DS.SPACE_SM)
 	_roster_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_roster_list.add_theme_constant_override("separation", 10)
 	roster_scroll.add_content(_roster_list)
 
 
+func _on_backdrop_input(ev: InputEvent) -> void:
+	if _embedded_mode:
+		return
+	if ev is InputEventMouseButton:
+		var mb := ev as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			close_requested.emit()
+
+
+# =============================================================================
+# Advanced drawer
+# =============================================================================
 func _toggle_advanced_drawer() -> void:
 	set_advanced_drawer_open(not _advanced_open)
 
@@ -438,13 +449,17 @@ func set_advanced_drawer_open(open_state: bool) -> void:
 	if _adv_drawer != null:
 		_adv_drawer.visible = _advanced_open
 	if _btn_adv_toggle != null:
-		_btn_adv_toggle.set_caption("ADVANCED NETWORK ⚙  ▾" if _advanced_open else "ADVANCED NETWORK ⚙  ▸")
+		_btn_adv_toggle.set_caption("Hide advanced network" if _advanced_open else "Advanced network")
+		_btn_adv_toggle.set_active(_advanced_open)
 
 
 func is_advanced_drawer_open() -> bool:
 	return _advanced_open
 
 
+# =============================================================================
+# Party code, invite and join
+# =============================================================================
 func _on_room_code_changed(new_text: String) -> void:
 	var clean := ""
 	for ch in new_text.to_upper():
@@ -501,16 +516,21 @@ func _refresh_party_visuals() -> void:
 	var code := get_room_code()
 	if _hero_code_lbl != null:
 		_hero_code_lbl.text = code
-	var invite_url := get_companion_invite_url()
 	if _qr_view != null:
-		_qr_view.set_payload(invite_url)
+		_qr_view.set_payload(get_companion_invite_url())
 	if _qr_sub_lbl != null:
-		_qr_sub_lbl.text = "Friends can join Party %s instantly on their phone and snap real objects straight into your city." % code
+		_qr_sub_lbl.text = "Point a phone camera here to join party %s." % code
 	if not _is_connected and not _is_connecting and _inline_status_lbl != null:
+		_set_status_mark("pip", DS.INK_3)
 		if _using_cloud_env:
-			_inline_status_lbl.text = "Cloud Gateway configured · Click Create / Join Party to go live."
+			_inline_status_lbl.text = "Cloud gateway ready. Create or join to go live."
 		else:
-			_inline_status_lbl.text = "Auto-discovered local network · Share code %s or scan QR to play together." % code
+			_inline_status_lbl.text = "Local network found. Share code %s or the QR invite." % code
+
+
+func _set_status_mark(kind: String, tint: Color) -> void:
+	if _status_mark != null:
+		_status_mark.set_mark(kind, tint)
 
 
 func _on_join_pressed() -> void:
@@ -526,23 +546,33 @@ func _on_copy_code_pressed() -> void:
 	var code := get_room_code()
 	DisplayServer.clipboard_set(code)
 	if _btn_copy != null:
-		_btn_copy.set_caption("COPIED %s" % code)
-	_copy_feedback_timer = 1.8
-	set_process(true)
+		_btn_copy.set_caption("Copied")
+	_restore_caption_later(_btn_copy, "Copy code")
 
 
 func _on_copy_invite_link_pressed() -> void:
 	DisplayServer.clipboard_set(get_companion_invite_url())
 	if _btn_copy_link != null:
-		_btn_copy_link.set_caption("INVITE LINK COPIED")
-	_copy_link_feedback_timer = 1.8
-	set_process(true)
+		_btn_copy_link.set_caption("Link copied")
+	_restore_caption_later(_btn_copy_link, "Copy link")
+
+
+func _restore_caption_later(btn: DS.DSButton, caption: String) -> void:
+	## Event driven feedback: one timer, no per-frame process.
+	if btn == null or not is_inside_tree():
+		return
+	get_tree().create_timer(COPY_FEEDBACK_S).timeout.connect(_restore_caption.bind(btn, caption))
+
+
+func _restore_caption(btn: DS.DSButton, caption: String) -> void:
+	if is_instance_valid(btn):
+		btn.set_caption(caption)
 
 
 func open_overlay(default_host: String = "", default_room: String = "", default_player: String = "") -> void:
 	if not default_host.is_empty() and _server_input != null:
 		var norm := _normalize_base_ws_url(default_host)
-		# Upgrade bare localhost to LAN IP automatically when on Wi-Fi so QR codes work on phones!
+		# Upgrade bare localhost to the LAN IP on Wi-Fi so the QR code works on phones.
 		if norm.contains("127.0.0.1") and not _using_cloud_env:
 			var lan_ip := _detect_lan_ipv4()
 			if lan_ip != "127.0.0.1":
@@ -578,10 +608,19 @@ func get_lan_token() -> String:
 	return _token_input.text.strip_edges() if _token_input != null else ""
 
 
-func show_auth_error(reason: String = "Auth Failed — Check LAN Token") -> void:
-	var msg := reason.strip_edges()
+# =============================================================================
+# Connection state and auth
+# =============================================================================
+static func _clean_copy(text: String) -> String:
+	## Player strings carry no em dash (spec 9.10): a dash between a label and its detail becomes a colon.
+	var dash := char(0x2014)
+	return text.replace(" " + dash + " ", ": ").replace(dash, ": ").strip_edges()
+
+
+func show_auth_error(reason: String = AUTH_DEFAULT) -> void:
+	var msg := _clean_copy(reason)
 	if msg.is_empty():
-		msg = "Auth Failed — Check LAN Token"
+		msg = AUTH_DEFAULT
 	_is_connected = false
 	_is_connecting = false
 	_status_text = "AUTH FAILED"
@@ -590,19 +629,14 @@ func show_auth_error(reason: String = "Auth Failed — Check LAN Token") -> void
 		_auth_error_lbl.text = msg
 	if _auth_error_panel != null:
 		_auth_error_panel.visible = true
-	if _inline_status_dot != null:
-		_inline_status_dot.color = DS.SEM_DANGER
+	_set_status_mark("alert", DS.SEM_DANGER_TEXT)
 	if _inline_status_lbl != null:
-		_inline_status_lbl.text = "Access token required — check Advanced Network below."
-	if _status_lbl != null and _status_pill != null:
-		_status_lbl.text = "AUTH FAILED"
-		_status_lbl.add_theme_color_override("font_color", Color("#FECACA"))
-		_status_pill.add_theme_stylebox_override("panel", UIKit.make_box(Color(0.45, 0.10, 0.12, 0.88), DS.SEM_DANGER, 1, DS.RADIUS_BADGE, 10, 4))
+		_inline_status_lbl.text = "Access token required. Check Advanced network below."
 	DS.set_input_error(_token_input, true)
 	if _btn_leave != null:
 		_btn_leave.visible = false
 	if _btn_join != null:
-		_btn_join.set_caption("CREATE / JOIN PARTY")
+		_btn_join.set_caption("Create / join party")
 
 
 func clear_auth_error() -> void:
@@ -628,46 +662,43 @@ func set_connection_state(connected: bool, status_text: String = "", room_code: 
 	_refresh_party_visuals()
 
 	if not connected and (raw_low.contains("auth") or raw_low.contains("4401") or raw_low.contains("lan token")):
-		show_auth_error("Auth Failed — Check LAN Token")
+		show_auth_error(AUTH_DEFAULT)
 		return
 
 	if connected:
 		clear_auth_error()
 
-	var badge_txt := status_text.strip_edges().to_upper()
+	var badge_txt := _clean_copy(status_text).to_upper()
 	if badge_txt.is_empty():
 		badge_txt = ("LIVE · %s" % get_room_code()) if connected else "READY · SOLO"
 	_status_text = badge_txt
 
-	if _status_lbl != null and _status_pill != null:
-		_status_lbl.text = badge_txt
+	if _inline_status_lbl != null:
+		var code := get_room_code()
 		if connected:
-			_status_lbl.add_theme_color_override("font_color", DS.SEM_GOOD)
-			_status_pill.add_theme_stylebox_override("panel", UIKit.make_box(Color(0.08, 0.22, 0.16, 0.88), Color(DS.SEM_GOOD.r, DS.SEM_GOOD.g, DS.SEM_GOOD.b, 0.50), 1, DS.RADIUS_BADGE, 10, 4))
-		else:
-			_status_lbl.add_theme_color_override("font_color", DS.INK_SECONDARY)
-			_status_pill.add_theme_stylebox_override("panel", UIKit.make_box(DS.SURFACE, DS.HAIRLINE, 1, DS.RADIUS_BADGE, 10, 4))
-
-	if _inline_status_dot != null and _inline_status_lbl != null:
-		if connected:
-			_inline_status_dot.color = DS.SEM_GOOD
-			_inline_status_lbl.text = "Connected to Fireteam %s · Live world & companion sync active." % get_room_code()
+			_set_status_mark("check", DS.INK)
+			_inline_status_lbl.text = "Live in party %s. Sync on." % code
 		elif _is_connecting:
-			_inline_status_dot.color = DS.MODE_COURT
-			_inline_status_lbl.text = "Connecting to Fireteam %s..." % get_room_code()
+			_set_status_mark("pip", DS.SIGNAL)
+			_inline_status_lbl.text = "Connecting to party %s." % code
 		elif raw_low.contains("offline") or raw_low.contains("disconnect") or raw_low.contains("failed"):
-			_inline_status_dot.color = DS.MODE_COURT
-			_inline_status_lbl.text = "Gateway unreachable · Start local server or pick cloud endpoint in Advanced Network."
+			_set_status_mark("alert", DS.INK_2)
+			_inline_status_lbl.text = "Gateway unreachable. Start the local server or set one in Advanced network."
 		else:
-			_inline_status_dot.color = DS.MODE_CITY
-			_inline_status_lbl.text = "Ready · Click Create / Join Party to open Fireteam %s." % get_room_code()
+			_set_status_mark("pip", DS.INK_3)
+			_inline_status_lbl.text = "Ready. Create or join party %s." % code
 
 	if _btn_leave != null:
 		_btn_leave.visible = connected
 	if _btn_join != null:
-		_btn_join.set_caption("RECONNECT PARTY" if connected else "CREATE / JOIN PARTY")
+		_btn_join.set_caption("Reconnect party" if connected else "Create / join party")
+	if _roster_count_lbl != null:
+		_roster_count_lbl.text = "%d / 4 %s" % [_peers.size(), "live" if _is_connected else "local"]
 
 
+# =============================================================================
+# Roster
+# =============================================================================
 func set_room_peers(peers: Array) -> void:
 	_peers = peers.duplicate(true)
 	_rebuild_peer_roster()
@@ -685,161 +716,125 @@ func _rebuild_peer_roster() -> void:
 	if _roster_list == null:
 		return
 	for c in _roster_list.get_children():
+		_roster_list.remove_child(c)
 		c.queue_free()
 
-	var total_n: int = _peers.size()
 	if _roster_count_lbl != null:
-		_roster_count_lbl.text = "%d / 4 %s" % [total_n, "LIVE" if _is_connected else "LOCAL"]
+		_roster_count_lbl.text = "%d / 4 %s" % [_peers.size(), "live" if _is_connected else "local"]
 
 	if _peers.is_empty():
-		var empty_card := DS.DSCard.new().configure_card(DS.HAIRLINE, false, 16, 16)
-		var empty_l := UIKit.make_body_label(
-			"Your Fireteam is ready. Share your 4-letter code or QR invite so friends can explore, duel in Battle Courts, and summon Kaiju Raids together.",
-			12,
-			DS.INK_SECONDARY,
-			"regular"
-		)
-		empty_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_card.body.add_child(empty_l)
-		_roster_list.add_child(empty_card)
+		_roster_list.add_child(_make_note_card(
+			"Your fireteam is ready. Share the code or the QR invite so friends can explore, duel in Battle Courts and join raids."))
 		return
 
 	var has_remote: bool = false
 	for raw_p in _peers:
 		var p: Dictionary = raw_p if typeof(raw_p) == TYPE_DICTIONARY else {}
-		var peer_id: String = String(p.get("player_id", p.get("peer_id", "")))
-		var pname: String = String(p.get("player_name", p.get("name", "Trainer")))
-		var species: String = String(p.get("species_name", p.get("display_name", "Kilnmug")))
-		var species_id: String = String(p.get("species_id", "species_" + species.to_lower().replace(" ", "_")))
-		var bp: Dictionary = p.get("blueprint", {}) if typeof(p.get("blueprint", null)) == TYPE_DICTIONARY else {}
-		var bp_tax: Dictionary = bp.get("taxonomy", {}) if typeof(bp.get("taxonomy", null)) == TYPE_DICTIONARY else {}
-		var mat_id: String = String(p.get("dominant_material", bp_tax.get("dominant_material", "ceramic_mineral")))
-		var is_first: bool = bool(p.get("is_first_discovery", false))
-		var is_self: bool = bool(p.get("is_self", false))
-		var ping_ms: int = int(p.get("ping_ms", 0 if is_self else 14))
-		var district_s: String = String(p.get("district", "")).strip_edges().to_upper()
-		var status_s: String = String(p.get("status", "HOST" if is_self else "LIVE")).to_upper()
-		var pal := UIKit.get_material_palette(mat_id)
-		var accent_col: Color = DS.MODE_QUEST if is_self else DS.MODE_PVP
-		if not is_self:
+		if not bool(p.get("is_self", false)):
 			has_remote = true
+		_roster_list.add_child(_make_member_card(p))
 
-		# Destiny 2 Emblem Nameplate Card
-		var card := DS.DSCard.new().configure_card(accent_col, false, 14, 12)
-		card.name = "FireteamMemberCard_%s" % pname.replace(" ", "_")
-		_roster_list.add_child(card)
-
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		card.body.add_child(row)
-
-		# 1. Framed 3D Scanmon Portrait Medallion
-		var p_frame := PanelContainer.new()
-		p_frame.custom_minimum_size = Vector2(52.0, 52.0)
-		p_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var rar_tier := ProgressionStoreCls.get_blueprint_rarity_tier(bp) if not bp.is_empty() else "uncommon"
-		var rar_col := Color(String(ProgressionStoreCls.get_rarity_meta(rar_tier).get("color", "#39D99B")))
-		p_frame.add_theme_stylebox_override("panel", UIKit.make_box(DS.BG_CANVAS, rar_col, 1, DS.RADIUS_SHARP, 2, 2))
-		row.add_child(p_frame)
-
-		var p_tex: Texture2D = _resolve_portrait(bp)
-		if p_tex != null:
-			var tr := TextureRect.new()
-			tr.texture = p_tex
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.custom_minimum_size = Vector2(46.0, 46.0)
-			p_frame.add_child(tr)
-		else:
-			var sil_box := Control.new()
-			sil_box.custom_minimum_size = Vector2(46.0, 46.0)
-			var mat_c: Color = pal.get("field", DS.SIGNAL)
-			sil_box.draw.connect(func():
-				UIKit.draw_species_silhouette(sil_box, species_id, sil_box.size * 0.5, 14.0, mat_c.lightened(0.20))
-			)
-			p_frame.add_child(sil_box)
-
-		# 2. Emblem Identity Column (Name, Role/First-Discovery, Active Scanmon, Ping)
-		var info_v := VBoxContainer.new()
-		info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		info_v.add_theme_constant_override("separation", 4)
-		row.add_child(info_v)
-
-		var top_line := HBoxContainer.new()
-		top_line.add_theme_constant_override("separation", 8)
-		info_v.add_child(top_line)
-
-		var name_lbl := UIKit.make_body_label(pname + ("  (YOU)" if is_self else ""), 14, DS.INK_PRIMARY, "medium")
-		top_line.add_child(name_lbl)
-
-		if is_self:
-			top_line.add_child(DS.make_mode_badge("LEADER" if _is_connected else "LOCAL", DS.MODE_COURT, 8))
-		elif is_first:
-			top_line.add_child(DS.make_mode_badge("★ 1ST DISCOVERY", DS.MODE_COURT, 8))
-
-		var spacer := Control.new()
-		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top_line.add_child(spacer)
-
-		var ping_txt: String
-		if is_self:
-			ping_txt = ("%s  ·  HOST" % district_s) if not district_s.is_empty() else "HOST · ONLINE"
-		elif not district_s.is_empty():
-			ping_txt = "%s  ·  %d MS" % [district_s, ping_ms]
-		else:
-			ping_txt = ("%d MS · %s" % [ping_ms, status_s]) if ping_ms > 0 else status_s
-		var ping_col := DS.SEM_GOOD if (status_s == "LIVE" or status_s == "HOST") else DS.INK_MUTED
-		top_line.add_child(UIKit.make_mono_label(ping_txt, 9, ping_col, true))
-
-		var sp_line := UIKit.make_mono_label(
-			"PARTNER · %s  ·  %s" % [species.to_upper(), String(pal.get("label", "SCANMON"))],
-			9,
-			DS.INK_SECONDARY,
-			false
-		)
-		info_v.add_child(sp_line)
-
-		# 3. Direct Fireteam Actions on Remote Peer Cards (`CHALLENGE PvP`, `SUMMON TO RAID`, `WARP TO FRIEND`)
-		if not is_self:
-			var act_row := HBoxContainer.new()
-			act_row.add_theme_constant_override("separation", 6)
-			card.body.add_child(act_row)
-
-			var target_id: String = peer_id if not peer_id.is_empty() else pname.to_lower()
-			var target_name: String = pname
-
-			var btn_pvp := DS.make_button("CHALLENGE PvP", DS.DSButton.Kind.ACCENT, DS.SIGNAL, "", 30.0)
-			btn_pvp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn_pvp.pressed.connect(func(): challenge_pvp_requested.emit(target_id, target_name))
-			act_row.add_child(btn_pvp)
-
-			var btn_raid := DS.make_button("SUMMON TO RAID", DS.DSButton.Kind.SECONDARY, DS.MODE_RAID, "", 30.0)
-			btn_raid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn_raid.pressed.connect(func(): summon_raid_requested.emit(target_id, target_name))
-			act_row.add_child(btn_raid)
-
-			var btn_warp := DS.make_button("WARP TO FRIEND", DS.DSButton.Kind.SECONDARY, DS.MODE_CITY, "", 30.0)
-			btn_warp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn_warp.pressed.connect(func(): warp_to_peer_requested.emit(target_id, target_name))
-			act_row.add_child(btn_warp)
-
-	# Helpful invite callout underneath solo leader card
 	if not has_remote:
-		var invite_tip := DS.DSCard.new().configure_card(DS.HAIRLINE, false, 14, 12)
-		var tip_h := HBoxContainer.new()
-		tip_h.add_theme_constant_override("separation", 12)
-		invite_tip.body.add_child(tip_h)
-		var tip_l := UIKit.make_body_label(
-			"Waiting for Fireteam members · Friends who join with code %s or the QR card appear here with 1-click PvP, Raid Summon & Warp." % get_room_code(),
-			11,
-			DS.INK_MUTED,
-			"regular"
+		_roster_list.add_child(_make_note_card(
+			"Waiting for friends. Anyone who joins with code %s or the QR invite appears here." % get_room_code()))
+
+
+func _make_note_card(text: String) -> DS.DSCard:
+	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_LG, DS.SPACE_LG)
+	var lbl := DS.make_label(text, DS.Type.BODY, DS.INK_2)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.body.add_child(lbl)
+	return card
+
+
+func _make_member_card(p: Dictionary) -> DS.DSCard:
+	var peer_id: String = String(p.get("player_id", p.get("peer_id", "")))
+	var pname: String = String(p.get("player_name", p.get("name", "Trainer")))
+	var species: String = String(p.get("species_name", p.get("display_name", "Kilnmug")))
+	var species_id: String = String(p.get("species_id", "species_" + species.to_lower().replace(" ", "_")))
+	var bp: Dictionary = p.get("blueprint", {}) if typeof(p.get("blueprint", null)) == TYPE_DICTIONARY else {}
+	var bp_tax: Dictionary = bp.get("taxonomy", {}) if typeof(bp.get("taxonomy", null)) == TYPE_DICTIONARY else {}
+	var mat_id: String = String(p.get("dominant_material", bp_tax.get("dominant_material", "ceramic_mineral")))
+	var is_first: bool = bool(p.get("is_first_discovery", false))
+	var is_self: bool = bool(p.get("is_self", false))
+	var ping_ms: int = int(p.get("ping_ms", 0 if is_self else 14))
+	var district_s: String = String(p.get("district", "")).strip_edges()
+	var status_s: String = String(p.get("status", "HOST" if is_self else "LIVE")).to_upper()
+	var pal := UIKit.get_material_palette(mat_id)
+	var safe_name := pname.replace(" ", "_")
+
+	var card := DS.DSCard.new().configure_card(DS.CLEAR, false, DS.SPACE_MD, DS.SPACE_MD)
+	card.name = "FireteamMemberCard_%s" % safe_name
+	card.body.add_theme_constant_override("separation", DS.SPACE_MD)
+
+	var row := DS.make_row(DS.SPACE_MD)
+	card.body.add_child(row)
+
+	# Portrait: neutral square tile, the creature is the content
+	var tile := DS.make_plate(DS.INPUT, 0, 0)
+	tile.name = "MemberPortrait_%s" % safe_name
+	tile.custom_minimum_size = Vector2(PORTRAIT_PX, PORTRAIT_PX)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(tile)
+	var p_tex: Texture2D = _resolve_portrait(bp)
+	if p_tex != null:
+		var tr := TextureRect.new()
+		tr.texture = p_tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(tr)
+	else:
+		var sil := Control.new()
+		sil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mat_c: Color = pal.get("field", DS.INK_2)
+		sil.draw.connect(func():
+			UIKit.draw_species_silhouette(sil, species_id, sil.size * 0.5, 14.0, mat_c.lightened(0.20))
 		)
-		tip_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tip_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tip_h.add_child(tip_l)
-		_roster_list.add_child(invite_tip)
+		tile.add_child(sil)
+
+	var info := DS.make_col(DS.SPACE_XS)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(info)
+	var name_row := DS.make_row(DS.SPACE_SM)
+	info.add_child(name_row)
+	name_row.add_child(DS.make_label(pname, DS.Type.HEADING, DS.INK))
+	if is_self:
+		name_row.add_child(DS.make_stat_chip("You · leader" if _is_connected else "You"))
+	elif is_first:
+		name_row.add_child(DS.make_stat_chip("First discovery"))
+	var mat_label := String(pal.get("label", "Scanmon")).capitalize()
+	info.add_child(DS.make_label("Partner %s · %s" % [species, mat_label], DS.Type.BODY, DS.INK_2))
+
+	var where := DS.make_col(DS.SPACE_XS)
+	where.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(where)
+	var place := DS.make_label(district_s if not district_s.is_empty() else status_s, DS.Type.CAPTION, DS.INK_3)
+	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	where.add_child(place)
+	var ping_txt: String = "Host" if is_self else ("%d ms" % ping_ms if ping_ms > 0 else status_s.capitalize())
+	var live: bool = status_s == "LIVE" or status_s == "HOST"
+	var ping_lbl := DS.make_label(ping_txt, DS.Type.NUM, DS.INK if live else DS.INK_3)
+	ping_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	where.add_child(ping_lbl)
+
+	if not is_self:
+		var target_id: String = peer_id if not peer_id.is_empty() else pname.to_lower()
+		var target_name: String = pname
+		var acts := DS.make_row(DS.SPACE_SM)
+		acts.name = "PeerActions"
+		card.body.add_child(acts)
+		var btn_pvp := DS.make_button("Challenge", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "", float(DS.BTN_H_SM))
+		btn_pvp.pressed.connect(func(): challenge_pvp_requested.emit(target_id, target_name))
+		acts.add_child(btn_pvp)
+		var btn_raid := DS.make_button("Summon to raid", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "", float(DS.BTN_H_SM))
+		btn_raid.pressed.connect(func(): summon_raid_requested.emit(target_id, target_name))
+		acts.add_child(btn_raid)
+		var btn_warp := DS.make_button("Warp to friend", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "", float(DS.BTN_H_SM))
+		btn_warp.pressed.connect(func(): warp_to_peer_requested.emit(target_id, target_name))
+		acts.add_child(btn_warp)
+	return card
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -850,16 +845,3 @@ func _unhandled_input(event: InputEvent) -> void:
 		if k.pressed and not k.echo and k.keycode == KEY_ESCAPE:
 			close_requested.emit()
 			get_viewport().set_input_as_handled()
-
-
-func _process(delta: float) -> void:
-	if _copy_feedback_timer > 0.0:
-		_copy_feedback_timer = maxf(0.0, _copy_feedback_timer - delta)
-		if _copy_feedback_timer <= 0.0 and _btn_copy != null:
-			_btn_copy.set_caption("COPY CODE")
-	if _copy_link_feedback_timer > 0.0:
-		_copy_link_feedback_timer = maxf(0.0, _copy_link_feedback_timer - delta)
-		if _copy_link_feedback_timer <= 0.0 and _btn_copy_link != null:
-			_btn_copy_link.set_caption("COPY INVITE LINK")
-	if _copy_feedback_timer <= 0.0 and _copy_link_feedback_timer <= 0.0:
-		set_process(false)

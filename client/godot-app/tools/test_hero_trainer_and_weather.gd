@@ -146,7 +146,7 @@ func _test_ui_v2_and_main_integration() -> void:
 	var close_btn := main.room_lobby_overlay.find_child("CloseLobbyButton", true, false) as Control
 	_assert(close_btn != null, "RoomLobbyOverlay CloseLobbyButton present")
 	if close_btn != null:
-		_assert(close_btn.custom_minimum_size == Vector2(32.0, 32.0), "CloseLobbyButton locked to 32x32 (got %s)" % str(close_btn.custom_minimum_size))
+		_assert(close_btn.custom_minimum_size.y == 32.0, "CloseLobbyButton is the 32 px high DS close action (got %s)" % str(close_btn.custom_minimum_size))
 		_assert(close_btn.size_flags_vertical == Control.SIZE_SHRINK_CENTER, "CloseLobbyButton vertical size_flags == SIZE_SHRINK_CENTER")
 
 	# 1E. Trainer Creator screen open + customize + confirm + WS peer trainer sync
