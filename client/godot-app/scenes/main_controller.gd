@@ -154,6 +154,9 @@ var screen_flow_layer: CanvasLayer = null
 var screen_flow_root: Control = null
 var scan_screen: ScanScreenCls = null
 var emergence_screen: EmergenceScreenCls = null
+var _last_scan_jpeg: PackedByteArray = PackedByteArray()
+var _last_scan_scale_cm: float = 12.0
+var _last_scan_has_depth: bool = false
 var inspection_screen: InspectionScreenCls = null
 var map_intro_screen: MapIntroCls = null
 var current_ui_screen: String = SCREEN_INSPECT
@@ -815,8 +818,11 @@ func _wire_signals() -> void:
 	emergence_screen.rescan_pressed.connect(func():
 		if audio_engine != null:
 			audio_engine.play_ui_sfx("ui_tap")
+		# Leaving while the server still works: stop waiting, the server finishes on its own.
+		platform_bridge.cancel_scan()
 		set_ui_screen(SCREEN_SCAN)
 	)
+	emergence_screen.retry_scan_pressed.connect(_on_scan_retry_requested)
 
 	inspection_screen.step_into_nyc_pressed.connect(func():
 		if audio_engine != null:
@@ -946,6 +952,7 @@ func _wire_signals() -> void:
 	)
 	platform_bridge.gateway_scan_completed.connect(_on_gateway_scan_completed)
 	platform_bridge.gateway_scan_failed.connect(_on_gateway_scan_failed)
+	platform_bridge.scan_progress.connect(func(job: Dictionary): emergence_screen.apply_scan_progress(job))
 
 
 # =============================================================================
@@ -1978,7 +1985,28 @@ func _find_blueprint_index(specimen_id: String) -> int:
 
 
 func _on_capture_completed(jpeg: PackedByteArray, scale_cm: float, has_depth: bool) -> void:
+	## The photo is ready to send. The wait happens on the emergence screen, with the photo that
+	## was really sent and the stages the server really reports.
+	_last_scan_jpeg = jpeg
+	_last_scan_scale_cm = scale_cm
+	_last_scan_has_depth = has_depth
+	var photo_tex: Texture2D = null
+	var img := Image.new()
+	if img.load_jpg_from_buffer(jpeg) == OK:
+		photo_tex = ImageTexture.create_from_image(img)
+	emergence_screen.begin_scan(photo_tex)
+	set_ui_screen(SCREEN_EMERGENCE, true)
 	platform_bridge.scan_via_local_gateway(jpeg, scale_cm, has_depth)
+
+
+func _on_scan_retry_requested() -> void:
+	## Sends the same photo again after a failed scan.
+	if _last_scan_jpeg.is_empty():
+		set_ui_screen(SCREEN_SCAN)
+		return
+	if audio_engine != null:
+		audio_engine.play_ui_sfx("ui_tap")
+	_on_capture_completed(_last_scan_jpeg, _last_scan_scale_cm, _last_scan_has_depth)
 
 
 func _on_gateway_scan_completed(resp: Dictionary) -> void:
@@ -2015,8 +2043,11 @@ func _on_gateway_scan_completed(resp: Dictionary) -> void:
 func _on_gateway_scan_failed(err: String) -> void:
 	if scan_screen != null:
 		scan_screen.set_busy(false)
-		scan_screen.set_status_message("The scan did not finish: %s. Try again, or hatch a sample." % err.left(60))
-	hud.show_toast("Scan failed: %s" % err)
+		scan_screen.set_status_message("The scan did not finish. Try again, or hatch a sample.")
+	if emergence_screen != null and current_ui_screen == SCREEN_EMERGENCE:
+		emergence_screen.show_scan_failure(err)
+	else:
+		hud.show_toast("The scan did not finish. %s" % err)
 
 
 func build_prism_specimen_blueprint() -> Dictionary:

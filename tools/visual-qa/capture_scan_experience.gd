@@ -22,6 +22,8 @@ const SHOT_IDS: Array[String] = [
 	"scan_camera_live",
 	"scan_review",
 	"scan_photo",
+	"wait_stages",
+	"wait_failed",
 ]
 
 const MAIN_SCENE: String = "res://scenes/main.tscn"
@@ -155,6 +157,10 @@ func _dispatch(sid: String) -> bool:
 			return await _shot_scan_camera_live(true)
 		"scan_photo":
 			return await _shot_scan_photo()
+		"wait_stages":
+			return await _shot_wait(false)
+		"wait_failed":
+			return await _shot_wait(true)
 	_notes.append("no builder for '%s'" % sid)
 	return false
 
@@ -206,6 +212,7 @@ func _shot_scan_camera_live(review: bool) -> bool:
 	scan.call("enter_camera_mode", idx)
 	_feeding = true
 	await _settle(1.0)
+	_draw_now()
 	var cam: Node = scan.call("get_camera")
 	if not bool(cam.call("is_live")):
 		_notes.append("the camera node never went live on the synthetic feed (state %d)" % int(cam.call("get_state")))
@@ -232,6 +239,43 @@ func _shot_scan_photo() -> bool:
 	_feed_src.save_png(path)
 	scan.call("load_photo_from_path", path)
 	await _settle(0.8)
+	return true
+
+
+func _emergence() -> Control:
+	return _main.get("emergence_screen") as Control
+
+
+func _sent_photo() -> Texture2D:
+	## The picture exactly as the game would send it: square, 784 px, through the JPEG encoder.
+	var bridge: Node = _main.get("platform_bridge")
+	var jpeg: PackedByteArray = bridge.call("encode_scan_jpeg", _feed_src)
+	var img := Image.new()
+	img.load_jpg_from_buffer(jpeg)
+	return ImageTexture.create_from_image(img)
+
+
+func _stage_log(ids: Array) -> Array:
+	var labels := {
+		"received": "Photo received", "looking": "Looking at your object", "seen": "Object understood",
+		"matching": "Checking the species index", "designing_species": "Designing a brand new species",
+		"building_body": "Building the body", "saving": "Saving your creature",
+	}
+	var out: Array = []
+	for i in range(ids.size()):
+		out.append({"id": ids[i], "label": labels.get(ids[i], ids[i]), "at_ms": i * 900})
+	return out
+
+
+func _shot_wait(failed: bool) -> bool:
+	_stop_feeding()
+	var em := _emergence()
+	em.call("begin_scan", _sent_photo())
+	_main.call("set_ui_screen", "EMERGENCE", false)
+	em.call("apply_scan_progress", {"status": "running", "stages": _stage_log(["received", "looking", "seen", "matching", "designing_species"])})
+	if failed:
+		em.call("show_scan_failure", "Lost contact with the server while it was making your creature. Check the connection and try again.")
+	await _settle(1.2)
 	return true
 
 
@@ -358,8 +402,16 @@ func _apply_resolution(sz: Vector2i) -> void:
 		_main.call("_sync_screen_flow_size")
 
 
+func _draw_now() -> void:
+	## Draws every viewport right now. The engine skips drawing while the game window is hidden
+	## behind other windows, and a capture must not depend on what the person at the Mac is doing.
+	RenderingServer.force_draw(false)
+	RenderingServer.force_draw(false)
+
+
 func _save(job: Dictionary) -> void:
-	await RenderingServer.frame_post_draw
+	await process_frame
+	_draw_now()
 	var res: Vector2i = job["res"]
 	var img := root.get_texture().get_image()
 	if img == null or img.is_empty():

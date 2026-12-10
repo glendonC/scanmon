@@ -13,18 +13,41 @@ signal capture_rejected(reason: String)
 signal gateway_scan_completed(response_dict: Dictionary)
 signal gateway_enrichment_received(species_id: String, enrichment: Dictionary)
 signal gateway_scan_failed(error_message: String)
+## Every report from the server while it works on a scan: {status, stage, stages, seen, elapsed_ms}.
+signal scan_progress(job: Dictionary)
+## Once per scan: the facts the server read off the photo (object, materials, colours, traits).
+signal scan_seen(seen: Dictionary)
 
 const DEFAULT_GATEWAY_URL: String = "http://127.0.0.1:8787/v1/scans"
 const MAX_UPLOAD_BYTES: int = 262144
 const TARGET_CAPTURE_DIM: int = 784
 const JPEG_QUALITY_LADDER: Array[float] = [0.86, 0.78, 0.68, 0.58, 0.46, 0.34, 0.22]
+## A first discovery takes about 47 s on the server. A scan is sent as a job that answers at once
+## and is then polled; the long send limit covers a server that still answers in one reply.
+const SUBMIT_TIMEOUT_S: float = 90.0
+const POLL_INTERVAL_S: float = 0.4
+const POLL_TIMEOUT_S: float = 8.0
+const SCAN_DEADLINE_S: float = 180.0
+const MAX_POLL_FAILURES: int = 6
 
 var gateway_url: String = DEFAULT_GATEWAY_URL
 var player_id: String = "player_local_dev"
 var bearer_token: String = ""
 var last_enrichment: Dictionary = {}
 
+## Off in tests that feed server replies by hand instead of over the network.
+var auto_poll: bool = true
+
 var _http: HTTPRequest = null
+var _poll_http: HTTPRequest = null
+var _poll_timer: Timer = null
+var _scan_in_flight: bool = false
+var _job_id: String = ""
+var _job_poll_url: String = ""
+var _scan_started_msec: int = 0
+var _poll_failures: int = 0
+var _seen_emitted: bool = false
+var _last_job: Dictionary = {}
 var _ios_plugin: Object = null
 var _ios_camera_started: bool = false
 
@@ -42,9 +65,21 @@ func _ready() -> void:
 
 	_http = HTTPRequest.new()
 	_http.name = "GatewayHTTPRequest"
-	_http.timeout = 22.0
+	_http.timeout = SUBMIT_TIMEOUT_S
 	_http.request_completed.connect(_on_gateway_request_completed)
 	add_child(_http)
+
+	_poll_http = HTTPRequest.new()
+	_poll_http.name = "ScanJobPollRequest"
+	_poll_http.timeout = POLL_TIMEOUT_S
+	_poll_http.request_completed.connect(_on_poll_completed)
+	add_child(_poll_http)
+	_poll_timer = Timer.new()
+	_poll_timer.name = "ScanJobPollTimer"
+	_poll_timer.wait_time = POLL_INTERVAL_S
+	_poll_timer.one_shot = false
+	_poll_timer.timeout.connect(_on_poll_timer)
+	add_child(_poll_timer)
 
 	if Engine.has_singleton("ScanmonCaptureBridge"):
 		_ios_plugin = Engine.get_singleton("ScanmonCaptureBridge")
@@ -164,12 +199,15 @@ func scan_via_local_gateway(
 	sensor_depth_available: bool = false,
 	endpoint_url: String = ""
 ) -> Error:
+	## Sends one photo to the scan server as a job. Progress arrives on `scan_progress` and
+	## `scan_seen`; the scan always ends with `gateway_scan_completed` or `gateway_scan_failed`.
 	if _http == null:
-		gateway_scan_failed.emit("PlatformBridge HTTPRequest not initialized")
+		gateway_scan_failed.emit("The game is not ready to send a scan yet.")
 		return ERR_UNCONFIGURED
 	if jpeg_bytes.is_empty() or jpeg_bytes.size() > MAX_UPLOAD_BYTES:
-		gateway_scan_failed.emit("JPEG payload must be 1..%d bytes" % MAX_UPLOAD_BYTES)
+		gateway_scan_failed.emit("The photo must be smaller than %d KB." % int(MAX_UPLOAD_BYTES / 1024.0))
 		return ERR_INVALID_PARAMETER
+	cancel_scan()
 
 	var url: String = gateway_url if endpoint_url.is_empty() else endpoint_url
 	var headers := PackedStringArray([
@@ -178,34 +216,64 @@ func scan_via_local_gateway(
 		"x-scale-cm-hint: %.2f" % scale_cm_hint,
 		"x-sensor-depth-available: %s" % ("true" if sensor_depth_available else "false"),
 		"x-m1-rig-compat: true",
+		"x-scan-job: true",
 	])
 	if not bearer_token.is_empty():
 		headers.append("Authorization: Bearer %s" % bearer_token)
 
+	_scan_in_flight = true
+	_scan_started_msec = Time.get_ticks_msec()
+	_job_poll_url = url.trim_suffix("/") + "/jobs/"
 	var err: Error = _http.request_raw(url, headers, HTTPClient.METHOD_POST, jpeg_bytes)
 	if err != OK:
-		gateway_scan_failed.emit("Failed to dispatch HTTP scan request (err=%d)" % err)
+		_fail_scan("The photo could not be sent (error %d). Check the server address." % err)
 	return err
 
 
-func _on_gateway_request_completed(
-	result: int,
-	response_code: int,
-	_headers: PackedStringArray,
-	body: PackedByteArray
-) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS:
-		gateway_scan_failed.emit("Gateway unreachable (HTTPRequest result=%d)" % result)
-		return
-	var text := body.get_string_from_utf8()
-	var parsed: Variant = JSON.parse_string(text)
-	if response_code < 200 or response_code >= 300:
-		gateway_scan_failed.emit("Gateway HTTP %d: %s" % [response_code, text.left(140)])
-		return
-	if typeof(parsed) != TYPE_DICTIONARY:
-		gateway_scan_failed.emit("Gateway returned non-JSON payload")
-		return
-	var resp_dict := parsed as Dictionary
+func is_scan_in_flight() -> bool:
+	return _scan_in_flight
+
+
+func get_scan_elapsed_s() -> float:
+	return float(Time.get_ticks_msec() - _scan_started_msec) / 1000.0 if _scan_in_flight else 0.0
+
+
+func get_last_scan_job() -> Dictionary:
+	return _last_job
+
+
+func cancel_scan() -> void:
+	## Stops waiting for the scan in flight. The server finishes it on its own; no signal follows.
+	if _http != null and _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		_http.cancel_request()
+	_stop_polling()
+	_scan_in_flight = false
+	_last_job = {}
+
+
+func _stop_polling() -> void:
+	if _poll_timer != null:
+		_poll_timer.stop()
+	if _poll_http != null and _poll_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		_poll_http.cancel_request()
+	_job_id = ""
+	_poll_failures = 0
+	_seen_emitted = false
+
+
+func _fail_scan(message: String) -> void:
+	_stop_polling()
+	_scan_in_flight = false
+	gateway_scan_failed.emit(message)
+
+
+func _complete_scan(resp_dict: Dictionary) -> void:
+	var seen: Variant = resp_dict.get("seen", null)
+	if typeof(seen) == TYPE_DICTIONARY and not _seen_emitted:
+		_seen_emitted = true
+		scan_seen.emit(seen as Dictionary)
+	_stop_polling()
+	_scan_in_flight = false
 	var enr: Variant = resp_dict.get("enrichment", null)
 	if typeof(enr) == TYPE_DICTIONARY:
 		last_enrichment = enr as Dictionary
@@ -214,6 +282,145 @@ func _on_gateway_request_completed(
 	else:
 		last_enrichment = {}
 	gateway_scan_completed.emit(resp_dict)
+
+
+func _on_gateway_request_completed(
+	result: int,
+	response_code: int,
+	_headers: PackedStringArray,
+	body: PackedByteArray
+) -> void:
+	if not _scan_in_flight:
+		return
+	if result != HTTPRequest.RESULT_SUCCESS:
+		_fail_scan(describe_scan_failure(0, result))
+		return
+	var text := body.get_string_from_utf8()
+	var parsed: Variant = JSON.parse_string(text)
+	if response_code < 200 or response_code >= 300:
+		var detail: Variant = (parsed as Dictionary).get("detail", text) if typeof(parsed) == TYPE_DICTIONARY else text
+		_fail_scan(describe_scan_failure(response_code, detail))
+		return
+	if typeof(parsed) != TYPE_DICTIONARY:
+		_fail_scan("The server sent an answer the game could not read.")
+		return
+	var resp_dict := parsed as Dictionary
+	if response_code == 202 and resp_dict.has("job_id"):
+		_job_id = String(resp_dict["job_id"])
+		_job_poll_url += _job_id
+		_poll_failures = 0
+		_apply_job_update(resp_dict)
+		if _scan_in_flight and auto_poll and _poll_timer != null:
+			_poll_timer.start(POLL_INTERVAL_S)
+		return
+	# A server without scan jobs answers with the finished creature in one reply.
+	_complete_scan(resp_dict)
+
+
+func _on_poll_timer() -> void:
+	if _job_id.is_empty():
+		_poll_timer.stop()
+		return
+	if _check_scan_deadline():
+		return
+	if _poll_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		return
+	var headers := PackedStringArray(["x-player-id: %s" % player_id])
+	if not bearer_token.is_empty():
+		headers.append("Authorization: Bearer %s" % bearer_token)
+	if _poll_http.request(_job_poll_url, headers, HTTPClient.METHOD_GET) != OK:
+		_note_poll_failure()
+
+
+func _check_scan_deadline() -> bool:
+	## True when the scan ran out of time and was failed.
+	if not _scan_in_flight:
+		return false
+	if float(Time.get_ticks_msec() - _scan_started_msec) / 1000.0 <= SCAN_DEADLINE_S:
+		return false
+	_fail_scan("The server took longer than %d minutes. Your creature may still be made: try the same photo again." % int(SCAN_DEADLINE_S / 60.0))
+	return true
+
+
+func _note_poll_failure() -> void:
+	_poll_failures += 1
+	if _poll_failures >= MAX_POLL_FAILURES:
+		_fail_scan("Lost contact with the server while it was making your creature. Check the connection and try again.")
+
+
+func _on_poll_completed(
+	result: int,
+	response_code: int,
+	_headers: PackedStringArray,
+	body: PackedByteArray
+) -> void:
+	if _job_id.is_empty() or not _scan_in_flight:
+		return
+	if result != HTTPRequest.RESULT_SUCCESS or response_code >= 500:
+		_note_poll_failure()
+		return
+	if response_code == 404:
+		_fail_scan("The server lost track of this scan. It may have restarted. Try again.")
+		return
+	if response_code == 401 or response_code == 403:
+		_fail_scan(describe_scan_failure(response_code, ""))
+		return
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if response_code != 200 or typeof(parsed) != TYPE_DICTIONARY:
+		_note_poll_failure()
+		return
+	_poll_failures = 0
+	_apply_job_update(parsed as Dictionary)
+	_check_scan_deadline()
+
+
+func _apply_job_update(job: Dictionary) -> void:
+	_last_job = job
+	scan_progress.emit(job)
+	var seen: Variant = job.get("seen", null)
+	if typeof(seen) == TYPE_DICTIONARY and not _seen_emitted:
+		_seen_emitted = true
+		scan_seen.emit(seen as Dictionary)
+	match String(job.get("status", "running")):
+		"done":
+			var res: Variant = job.get("result", null)
+			if typeof(res) == TYPE_DICTIONARY:
+				_complete_scan(res as Dictionary)
+			else:
+				_fail_scan("The server finished the scan but sent no creature.")
+		"failed":
+			var err: Variant = job.get("error", null)
+			if typeof(err) == TYPE_DICTIONARY:
+				_fail_scan(describe_scan_failure(int((err as Dictionary).get("status_code", 500)), (err as Dictionary).get("detail", "")))
+			else:
+				_fail_scan(describe_scan_failure(500, ""))
+
+
+static func describe_scan_failure(status_code: int, detail: Variant) -> String:
+	## One plain sentence for the player. status_code 0 means the server could not be reached.
+	var text: String = str(detail).to_lower() if typeof(detail) != TYPE_DICTIONARY else ""
+	match status_code:
+		0:
+			return "Cannot reach the scan server. Check that it is running and that you joined it."
+		401, 403:
+			return "The server did not accept this game. Join the server again."
+		413:
+			return "The photo is too large for the server."
+		422:
+			if typeof(detail) == TYPE_DICTIONARY and String((detail as Dictionary).get("error", "")) == "scan_rejected_policy":
+				return "This photo cannot be scanned. People and well known characters are not allowed. Try an everyday object."
+			return "The server could not read this photo. Take it again."
+		429:
+			return "You reached the limit of new scans for today. Objects you already scanned still work."
+		502:
+			return "The creature model gave an answer the server could not use. Try again."
+		503:
+			if text.contains("spend") or text.contains("budget"):
+				return "The server reached its spending limit for today."
+			return "The creature model is busy. Try again in a moment."
+		500:
+			return "The server hit an error while making this creature. Try again."
+	return "The server answered with error %d. Try again." % status_code
 
 
 func _build_synthetic_784_card_image() -> Image:

@@ -1,10 +1,14 @@
 # ui-system: unified
 class_name EmergenceScreen
 extends Control
-## Screen 2 of the scan flow: the emergence reveal.
+## Screen 2 of the scan flow: the wait for the server, then the emergence reveal.
 ##
-## The new creature materializes on the same full-bleed 3D stage the scan studio uses and is the
-## star of the frame. Chrome is the shared flow header (step 2 active) and one plate under the
+## While the server works, the photo that was sent stays where the camera showed it and a docked
+## panel lists the stages the server has really entered, with the seconds counting. A scan that
+## fails says why and offers to try again. Nothing here runs on a pretend timer.
+##
+## Then the new creature materializes on the same full-bleed 3D stage the scan studio uses and is
+## the star of the frame. Chrome is the shared flow header (step 2 active) and one plate under the
 ## creature with its name, origin, material, pigments, the progress bar and the two actions. The
 ## meet action unlocks only when the creature is ready.
 
@@ -16,10 +20,56 @@ const RigDriver = preload("res://creatures/creature_rig_driver.gd")
 
 signal reveal_specimen_pressed(blueprint: Dictionary)
 signal rescan_pressed
+## The player asked to send the same photo again after a failed scan.
+signal retry_scan_pressed
+
+enum Phase { IDLE, WAITING, FAILED, REVEAL }
 
 const EMERGENCE_DURATION_S: float = 3.2
 const READY_AT: float = 0.92
 const INFO_W: float = 480.0
+
+
+class StageList extends Control:
+	## The stages of a scan, one row each: finished rows carry a check, the row the server is on
+	## carries the signal square and the seconds so far, a failed row carries the alert glyph.
+	const ROW_H: float = 28.0
+	var rows: Array[Dictionary] = []
+	var elapsed_text: String = ""
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_rows(next: Array[Dictionary]) -> void:
+		rows = next
+		custom_minimum_size = Vector2(0.0, ROW_H * float(maxi(1, rows.size())))
+		queue_redraw()
+
+	func set_elapsed_text(text: String) -> void:
+		if text != elapsed_text:
+			elapsed_text = text
+			queue_redraw()
+
+	func _draw() -> void:
+		for i in range(rows.size()):
+			var row: Dictionary = rows[i]
+			var y: float = ROW_H * float(i)
+			var state: String = String(row.get("state", "done"))
+			var mark := Rect2(0.0, y + (ROW_H - 16.0) * 0.5, 16.0, 16.0)
+			var ink: Color = DS.INK_2
+			match state:
+				"current":
+					DS.draw_pip(self, mark.get_center(), 8.0, DS.SIGNAL)
+					ink = DS.INK
+				"failed":
+					DS.draw_glyph(self, "alert", mark, DS.SEM_DANGER_TEXT)
+					ink = DS.INK
+				_:
+					DS.draw_glyph(self, "check", mark, DS.INK_2)
+			var num_w: float = 64.0 if state == "current" and not elapsed_text.is_empty() else 0.0
+			DS.draw_text(self, Rect2(28.0, y, size.x - 28.0 - num_w, ROW_H), String(row.get("label", "")), DS.Type.BODY, ink)
+			if num_w > 0.0:
+				DS.draw_text(self, Rect2(size.x - num_w, y, num_w, ROW_H), elapsed_text, DS.Type.NUM, DS.INK_2, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 class ProgressRail extends Control:
@@ -38,6 +88,19 @@ class ProgressRail extends Control:
 	func _draw() -> void:
 		DS.draw_bar(self, Rect2(Vector2.ZERO, size), ratio, DS.INK)
 
+
+var _phase: int = Phase.IDLE
+var _wait_started_msec: int = 0
+var _wait_rows: Array[Dictionary] = []
+var _wait_panel: PanelContainer = null
+var _wait_caption: Label = null
+var _stage_list: StageList = null
+var _wait_note: Label = null
+var _btn_retry: DS.DSButton = null
+var _btn_back: DS.DSButton = null
+var _wait_timer: Timer = null
+var _photo_region: Control = null
+var _photo_overlay: ScanScreenCls.StageOverlay = null
 
 var _blueprint: Dictionary = {}
 var _discovery_meta: Dictionary = {}
@@ -76,8 +139,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
+	_build_wait_ui()
+	set_process(false)
 	visibility_changed.connect(_sync_active_state)
 	_sync_active_state()
+	_sync_phase_ui()
 
 
 func _notification(what: int) -> void:
@@ -98,19 +164,136 @@ func _sync_active_state() -> void:
 
 
 # =============================================================================
-# Public API
+# Public API: waiting for the server
+# =============================================================================
+func begin_scan(photo: Texture2D) -> void:
+	## The photo has just been sent. Shows it and starts the list of server stages.
+	_phase = Phase.WAITING
+	_auto_running = false
+	set_process(false)
+	_free_driver()
+	_blueprint = {}
+	_wait_started_msec = Time.get_ticks_msec()
+	_wait_rows = [{"id": "sent", "label": "Photo sent", "state": "current"}]
+	if _photo_overlay != null:
+		_photo_overlay.picture_kind = 2
+		_photo_overlay.picture_texture = photo
+		_photo_overlay.picture_mirrored = false
+		_photo_overlay.tag_text = "YOUR PHOTO"
+		_photo_overlay.caption_text = ""
+		_photo_overlay.queue_redraw()
+	if _header != null:
+		_header.set_title("Making your creature", "Optical scan")
+	if _steps != null:
+		_steps.set_progress(1, 0.0)
+	if _wait_note != null:
+		_wait_note.text = "The server reports each step as it starts it."
+	if _wait_timer != null:
+		_wait_timer.start()
+	_sync_wait_rows()
+	_sync_phase_ui()
+
+
+func apply_scan_progress(job: Dictionary) -> void:
+	## One report from the server. Its stage log becomes the list, in the server's own words.
+	if _phase != Phase.WAITING:
+		return
+	var rows: Array[Dictionary] = [{"id": "sent", "label": "Photo sent", "state": "done"}]
+	var stages: Variant = job.get("stages", [])
+	if typeof(stages) == TYPE_ARRAY:
+		for st in (stages as Array):
+			if typeof(st) != TYPE_DICTIONARY:
+				continue
+			var sid: String = String((st as Dictionary).get("id", ""))
+			if sid.is_empty() or sid == "done":
+				continue
+			rows.append({"id": sid, "label": String((st as Dictionary).get("label", sid.capitalize())), "state": "done"})
+	if String(job.get("status", "running")) == "running":
+		rows[rows.size() - 1]["state"] = "current"
+	_wait_rows = rows
+	if _wait_note != null:
+		_wait_note.text = wait_note_for_stage(String(rows[rows.size() - 1]["id"]))
+	_sync_wait_rows()
+
+
+func show_scan_failure(message: String) -> void:
+	## The scan ended without a creature. Says why, keeps the photo, offers to send it again.
+	_phase = Phase.FAILED
+	_auto_running = false
+	set_process(false)
+	if _wait_timer != null:
+		_wait_timer.stop()
+	if _wait_rows.is_empty():
+		_wait_rows = [{"id": "sent", "label": "Photo sent", "state": "failed"}]
+	else:
+		_wait_rows[_wait_rows.size() - 1]["state"] = "failed"
+	if _header != null:
+		_header.set_title("The scan did not finish", "Optical scan")
+	if _wait_note != null:
+		_wait_note.text = message
+	_sync_wait_rows()
+	_sync_phase_ui()
+
+
+func get_phase() -> int:
+	return _phase
+
+
+func get_wait_rows() -> Array[Dictionary]:
+	return _wait_rows.duplicate(true)
+
+
+func get_wait_note() -> String:
+	return _wait_note.text if _wait_note != null else ""
+
+
+func get_wait_elapsed_s() -> float:
+	return float(Time.get_ticks_msec() - _wait_started_msec) / 1000.0 if _phase == Phase.WAITING else 0.0
+
+
+static func wait_note_for_stage(stage_id: String) -> String:
+	## What the player can expect at this stage. Only said for stages the server reported.
+	match stage_id:
+		"looking":
+			return "The server is studying your photo. This takes a few seconds."
+		"seen", "matching":
+			return "It knows what the object is and is looking for its species."
+		"designing_species":
+			return "Nobody has scanned anything like this. A new species takes about half a minute to design."
+		"building_body":
+			return "The species is designed. Its body is being built."
+		"saving":
+			return "Almost there."
+		"recognised":
+			return "You have scanned this object before. Your creature is coming back."
+		_:
+			return "The server reports each step as it starts it."
+
+
+# =============================================================================
+# Public API: the reveal
 # =============================================================================
 func start_emergence(bp: Dictionary, auto_advance: bool = true, discovery_meta: Dictionary = {}) -> void:
+	_phase = Phase.REVEAL
+	if _wait_timer != null:
+		_wait_timer.stop()
 	_blueprint = bp
 	_discovery_meta = discovery_meta.duplicate()
 	_apply_blueprint_visuals(bp)
 	_progress = 0.0
 	_completed_emitted = false
 	_auto_running = auto_advance
+	set_process(auto_advance)
+	_sync_phase_ui()
 	_sync_progress_ui()
 
 
 func set_preview_state(bp: Dictionary, progress: float, _shader_time: float = 1.65, discovery_meta: Dictionary = {}) -> void:
+	_phase = Phase.REVEAL
+	if _wait_timer != null:
+		_wait_timer.stop()
+	set_process(false)
+	_sync_phase_ui()
 	_blueprint = bp
 	_discovery_meta = discovery_meta.duplicate()
 	_apply_blueprint_visuals(bp)
@@ -227,6 +410,7 @@ func _process(delta: float) -> void:
 	if _progress >= 1.0 and not _completed_emitted:
 		_completed_emitted = true
 		_auto_running = false
+		set_process(false)
 		reveal_specimen_pressed.emit(_blueprint)
 
 
@@ -255,6 +439,110 @@ func _sync_progress_ui() -> void:
 		_driver.scale = Vector3.ONE * lerpf(0.35, 1.0, k)
 	if _sub_container != null:
 		_sub_container.modulate.a = lerpf(0.25, 1.0, smoothstep(0.0, 0.5, _progress))
+
+
+func _sync_phase_ui() -> void:
+	## Which parts are on screen in each phase. The wait panel and the info plate never share it.
+	var waiting: bool = _phase == Phase.WAITING or _phase == Phase.FAILED
+	if _wait_panel != null:
+		_wait_panel.visible = waiting
+	if _photo_region != null:
+		_photo_region.visible = waiting
+	if _info_plate != null:
+		_info_plate.visible = not waiting
+	if _btn_retry != null:
+		_btn_retry.visible = _phase == Phase.FAILED
+	if _wait_caption != null:
+		_wait_caption.text = "WHAT HAPPENED" if _phase == Phase.FAILED else "WHAT THE SERVER IS DOING"
+	if _sub_container != null and waiting:
+		_sub_container.modulate.a = 1.0
+
+
+func _sync_wait_rows() -> void:
+	if _stage_list == null:
+		return
+	_stage_list.set_rows(_wait_rows)
+	_on_wait_tick()
+
+
+func _on_wait_tick() -> void:
+	if _stage_list != null:
+		_stage_list.set_elapsed_text("%d s" % int(get_wait_elapsed_s()) if _phase == Phase.WAITING else "")
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not (event is InputEventKey):
+		return
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return
+	if (key.keycode == KEY_SPACE or key.keycode == KEY_ENTER) and _phase == Phase.FAILED:
+		get_viewport().set_input_as_handled()
+		retry_scan_pressed.emit()
+
+
+func _build_wait_ui() -> void:
+	# The photo, in the same square of the screen the camera showed it in.
+	_photo_region = Control.new()
+	_photo_region.name = "PhotoRegion"
+	_photo_region.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_photo_region.anchor_right = 1.0
+	_photo_region.anchor_bottom = 1.0
+	_photo_region.offset_top = ScanScreenCls.FLOW_TOP
+	_photo_region.offset_right = -(ScanScreenCls.PANEL_W + ScanScreenCls.FLOW_MARGIN)
+	add_child(_photo_region)
+	_photo_overlay = ScanScreenCls.StageOverlay.new()
+	_photo_overlay.name = "PhotoOverlay"
+	_photo_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_photo_region.add_child(_photo_overlay)
+
+	# The docked panel, in the place of the scan screen's panel.
+	_wait_panel = DS.make_panel(DS.SPACE_XL)
+	_wait_panel.name = "ScanWaitPanel"
+	_wait_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_wait_panel.anchor_left = 1.0
+	_wait_panel.anchor_right = 1.0
+	_wait_panel.anchor_bottom = 1.0
+	_wait_panel.offset_left = -(ScanScreenCls.PANEL_W + ScanScreenCls.FLOW_MARGIN)
+	_wait_panel.offset_right = -ScanScreenCls.FLOW_MARGIN
+	_wait_panel.offset_top = ScanScreenCls.FLOW_TOP
+	_wait_panel.offset_bottom = -ScanScreenCls.FLOW_MARGIN
+	add_child(_wait_panel)
+
+	var col := DS.make_col(DS.SPACE_MD)
+	_wait_panel.add_child(col)
+	_wait_caption = DS.make_label("WHAT THE SERVER IS DOING", DS.Type.CAPTION, DS.INK_3)
+	col.add_child(_wait_caption)
+	_stage_list = StageList.new()
+	_stage_list.name = "ScanStageList"
+	col.add_child(_stage_list)
+	col.add_child(DS.make_hairline())
+	_wait_note = DS.make_label("", DS.Type.BODY, DS.INK_2)
+	_wait_note.name = "ScanWaitNote"
+	_wait_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_wait_note)
+
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(spacer)
+
+	_btn_retry = DS.make_button("Try again", DS.DSButton.Kind.PRIMARY, DS.SIGNAL, "SPACE", DS.BTN_H_LG)
+	_btn_retry.name = "RetryScanButton"
+	_btn_retry.visible = false
+	_btn_retry.pressed.connect(func(): retry_scan_pressed.emit())
+	col.add_child(_btn_retry)
+	_btn_back = DS.make_button("Back to scan", DS.DSButton.Kind.SECONDARY, DS.SIGNAL, "", DS.BTN_H)
+	_btn_back.name = "BackToScanButton"
+	_btn_back.pressed.connect(func(): rescan_pressed.emit())
+	col.add_child(_btn_back)
+
+	_wait_timer = Timer.new()
+	_wait_timer.name = "WaitSecondsTimer"
+	_wait_timer.wait_time = 0.5
+	_wait_timer.one_shot = false
+	_wait_timer.timeout.connect(_on_wait_tick)
+	add_child(_wait_timer)
 
 
 func _update_stage_framing() -> void:
@@ -356,6 +644,7 @@ func _build_ui() -> void:
 	_btn_reveal.set_disabled(true)
 	_btn_reveal.pressed.connect(func():
 		_auto_running = false
+		set_process(false)
 		reveal_specimen_pressed.emit(_blueprint)
 	)
 	btn_row.add_child(_btn_reveal)
@@ -363,6 +652,7 @@ func _build_ui() -> void:
 	_btn_rescan.name = "RescanButton"
 	_btn_rescan.pressed.connect(func():
 		_auto_running = false
+		set_process(false)
 		rescan_pressed.emit()
 	)
 	btn_row.add_child(_btn_rescan)

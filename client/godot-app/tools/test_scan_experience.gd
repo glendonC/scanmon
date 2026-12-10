@@ -12,6 +12,7 @@ const DS = preload("res://ui/design_system.gd")
 const BridgeCls = preload("res://platform/platform_bridge.gd")
 const CameraCls = preload("res://platform/laptop_camera.gd")
 const ScanCls = preload("res://ui/scan_screen.gd")
+const EmergeCls = preload("res://ui/emergence_screen.gd")
 
 const RESOLUTIONS: Array[Vector2] = [Vector2(1280.0, 800.0), Vector2(1720.0, 720.0)]
 ## Words the scan screen must not show to a player.
@@ -46,6 +47,9 @@ func _run() -> void:
 	await _test_camera_node()
 	for res in RESOLUTIONS:
 		await _test_scan_screen_camera(res)
+	await _test_scan_job_polling()
+	for res in RESOLUTIONS:
+		await _test_waiting_view(res)
 
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	print("-----------------------------------------------------------------")
@@ -370,6 +374,206 @@ func _test_scan_screen_camera(res: Vector2) -> void:
 	scan.visible = false
 	await _settle(1)
 	_assert(scan.get_camera().get_state() == CameraCls.State.OFF and scan.get_mode() == ScanCls.Mode.SAMPLE, "%s: hiding the screen switches the camera off" % tag)
+
+	_free_host(sv, host)
+	await _settle(2)
+	_assert(_orphans() <= before, "%s: frees with 0 orphans (before %d, after %d)" % [tag, before, _orphans()])
+
+
+# =============================================================================
+# 4. Waiting that cannot fail silently: the polled scan job
+# =============================================================================
+func _json_body(d: Dictionary) -> PackedByteArray:
+	return JSON.stringify(d).to_utf8_buffer()
+
+
+func _job(status: String, stage_ids: Array, extra: Dictionary = {}) -> Dictionary:
+	var stages: Array = []
+	for i in range(stage_ids.size()):
+		stages.append({"id": stage_ids[i], "label": "Stage %s" % stage_ids[i], "at_ms": i * 100})
+	var d: Dictionary = {
+		"job_id": "job_test_1", "status": status, "stage": stage_ids[stage_ids.size() - 1],
+		"stages": stages, "elapsed_ms": stage_ids.size() * 100, "seen": null, "result": null, "error": null,
+	}
+	d.merge(extra, true)
+	return d
+
+
+func _new_bridge(log: Dictionary) -> Node:
+	var bridge: Node = BridgeCls.new()
+	bridge.auto_poll = false
+	root.add_child(bridge)
+	log["progress"] = []
+	log["seen"] = []
+	log["done"] = []
+	log["failed"] = []
+	bridge.scan_progress.connect(func(j: Dictionary): (log["progress"] as Array).append(String(j.get("stage", ""))))
+	bridge.scan_seen.connect(func(sn: Dictionary): (log["seen"] as Array).append(sn))
+	bridge.gateway_scan_completed.connect(func(r: Dictionary): (log["done"] as Array).append(r))
+	bridge.gateway_scan_failed.connect(func(m: String): (log["failed"] as Array).append(m))
+	return bridge
+
+
+func _begin_fake_scan(bridge: Node) -> void:
+	## Puts the bridge in the state it has right after a photo was sent, without the network.
+	bridge.cancel_scan()
+	bridge._scan_in_flight = true
+	bridge._scan_started_msec = Time.get_ticks_msec()
+	bridge._job_poll_url = "http://127.0.0.1:9/v1/scans/jobs/"
+
+
+func _test_scan_job_polling() -> void:
+	print("\n[4] scan job polling")
+	var ok: int = HTTPRequest.RESULT_SUCCESS
+	var seen: Dictionary = {"object_label": "ceramic mug", "traits": [], "materials": [], "palette": []}
+	var result: Dictionary = {"scan_id": "scn_1", "encounter_mode": "NOVEL_HATCH", "first_discovery": true, "blueprint": {"specimen_id": "spc_1", "display_name": "Testmug"}, "seen": seen}
+
+	_assert(BridgeCls.SUBMIT_TIMEOUT_S > 47.0 and BridgeCls.SCAN_DEADLINE_S > 47.0 * 2.0, "the send limit and the whole scan limit are above a 47 s first discovery")
+	_assert(BridgeCls.POLL_INTERVAL_S <= 1.0, "the server is asked at least once a second")
+
+	# 4a. Accepted job, stages, the seen facts once, then the creature.
+	var log: Dictionary = {}
+	var bridge := _new_bridge(log)
+	await _settle(2)
+	_assert(is_equal_approx(bridge.get_node("GatewayHTTPRequest").timeout, BridgeCls.SUBMIT_TIMEOUT_S), "the send request waits %d s" % int(BridgeCls.SUBMIT_TIMEOUT_S))
+	_begin_fake_scan(bridge)
+	bridge._on_gateway_request_completed(ok, 202, PackedStringArray(), _json_body(_job("running", ["received"])))
+	_assert(bridge.is_scan_in_flight() and bridge._job_id == "job_test_1" and bridge._job_poll_url.ends_with("/v1/scans/jobs/job_test_1"), "a 202 reply starts polling that job (%s)" % bridge._job_poll_url)
+	_assert(log["progress"] == ["received"] and (log["done"] as Array).is_empty(), "the first report arrives with the 202 reply")
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("running", ["received", "looking"])))
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("running", ["received", "looking", "seen", "designing_species"], {"seen": seen})))
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("running", ["received", "looking", "seen", "designing_species", "building_body"], {"seen": seen})))
+	_assert(log["progress"] == ["received", "looking", "designing_species", "building_body"], "every report is passed on (%s)" % str(log["progress"]))
+	_assert((log["seen"] as Array).size() == 1 and String(((log["seen"] as Array)[0] as Dictionary)["object_label"]) == "ceramic mug", "the seen facts are passed on exactly once")
+	_assert(bridge.is_scan_in_flight() and (log["done"] as Array).is_empty() and (log["failed"] as Array).is_empty(), "a running job neither completes nor fails")
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("done", ["received", "looking", "seen", "designing_species", "building_body", "saving", "done"], {"seen": seen, "result": result})))
+	_assert((log["done"] as Array).size() == 1 and String((((log["done"] as Array)[0] as Dictionary)["blueprint"] as Dictionary)["display_name"]) == "Testmug", "a finished job hands over the creature once")
+	_assert(not bridge.is_scan_in_flight() and bridge._job_id.is_empty() and (log["failed"] as Array).is_empty(), "polling stops after the creature arrives")
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("done", ["done"], {"result": result})))
+	_assert((log["done"] as Array).size() == 1, "a late reply after the end is ignored")
+
+	# 4b. A server without jobs answers in one reply.
+	_begin_fake_scan(bridge)
+	bridge._on_gateway_request_completed(ok, 200, PackedStringArray(), _json_body(result))
+	_assert((log["done"] as Array).size() == 2 and (log["seen"] as Array).size() == 2 and not bridge.is_scan_in_flight(), "a plain 200 reply completes the scan and still passes the seen facts")
+
+	# 4c. A job that fails on the server says why in plain words.
+	_begin_fake_scan(bridge)
+	bridge._on_gateway_request_completed(ok, 202, PackedStringArray(), _json_body(_job("running", ["received"])))
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("failed", ["received", "looking"], {"error": {"status_code": 422, "detail": {"error": "scan_rejected_policy", "safety_verdict": "reject_human_minor"}}})))
+	_assert((log["failed"] as Array).size() == 1 and String((log["failed"] as Array)[0]).contains("cannot be scanned") and not bridge.is_scan_in_flight(), "a refused photo fails with its reason (%s)" % str(log["failed"]))
+
+	# 4d. Losing the server: a few missed answers are forgiven, then the scan fails out loud.
+	_begin_fake_scan(bridge)
+	bridge._on_gateway_request_completed(ok, 202, PackedStringArray(), _json_body(_job("running", ["received"])))
+	for i in range(BridgeCls.MAX_POLL_FAILURES - 1):
+		bridge._on_poll_completed(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray())
+	_assert(bridge.is_scan_in_flight() and (log["failed"] as Array).size() == 1, "%d missed answers in a row do not end the scan" % (BridgeCls.MAX_POLL_FAILURES - 1))
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("running", ["received", "looking"])))
+	_assert(bridge._poll_failures == 0, "a good answer clears the missed count")
+	for i in range(BridgeCls.MAX_POLL_FAILURES):
+		bridge._on_poll_completed(ok, 503, PackedStringArray(), PackedByteArray())
+	_assert((log["failed"] as Array).size() == 2 and String((log["failed"] as Array)[1]).contains("Lost contact") and not bridge.is_scan_in_flight(), "%d missed answers in a row fail the scan" % BridgeCls.MAX_POLL_FAILURES)
+
+	# 4e. The server forgot the job (restart).
+	_begin_fake_scan(bridge)
+	bridge._on_gateway_request_completed(ok, 202, PackedStringArray(), _json_body(_job("running", ["received"])))
+	bridge._on_poll_completed(ok, 404, PackedStringArray(), _json_body({"detail": "Scan job not found"}))
+	_assert((log["failed"] as Array).size() == 3 and String((log["failed"] as Array)[2]).contains("lost track"), "a forgotten job fails the scan")
+
+	# 4f. The whole scan has a time limit.
+	_begin_fake_scan(bridge)
+	bridge._on_gateway_request_completed(ok, 202, PackedStringArray(), _json_body(_job("running", ["received"])))
+	bridge._scan_started_msec = Time.get_ticks_msec() - int((BridgeCls.SCAN_DEADLINE_S - 5.0) * 1000.0)
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("running", ["received", "looking"])))
+	_assert(bridge.is_scan_in_flight(), "a scan under the time limit keeps going")
+	bridge._scan_started_msec = Time.get_ticks_msec() - int((BridgeCls.SCAN_DEADLINE_S + 1.0) * 1000.0)
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("running", ["received", "looking"])))
+	_assert((log["failed"] as Array).size() == 4 and String((log["failed"] as Array)[3]).contains("longer than") and not bridge.is_scan_in_flight(), "a scan over the time limit fails out loud")
+
+	# 4g. Refusals before any job, an unreachable server, and cancel.
+	_begin_fake_scan(bridge)
+	bridge._on_gateway_request_completed(ok, 429, PackedStringArray(), _json_body({"detail": "Daily novel scan cap reached (12/12)."}))
+	_assert((log["failed"] as Array).size() == 5 and String((log["failed"] as Array)[4]).contains("limit of new scans"), "a 429 reply fails with a plain reason")
+	_begin_fake_scan(bridge)
+	bridge._on_gateway_request_completed(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray())
+	_assert((log["failed"] as Array).size() == 6 and String((log["failed"] as Array)[5]).contains("Cannot reach"), "an unreachable server fails with a plain reason")
+	_begin_fake_scan(bridge)
+	bridge._on_gateway_request_completed(ok, 202, PackedStringArray(), _json_body(_job("running", ["received"])))
+	bridge.cancel_scan()
+	bridge._on_poll_completed(ok, 200, PackedStringArray(), _json_body(_job("done", ["done"], {"result": result})))
+	_assert((log["done"] as Array).size() == 2 and (log["failed"] as Array).size() == 6 and not bridge.is_scan_in_flight(), "after cancel nothing more is reported")
+
+	for code in [0, 401, 413, 422, 429, 500, 502, 503, 418]:
+		var msg: String = BridgeCls.describe_scan_failure(code, "x")
+		var low: String = msg.to_lower()
+		_assert(msg.length() >= 20 and not low.contains("gateway") and not low.contains("http") and not msg.contains(char(0x2014)), "failure %d reads as a plain sentence (%s)" % [code, msg])
+	_assert(BridgeCls.describe_scan_failure(503, "Daily spend kill-switch tripped").contains("spending limit"), "a spent budget is named")
+
+	root.remove_child(bridge)
+	bridge.free()
+
+
+# =============================================================================
+# 5. The waiting view
+# =============================================================================
+func _test_waiting_view(res: Vector2) -> void:
+	var tag := "waiting %dx%d" % [int(res.x), int(res.y)]
+	print("\n[5] ", tag)
+	var before := _orphans()
+	var sv := _make_viewport(res)
+	var host := _make_host(sv, res)
+	var em := EmergeCls.new()
+	host.add_child(em)
+	await _settle(3)
+
+	var retries: Array[int] = [0]
+	var backs: Array[int] = [0]
+	em.retry_scan_pressed.connect(func(): retries[0] += 1)
+	em.rescan_pressed.connect(func(): backs[0] += 1)
+
+	var photo := ImageTexture.create_from_image(_banded_image(784, 784))
+	em.begin_scan(photo)
+	await _settle(2)
+	var panel := _find_named(em, "ScanWaitPanel") as Control
+	var plate := _find_named(em, "EmergenceInfoPlate") as Control
+	var overlay := _find_named(em, "PhotoOverlay") as ScanCls.StageOverlay
+	var retry := _find_named(em, "RetryScanButton") as DS.DSButton
+	var back := _find_named(em, "BackToScanButton") as DS.DSButton
+	_assert(em.get_phase() == EmergeCls.Phase.WAITING and panel != null and panel.is_visible_in_tree(), "%s: sending a photo opens the waiting panel" % tag)
+	_assert(plate != null and not plate.is_visible_in_tree(), "%s: the reveal plate is hidden while waiting" % tag)
+	_assert(overlay != null and overlay.is_visible_in_tree() and overlay.picture_texture == photo and overlay.picture_kind == 2, "%s: the photo that was sent is on screen" % tag)
+	_assert(Rect2(Vector2.ZERO, res).encloses(panel.get_global_rect()) and not panel.get_global_rect().intersects(Rect2(overlay.get_global_position() + overlay.get_crop_rect().position, overlay.get_crop_rect().size)), "%s: the panel is on screen and does not cover the photo" % tag)
+	var rows: Array[Dictionary] = em.get_wait_rows()
+	_assert(rows.size() == 1 and String(rows[0]["id"]) == "sent" and String(rows[0]["state"]) == "current", "%s: before the server answers the only stage is Photo sent" % tag)
+	_assert(retry != null and not retry.is_visible_in_tree() and back != null and back.is_visible_in_tree(), "%s: while waiting only Back to scan is offered" % tag)
+	_assert(em.get("_driver") == null, "%s: no creature is shown before the server made one" % tag)
+
+	em.apply_scan_progress(_job("running", ["received", "looking"]))
+	rows = em.get_wait_rows()
+	_assert(rows.size() == 3 and String(rows[2]["id"]) == "looking" and String(rows[2]["state"]) == "current" and String(rows[1]["state"]) == "done" and String(rows[2]["label"]) == "Stage looking", "%s: the list shows the server's stages in its own words (%s)" % [tag, str(rows)])
+	em.apply_scan_progress(_job("running", ["received", "looking", "seen", "matching", "designing_species"]))
+	rows = em.get_wait_rows()
+	_assert(rows.size() == 6 and String(rows[5]["id"]) == "designing_species" and em.get_wait_note().contains("new species"), "%s: a first discovery says a new species is being designed (%s)" % [tag, em.get_wait_note()])
+	var list := _find_named(em, "ScanStageList") as Control
+	await _settle(2)
+	_assert(list != null and list.size.y >= 6.0 * 28.0 and panel.get_global_rect().encloses(list.get_global_rect()), "%s: six stage rows fit inside the panel" % tag)
+	_assert_plain_words(tag, em)
+
+	em.show_scan_failure("Lost contact with the server while it was making your creature.")
+	await _settle(2)
+	rows = em.get_wait_rows()
+	_assert(em.get_phase() == EmergeCls.Phase.FAILED and String(rows[rows.size() - 1]["state"]) == "failed", "%s: a failed scan marks the stage it stopped at" % tag)
+	_assert(em.get_wait_note().contains("Lost contact") and retry.is_visible_in_tree() and retry.kind == DS.DSButton.Kind.PRIMARY, "%s: the failure is said and Try again is the primary action" % tag)
+	_assert(overlay.picture_texture == photo, "%s: the photo stays on screen after a failure" % tag)
+	retry.pressed.emit()
+	back.pressed.emit()
+	_assert(retries[0] == 1 and backs[0] == 1, "%s: Try again and Back to scan are wired" % tag)
+	em.apply_scan_progress(_job("running", ["received"]))
+	_assert(em.get_phase() == EmergeCls.Phase.FAILED, "%s: a late report does not undo a failure" % tag)
+
+	em.begin_scan(photo)
+	_assert(em.get_phase() == EmergeCls.Phase.WAITING and em.get_wait_rows().size() == 1 and not retry.is_visible_in_tree(), "%s: trying again starts a fresh wait" % tag)
 
 	_free_host(sv, host)
 	await _settle(2)
