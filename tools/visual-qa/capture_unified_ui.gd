@@ -89,8 +89,11 @@ const MAYA_ID: String = "trainer_maya"
 const WATCHDOG_MSEC: int = 75000
 const ZONE_KEYS: Array[String] = ["top_left", "top_center", "bottom_left", "bottom_center", "bottom_right", "world"]
 const MIN_DOCK_LUMI_GAP_PX: float = 24.0
+## Zone keys only the touch layer reports (its city plate sits top right, outside the HUD budget).
+const TOUCH_EXTRA_KEYS: Array[String] = ["top_right"]
 const RAID_CAMERA_TILT_RAD: float = 0.27
-const WELCOME_WHISPER: String = "Press [TAB] anytime for every command, or [M] World Atlas · [C] Scanner · [R] Party."
+# Same copy the game shows on the first PLAY (main_controller.set_ui_screen); keep the two in step.
+const WELCOME_WHISPER: String = "Every command lives here. Map [M], Scanner [C], Party [R]."
 
 var _main: Node = null
 var _cam: Camera3D = null
@@ -316,11 +319,11 @@ func _dispatch_shot(sid: String) -> bool:
 		"trainer_creator":
 			return await _shot_trainer_creator()
 		"play_tokyo":
-			return await _shot_city("tokyo_shibuya", "sunset", "star_charm", Vector3(2.0, 0.05, 8.0), "Welcome to Shibuya! Look for Jihanki Rex & neon curiosity props.", "TAB", "excited")
+			return await _shot_city("tokyo_shibuya", "sunset", "star_charm", Vector3(2.0, 0.05, 8.0), "Welcome to Shibuya. Look for Jihanki Rex.", "TAB", "excited")
 		"play_london":
-			return await _shot_city("london_soho", "twilight", "vinyl_mech", Vector3(2.0, 0.12, 9.0), "Soho rain boosts Electric chains. Press [M] for World Atlas.", "M", "calm")
+			return await _shot_city("london_soho", "twilight", "vinyl_mech", Vector3(2.0, 0.12, 9.0), "Soho rain boosts Electric chains.", "M", "calm")
 		"play_seoul":
-			return await _shot_city("seoul_hongdae", "sunset", "clover_sprite", Vector3(2.0, 0.12, 9.0), "Hongdae busker stage is humming. Press [TAB] for Nav Mode.", "TAB", "proud")
+			return await _shot_city("seoul_hongdae", "sunset", "clover_sprite", Vector3(2.0, 0.12, 9.0), "The Hongdae busker stage is humming.", "TAB", "proud")
 		"touch_controls":
 			return await _shot_touch_controls()
 	_fatal.append("no builder for shot '%s'" % sid)
@@ -672,6 +675,35 @@ func _open_plaza_spot() -> Vector3:
 		if t_clear and p_clear:
 			return c
 	_note("no interact-free plaza spot found, idle shot may show a focus cue")
+	return candidates[0]
+
+
+func _touch_shot_offset(maya: Vector3) -> Vector3:
+	## Player offset from Maya for the touch shot that keeps every other trainer out of the
+	## camera's foreground (behind the player, where the chase camera sits).
+	var candidates: Array[Vector3] = [
+		Vector3(3.2, 0.0, 3.8), Vector3(-3.2, 0.0, 3.8), Vector3(0.0, 0.0, 5.0),
+		Vector3(3.8, 0.0, -3.2), Vector3(-3.8, 0.0, -3.2),
+	]
+	var t := _m("npc_trainers")
+	var arr: Array = []
+	if t != null and "trainers" in t and t.get("trainers") is Array:
+		arr = t.get("trainers") as Array
+	for off in candidates:
+		var ply := maya + off
+		var back := Vector3(off.x, 0.0, off.z).normalized()
+		var clear := true
+		for tr in arr:
+			if not (tr is Dictionary) or String((tr as Dictionary).get("id", "")) == MAYA_ID:
+				continue
+			var p: Vector3 = (tr as Dictionary).get("pos", Vector3(INF, 0.0, INF)) as Vector3
+			for k: float in [0.0, 2.5, 5.0]:
+				var probe: Vector3 = ply + back * k
+				if Vector2(p.x - probe.x, p.z - probe.z).length() < 4.0:
+					clear = false
+		if clear:
+			return off
+	_note("no touch-shot spot keeps other trainers out of the camera foreground")
 	return candidates[0]
 
 
@@ -1080,7 +1112,7 @@ func _shot_city(city_id: String, tod: String, form_id: String, pos: Vector3, whi
 func _shot_touch_controls() -> bool:
 	_enter_play()
 	var maya := _maya_pos()
-	var ply := maya + Vector3(3.2, 0.0, 3.8)
+	var ply := maya + _touch_shot_offset(maya)
 	maya = _freeze_maya(ply)
 	_place_player(ply, _yaw_toward(ply, maya), 1)
 	var touch := _m("mobile_touch_controls")
@@ -1161,29 +1193,89 @@ func _collect_zone_audit(res: Vector2i) -> Dictionary:
 	var zones: Dictionary = {}
 	var violations: Array = []
 	var screen := Rect2(Vector2.ZERO, Vector2(res))
-	for key in ZONE_KEYS:
+	# key -> Array of [Rect2, source]; source is "hud" (the aggregator) or "touch" (read here).
+	var check: Dictionary = {}
+	for key in ZONE_KEYS + TOUCH_EXTRA_KEYS:
 		var list: Array = []
+		var items: Array = []
 		var src: Variant = (raw as Dictionary).get(key, [])
 		if src is Array:
 			for r in (src as Array):
 				if r is Rect2 and (r as Rect2).has_area():
 					var rect := r as Rect2
-					list.append([snappedf(rect.position.x, 0.1), snappedf(rect.position.y, 0.1), snappedf(rect.size.x, 0.1), snappedf(rect.size.y, 0.1)])
+					list.append(_rect_row(rect))
+					items.append([rect, "hud"])
 					if key != "world" and not screen.encloses(rect):
 						violations.append("%s rect %s leaves the %s screen" % [key, str(rect), _res_str(res)])
-		zones[key] = list
+		if ZONE_KEYS.has(key) or not list.is_empty():
+			zones[key] = list
+		check[key] = items
 	for unknown in (raw as Dictionary).keys():
-		if not ZONE_KEYS.has(String(unknown)):
+		if not ZONE_KEYS.has(String(unknown)) and not TOUCH_EXTRA_KEYS.has(String(unknown)):
 			violations.append("unknown zone key '%s'" % String(unknown))
+	# C2 touch layer: the aggregator must merge mobile_touch_controls.get_zone_rects(). The touch
+	# layer is read here too, so a missing merge cannot hide a collision.
+	var touch := _m("mobile_touch_controls")
+	if _is_shown(touch) and _has(touch, "get_zone_rects"):
+		var traw: Variant = touch.call("get_zone_rects")
+		var touch_rows: Array = []
+		var reported: Array[Rect2] = []
+		var unmerged := 0
+		if traw is Dictionary:
+			for tk in (traw as Dictionary).keys():
+				var key := String(tk)
+				var tsrc: Variant = (traw as Dictionary)[tk]
+				if not (tsrc is Array):
+					continue
+				if not check.has(key):
+					violations.append("unknown touch zone key '%s'" % key)
+					check[key] = []
+				for r in (tsrc as Array):
+					if not (r is Rect2) or not (r as Rect2).has_area():
+						continue
+					var trect := r as Rect2
+					reported.append(trect)
+					touch_rows.append([key] + _rect_row(trect))
+					if not screen.encloses(trect):
+						violations.append("touch %s rect %s leaves the %s screen" % [key, str(trect), _res_str(res)])
+					var merged := false
+					for it in (check[key] as Array):
+						if (it[0] as Rect2).is_equal_approx(trect):
+							it[1] = "touch"
+							merged = true
+					if not merged:
+						unmerged += 1
+						(check[key] as Array).append([trect, "touch"])
+		zones["touch"] = touch_rows
+		if unmerged > 0:
+			violations.append("get_play_hud_zone_rects() leaves out %d touch-layer rect(s) (C2 touch layer: hud merges them)" % unmerged)
+		for miss in _unreported_touch_controls(touch, reported):
+			violations.append("touch control %s is visible but not in get_zone_rects()" % miss)
+	var keys: Array = check.keys()
 	# No rect in one zone may intersect a rect in another.
-	for i in range(ZONE_KEYS.size()):
-		for j in range(i + 1, ZONE_KEYS.size()):
-			for a in (zones[ZONE_KEYS[i]] as Array):
-				for b in (zones[ZONE_KEYS[j]] as Array):
-					var ra := Rect2(a[0], a[1], a[2], a[3])
-					var rb := Rect2(b[0], b[1], b[2], b[3])
+	for i in range(keys.size()):
+		for j in range(i + 1, keys.size()):
+			for a in (check[keys[i]] as Array):
+				for b in (check[keys[j]] as Array):
+					var ra := a[0] as Rect2
+					var rb := b[0] as Rect2
 					if ra.intersects(rb):
-						violations.append("%s %s overlaps %s %s" % [ZONE_KEYS[i], str(ra), ZONE_KEYS[j], str(rb)])
+						violations.append("%s %s overlaps %s %s" % [keys[i], str(ra), keys[j], str(rb)])
+	# Inside one zone, widgets may nest but not collide; a touch control and a HUD widget never
+	# share pixels. World markers stack by design of the marker pass and are graded by eye.
+	for key in keys:
+		if key == "world":
+			continue
+		var items2: Array = check[key]
+		for i in range(items2.size()):
+			for j in range(i + 1, items2.size()):
+				var ra3 := items2[i][0] as Rect2
+				var rb3 := items2[j][0] as Rect2
+				if not ra3.intersects(rb3):
+					continue
+				var mixed: bool = String(items2[i][1]) != String(items2[j][1])
+				if mixed or not (ra3.encloses(rb3) or rb3.encloses(ra3)):
+					violations.append("%s %s %s overlaps %s %s in the same zone" % [key, items2[i][1], str(ra3), items2[j][1], str(rb3)])
 	# Bottom-right (Lumi plus prompt) keeps at least 24 px from the action dock.
 	for a in (zones["bottom_center"] as Array):
 		for b in (zones["bottom_right"] as Array):
@@ -1193,6 +1285,36 @@ func _collect_zone_audit(res: Vector2i) -> Dictionary:
 				var gap := maxf(maxf(rb2.position.x - ra2.end.x, ra2.position.x - rb2.end.x), maxf(rb2.position.y - ra2.end.y, ra2.position.y - rb2.end.y))
 				violations.append("dock to bottom_right gap is %.1f px (law: at least %d)" % [gap, int(MIN_DOCK_LUMI_GAP_PX)])
 	return {"available": true, "zones": zones, "violations": violations}
+
+
+func _rect_row(rect: Rect2) -> Array:
+	return [snappedf(rect.position.x, 0.1), snappedf(rect.position.y, 0.1), snappedf(rect.size.x, 0.1), snappedf(rect.size.y, 0.1)]
+
+
+func _unreported_touch_controls(touch: Node, reported: Array[Rect2]) -> Array[String]:
+	## Visible touch buttons and sticks whose rect no reported touch rect encloses.
+	var out: Array[String] = []
+	var stack: Array[Node] = [touch]
+	while not stack.is_empty() and out.size() < 6:
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n == touch or not (n is Control) or not (n as Control).is_visible_in_tree():
+			continue
+		var lname := String(n.name).to_lower()
+		if not (n is BaseButton or lname.contains("stick") or lname.contains("thumb")):
+			continue
+		var r := (n as Control).get_global_rect()
+		if not r.has_area():
+			continue
+		var covered := false
+		for rep in reported:
+			if rep.grow(1.0).encloses(r):
+				covered = true
+				break
+		if not covered:
+			out.append("%s %s" % [String(n.name), str(r)])
+	return out
 
 
 func _record(job: Dictionary, status: String, path: String, reason: String, zones: Dictionary = {}) -> void:

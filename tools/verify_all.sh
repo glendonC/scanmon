@@ -168,6 +168,14 @@ echo "=========================================="
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_gameplay_depth_courts_pvp.gd
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_rarity_evolution_tree_dock.gd
 /opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/bench_crowd_real.gd | grep -E "Scanmon Real|Godot:|Agents=|Real SceneTree"
+# Unified UI system: design system, Play HUD zones, dialogue focus, screens
+/opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_ui_unified_system.gd
+/opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_play_hud_unified.gd
+/opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_dialogue_focus_camera.gd
+/opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_screens_flow_unified.gd
+/opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_screens_map_unified.gd
+/opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_screens_social_unified.gd
+/opt/homebrew/bin/godot --headless --path client/godot-app --script res://tools/test_screens_studio_unified.gd
 
 echo ""
 echo "=========================================="
