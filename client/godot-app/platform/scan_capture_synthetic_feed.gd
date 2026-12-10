@@ -31,6 +31,14 @@ var scene: int = Scene.EMPTY
 var rest: Vector2 = Vector2(0.50, 0.50)
 ## Side to side shake of a hand held object while it rests, in frame pixels. 0 is a tripod.
 var tremor_px: float = 0.0
+## What a real sensor adds, applied to the probe only (`get_probe_bytes()`), all off at 0:
+## random noise per cell in levels of 255, auto exposure wandering by this share (a slow swing
+## and a step every few seconds), mains flicker bands by this share, and white balance
+## wandering between warm and cool by this share.
+var noise_levels: float = 0.0
+var exposure_drift: float = 0.0
+var flicker: float = 0.0
+var tint_drift: float = 0.0
 
 var _pos: Vector2 = Vector2(0.50, OFFSCREEN_Y)
 var _t: float = 0.0
@@ -48,10 +56,12 @@ static var _obj_low_dark: Image = null
 var _frame: Image = null
 var _low: Image = null
 var _tex: ImageTexture = null
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _init() -> void:
 	_build_art()
+	_rng.seed = 20261210
 	_pos = Vector2(rest.x, OFFSCREEN_Y)
 	_frame = Image.create(DIM, DIM, false, Image.FORMAT_RGBA8)
 	_low = Image.create(LOW_DIM, LOW_DIM, false, Image.FORMAT_RGBA8)
@@ -106,7 +116,24 @@ func get_probe_bytes() -> PackedByteArray:
 	var small: Image = _low.duplicate() as Image
 	small.shrink_x2()
 	small.shrink_x2()
-	return small.get_data()
+	var out: PackedByteArray = small.get_data()
+	if noise_levels > 0.0 or exposure_drift > 0.0 or flicker > 0.0 or tint_drift > 0.0:
+		_trouble(out)
+	return out
+
+
+func _trouble(bytes: PackedByteArray) -> void:
+	## Sensor trouble on the probe: see `noise_levels`, `exposure_drift`, `flicker`, `tint_drift`.
+	var step: float = 1.0 if int(_t / 3.5) % 2 == 0 else -1.0
+	var gain: float = 1.0 + exposure_drift * (0.6 * sin(_t * TAU / 5.0) + 0.4 * step)
+	var warm: float = tint_drift * sin(_t * TAU / 7.0)
+	for y in range(PROBE_DIM):
+		var band: float = 1.0 + flicker * sin((float(y) / float(PROBE_DIM)) * TAU * 3.0 + _t * 11.0)
+		for x in range(PROBE_DIM):
+			var o: int = (y * PROBE_DIM + x) * 4
+			bytes[o] = clampi(roundi(float(bytes[o]) * gain * band * (1.0 + warm) + _rng.randf_range(-noise_levels, noise_levels)), 0, 255)
+			bytes[o + 1] = clampi(roundi(float(bytes[o + 1]) * gain * band + _rng.randf_range(-noise_levels, noise_levels)), 0, 255)
+			bytes[o + 2] = clampi(roundi(float(bytes[o + 2]) * gain * band * (1.0 - warm) + _rng.randf_range(-noise_levels, noise_levels)), 0, 255)
 
 
 func get_object_rect() -> Rect2:

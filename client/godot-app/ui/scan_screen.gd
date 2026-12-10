@@ -56,6 +56,7 @@ const STAGE_FOV: float = 31.0
 const STAGE_PITCH: float = -0.14
 ## How long the frozen camera photo is shown before it is sent on its own.
 const REVIEW_HOLD_S: float = 0.0
+const AUTO_CAPTURE_ENV: String = "SCANMON_AUTO_CAPTURE"
 
 ## What the stage shows.
 enum Mode { SAMPLE, CAMERA, REVIEW, PHOTO }
@@ -65,7 +66,8 @@ enum CaptureState { IDLE, SEARCHING, FOUND, LOCKING, CAPTURED, HANDOFF }
 ## The camera switches itself on when the screen opens. Screenshot tools set this to false.
 static var camera_autostart: bool = true
 ## The photo is taken on its own when the lock completes. Off leaves only the shutter button.
-static var auto_capture: bool = true
+## Starting the game with SCANMON_AUTO_CAPTURE=0 in the environment switches it off.
+static var auto_capture: bool = auto_capture_from_env()
 
 const SUBJECT_PRESETS: Array[Dictionary] = [
 	{
@@ -730,6 +732,12 @@ func enter_camera_mode(feed_index: int = -1) -> void:
 	_reset_capture()
 	_refresh_mode_ui()
 	_sync_scan_active_state()
+
+
+static func auto_capture_from_env() -> bool:
+	## On unless SCANMON_AUTO_CAPTURE is 0, false, off or no. Read once, when the game starts.
+	var raw: String = OS.get_environment(AUTO_CAPTURE_ENV).strip_edges().to_lower()
+	return not (raw == "0" or raw == "false" or raw == "off" or raw == "no")
 
 
 func capture_tick(dt: float) -> void:

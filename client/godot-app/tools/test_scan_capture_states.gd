@@ -46,6 +46,7 @@ func _run() -> void:
 	print("=================================================================")
 	_test_signal()
 	_test_signal_cost()
+	await _test_fail_safe()
 	_test_synthetic_feed()
 	for res in RESOLUTIONS:
 		await _test_stage(res)
@@ -282,6 +283,149 @@ func _test_signal() -> void:
 
 	for h in [SignalCls.Hint.SHOW_OBJECT, SignalCls.Hint.HOLD_STEADY, SignalCls.Hint.MORE_LIGHT]:
 		_assert(SignalCls.text_for_hint(h).length() >= 8 and SignalCls.text_for_hint(h).length() <= 36, "hint %d has a short plain prompt" % h)
+
+
+func _probe_cells(bg: Color, cells: Array, obj_col: Color = Color(0.8, 0.3, 0.2)) -> PackedByteArray:
+	## A drawn probe with single cells set, for shapes that are not a rectangle.
+	var out: PackedByteArray = _probe(bg)
+	for cell in cells:
+		var v := cell as Vector2i
+		var o: int = (v.y * SignalCls.GRID + v.x) * 4
+		out[o] = clampi(roundi(obj_col.r * 255.0), 0, 255)
+		out[o + 1] = clampi(roundi(obj_col.g * 255.0), 0, 255)
+		out[o + 2] = clampi(roundi(obj_col.b * 255.0), 0, 255)
+	return out
+
+
+func _test_fail_safe() -> void:
+	## A photo taken on its own costs a scan and makes a creature from nothing, so the lock has
+	## to stay shut on everything that is not an object held up and held still.
+	print("\n[1c] the automatic photo fails safe")
+	var wall := Color(0.62, 0.60, 0.56)
+	var empty: PackedByteArray = _probe(wall)
+	var mid := Rect2i(7, 6, 10, 12)
+
+	# The object must be found for a minimum time before the lock may start.
+	var sig := SignalCls.new()
+	_feed_signal(sig, empty, 1.0)
+	var with_obj: PackedByteArray = _probe(wall, mid)
+	_feed_signal(sig, with_obj, SignalCls.FOUND_MIN_S - 0.1)
+	_assert(sig.present and sig.state == SignalCls.State.FOUND and is_zero_approx(sig.lock_progress), "a steady object does not start the lock before it has been found for %.1f s (found %.2f s, state %d)" % [SignalCls.FOUND_MIN_S, sig.found_s, sig.state])
+	_feed_signal(sig, with_obj, 0.3)
+	_assert(sig.state == SignalCls.State.LOCKING and sig.lock_progress > 0.0, "after that the lock fills (%.2f)" % sig.lock_progress)
+
+	# The whole scene changing (the laptop lid moved, a lamp) is not an object.
+	sig.reset()
+	_feed_signal(sig, empty, 1.0)
+	var other_room: PackedByteArray = _probe(Color(0.36, 0.44, 0.60))
+	var worst: float = 0.0
+	var t: float = 0.0
+	var since: float = SignalCls.SAMPLE_INTERVAL_S
+	var ever_present: bool = false
+	while t < 5.0:
+		if since >= SignalCls.SAMPLE_INTERVAL_S:
+			sig.push_sample(other_room, 4, since)
+			since = 0.0
+			ever_present = ever_present or sig.present
+		sig.advance(STEP)
+		worst = maxf(worst, sig.lock_progress)
+		since += STEP
+		t += STEP
+	_assert(not ever_present and is_zero_approx(worst) and not sig.lock_complete, "the whole picture changing never counts as an object (ring share %.2f)" % sig.ring_share)
+	_assert(sig.changed_share < 0.02 and not sig.scene_changed, "the new scene is learned within 5 s (changed %.2f)" % sig.changed_share)
+	_feed_signal(sig, _probe(Color(0.36, 0.44, 0.60), mid), 0.5)
+	_assert(sig.present, "and an object held up in the new scene is found")
+
+	# Scattered cells (sensor noise that got past the threshold) are not one object.
+	sig.reset()
+	_feed_signal(sig, empty, 1.0)
+	var speckle: Array = []
+	for y in range(SignalCls.WIN_LO, SignalCls.WIN_HI):
+		for x in range(SignalCls.WIN_LO, SignalCls.WIN_HI):
+			if (x * 7 + y * 13) % 4 == 0:
+				speckle.append(Vector2i(x, y))
+	var speckled: PackedByteArray = _probe_cells(wall, speckle)
+	sig.push_sample(speckled, 4, 0.1)
+	_assert(not sig.present and sig.changed_share >= SignalCls.PRESENT_ENTER and sig.fill < SignalCls.FILL_MIN, "scattered changed cells are refused although there are enough of them (changed %.2f, fill %.2f)" % [sig.changed_share, sig.fill])
+	_feed_signal(sig, speckled, 3.0)
+	_assert(not sig.present and is_zero_approx(sig.lock_progress) and not sig.lock_complete, "and holding them for 3 s never starts the lock")
+
+	# The thin outline left by a head that moved is not one object either.
+	sig.reset()
+	_feed_signal(sig, empty, 1.0)
+	var outline: Array = []
+	for x in range(7, 17):
+		outline.append(Vector2i(x, 6))
+		outline.append(Vector2i(x, 17))
+	for y in range(7, 17):
+		outline.append(Vector2i(7, y))
+		outline.append(Vector2i(16, y))
+	var outlined: PackedByteArray = _probe_cells(wall, outline)
+	sig.push_sample(outlined, 4, 0.1)
+	_assert(not sig.present and sig.changed_share >= SignalCls.PRESENT_ENTER and sig.fill < SignalCls.FILL_MIN, "a thin outline is refused although there is enough of it (changed %.2f, fill %.2f)" % [sig.changed_share, sig.fill])
+	_feed_signal(sig, outlined, 3.0)
+	_assert(not sig.present and is_zero_approx(sig.lock_progress) and not sig.lock_complete, "and holding it for 3 s never starts the lock")
+
+	# A noisy camera whose exposure, white balance and mains flicker all wander, with nothing
+	# held up: 60 seconds, no photo. First the signal alone, then the whole stage.
+	var feed := FeedCls.new()
+	feed.noise_levels = 4.0
+	feed.exposure_drift = 0.25
+	feed.flicker = 0.03
+	feed.tint_drift = 0.06
+	sig.reset()
+	var peak_changed: float = 0.0
+	var present_probes: int = 0
+	var peak_lock: float = 0.0
+	for i in range(600):
+		feed.advance(SignalCls.SAMPLE_INTERVAL_S)
+		sig.push_sample(feed.get_probe_bytes(), 4, SignalCls.SAMPLE_INTERVAL_S)
+		if sig.present:
+			present_probes += 1
+		peak_changed = maxf(peak_changed, sig.changed_share)
+		for _f in range(3):
+			sig.advance(STEP)
+			peak_lock = maxf(peak_lock, sig.lock_progress)
+	_assert(present_probes == 0 and is_zero_approx(peak_lock) and not sig.lock_complete, "signal: 60 s of a noisy drifting camera with nothing held up, nothing found (peak changed %.2f of %.2f needed, %d probes found)" % [peak_changed, SignalCls.PRESENT_ENTER, present_probes])
+	print("  measured: noisy drifting camera, nothing held up, 600 probes: peak changed share %.3f (an object needs %.2f), peak ring %.2f" % [peak_changed, SignalCls.PRESENT_ENTER, peak_lock])
+
+	var res := Vector2(1280.0, 800.0)
+	var before := _orphans()
+	var sv := _make_viewport(res)
+	var host := _make_host(sv, res)
+	var scan := ScanCls.new()
+	host.add_child(scan)
+	await _settle(3)
+	scan.get_camera().set_synthetic_source(feed)
+	scan.enter_camera_mode()
+	scan.set_process(false)
+	var sent: Array = []
+	var states: Array[int] = []
+	scan.camera_photo_scan_requested.connect(func(img: Image): sent.append(img))
+	scan.capture_state_changed.connect(func(st: int): states.append(st))
+	_tick(scan, 60.0)
+	_assert(sent.is_empty() and not states.has(ScanCls.CaptureState.FOUND) and not states.has(ScanCls.CaptureState.LOCKING), "stage: 60 s of a noisy drifting camera with nothing held up takes no photo and never leaves searching (states %s)" % str(states))
+
+	# The same troubled camera still finds a real object and takes its photo.
+	feed.set_scene(FeedCls.Scene.STEADY)
+	var took: float = _tick_until(scan, func() -> bool: return not sent.is_empty(), 4.0)
+	_assert(took > 0.0 and took <= 2.5 and scan.was_last_shot_auto(), "stage: the same camera with a mug held up takes the photo on its own (%.2f s)" % took)
+	print("  measured: noisy drifting camera, mug told to rest to photo sent %.2f s" % took)
+	_free_host(sv, host)
+	await _settle(2)
+	_assert(_orphans() <= before, "the fail safe stage frees with 0 orphans")
+
+	# The owner's switch: SCANMON_AUTO_CAPTURE=0 turns the automatic photo off.
+	var env_before: String = OS.get_environment(ScanCls.AUTO_CAPTURE_ENV)
+	for off in ["0", "false", "off", "no", " OFF "]:
+		OS.set_environment(ScanCls.AUTO_CAPTURE_ENV, off)
+		_assert(not ScanCls.auto_capture_from_env(), "%s=%s switches the automatic photo off" % [ScanCls.AUTO_CAPTURE_ENV, off])
+	OS.set_environment(ScanCls.AUTO_CAPTURE_ENV, "1")
+	_assert(ScanCls.auto_capture_from_env(), "%s=1 leaves it on" % ScanCls.AUTO_CAPTURE_ENV)
+	OS.unset_environment(ScanCls.AUTO_CAPTURE_ENV)
+	_assert(ScanCls.auto_capture_from_env(), "with the variable unset it is on")
+	if not env_before.is_empty():
+		OS.set_environment(ScanCls.AUTO_CAPTURE_ENV, env_before)
 
 
 func _test_signal_cost() -> void:

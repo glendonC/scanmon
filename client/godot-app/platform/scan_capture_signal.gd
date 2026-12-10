@@ -15,6 +15,11 @@ extends RefCounted
 ## lit, and drains when any of the three is lost. Nothing here draws and nothing allocates per
 ## probe: every working array is made once.
 ##
+## A photo taken on its own costs a scan, so the lock fails safe. It cannot start unless the
+## changed cells form one filled shape in the middle (scattered noise and the thin outline of a
+## head that moved are refused), the edge of the frame has not changed with it (a bumped camera,
+## a lamp), and the object has been found for FOUND_MIN_S.
+##
 ## The numbers below were tuned on the synthetic feed. A real laptop camera has not been in
 ## front of this code (no session can answer the macOS camera prompt), so they are the first
 ## thing to adjust after trying a real object.
@@ -40,6 +45,8 @@ const PRESENT_EXIT: float = 0.09
 ## second. Between them the last answer stands.
 const STEADY_MAX: float = 2.2
 const MOVING_MIN: float = 3.6
+## A cell's brightness change under this many levels is sensor noise and counts as no motion.
+const MOTION_FLOOR: float = 4.0
 ## Mean brightness of the middle window (0..255): too dark under the first, lit again over the
 ## second.
 const DARK_MAX: float = 44.0
@@ -55,6 +62,18 @@ const DRAIN_MOVING_S: float = 0.5
 const DRAIN_LOST_S: float = 0.25
 ## The box never gets smaller than this share of the frame.
 const BOX_MIN: float = 0.3
+## An object must have been found for this long before the lock may start to fill.
+const FOUND_MIN_S: float = 0.3
+## The changed cells must fill at least this share of their own box to count as an object.
+## Sensor noise is scattered and the outline of a head that moved is thin: both fill little.
+const FILL_MIN: float = 0.4
+## The whole scene changed, not an object held up: this share of the outermost ring of cells
+## changed, or (before anything is found) the ring changed nearly as much as the middle.
+const SCENE_CHANGE_MIN: float = 0.4
+const SCENE_RING_MIN: float = 0.2
+const SCENE_RING_RATIO: float = 0.8
+## After a scene change the reference learns the new scene with this time constant.
+const RELEARN_TAU_S: float = 0.4
 
 var state: int = State.SEARCHING
 var hint: int = Hint.SHOW_OBJECT
@@ -69,6 +88,13 @@ var dark: bool = false
 var motion: float = 0.0
 var light: float = 0.0
 var changed_share: float = 0.0
+## Share of the outermost ring of cells that changed, how much of their own box the changed
+## cells fill, and whether the last probe was read as the whole scene changing.
+var ring_share: float = 0.0
+var fill: float = 0.0
+var scene_changed: bool = false
+## Seconds the object has been found without a break.
+var found_s: float = 0.0
 ## The box around the changed cells, in frame coordinates 0..1 (not mirrored). The whole frame
 ## while nothing is shown.
 var subject: Rect2 = Rect2(0.0, 0.0, 1.0, 1.0)
@@ -84,6 +110,7 @@ var _col_hist: PackedInt32Array = PackedInt32Array()
 var _row_hist: PackedInt32Array = PackedInt32Array()
 var _has_prev: bool = false
 var _age_s: float = 0.0
+var _scene_run: int = 0
 
 
 func _init() -> void:
@@ -110,10 +137,15 @@ func reset() -> void:
 	motion = 0.0
 	light = 0.0
 	changed_share = 0.0
+	ring_share = 0.0
+	fill = 0.0
+	scene_changed = false
+	found_s = 0.0
 	subject = Rect2(0.0, 0.0, 1.0, 1.0)
 	samples = 0
 	_has_prev = false
 	_age_s = 0.0
+	_scene_run = 0
 	col_marks.fill(0.0)
 	row_marks.fill(0.0)
 
@@ -167,9 +199,11 @@ func push_sample(bytes: PackedByteArray, stride: int, dt: float) -> bool:
 	var win_cells: int = 0
 	var win_changed: int = 0
 	var changed: int = 0
+	var ring_changed: int = 0
 	var follow: float = 1.0 if warm else 0.0
 	if not warm and state == State.SEARCHING and not present and not dark:
-		follow = clampf(dt / REFERENCE_TAU_S, 0.0, 1.0)
+		# Two scene changes in a row: learn the new scene quickly.
+		follow = clampf(dt / (RELEARN_TAU_S if _scene_run >= 2 else REFERENCE_TAU_S), 0.0, 1.0)
 	for y in range(GRID):
 		var in_win_y: bool = y >= WIN_LO and y < WIN_HI
 		for x in range(GRID):
@@ -196,19 +230,22 @@ func push_sample(bytes: PackedByteArray, stride: int, dt: float) -> bool:
 					_row_hist[y] += 1
 					if in_win:
 						win_changed += 1
+					elif x == 0 or y == 0 or x == GRID - 1 or y == GRID - 1:
+						ring_changed += 1
 			if follow > 0.0:
 				_ref[r3] += (r - _ref[r3]) * follow
 				_ref[r3 + 1] += (g - _ref[r3 + 1]) * follow
 				_ref[r3 + 2] += (bl - _ref[r3 + 2]) * follow
 
 	# Motion: how far each cell's change is from the change of the whole frame, so an exposure
-	# step (every cell brighter by the same amount) is not read as a moving object.
+	# step (every cell brighter by the same amount) is not read as a moving object. Changes
+	# under MOTION_FLOOR are sensor noise and add nothing.
 	var raw_motion: float = 0.0
 	if _has_prev:
 		var mean_d: float = sum_d / float(n)
 		var dev: float = 0.0
 		for cell in range(n):
-			dev += absf(_delta[cell] - mean_d)
+			dev += maxf(0.0, absf(_delta[cell] - mean_d) - MOTION_FLOOR)
 		raw_motion = dev / float(n)
 	motion = raw_motion if samples <= 2 else lerpf(motion, raw_motion, 0.6)
 	_has_prev = true
@@ -223,18 +260,43 @@ func push_sample(bytes: PackedByteArray, stride: int, dt: float) -> bool:
 		steady = motion < MOVING_MIN
 	else:
 		steady = motion < STEADY_MAX
-	if warm or dark:
+	# The box of the changed cells and how much of it they fill.
+	ring_share = float(ring_changed) / float(4 * GRID - 4)
+	fill = 0.0
+	var x0: int = 0
+	var x1: int = GRID - 1
+	var y0: int = 0
+	var y1: int = GRID - 1
+	if changed > 0:
+		var trim: int = int(float(changed) * 0.02)
+		x0 = _trim_from(_col_hist, trim, false)
+		x1 = _trim_from(_col_hist, trim, true)
+		y0 = _trim_from(_row_hist, trim, false)
+		y1 = _trim_from(_row_hist, trim, true)
+		var in_cols: int = 0
+		for x in range(x0, x1 + 1):
+			in_cols += _col_hist[x]
+		var in_rows: int = 0
+		for y in range(y0, y1 + 1):
+			in_rows += _row_hist[y]
+		fill = float(mini(in_cols, in_rows)) / float(maxi(1, (x1 - x0 + 1) * (y1 - y0 + 1)))
+
+	# The whole scene changing is never an object. Once an object is found only a change of
+	# most of the ring ends it, so the arm and shoulders behind it do not.
+	scene_changed = not warm and not dark and (ring_share >= SCENE_CHANGE_MIN or (not present and ring_share >= SCENE_RING_MIN and ring_share >= SCENE_RING_RATIO * changed_share))
+	_scene_run = _scene_run + 1 if scene_changed else 0
+	if warm or dark or scene_changed:
 		present = false
 	elif present:
 		present = changed_share >= PRESENT_EXIT
 	else:
-		present = changed_share >= PRESENT_ENTER
+		present = changed_share >= PRESENT_ENTER and fill >= FILL_MIN
 
 	# In the dark nothing can be told apart, so the edge marks stay down.
 	for i in range(GRID):
 		col_marks[i] = 0.0 if dark else float(_col_hist[i]) / float(GRID)
 		row_marks[i] = 0.0 if dark else float(_row_hist[i]) / float(GRID)
-	subject = _box_from_marks(changed) if present else Rect2(0.0, 0.0, 1.0, 1.0)
+	subject = _box_from_cells(x0, x1, y0, y1) if present else Rect2(0.0, 0.0, 1.0, 1.0)
 	return true
 
 
@@ -242,6 +304,7 @@ func advance(dt: float) -> void:
 	## Called every frame: moves the lock and names the state from the last probe.
 	if lock_complete:
 		return
+	found_s = found_s + dt if present and not dark else 0.0
 	if dark:
 		hint = Hint.MORE_LIGHT
 		state = State.SEARCHING
@@ -254,6 +317,10 @@ func advance(dt: float) -> void:
 		hint = Hint.HOLD_STEADY
 		state = State.FOUND
 		lock_progress = maxf(0.0, lock_progress - dt / DRAIN_MOVING_S)
+	elif found_s < FOUND_MIN_S:
+		# Found and steady, but not for long enough yet to start the lock.
+		hint = Hint.HOLD_STEADY
+		state = State.FOUND
 	else:
 		hint = Hint.HOLD_STEADY
 		state = State.LOCKING
@@ -276,17 +343,10 @@ static func text_for_hint(h: int) -> String:
 			return "Hold your object up to the camera"
 
 
-func _box_from_marks(changed: int) -> Rect2:
+func _box_from_cells(x0: int, x1: int, y0: int, y1: int) -> Rect2:
 	## The box that holds the middle 96 percent of the changed cells on each axis, so a few
 	## stray cells (an arm, a shadow) do not stretch it, with one cell of room around it. Never
 	## smaller than BOX_MIN.
-	if changed <= 0:
-		return Rect2(0.0, 0.0, 1.0, 1.0)
-	var trim: int = int(float(changed) * 0.02)
-	var x0: int = _trim_from(_col_hist, trim, false)
-	var x1: int = _trim_from(_col_hist, trim, true)
-	var y0: int = _trim_from(_row_hist, trim, false)
-	var y1: int = _trim_from(_row_hist, trim, true)
 	var g: float = float(GRID)
 	var pos := Vector2(float(x0) / g, float(y0) / g)
 	var size := Vector2(float(x1 - x0 + 1) / g, float(y1 - y0 + 1) / g)
