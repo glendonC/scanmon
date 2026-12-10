@@ -12,6 +12,14 @@ extends Node
 ## read the answer, so this node watches for frames instead: no frame after BLOCKED_AFTER_S means
 ## the camera is blocked, and it keeps trying once a second so the picture appears the moment the
 ## player allows it.
+##
+## The lock on the scan screen reads a PROBE_DIM x PROBE_DIM copy of the frame, about ten times
+## a second. `request_probe()` asks for one: the GPU averages the frame down in a tiny viewport
+## and hands the bytes back a frame later without stalling (`texture_get_data_async`). The full
+## frame is only ever read back once, when the photo is taken.
+
+const SignalCls = preload("res://platform/scan_capture_signal.gd")
+const SyntheticCls = preload("res://platform/scan_capture_synthetic_feed.gd")
 
 signal state_changed(state: int, message: String)
 signal feeds_changed
@@ -19,6 +27,7 @@ signal feeds_changed
 enum State { OFF, STARTING, LIVE, NO_CAMERA, BLOCKED }
 
 const FRAME_DIM: int = 784
+const PROBE_DIM: int = SignalCls.GRID
 const BLOCKED_AFTER_S: float = 4.0
 const DISCOVERY_WAIT_S: float = 1.5
 const RETRY_INTERVAL_S: float = 1.0
@@ -64,6 +73,39 @@ void fragment() {
 }
 """
 
+## Averages the frame down to the probe: every probe pixel is the mean of 6 x 6 taps spread over
+## its part of the picture, so camera noise and fine texture do not read as motion.
+const PROBE_SHADER: String = """shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D src : filter_linear;
+uniform float cells = 24.0;
+
+void fragment() {
+	vec3 acc = vec3(0.0);
+	for (int j = 0; j < 6; j++) {
+		for (int i = 0; i < 6; i++) {
+			vec2 o = (vec2(float(i), float(j)) + vec2(0.5)) / 6.0 - vec2(0.5);
+			acc += texture(src, UV + o / cells).rgb;
+		}
+	}
+	COLOR = vec4(acc / 36.0, 1.0);
+}
+"""
+
+
+class ProbeSink extends RefCounted:
+	## Holds the last probe. The GPU hands the bytes to this object, not to the camera node, so
+	## a camera that was freed while a read was on its way is never called.
+	var bytes: PackedByteArray = PackedByteArray()
+	var serial: int = 0
+	var pending: bool = false
+
+	func put(data: PackedByteArray) -> void:
+		pending = false
+		bytes = data
+		serial += 1
+
+
 var _state: int = State.OFF
 var _feed: CameraFeed = null
 var _feed_index: int = -1
@@ -80,6 +122,12 @@ var _tex_cbcr: CameraTexture = null
 var _timer: Timer = null
 var _still: Image = null
 var _still_tex: ImageTexture = null
+var _still_probe: PackedByteArray = PackedByteArray()
+var _synthetic: SyntheticCls = null
+var _probe_vp: SubViewport = null
+var _probe_material: ShaderMaterial = null
+var _probe_sink: ProbeSink = ProbeSink.new()
+var _probe_stride: int = 4
 
 
 func _exit_tree() -> void:
@@ -91,13 +139,15 @@ func _exit_tree() -> void:
 # =============================================================================
 func start(feed_index: int = -1) -> void:
 	## Switches the camera on. With no index it picks the laptop's own camera when it has one.
-	if _still != null:
+	if _still != null or _synthetic != null:
+		_bind_probe_source()
 		_set_state(State.LIVE)
 		return
 	if is_headless():
 		_set_state(State.NO_CAMERA)
 		return
 	_ensure_nodes()
+	_bind_probe_source()
 	if not CameraServer.monitoring_feeds:
 		CameraServer.monitoring_feeds = true
 	if not CameraServer.camera_feeds_updated.is_connected(_on_feeds_updated):
@@ -118,6 +168,8 @@ func stop() -> void:
 		_timer.stop()
 	if _viewport != null and is_instance_valid(_viewport):
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if _probe_vp != null and is_instance_valid(_probe_vp):
+		_probe_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if _state != State.OFF:
 		_set_state(State.OFF)
 
@@ -154,6 +206,8 @@ static func message_for_state(state: int) -> String:
 
 func get_preview_texture() -> Texture2D:
 	## The square picture, not mirrored. The scan screen mirrors it for display only.
+	if _synthetic != null:
+		return _synthetic.get_texture()
 	if _still_tex != null:
 		return _still_tex
 	if _viewport != null and is_instance_valid(_viewport):
@@ -163,6 +217,8 @@ func get_preview_texture() -> Texture2D:
 
 func capture_image() -> Image:
 	## The current square frame as an RGB8 image, or null when there is no picture.
+	if _synthetic != null:
+		return _synthetic.get_frame()
 	if _still != null:
 		return _still.duplicate() as Image
 	if _state != State.LIVE or _viewport == null or not is_instance_valid(_viewport):
@@ -179,7 +235,7 @@ func capture_image() -> Image:
 
 func get_feed_names() -> PackedStringArray:
 	var out := PackedStringArray()
-	if is_headless():
+	if is_headless() or not CameraServer.monitoring_feeds:
 		return out
 	for f in CameraServer.feeds():
 		out.append((f as CameraFeed).get_name())
@@ -187,13 +243,15 @@ func get_feed_names() -> PackedStringArray:
 
 
 func get_active_feed_name() -> String:
+	if _synthetic != null:
+		return "Test camera"
 	if _still != null:
 		return "Test picture"
 	return _feed.get_name() if _feed != null else ""
 
 
 func get_feed_count() -> int:
-	return 0 if is_headless() else CameraServer.get_feed_count()
+	return 0 if (is_headless() or not CameraServer.monitoring_feeds) else CameraServer.get_feed_count()
 
 
 func switch_to_next_feed() -> void:
@@ -208,6 +266,8 @@ func set_still_source(img: Image) -> void:
 	## Feeds one fixed picture instead of a camera. For tests and for screenshots on a machine
 	## whose camera cannot be opened. Pass null to go back to the real camera.
 	_release_feed()
+	_synthetic = null
+	_still_probe = PackedByteArray()
 	if img == null or img.is_empty():
 		_still = null
 		_still_tex = null
@@ -218,6 +278,79 @@ func set_still_source(img: Image) -> void:
 	sq.convert(Image.FORMAT_RGB8)
 	_still = sq
 	_still_tex = ImageTexture.create_from_image(sq)
+
+
+func set_synthetic_source(feed: SyntheticCls) -> void:
+	## Feeds a drawn picture that can move, rest and go dark (see ScanCaptureSyntheticFeed), so
+	## every state of the lock can be tested and captured without a camera. Pass null to go back
+	## to the real camera.
+	_release_feed()
+	_still = null
+	_still_tex = null
+	_still_probe = PackedByteArray()
+	_synthetic = feed
+
+
+func get_synthetic_source() -> SyntheticCls:
+	return _synthetic
+
+
+func tick(dt: float) -> void:
+	## Moves the drawn picture, when one is fed. A real camera needs no tick.
+	if _synthetic != null and _state == State.LIVE:
+		_synthetic.advance(dt)
+
+
+func request_probe() -> void:
+	## Asks for a fresh probe of the frame. It arrives a frame or two later: watch
+	## `get_probe_serial()` and read it with `get_probe_bytes()`. Costs nothing while one is
+	## already on its way.
+	if _state != State.LIVE or _probe_sink.pending:
+		return
+	var rd: RenderingDevice = null if is_headless() else RenderingServer.get_rendering_device()
+	if rd == null or _probe_vp == null or not is_instance_valid(_probe_vp):
+		# No GPU to average the frame (a headless test): the fed picture is averaged in memory.
+		if _synthetic != null:
+			_probe_stride = 4
+			_probe_sink.put(_synthetic.get_probe_bytes())
+		elif _still != null:
+			if _still_probe.is_empty():
+				var small: Image = _still.duplicate() as Image
+				small.resize(PROBE_DIM, PROBE_DIM, Image.INTERPOLATE_BILINEAR)
+				_still_probe = small.get_data()
+			_probe_stride = 3
+			_probe_sink.put(_still_probe)
+		return
+	_probe_stride = 4
+	var tex: Texture2D = _probe_vp.get_texture()
+	var rid: RID = RenderingServer.texture_get_rd_texture(tex.get_rid()) if tex != null else RID()
+	if rid.is_valid() and rd.has_method("texture_get_data_async"):
+		_probe_sink.pending = true
+		if rd.texture_get_data_async(rid, 0, _sink_callable(_probe_sink)) == OK:
+			return
+		_probe_sink.pending = false
+	# Older renderer: a blocking read of the 24 pixel probe (about 1 ms).
+	var img: Image = tex.get_image() if tex != null else null
+	if img != null and not img.is_empty():
+		img.convert(Image.FORMAT_RGBA8)
+		_probe_sink.put(img.get_data())
+
+
+func get_probe_serial() -> int:
+	## Goes up by one every time a probe arrives.
+	return _probe_sink.serial
+
+
+func get_probe_bytes() -> PackedByteArray:
+	return _probe_sink.bytes
+
+
+func get_probe_stride() -> int:
+	return _probe_stride
+
+
+static func _sink_callable(sink: ProbeSink) -> Callable:
+	return func(data: PackedByteArray) -> void: sink.put(data)
 
 
 static func is_headless() -> bool:
@@ -305,6 +438,32 @@ func _ensure_nodes() -> void:
 	_timer.one_shot = false
 	_timer.timeout.connect(_on_watch_tick)
 	add_child(_timer)
+
+
+func _bind_probe_source() -> void:
+	## Points the probe at whatever picture is shown now (camera, test picture, drawn picture).
+	_probe_sink = ProbeSink.new()
+	if is_headless() or RenderingServer.get_rendering_device() == null:
+		return
+	if _probe_vp == null or not is_instance_valid(_probe_vp):
+		_probe_vp = SubViewport.new()
+		_probe_vp.name = "CameraProbeViewport"
+		_probe_vp.size = Vector2i(PROBE_DIM, PROBE_DIM)
+		_probe_vp.disable_3d = true
+		_probe_vp.transparent_bg = false
+		add_child(_probe_vp)
+		var shader := Shader.new()
+		shader.code = PROBE_SHADER
+		_probe_material = ShaderMaterial.new()
+		_probe_material.shader = shader
+		_probe_material.set_shader_parameter("cells", float(PROBE_DIM))
+		var rect := ColorRect.new()
+		rect.name = "CameraProbe"
+		rect.size = Vector2(PROBE_DIM, PROBE_DIM)
+		rect.material = _probe_material
+		_probe_vp.add_child(rect)
+	_probe_material.set_shader_parameter("src", get_preview_texture())
+	_probe_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
 func _try_open_feed() -> void:
