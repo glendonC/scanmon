@@ -457,6 +457,20 @@ def test_stub_limits_refill_steadily_and_say_how_long_to_wait():
     assert stub.model_family("claude-opus-5-5") == "opus"
 
 
+def test_players_get_their_own_id_unless_one_shared_id_is_asked_for():
+    own = {load_scans.player_id_for("load_", "42", n, shared=False) for n in range(5)}
+    shared = {load_scans.player_id_for("load_", "42", n, shared=True) for n in range(5)}
+    assert len(own) == 5 and shared == {"load_42_shared"}
+    assert load_scans.build_parser().parse_args([]).one_player_id is False
+
+
+def test_a_run_makes_new_photos_unless_a_seed_is_given():
+    assert load_scans.resolve_seed(7, 1_000.0) == 7
+    first, later = load_scans.resolve_seed(0, 1_000.0), load_scans.resolve_seed(0, 1_061.0)
+    assert first > 0 and later > 0 and first != later
+    assert load_scans.build_parser().parse_args([]).seed == 0
+
+
 def test_stub_tells_a_photo_reading_from_a_species_design():
     vision = {
         "messages": [

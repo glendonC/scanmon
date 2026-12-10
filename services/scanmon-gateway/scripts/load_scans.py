@@ -753,6 +753,21 @@ def _get_json(url: str, token: str) -> dict[str, Any] | None:
         return None
 
 
+def player_id_for(prefix: str, run_id: str, number: int, *, shared: bool) -> str:
+    """A player's id. With `shared` everyone gets the same one, which is what a room of game
+    clients that all send the built-in default id looks like to the server."""
+    return f"{prefix}{run_id}_shared" if shared else f"{prefix}{run_id}_{number:04d}"
+
+
+def resolve_seed(seed: int, now: float) -> int:
+    """The photo set for a run: the one asked for, or a new one for every second of the clock.
+
+    The server remembers every photo it has read. A run that sent the same photos as an earlier
+    run would be answered from that memory and would measure nothing.
+    """
+    return seed if seed > 0 else 1 + int(now) % 1_000_000
+
+
 def build_plans(args: argparse.Namespace, run_id: str) -> tuple[list[dict[str, Any]], list[bytes]]:
     """Every player's start time and photos, plus the photos to send before the clock starts."""
     rng = random.Random(args.seed)
@@ -793,7 +808,11 @@ def build_plans(args: argparse.Namespace, run_id: str) -> tuple[list[dict[str, A
                 photo = pool[klass].pop()
             shots.append({"klass": klass, "photo": photo})
         plans.append(
-            {"player_id": f"{args.player_prefix}{run_id}_{number:04d}", "offset_s": offsets[number], "shots": shots}
+            {
+                "player_id": player_id_for(args.player_prefix, run_id, number, shared=args.one_player_id),
+                "offset_s": offsets[number],
+                "shots": shots,
+            }
         )
     return plans, seeds
 
@@ -802,6 +821,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     token = args.token or os.environ.get("SCANMON_LAN_TOKEN", "")
     url = args.url.rstrip("/")
     run_id = args.run_id or f"{int(time.time()) % 1_000_000:06d}"
+    args.seed = resolve_seed(args.seed, time.time())
     print(f"generating photos for {args.players * args.scans_per_player} scans ...", flush=True)
     plans, seeds = build_plans(args, run_id)
     sizes = [len(shot["photo"]) for plan in plans for shot in plan["shots"]]
@@ -918,9 +938,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-poll-failures", type=int, default=GAME_MAX_POLL_FAILURES)
     p.add_argument("--no-keepalive", action="store_true", help="open a new connection for every request")
     p.add_argument("--player-prefix", default="load_")
+    p.add_argument(
+        "--one-player-id",
+        action="store_true",
+        help="every player sends the same player id (the per-player daily cap is then shared)",
+    )
     p.add_argument("--run-id", default="", help="reuse player ids from an earlier run (daily cap tests)")
     p.add_argument("--server-pid", type=int, default=0, help="server process id (default: whoever listens on the port)")
-    p.add_argument("--seed", type=int, default=1)
+    p.add_argument(
+        "--seed",
+        type=int,
+        default=0,
+        help="photo set to generate; 0 (default) makes new photos every run, so an earlier run's "
+        "photos are not answered from the server's cache",
+    )
     p.add_argument("--label", default="run")
     p.add_argument("--out", default="", help="write the full result as JSON here")
     return p
