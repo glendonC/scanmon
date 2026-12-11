@@ -10,7 +10,7 @@
  */
 window.SCANMON_CONFIG = {
   downloadUrl: "https://github.com/glendonC/scanmon/releases/latest",
-  reelVideoUrl: "",
+  reelVideoUrl: "reel/reel.mp4",
   supabaseUrl: "",
   supabaseAnonKey: "",
 };
