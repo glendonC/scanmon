@@ -4,11 +4,27 @@
 
 **Scan anything into a Pokémon.**
 
-Point your laptop or phone camera at anything on your desk (a ceramic mug, a skateboard, a pair of headphones, a desk lamp) and hatch it into a playable 3D creature whose shape, material, stats, and moves come straight from the object itself.
+[Live site](https://scanmon.vercel.app) · [Architecture](docs/architecture.md) · [Setup guide](docs/setup.md)
+
+Point your laptop or phone camera at anything on your desk (a ceramic mug, a film camera, a skateboard, a bonsai tree) and hatch it into a playable 3D creature whose shape, material, stats, and moves come straight from the object itself.
+
+![From desk object to 3D SCANMON: ceramic coffee mug to Kilnmug, 35mm film camera to Shutterhop, maple skateboard to Grindply, and pine bonsai to Glazebough](docs/images/scan-to-creature.png)
 
 ```text
 [ Camera ] -> [ Vision + Blueprint ] -> [ 3D Creature Reveal ] -> [ Shared City World ]
 ```
+
+## In the game
+
+| Shared City World | 3D Creature Studio |
+| --- | --- |
+| ![Washington Square Park with Kilnmug and Singapore portal](web/reel/01-plaza.webp) | ![Kilnmug inspected inside the 3D creature studio](web/reel/02-studio.webp) |
+| Explore 15 stylized global cities connected by walk-through 3D portals. | Inspect every hatched creature's stats, moves, anatomy, and 3-stage evolution. |
+
+| Co-op Kaiju Raids | 15-City World Atlas |
+| --- | --- |
+| ![Boiler-Hydrant Leviathan boss raid in Washington Square Park](web/reel/03-raid.webp) | ![Floating 3D World Atlas showing 15 cities across 5 continents](web/reel/04-atlas.webp) |
+| Team up in shared rooms to take down 12 m everyday-object Kaiju bosses. | Hop across North & South America, Europe, Asia, and Africa from the world disc. |
 
 ## What you do
 
